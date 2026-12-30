@@ -71,6 +71,7 @@ import 'package:opennutritracker/core/domain/usecase/delete_user_activity_usecas
 import 'package:opennutritracker/core/domain/usecase/delete_waist_log_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/delete_water_intake_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/delete_weight_log_usecase.dart';
+import 'package:opennutritracker/core/domain/usecase/edit_meals_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_all_recipes_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_config_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_custom_activity_templates_usecase.dart';
@@ -628,6 +629,9 @@ Future<void> initLocator({
       notificationService: locator(),
       stopAutoExport: locator<AutoExportService>().forgetProfile,
     ),
+  );
+  locator.registerLazySingleton<EditMealsUsecase>(
+    () => EditMealsUsecase(locator(), locator(), locator()),
   );
   locator.registerLazySingleton<SendIntakeToProfilesUsecase>(
     () => SendIntakeToProfilesUsecase(locator()),

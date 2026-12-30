@@ -15,8 +15,8 @@ final class IntakeTypeEntity {
   static const dinner = IntakeTypeEntity._(IntakeTypeDBO.dinner);
   static const snack = IntakeTypeEntity._(IntakeTypeDBO.snack);
 
-  /// The four meals every user has. Extra meals are not in here: they are in
-  /// `ConfigEntity.extraMeals`.
+  /// The four meals every user has. Extra meals are not in here:
+  /// `ConfigEntity.meals` has both, in the user's order.
   static const values = [breakfast, lunch, dinner, snack];
 
   /// The type an entry in this meal is stored and exported with. Snack for an
@@ -46,12 +46,14 @@ final class IntakeTypeEntity {
 
   bool get isExtra => extraMeal != null;
 
+  static const extraKeyPrefix = 'extra:';
+
   /// Identifies this meal, for example as the key of its sort order in the
   /// config; `extraMeal` is what to show. The prefix keeps an extra meal
   /// called "snack" apart from snack.
   String get key => switch (extraMeal) {
     null => storedType.name,
-    final extra => 'extra:${ExtraMealName.keyOf(extra)}',
+    final extra => '$extraKeyPrefix${ExtraMealName.keyOf(extra)}',
   };
 
   IconData getIconData() {

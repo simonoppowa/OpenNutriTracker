@@ -82,9 +82,18 @@ class _NoWorkouts extends Fake implements ImportWorkoutsUsecase {
 }
 
 class _FakeConfig extends Fake implements GetConfigUsecase {
+  List<String> extraMeals = const [];
+  List<String>? mealOrder;
+
   @override
-  Future<ConfigEntity> getConfig() async =>
-      const ConfigEntity(true, true, false, AppThemeEntity.system);
+  Future<ConfigEntity> getConfig() async => ConfigEntity(
+    true,
+    true,
+    false,
+    AppThemeEntity.system,
+    extraMeals: extraMeals,
+    mealOrder: mealOrder,
+  );
 }
 
 class _FakeUser extends Fake implements GetUserUsecase {
@@ -122,14 +131,16 @@ class _FakeWeightLog extends Fake
 }
 
 void main() {
+  late _FakeConfig config;
   late _FakeWeightLog weightLog;
   late _IdleProfileBloc profileBloc;
 
   setUp(() {
+    config = _FakeConfig();
     weightLog = _FakeWeightLog();
     profileBloc = _IdleProfileBloc();
     locator
-      ..registerSingleton<GetConfigUsecase>(_FakeConfig())
+      ..registerSingleton<GetConfigUsecase>(config)
       ..registerSingleton<GetUserUsecase>(_FakeUser())
       ..registerSingleton<AddWeightLogUsecase>(weightLog)
       ..registerSingleton<HomeBloc>(_IdleHomeBloc())
@@ -197,6 +208,21 @@ void main() {
       expect(weightTile(), findsNothing);
     });
   }
+
+  testWidgets('the sheet has the meals in the order of the settings (#1562)', (
+    tester,
+  ) async {
+    config
+      ..extraMeals = ['Second breakfast']
+      ..mealOrder = ['breakfast', 'extra:second breakfast', 'lunch'];
+    await openSheetOn(tester, 'nav-home');
+
+    double top(String text) => tester.getTopLeft(find.text(text)).dy;
+    expect(
+      [l10nEn.breakfastLabel, 'Second breakfast', l10nEn.lunchLabel].map(top),
+      isSorted<num>(),
+    );
+  });
 
   testWidgets('on Trends the weight leads the sheet, food stays below', (
     tester,

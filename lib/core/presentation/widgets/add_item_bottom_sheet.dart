@@ -1,5 +1,6 @@
 import 'package:auto_size_text/auto_size_text.dart';
 import 'package:flutter/material.dart';
+import 'package:opennutritracker/core/data/dbo/intake_type_dbo.dart';
 import 'package:opennutritracker/core/domain/entity/intake_entity.dart';
 import 'package:opennutritracker/core/domain/entity/intake_type_entity.dart';
 import 'package:opennutritracker/core/domain/entity/user_activity_entity.dart';
@@ -25,7 +26,7 @@ Future<void> showAddItemBottomSheet(
   bool usesImperialUnits = false,
   IntakeTypeEntity? suggestedType,
   VoidCallback? onAddWeight,
-  List<String> extraMeals = const [],
+  List<IntakeTypeEntity> meals = IntakeTypeEntity.values,
 }) => showModalBottomSheet<void>(
   context: context,
   isScrollControlled: true,
@@ -36,7 +37,7 @@ Future<void> showAddItemBottomSheet(
     usesImperialUnits: usesImperialUnits,
     suggestedType: suggestedType,
     onAddWeight: onAddWeight,
-    extraMeals: extraMeals,
+    meals: meals,
   ),
 );
 
@@ -55,8 +56,8 @@ class AddItemBottomSheet extends StatelessWidget {
   /// sheet closes before this is called. Set only on the Trends tab (#531).
   final VoidCallback? onAddWeight;
 
-  /// The names of the meals the user added in Settings (#1562).
-  final List<String> extraMeals;
+  /// The meals to choose from, in the user's order (#1562).
+  final List<IntakeTypeEntity> meals;
 
   const AddItemBottomSheet({
     super.key,
@@ -65,11 +66,15 @@ class AddItemBottomSheet extends StatelessWidget {
     this.usesImperialUnits = false,
     this.suggestedType,
     this.onAddWeight,
-    this.extraMeals = const [],
+    this.meals = IntakeTypeEntity.values,
   });
 
   @override
   Widget build(BuildContext context) {
+    final extraMeals = [
+      for (final type in meals)
+        if (type.isExtra) type,
+    ];
     return SafeArea(
       child: SingleChildScrollView(
         child: Column(
@@ -160,135 +165,50 @@ class AddItemBottomSheet extends StatelessWidget {
             ),
             const Divider(indent: 16, endIndent: 16),
           ],
-          Semantics(
-            identifier: 'add-item-breakfast',
-            child: ListTile(
-              title: Text(
-                S.of(context).breakfastLabel,
-                style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                      color: Theme.of(context).colorScheme.onSurface,
-                    ),
-              ),
-              subtitle: Text(
-                S.of(context).breakfastExample,
-                style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                      color: Theme.of(
-                        context,
-                      ).colorScheme.onSurface.withValues(alpha: 0.7),
-                    ),
-              ),
-              // ignore: sized_box_for_whitespace
-              leading: Container(
-                height: double.infinity,
-                child: Icon(IntakeTypeEntity.breakfast.getIconData()),
-              ),
-              trailing: _suggestedChip(context, IntakeTypeEntity.breakfast),
-              onTap: () {
-                _showAddItemScreen(context, AddMealType.breakfastType);
-              },
-            ),
-          ),
-          Semantics(
-            identifier: 'add-item-lunch',
-            child: ListTile(
-              title: Text(
-                S.of(context).lunchLabel,
-                style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                      color: Theme.of(context).colorScheme.onSurface,
-                    ),
-              ),
-              subtitle: Text(
-                S.of(context).lunchExample,
-                style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                      color: Theme.of(
-                        context,
-                      ).colorScheme.onSurface.withValues(alpha: 0.7),
-                    ),
-              ),
-              // ignore: sized_box_for_whitespace
-              leading: Container(
-                height: double.infinity,
-                child: Icon(IntakeTypeEntity.lunch.getIconData()),
-              ),
-              trailing: _suggestedChip(context, IntakeTypeEntity.lunch),
-              onTap: () {
-                _showAddItemScreen(context, AddMealType.lunchType);
-              },
-            ),
-          ),
-          Semantics(
-            identifier: 'add-item-dinner',
-            child: ListTile(
-              title: Text(
-                S.of(context).dinnerLabel,
-                style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                      color: Theme.of(context).colorScheme.onSurface,
-                    ),
-              ),
-              subtitle: Text(
-                S.of(context).dinnerExample,
-                style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                      color: Theme.of(
-                        context,
-                      ).colorScheme.onSurface.withValues(alpha: 0.7),
-                    ),
-              ),
-              // ignore: sized_box_for_whitespace
-              leading: Container(
-                height: double.infinity,
-                child: Icon(IntakeTypeEntity.dinner.getIconData()),
-              ),
-              trailing: _suggestedChip(context, IntakeTypeEntity.dinner),
-              onTap: () {
-                _showAddItemScreen(context, AddMealType.dinnerType);
-              },
-            ),
-          ),
-          Semantics(
-            identifier: 'add-item-snack',
-            child: ListTile(
-              title: Text(
-                S.of(context).snackLabel,
-                style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                      color: Theme.of(context).colorScheme.onSurface,
-                    ),
-              ),
-              subtitle: Text(
-                S.of(context).snackExample,
-                style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                      color: Theme.of(
-                        context,
-                      ).colorScheme.onSurface.withValues(alpha: 0.7),
-                    ),
-              ),
-              // ignore: sized_box_for_whitespace
-              leading: Container(
-                height: double.infinity,
-                child: Icon(IntakeTypeEntity.snack.getIconData()),
-              ),
-              trailing: _suggestedChip(context, IntakeTypeEntity.snack),
-              onTap: () {
-                _showAddItemScreen(context, AddMealType.snackType);
-              },
-            ),
-          ),
-          for (final (index, type)
-              in extraMeals.map(IntakeTypeEntity.extra).indexed)
-            Semantics(
-              identifier: 'add-item-extra-meal-${index + 1}',
-              child: ListTile(
-                title: Text(
-                  type.extraMeal!,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                        color: Theme.of(context).colorScheme.onSurface,
-                      ),
+          for (final type in meals)
+            if (type.isExtra)
+              Semantics(
+                identifier: 'add-item-extra-meal-${extraMeals.indexOf(type) + 1}',
+                child: ListTile(
+                  title: Text(
+                    type.extraMeal!,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                          color: Theme.of(context).colorScheme.onSurface,
+                        ),
+                  ),
+                  leading: Icon(type.getIconData()),
+                  onTap: () => _showAddItemScreen(context, AddMealType(type)),
                 ),
-                leading: Icon(type.getIconData()),
-                onTap: () => _showAddItemScreen(context, AddMealType(type)),
+              )
+            else
+              Semantics(
+                identifier: 'add-item-${type.storedType.name}',
+                child: ListTile(
+                  title: Text(
+                    AddMealType(type).getTypeName(context),
+                    style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                          color: Theme.of(context).colorScheme.onSurface,
+                        ),
+                  ),
+                  subtitle: Text(
+                    _exampleOf(context, type),
+                    style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                          color: Theme.of(
+                            context,
+                          ).colorScheme.onSurface.withValues(alpha: 0.7),
+                        ),
+                  ),
+                  // ignore: sized_box_for_whitespace
+                  leading: Container(
+                    height: double.infinity,
+                    child: Icon(type.getIconData()),
+                  ),
+                  trailing: _suggestedChip(context, type),
+                  onTap: () => _showAddItemScreen(context, AddMealType(type)),
+                ),
               ),
-            ),
           const Divider(indent: 16, endIndent: 16),
           Semantics(
             identifier: 'add-item-recipes',
@@ -318,6 +238,15 @@ class AddItemBottomSheet extends StatelessWidget {
       ),
     );
   }
+
+  /// What the tile of one of the four usual meals gives as examples.
+  String _exampleOf(BuildContext context, IntakeTypeEntity type) =>
+      switch (type.storedType) {
+        IntakeTypeDBO.breakfast => S.of(context).breakfastExample,
+        IntakeTypeDBO.lunch => S.of(context).lunchExample,
+        IntakeTypeDBO.dinner => S.of(context).dinnerExample,
+        IntakeTypeDBO.snack => S.of(context).snackExample,
+      };
 
   Widget _buildRecentSection(BuildContext context) {
     // Guard for widget tests / early startup where the use case isn't wired.
@@ -372,8 +301,7 @@ class AddItemBottomSheet extends StatelessWidget {
   /// an extra meal that is no longer in Settings, which would come back on
   /// today's lists.
   AddMealType _recentMealType(IntakeTypeEntity lastType) {
-    final isGone = lastType.isExtra &&
-        !extraMeals.map(IntakeTypeEntity.extra).contains(lastType);
+    final isGone = lastType.isExtra && !meals.contains(lastType);
     return AddMealType(
       isGone ? suggestedType ?? IntakeTypeEntity.snack : lastType,
     );

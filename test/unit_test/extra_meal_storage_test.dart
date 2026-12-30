@@ -22,6 +22,7 @@ import 'package:opennutritracker/core/utils/off_micronutrient_repair.dart';
 
 import '../helpers/fake_hive_db_provider.dart';
 import '../helpers/hive_test_setup.dart';
+import '../helpers/meals.dart';
 
 /// The `IntakeDBO` adapter as every build before #1562 has it: it knows the
 /// fields 0 to 5.
@@ -574,7 +575,9 @@ void main() {
       await config(firstBox).initializeConfig();
       expect((await read(firstBox)).extraMeals, isEmpty);
 
-      await config(firstBox).setConfigExtraMeals(['Supper', ' ', 'supper']);
+      await config(
+        firstBox,
+      ).setConfigMeals(mealsWith(['Supper', ' ', 'supper']));
 
       final after = await read(firstBox);
       expect(after.extraMeals, ['Supper']);
@@ -584,7 +587,7 @@ void main() {
 
     test('belongs to one profile', () async {
       await config(firstBox).initializeConfig();
-      await config(firstBox).setConfigExtraMeals(['Supper']);
+      await config(firstBox).setConfigMeals(mealsWith(['Supper']));
       await config(secondBox).initializeConfig();
 
       expect((await read(secondBox)).extraMeals, isEmpty);

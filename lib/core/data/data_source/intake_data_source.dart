@@ -199,6 +199,36 @@ class IntakeDataSource {
     return _intakeBox.values.toList();
   }
 
+  /// The name of every extra meal (#1562) with entries, on any day.
+  Future<List<String>> getExtraMealNames() async => ExtraMealName.cleanAll([
+    for (final intake in _intakeBox.values) ?intake.extraMeal,
+  ]);
+
+  /// Gives the entries of each extra meal in [renames] (old key to new name)
+  /// the new name, on all days and in one write, then runs [andThen]. When
+  /// either fails they get the old name back.
+  Future<void> renameExtraMeals(
+    Map<String, String> renames, {
+    required Future<void> Function() andThen,
+  }) {
+    String? newNameOf(IntakeDBO dbo) =>
+        renames[ExtraMealName.keyOf(dbo.extraMeal ?? '')];
+    return _intakeBox.putBackOnFailure(
+      () async {
+        await _intakeBox.putAll({
+          for (final MapEntry(:key, :value) in _intakeBox.toMap().entries)
+            if (newNameOf(value) case final name?) key: value..extraMeal = name,
+        });
+        await andThen();
+      },
+      where: (dbo) => newNameOf(dbo) != null,
+      remember: (dbo) {
+        final extraMeal = dbo.extraMeal;
+        return () => dbo.extraMeal = extraMeal;
+      },
+    );
+  }
+
   /// Files every stored copy of [intakeId] under the meal [type], and an
   /// [extraMeal] of that name (#1562) or none, in one write: all of them move or none. Returns false when there is none.
   Future<bool> moveIntake(

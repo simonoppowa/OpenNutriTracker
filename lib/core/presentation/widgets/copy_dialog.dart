@@ -5,13 +5,13 @@ import 'package:opennutritracker/generated/l10n.dart';
 class CopyDialog extends StatefulWidget {
   final AddMealType initialValue;
 
-  /// The extra meals (#1562) offered below the four usual ones.
-  final List<AddMealType> extraMealTypes;
+  /// The meals offered, in the user's order (#1562).
+  final List<AddMealType> mealTypes;
 
   const CopyDialog({
     super.key,
     required this.initialValue,
-    this.extraMealTypes = const [],
+    this.mealTypes = AddMealType.values,
   });
   @override
   State<StatefulWidget> createState() {
@@ -25,8 +25,11 @@ class CopyDialogState extends State<CopyDialog> {
   AddMealType get selectedMealType => _selectedValue;
 
   bool get _offersExtraMeals =>
-      widget.extraMealTypes.isNotEmpty ||
-      widget.initialValue.getIntakeType().isExtra;
+      _offered.any((type) => type.getIntakeType().isExtra);
+
+  /// A set with the initial value in it: the button needs exactly one item
+  /// with its value.
+  Set<AddMealType> get _offered => {...widget.mealTypes, widget.initialValue};
 
   @override
   void initState() {
@@ -50,23 +53,16 @@ class CopyDialogState extends State<CopyDialog> {
         },
         // Lets a long name end in an ellipsis instead of overflowing.
         isExpanded: _offersExtraMeals,
-        // A set with the initial value in it: the button needs exactly one
-        // item with its value.
-        items:
-            {
-              ...AddMealType.values,
-              ...widget.extraMealTypes,
-              widget.initialValue,
-            }.map((AddMealType addMealType) {
-              return DropdownMenuItem(
-                value: addMealType,
-                child: Text(
-                  addMealType.getTypeName(context),
-                  maxLines: addMealType.getIntakeType().isExtra ? 1 : null,
-                  overflow: TextOverflow.ellipsis,
-                ),
-              );
-            }).toList(),
+        items: _offered.map((AddMealType addMealType) {
+          return DropdownMenuItem(
+            value: addMealType,
+            child: Text(
+              addMealType.getTypeName(context),
+              maxLines: addMealType.getIntakeType().isExtra ? 1 : null,
+              overflow: TextOverflow.ellipsis,
+            ),
+          );
+        }).toList(),
       ),
       actions: [
         TextButton(

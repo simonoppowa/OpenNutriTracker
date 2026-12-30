@@ -114,6 +114,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
             state.dinnerIntakeList,
             state.snackIntakeList,
             state.extraMeals,
+            state.meals,
             state.userActivityList,
             state.usesImperialUnits,
             state.bodyWeightUnit,
@@ -173,6 +174,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     List<IntakeEntity> dinnerIntakeList,
     List<IntakeEntity> snackIntakeList,
     List<ExtraMealSection> extraMeals,
+    List<IntakeTypeEntity> meals,
     List<UserActivityEntity> userActivities,
     bool usesImperialUnits,
     BodyWeightUnit bodyWeightUnit,
@@ -193,6 +195,31 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     if (showDisclaimerDialog) {
       _showDisclaimerDialog(context);
     }
+    final usualMeals = {
+      IntakeTypeEntity.breakfast: (
+        intakes: breakfastIntakeList,
+        kcalTarget: breakfastKcalTarget,
+        sharePct: breakfastSharePct,
+      ),
+      IntakeTypeEntity.lunch: (
+        intakes: lunchIntakeList,
+        kcalTarget: lunchKcalTarget,
+        sharePct: lunchSharePct,
+      ),
+      IntakeTypeEntity.dinner: (
+        intakes: dinnerIntakeList,
+        kcalTarget: dinnerKcalTarget,
+        sharePct: dinnerSharePct,
+      ),
+      IntakeTypeEntity.snack: (
+        intakes: snackIntakeList,
+        kcalTarget: snackKcalTarget,
+        sharePct: snackSharePct,
+      ),
+    };
+    final extraMealIntakes = {
+      for (final meal in extraMeals) meal.type: meal.intakes,
+    };
     return Stack(
       children: [
         ListView(
@@ -277,89 +304,30 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
             // #150 follow-up: a 0% share (e.g. OMAD sets snack to 0) hides an
             // empty section so the home view doesn't carry a header the user
             // explicitly opted out of. A section that holds intakes always
-            // shows, so they stay editable and deletable (#1305).
-            if (IntakeVerticalList.isShown(
-              sharePct: breakfastSharePct,
-              intakes: breakfastIntakeList,
-            ))
-              IntakeVerticalList(
-                day: DateTime.now(),
-                title: S.of(context).breakfastLabel,
-                listIcon: IntakeTypeEntity.breakfast.getIconData(),
-                addMealType: AddMealType.breakfastType,
-                intakeList: breakfastIntakeList,
-                onDeleteIntakeCallback: onDeleteIntake,
-                onItemDragCallback: onIntakeItemDrag,
-                onItemTappedCallback: onIntakeItemTapped,
-                usesImperialUnits: usesImperialUnits,
-                showMealMacros: showMealMacros,
-                mealKcalTarget: breakfastKcalTarget,
-              ),
-            if (IntakeVerticalList.isShown(
-              sharePct: lunchSharePct,
-              intakes: lunchIntakeList,
-            ))
-              IntakeVerticalList(
-                day: DateTime.now(),
-                title: S.of(context).lunchLabel,
-                listIcon: IntakeTypeEntity.lunch.getIconData(),
-                addMealType: AddMealType.lunchType,
-                intakeList: lunchIntakeList,
-                onDeleteIntakeCallback: onDeleteIntake,
-                onItemDragCallback: onIntakeItemDrag,
-                onItemTappedCallback: onIntakeItemTapped,
-                usesImperialUnits: usesImperialUnits,
-                showMealMacros: showMealMacros,
-                mealKcalTarget: lunchKcalTarget,
-              ),
-            if (IntakeVerticalList.isShown(
-              sharePct: dinnerSharePct,
-              intakes: dinnerIntakeList,
-            ))
-              IntakeVerticalList(
-                day: DateTime.now(),
-                title: S.of(context).dinnerLabel,
-                addMealType: AddMealType.dinnerType,
-                listIcon: IntakeTypeEntity.dinner.getIconData(),
-                intakeList: dinnerIntakeList,
-                onDeleteIntakeCallback: onDeleteIntake,
-                onItemDragCallback: onIntakeItemDrag,
-                onItemTappedCallback: onIntakeItemTapped,
-                usesImperialUnits: usesImperialUnits,
-                showMealMacros: showMealMacros,
-                mealKcalTarget: dinnerKcalTarget,
-              ),
-            if (IntakeVerticalList.isShown(
-              sharePct: snackSharePct,
-              intakes: snackIntakeList,
-            ))
-              IntakeVerticalList(
-                day: DateTime.now(),
-                title: S.of(context).snackLabel,
-                listIcon: IntakeTypeEntity.snack.getIconData(),
-                addMealType: AddMealType.snackType,
-                intakeList: snackIntakeList,
-                onDeleteIntakeCallback: onDeleteIntake,
-                onItemDragCallback: onIntakeItemDrag,
-                onItemTappedCallback: onIntakeItemTapped,
-                usesImperialUnits: usesImperialUnits,
-                showMealMacros: showMealMacros,
-                mealKcalTarget: snackKcalTarget,
-              ),
-            for (final meal in extraMeals)
-              IntakeVerticalList(
-                key: ValueKey(meal.type),
-                day: DateTime.now(),
-                title: meal.name,
-                listIcon: meal.type.getIconData(),
-                addMealType: AddMealType(meal.type),
-                intakeList: meal.intakes,
-                onDeleteIntakeCallback: onDeleteIntake,
-                onItemDragCallback: onIntakeItemDrag,
-                onItemTappedCallback: onIntakeItemTapped,
-                usesImperialUnits: usesImperialUnits,
-                showMealMacros: showMealMacros,
-              ),
+            // shows, so they stay editable and deletable (#1305). An extra
+            // meal has no share, so it always shows.
+            for (final type in ExtraMealSection.mealsOfDay(meals, extraMeals))
+              if (IntakeVerticalList.isShown(
+                sharePct: usualMeals[type]?.sharePct ?? 100,
+                intakes: usualMeals[type]?.intakes ?? const [],
+              ))
+                IntakeVerticalList(
+                  key: ValueKey(type),
+                  day: DateTime.now(),
+                  title: AddMealType(type).getTypeName(context),
+                  listIcon: type.getIconData(),
+                  addMealType: AddMealType(type),
+                  intakeList:
+                      usualMeals[type]?.intakes ??
+                      extraMealIntakes[type] ??
+                      const [],
+                  onDeleteIntakeCallback: onDeleteIntake,
+                  onItemDragCallback: onIntakeItemDrag,
+                  onItemTappedCallback: onIntakeItemTapped,
+                  usesImperialUnits: usesImperialUnits,
+                  showMealMacros: showMealMacros,
+                  mealKcalTarget: usualMeals[type]?.kcalTarget,
+                ),
             const SizedBox(height: 48.0),
           ],
         ),

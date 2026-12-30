@@ -49,6 +49,10 @@ final class _PickedFile extends PlatformFile {
 
 class _FakeUsecase extends Fake implements ImportDiaryHistoryUsecase {
   var logged = <String, Set<String>>{};
+  var meals = IntakeTypeEntity.values;
+
+  @override
+  Future<List<IntakeTypeEntity>> getMeals() async => meals;
 
   /// Made on first use, inside the test's fake-async zone.
   late final finish = Completer<DiaryImportResult>();
@@ -244,6 +248,44 @@ void main() {
     });
     usecase.finish.complete(
       const DiaryImportResult(entries: 3, days: 1, finished: true),
+    );
+    await tester.pumpAndSettle();
+  });
+
+  testWidgets('offers the extra meals in their place, and fills in one that '
+      'is called like in the file', (tester) async {
+    final early = IntakeTypeEntity.extra('Early');
+    final supper = IntakeTypeEntity.extra('Supper');
+    usecase.meals = [
+      IntakeTypeEntity.breakfast,
+      early,
+      ...IntakeTypeEntity.values.skip(1),
+      supper,
+    ];
+    await open(
+      tester,
+      read: () => file([
+        mfpLine('2024-03-04', 'SUPPER'),
+        mfpLine('2024-03-04', 'Meal 2'),
+      ]),
+    );
+    final asked = tester
+        .widgetList<DropdownButton<IntakeTypeEntity>>(
+          find.byType(DropdownButton<IntakeTypeEntity>),
+        )
+        .last;
+    expect(asked.items!.map((item) => item.value), usecase.meals);
+
+    await tester.tap(find.text(l10nEn.diaryImportChooseMealLabel));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Early').last);
+    await tester.pumpAndSettle();
+    await tester.tap(inside('start', FilledButton));
+    await tester.pump();
+
+    expect(usecase.mealTypes, {'SUPPER': supper, 'Meal 2': early});
+    usecase.finish.complete(
+      const DiaryImportResult(entries: 2, days: 1, finished: true),
     );
     await tester.pumpAndSettle();
   });

@@ -300,6 +300,7 @@ class _PreviewView extends StatelessWidget {
                     index: index,
                     name: name,
                     type: preview.mealTypes[name],
+                    meals: preview.meals,
                   ),
               ],
             ],
@@ -338,8 +339,14 @@ class _MealRow extends StatelessWidget {
   final int index;
   final String name;
   final IntakeTypeEntity? type;
+  final List<IntakeTypeEntity> meals;
 
-  const _MealRow({required this.index, required this.name, this.type});
+  const _MealRow({
+    required this.index,
+    required this.name,
+    required this.meals,
+    this.type,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -363,7 +370,7 @@ class _MealRow extends StatelessWidget {
                 overflow: TextOverflow.ellipsis,
               ),
               items: [
-                for (final type in IntakeTypeEntity.values)
+                for (final type in meals)
                   DropdownMenuItem(
                     value: type,
                     child: Text(

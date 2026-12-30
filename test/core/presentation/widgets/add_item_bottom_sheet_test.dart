@@ -12,6 +12,7 @@ import 'package:opennutritracker/features/add_meal/presentation/bloc/favourite_t
 import 'package:opennutritracker/features/add_meal/presentation/widgets/meal_item_card.dart';
 import 'package:opennutritracker/generated/l10n.dart';
 import '../../../helpers/fake_favourites.dart';
+import '../../../helpers/meals.dart';
 import '../../../helpers/test_l10n.dart';
 
 // #277: the Show Activity Tracking toggle in Settings has been wired to
@@ -230,7 +231,9 @@ void main() {
       expect(_withIdentifier('add-item-extra-meal-1'), findsNothing);
     });
 
-    testWidgets('are listed below snack, and a long name fits', (tester) async {
+    testWidgets('are listed in the order given, and a long name fits', (
+      tester,
+    ) async {
       tester.view.physicalSize = const Size(320, 3000);
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
@@ -239,15 +242,32 @@ void main() {
         _wrapWithMaterial(
           AddItemBottomSheet(
             day: DateTime(2026, 1, 1),
-            extraMeals: ['Supper', long],
+            meals: [
+              IntakeTypeEntity.breakfast,
+              IntakeTypeEntity.extra(long),
+              IntakeTypeEntity.lunch,
+              IntakeTypeEntity.dinner,
+              IntakeTypeEntity.snack,
+              IntakeTypeEntity.extra('Supper'),
+            ],
           ),
         ),
       );
       await tester.pumpAndSettle();
 
       double top(String text) => tester.getTopLeft(find.text(text)).dy;
-      expect(top('Supper'), greaterThan(top(l10nEn.snackLabel)));
-      expect(top(long), greaterThan(top('Supper')));
+      expect(
+        [
+          l10nEn.breakfastLabel,
+          long,
+          l10nEn.lunchLabel,
+          l10nEn.dinnerLabel,
+          l10nEn.snackLabel,
+          'Supper',
+        ].map(top),
+        isSorted<num>(),
+      );
+      expect(_withIdentifier('add-item-extra-meal-2'), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
 
@@ -271,7 +291,7 @@ void main() {
             AddItemBottomSheet(
               day: DateTime(2026, 1, 1),
               suggestedType: IntakeTypeEntity.dinner,
-              extraMeals: listed,
+              meals: mealsWith(listed),
             ),
           ),
         );

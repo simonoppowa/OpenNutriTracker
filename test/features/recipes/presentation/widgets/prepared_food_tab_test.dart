@@ -96,6 +96,13 @@ class _FakeConfig extends Fake implements GetConfigUsecase {
 
 class _FakeConfigEntity extends Fake implements ConfigEntity {
   @override
+  List<IntakeTypeEntity> get meals => [
+    IntakeTypeEntity.breakfast,
+    IntakeTypeEntity.extra('Second breakfast'),
+    ...IntakeTypeEntity.values.skip(1),
+  ];
+
+  @override
   Map<String, int> get mealKcalSharesPct => {
     ConfigEntity.mealKeyBreakfast: 0,
     ConfigEntity.mealKeyLunch: 100,
@@ -301,6 +308,28 @@ void main() {
 
       expect(logged.single.amount, 450);
       expect(logged.single.type, IntakeTypeEntity.dinner);
+    });
+
+    testWidgets('an extra meal is offered in its place (#1562)', (
+      tester,
+    ) async {
+      repository.foods = [food()];
+      await pumpTab(tester);
+      await tester.tap(find.text(l10nEn.preparedFoodEatLabel));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Lunch'));
+      await tester.pumpAndSettle();
+      double top(String text) => tester.getTopLeft(find.text(text).last).dy;
+      expect(
+        ['Breakfast', 'Second breakfast', 'Lunch', 'Dinner', 'Snack'].map(top),
+        isSorted<num>(),
+      );
+      await tester.tap(find.text('Second breakfast').last);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(l10nEn.preparedFoodEatLabel).last);
+      await tester.pumpAndSettle();
+
+      expect(logged.single.type, IntakeTypeEntity.extra('Second breakfast'));
     });
 
     testWidgets('refuses nothing, no number and more than is left', (

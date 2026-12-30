@@ -31,6 +31,9 @@ class DiaryImportPreview extends DiaryImportState {
   final MfpNutritionFile file;
   final DiaryImportPlan plan;
 
+  /// The meals there are to choose from, in the user's order (#1562).
+  final List<IntakeTypeEntity> meals;
+
   /// The meal each name in the file goes to; null where the user has to say.
   final Map<String, IntakeTypeEntity?> mealTypes;
 
@@ -40,6 +43,7 @@ class DiaryImportPreview extends DiaryImportState {
   const DiaryImportPreview({
     required this.file,
     required this.plan,
+    required this.meals,
     required this.mealTypes,
     this.completeDays = false,
   });
@@ -63,6 +67,7 @@ class DiaryImportPreview extends DiaryImportState {
   }) => DiaryImportPreview(
     file: file,
     plan: plan,
+    meals: meals,
     mealTypes: mealTypes ?? this.mealTypes,
     completeDays: completeDays ?? this.completeDays,
   );
@@ -135,15 +140,17 @@ class DiaryImportCubit extends Cubit<DiaryImportState> {
       final startedOn = ProfileStamp.now();
       final file = await _readFile(path);
       final plan = await _importUsecase.plan(file.entries);
+      final meals = await _importUsecase.getMeals();
       if (isClosed) return;
       _startedOn = startedOn;
       emit(
         DiaryImportPreview(
           file: file,
           plan: plan,
+          meals: meals,
           mealTypes: {
             for (final entry in file.entries)
-              entry.mealName: _knownMeals[entry.mealName.toLowerCase()],
+              entry.mealName: _mealFor(entry.mealName, meals),
           },
         ),
       );
@@ -159,6 +166,15 @@ class DiaryImportCubit extends Cubit<DiaryImportState> {
         ),
       );
     }
+  }
+
+  /// The meal called [name]: an extra meal of the user's, else one of
+  /// [_knownMeals].
+  static IntakeTypeEntity? _mealFor(String name, List<IntakeTypeEntity> meals) {
+    final extra = IntakeTypeEntity.extra(name);
+    return extra.isExtra && meals.contains(extra)
+        ? extra
+        : _knownMeals[name.toLowerCase()];
   }
 
   void setMealType(String mealName, IntakeTypeEntity type) {

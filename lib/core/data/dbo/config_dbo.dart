@@ -226,6 +226,13 @@ class ConfigDBO extends HiveObject {
   // 43 to 55 are in use by open PRs.
   @HiveField(56)
   List<String>? extraMeals;
+  // #1562: the order of all meals of the day, as `IntakeTypeEntity.key`s,
+  // written when an extra meal is not simply after the four usual ones. Read
+  // through `MealOrder.resolve`, which copes with a list that misses a meal
+  // or names one that is gone. A build that does not know it lists the extra
+  // meals after Snack, in the order of `extraMeals`. Per profile.
+  @HiveField(86)
+  List<String>? mealOrder;
   // #1311: the equation the TDEE is estimated with, as an
   // `EnergyEquationEntity.key`. Personal, like the kcal adjustment, so it is
   // overlaid per profile in `ConfigDataSource._readMerged`. Null means the
@@ -372,6 +379,7 @@ class ConfigDBO extends HiveObject {
     this.localeSyncSeeded,
     this.hasLeftTip,
     this.extraMeals,
+    this.mealOrder,
     this.energyEquation,
     this.showMealKcalTargets,
     this.trendsChartOrder,

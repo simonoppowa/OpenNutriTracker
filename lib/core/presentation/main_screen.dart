@@ -302,7 +302,7 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
       onAddWeight: onTrends
           ? () => logWeightFromTrends(context, config.bodyWeightUnit)
           : null,
-      extraMeals: config.extraMeals,
+      meals: config.meals,
     );
   }
 }

@@ -2,6 +2,8 @@ import 'package:hive_ce_flutter/hive_flutter.dart';
 import 'package:logging/logging.dart';
 import 'package:opennutritracker/core/data/dbo/app_theme_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/config_dbo.dart';
+import 'package:opennutritracker/core/domain/entity/intake_type_entity.dart';
+import 'package:opennutritracker/core/domain/entity/meal_order.dart';
 import 'package:opennutritracker/core/utils/demo/demo_profile_name.dart';
 import 'package:opennutritracker/core/utils/extra_meal_name.dart';
 import 'package:opennutritracker/core/utils/hive_db_provider.dart';
@@ -16,9 +18,9 @@ import 'package:opennutritracker/core/utils/hive_db_provider.dart';
 /// - the **per-profile** [HiveDBProvider.configBox] holds the personal
 ///   nutrition goals (kcal adjustment, energy equation, macro split, per-meal
 ///   kcal shares, weekday calorie targets and the daily water goal), the extra
-///   meals (#1562), plus the health-import settings (opt-in flag,
-///   calorie-credit multiplier, import watermark), which differ from one
-///   profile to the next. The health settings belong here because the activity
+///   meals and the order of all meals (#1562), plus the health-import
+///   settings (opt-in flag, calorie-credit multiplier, import watermark),
+///   which differ from one profile to the next. The health settings belong here because the activity
 ///   box they write into is itself per-profile
 ///   ([HiveDBProvider.perProfileBoxNames]): each profile opts in for itself,
 ///   imports its own copy of a workout, and tracks its own watermark.
@@ -69,6 +71,7 @@ class ConfigDataSource {
       merged.userFatGoalPct = profile.userFatGoalPct;
       merged.mealKcalSharesPct = profile.mealKcalSharesPct;
       merged.extraMeals = profile.extraMeals;
+      merged.mealOrder = profile.mealOrder;
       merged.dailyWaterGoalMl = profile.dailyWaterGoalMl;
       merged.weekdayKcalTargets = profile.weekdayKcalTargets;
       merged.healthImportEnabled = profile.healthImportEnabled;
@@ -100,6 +103,7 @@ class ConfigDataSource {
       merged.userFatGoalPct = null;
       merged.mealKcalSharesPct = null;
       merged.extraMeals = null;
+      merged.mealOrder = null;
       merged.dailyWaterGoalMl = null;
       merged.weekdayKcalTargets = null;
       merged.healthImportEnabled = null;
@@ -449,19 +453,48 @@ class ConfigDataSource {
     await _update((c) => c.mealKcalSharesPct = Map<String, int>.from(shares));
   }
 
-  /// Replaces the extra meals (#1562) with [names], cleaned. Touches no
-  /// entry: one in a meal that is no longer listed keeps that meal's name.
-  Future<void> setConfigExtraMeals(List<String> names) async {
-    await _update((c) => c.extraMeals = ExtraMealName.cleanAll(names));
+  /// Replaces the extra meals (#1562) and the order of all meals with those
+  /// of [meals]. Touches no entry: one in a meal that is no longer listed
+  /// keeps that meal's name.
+  ///
+  /// A meal of [renames] (old key to new name) keeps its sort order in the
+  /// Diary. The old name keeps it too: these preferences are shared by all
+  /// profiles, and another one can have a meal of that name.
+  Future<void> setConfigMeals(
+    List<IntakeTypeEntity> meals, {
+    Map<String, String> renames = const {},
+  }) async {
+    await _update((c) {
+      _putMeals(c, meals);
+      final sorts = c.diarySortPreferences;
+      if (sorts == null) return;
+      c.diarySortPreferences = {
+        ...sorts,
+        for (final MapEntry(:key, :value) in renames.entries)
+          IntakeTypeEntity.extra(value).key:
+              ?sorts[IntakeTypeEntity.extra(key).key],
+      };
+    });
   }
 
-  /// Adds the [names] that are not extra meals yet, as a restore from a
-  /// backup does. In one write, so it cannot drop one added in between.
-  Future<void> addConfigExtraMeals(List<String> names) async {
+  /// Adds the [meals] of a restored backup that are not there yet, see
+  /// [MealOrder.merge]. In one write, so it cannot drop one added in between.
+  Future<void> addConfigMeals(List<IntakeTypeEntity> meals) async {
     await _update(
-      (c) =>
-          c.extraMeals = ExtraMealName.cleanAll([...?c.extraMeals, ...names]),
+      (c) => _putMeals(
+        c,
+        MealOrder.merge(
+          MealOrder.resolve(c.mealOrder, c.extraMeals ?? const []),
+          meals,
+        ),
+      ),
     );
+  }
+
+  /// The names go in the same order, for a build that knows only them.
+  static void _putMeals(ConfigDBO config, List<IntakeTypeEntity> meals) {
+    config.extraMeals = ExtraMealName.cleanAll(MealOrder.namesOf(meals));
+    config.mealOrder = MealOrder.toStored(meals);
   }
 
   Future<String?> getCustomMealFormMode() async =>

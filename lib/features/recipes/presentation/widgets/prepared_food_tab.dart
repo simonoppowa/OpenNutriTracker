@@ -150,6 +150,7 @@ class PreparedFoodTab extends StatelessWidget {
           DateTime.now(),
           mealSharesPct: config.mealKcalSharesPct,
         ),
+        meals: config.meals,
       ),
     );
     if (eaten == null || !context.mounted) return;

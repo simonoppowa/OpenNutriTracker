@@ -43,6 +43,8 @@ class HomeLoadedState extends HomeState {
   // #1562: the meals the user added in Settings, and any other extra meal
   // with entries today. Empty for everyone who has neither.
   final List<ExtraMealSection> extraMeals;
+  // #1562: every meal set up in Settings, in the user's order.
+  final List<IntakeTypeEntity> meals;
   // Food serving units (g/oz). Sourced from the food-units preference.
   final bool usesImperialUnits;
   // Body weight unit (kg/lb/st) for the home weight chip, independent of food.
@@ -110,6 +112,7 @@ class HomeLoadedState extends HomeState {
     this.showActivityTracking = true,
     this.showMealMacros = true,
     this.extraMeals = const [],
+    this.meals = IntakeTypeEntity.values,
   });
 
   @override
@@ -119,6 +122,7 @@ class HomeLoadedState extends HomeState {
     dinnerIntakeList,
     snackIntakeList,
     extraMeals,
+    meals,
     usesImperialUnits,
     bodyWeightUnit,
     userWeightKg,

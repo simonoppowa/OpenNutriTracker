@@ -71,6 +71,7 @@ import '../../fixture/user_entity_fixtures.dart';
 import '../../helpers/fake_hive_db_provider.dart';
 import '../../helpers/fake_kept_barcodes.dart';
 import '../../helpers/hive_test_setup.dart';
+import '../../helpers/meals.dart';
 import '../../helpers/test_l10n.dart';
 
 class _User extends Fake implements GetUserUsecase {
@@ -356,7 +357,7 @@ void main() {
       'day, and leaves the four targets as they were', () async {
     final before = await loadHome();
     final supper = IntakeTypeEntity.extra('Supper');
-    await config.setConfigExtraMeals(['Second breakfast', 'Supper']);
+    await config.setConfigMeals(mealsWith(['Second breakfast', 'Supper']));
     await log('Apple', IntakeTypeEntity.snack);
     await log('Toast', supper, grams: '150');
 
@@ -381,11 +382,24 @@ void main() {
     expect(day.extraMeals, state.extraMeals);
   });
 
+  test('a change of the order alone reaches Home and the Diary', () async {
+    final supper = IntakeTypeEntity.extra('Supper');
+    await config.setConfigMeals(mealsWith(['Supper']));
+    expect((await loadHome()).meals.last, supper);
+    expect((await loadDiary()).meals.last, supper);
+
+    final moved = [supper, ...mealsWith([])];
+    await config.setConfigMeals(moved);
+
+    expect((await loadHome()).meals, moved);
+    expect((await loadDiary()).meals, moved);
+  });
+
   test('taking a meal off the list keeps the day that has entries in it, '
       'until the last one is deleted', () async {
-    await config.setConfigExtraMeals(['Supper']);
+    await config.setConfigMeals(mealsWith(['Supper']));
     await log('Toast', IntakeTypeEntity.extra('Supper'));
-    await config.setConfigExtraMeals([]);
+    await config.setConfigMeals(mealsWith([]));
 
     var state = await loadHome();
     expect(state.extraMeals.single.name, 'Supper');
@@ -411,7 +425,7 @@ void main() {
   });
 
   test('the sort order of an extra meal is its own', () async {
-    await config.setConfigExtraMeals(['snack']);
+    await config.setConfigMeals(mealsWith(['snack']));
     await diary.setDiarySortPreference(IntakeTypeEntity.extra('snack').key, 1);
 
     expect((await loadDiary()).diarySortPreferences, {'extra:snack': 1});
@@ -423,7 +437,7 @@ void main() {
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     await tester.runAsync(() async {
-      await config.setConfigExtraMeals(['Supper']);
+      await config.setConfigMeals(mealsWith(['Supper']));
       await log('Toast', IntakeTypeEntity.snack);
       await loadHome();
     });
@@ -486,13 +500,19 @@ void main() {
     expect(today().caloriesTracked, 200);
   });
 
-  testWidgets('Home shows the extra meals below Snack, with a plus of their '
-      'own and no target', (tester) async {
+  testWidgets('Home shows the extra meals in their place, with a plus of '
+      'their own and no target', (tester) async {
     tester.view.physicalSize = const Size(800, 4000);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     await tester.runAsync(() async {
-      await config.setConfigExtraMeals(['Second breakfast', 'Supper']);
+      final usual = mealsWith([]);
+      await config.setConfigMeals([
+        usual.first,
+        IntakeTypeEntity.extra('Second breakfast'),
+        ...usual.skip(1),
+      ]);
+      // Off the list, but with an entry today.
       await log('Toast', IntakeTypeEntity.extra('Supper'));
       await loadHome();
     });
@@ -510,8 +530,17 @@ void main() {
     await tester.pump();
 
     double top(String title) => tester.getTopLeft(find.text(title)).dy;
-    expect(top('Second breakfast'), greaterThan(top(l10nEn.snackLabel)));
-    expect(top('Supper'), greaterThan(top('Second breakfast')));
+    expect(
+      [
+        l10nEn.breakfastLabel,
+        'Second breakfast',
+        l10nEn.lunchLabel,
+        l10nEn.dinnerLabel,
+        l10nEn.snackLabel,
+        'Supper',
+      ].map(top),
+      isSorted<num>(),
+    );
     expect(find.text('Toast'), findsOneWidget);
     expect(find.text('0 / 200 kcal'), findsOneWidget, reason: 'snack');
     expect(find.textContaining('200 kcal'), findsWidgets);

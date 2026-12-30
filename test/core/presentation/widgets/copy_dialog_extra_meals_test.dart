@@ -42,15 +42,25 @@ void main() {
     expect(offered(tester), usual);
   });
 
-  testWidgets('offers the extra meals below them, each once', (tester) async {
+  testWidgets('offers the meals in the order given, each once', (tester) async {
     await pump(
       tester,
       CopyDialog(
         initialValue: _extra('supper'),
-        extraMealTypes: [_extra('Brunch'), _extra('Supper')],
+        mealTypes: [
+          AddMealType.breakfastType,
+          _extra('Brunch'),
+          ...AddMealType.values.skip(1),
+          _extra('Supper'),
+        ],
       ),
     );
-    expect(offered(tester), [...usual, 'Brunch', 'Supper']);
+    expect(offered(tester), [
+      usual.first,
+      'Brunch',
+      ...usual.skip(1),
+      'Supper',
+    ]);
   });
 
   testWidgets('offers the meal of the entry when it is off the list, and its '
