@@ -21,6 +21,7 @@ import 'package:opennutritracker/features/trends/presentation/bloc/trends_bloc.d
 import 'package:opennutritracker/features/trends/presentation/log_weight.dart';
 import 'package:opennutritracker/features/trends/presentation/trends_calc.dart';
 import 'package:opennutritracker/features/trends/presentation/widgets/body_fat_card.dart';
+import 'package:opennutritracker/features/trends/presentation/widgets/custom_tracker_trend_card.dart';
 import 'package:opennutritracker/features/trends/presentation/widgets/nutrient_trend_card.dart';
 import 'package:opennutritracker/features/trends/presentation/widgets/period_balance_card.dart';
 import 'package:opennutritracker/generated/l10n.dart';
@@ -170,6 +171,17 @@ class _TrendsView extends StatelessWidget {
               BodyFatCard(
                 entries: state.bodyFat,
                 rangeDays: state.weightWindowDays,
+              ),
+            ],
+            // Not in the order either: the setting that sorts the charts would
+            // name it to people who never switched the trackers on.
+            if (state.customTrackers.isNotEmpty) ...[
+              const SizedBox(height: Dimens.spacing16),
+              CustomTrackerTrendCard(
+                trackers: state.customTrackers,
+                today: state.logicalToday,
+                windowDays: state.windowDays,
+                palette: palette,
               ),
             ],
           ],

@@ -60,6 +60,31 @@ class CustomTrackerRepository {
     ];
   }
 
+  /// Every tracker with its number of events on each Diary day, given the "Day
+  /// starts at" boundary [dayStartMinutes]. The days are those of [getDay].
+  List<CustomTrackerCountsEntity> getDayCounts(int dayStartMinutes) {
+    final counts = <String, Map<String, int>>{};
+    for (final event in _dataSource.allEvents()) {
+      final day = DayBoundaryCalc.dayKeyOf(
+        event.loggedWallClock,
+        dayStartMinutes,
+        clockReading: true,
+      );
+      (counts[event.trackerId] ??= {}).update(
+        day,
+        (n) => n + 1,
+        ifAbsent: () => 1,
+      );
+    }
+    return [
+      for (final tracker in getTrackers())
+        CustomTrackerCountsEntity(
+          tracker: tracker,
+          countByDay: counts[tracker.id] ?? const {},
+        ),
+    ];
+  }
+
   Future<void> addEvent(String trackerId, DateTime moment) =>
       _dataSource.putEvents([
         CustomTrackerEventDBO.at(

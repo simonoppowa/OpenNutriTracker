@@ -43,6 +43,9 @@ class TrendsLoaded extends TrendsState {
   final Map<String, NutrientDayEntity>? nutrientDays;
   // The nutrients the settings let the chart offer. Empty hides its card.
   final List<TrendsNutrient> nutrients;
+  // #1304: empty, which hides the card, without a tracker and while they are
+  // switched off.
+  final List<CustomTrackerCountsEntity> customTrackers;
 
   const TrendsLoaded({
     required this.rangeDays,
@@ -62,6 +65,7 @@ class TrendsLoaded extends TrendsState {
     this.chartOrder = TrendsChart.values,
     this.nutrientDays,
     this.nutrients = const [],
+    this.customTrackers = const [],
   });
 
   /// The Diary's today, which every window on the page ends on.
@@ -99,6 +103,7 @@ class TrendsLoaded extends TrendsState {
         chartOrder,
         nutrientDays,
         nutrients,
+        customTrackers,
       ];
 }
 

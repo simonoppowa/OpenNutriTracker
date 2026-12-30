@@ -468,6 +468,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         await Navigator.of(context).pushNamed(
                           NavigationOptions.manageCustomTrackersRoute,
                         );
+                        _diaryBloc.add(const RefreshDiaryTrackersEvent());
                         _calendarDayBloc.add(const RefreshCalendarDayEvent());
                       },
                     ),

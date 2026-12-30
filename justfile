@@ -174,6 +174,7 @@ test_dst:
     test/unit_test/custom_tracker_repository_test.dart \
     test/unit_test/custom_tracker_backup_test.dart \
     test/features/trends/trends_nutrient_card_test.dart \
+    test/features/trends/trends_custom_tracker_card_test.dart \
     test/unit_test/get_nutrient_days_usecase_test.dart \
     test/features/settings/presentation/bloc/day_boundary_logical_day_goals_test.dart \
     test/unit_test/trends_calc_test.dart \

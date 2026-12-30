@@ -20,4 +20,13 @@ class GetCustomTrackersUsecase {
     final config = await _configRepository.getConfig();
     return _repository.getDay(day, config.dayStartOffsetTotalMinutes);
   }
+
+  /// Every tracker with its number of events on each Diary day, for what looks
+  /// at more than one day. Empty while the trackers are switched off, so that
+  /// nothing outside the Diary's section shows them either.
+  Future<List<CustomTrackerCountsEntity>> getDayCounts() async {
+    final config = await _configRepository.getConfig();
+    if (!config.customTrackersEnabled) return const [];
+    return _repository.getDayCounts(config.dayStartOffsetTotalMinutes);
+  }
 }

@@ -3,12 +3,14 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:opennutritracker/core/domain/entity/body_fat_log_entity.dart';
 import 'package:logging/logging.dart';
 import 'package:opennutritracker/core/domain/entity/body_weight_unit_entity.dart';
+import 'package:opennutritracker/core/domain/entity/custom_tracker_day_entity.dart';
 import 'package:opennutritracker/core/domain/entity/logged_day_entity.dart';
 import 'package:opennutritracker/core/domain/entity/tracked_day_entity.dart';
 import 'package:opennutritracker/core/domain/entity/trends_chart.dart';
 import 'package:opennutritracker/core/domain/entity/weight_log_entity.dart';
 import 'package:opennutritracker/core/domain/usecase/get_body_fat_log_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_config_usecase.dart';
+import 'package:opennutritracker/core/domain/usecase/get_custom_trackers_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_logged_days_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_tracked_day_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_user_usecase.dart';
@@ -44,6 +46,9 @@ class TrendsBloc extends Bloc<TrendsEvent, TrendsState> {
   /// Null only in tests that do not look at body fat.
   final GetBodyFatLogUsecase? _getBodyFatLogUsecase;
 
+  /// Null only in tests that do not look at custom trackers.
+  final GetCustomTrackersUsecase? _getCustomTrackersUsecase;
+
   /// The profile the last loaded state was read from.
   ProfileStamp? _loadedOn;
 
@@ -68,9 +73,11 @@ class TrendsBloc extends Bloc<TrendsEvent, TrendsState> {
     GetBodyFatLogUsecase? getBodyFatLogUsecase,
     GetNutrientDaysUsecase? getNutrientDaysUsecase,
     GetLoggedDaysUsecase? getLoggedDaysUsecase,
+    GetCustomTrackersUsecase? getCustomTrackersUsecase,
   }) : _getBodyFatLogUsecase = getBodyFatLogUsecase,
        _getNutrientDaysUsecase = getNutrientDaysUsecase,
        _getLoggedDaysUsecase = getLoggedDaysUsecase,
+       _getCustomTrackersUsecase = getCustomTrackersUsecase,
        super(const TrendsInitial()) {
     on<RefreshTrendsEvent>((event, emit) {
       final rangeDays = _rangeDays;
@@ -134,6 +141,10 @@ class TrendsBloc extends Bloc<TrendsEvent, TrendsState> {
           waterByDay[d] = (waterByDay[d] ?? 0) + e.amountMl;
         }
 
+        final customTrackers =
+            await _getCustomTrackersUsecase?.getDayCounts() ??
+            const <CustomTrackerCountsEntity>[];
+
         // The streak counts on past the start of the window.
         final daysBeforeWindow =
             await _getTrackedDayUsecase.getTrackedDaysByRange(
@@ -147,7 +158,8 @@ class TrendsBloc extends Bloc<TrendsEvent, TrendsState> {
         _loadedOn = startedOn;
 
         // For a fixed chip the window is the chip; for "All" it stretches back
-        // to exactly the earliest data point (days, weight, body fat, water)
+        // to exactly the earliest data point (days, weight, body fat, water,
+        // custom trackers)
         // so the charts begin at the first entry rather than padding empty
         // days in front of it. A 2-day floor keeps a single entry renderable.
         int windowDays;
@@ -169,6 +181,9 @@ class TrendsBloc extends Bloc<TrendsEvent, TrendsState> {
           }
           for (final k in waterByDay.keys) {
             consider(k);
+          }
+          for (final counts in customTrackers) {
+            counts.countByDay.keys.map(DateTime.parse).forEach(consider);
           }
           // Calendar days, not elapsed 24-hour spans: across a spring-forward
           // `difference().inDays` comes out one short and the window would
@@ -201,6 +216,7 @@ class TrendsBloc extends Bloc<TrendsEvent, TrendsState> {
           loggedDays: loggedDays,
           dayStartMinutes: dayStartMinutes,
           chartOrder: config.trendsChartOrder,
+          customTrackers: customTrackers,
           nutrientDays: nutrientDays,
           nutrients: _getNutrientDaysUsecase == null
               ? const []

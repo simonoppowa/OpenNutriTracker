@@ -135,6 +135,7 @@ class _DiaryPageState extends State<DiaryPage> with WidgetsBindingObserver {
             state.showActivityTracking,
             state.showCustomTrackers,
             state.daysWithEntries,
+            state.daysWithTrackerEntries,
           );
         }
         return const SizedBox();
@@ -178,6 +179,7 @@ class _DiaryPageState extends State<DiaryPage> with WidgetsBindingObserver {
     bool showActivityTracking,
     bool showCustomTrackers,
     Set<String> daysWithEntries,
+    Set<String> daysWithTrackerEntries,
   ) {
     final list = ListView(
       padding: const EdgeInsets.only(bottom: Dimens.spacing16),
@@ -185,6 +187,7 @@ class _DiaryPageState extends State<DiaryPage> with WidgetsBindingObserver {
         DiaryTableCalendar(
           trackedDaysMap: trackedDaysMap,
           daysWithEntries: daysWithEntries,
+          daysWithTrackerEntries: daysWithTrackerEntries,
           onDateSelected: _onDateSelected,
           calendarDurationDays: DiaryPage.calendarDuration,
           currentDate: _currentDate,

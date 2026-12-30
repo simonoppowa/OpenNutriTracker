@@ -63,6 +63,10 @@ class _CustomTrackerDaySectionState extends State<CustomTrackerDaySection> {
 
   void _load() => _bloc.add(LoadCustomTrackerDayEvent(widget.day));
 
+  /// For the calendar's mark, and for Trends, which follows the Diary.
+  void _refreshDiary() =>
+      locator<DiaryBloc>().add(const RefreshDiaryTrackersEvent());
+
   Future<void> _logNow(CustomTrackerEntity tracker) async {
     final messenger = ScaffoldMessenger.of(context);
     final failed = S.of(context).customTrackerSaveErrorLabel;
@@ -72,6 +76,8 @@ class _CustomTrackerDaySectionState extends State<CustomTrackerDaySection> {
       // the old one as today, and the entry would seem not to have counted.
       if (mounted && !DateUtils.isSameDay(day, widget.day)) {
         locator<DiaryBloc>().add(const LoadDiaryYearEvent());
+      } else {
+        _refreshDiary();
       }
     } catch (error, stackTrace) {
       _log.severe('Could not log a custom tracker entry', error, stackTrace);
@@ -95,6 +101,7 @@ class _CustomTrackerDaySectionState extends State<CustomTrackerDaySection> {
       ),
     );
     if (change == null) return;
+    _refreshDiary();
     messenger.showSnackBar(
       SnackBar(
         content: Text(switch (change) {
@@ -110,6 +117,7 @@ class _CustomTrackerDaySectionState extends State<CustomTrackerDaySection> {
       context,
     ).pushNamed(NavigationOptions.manageCustomTrackersRoute);
     if (mounted) _load();
+    _refreshDiary();
   }
 
   @override
