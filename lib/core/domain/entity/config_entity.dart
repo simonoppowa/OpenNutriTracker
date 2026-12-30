@@ -61,6 +61,7 @@ class ConfigEntity extends Equatable {
   final bool showActivityTracking;
   final bool showMealMacros;
   final bool showBmiCard; // #1753
+  final bool showEnergyAndMacros; // #1312
   final bool showMealKcalTargets; // #1642
   final bool notificationsEnabled;
   final int notificationHour;
@@ -306,6 +307,7 @@ class ConfigEntity extends Equatable {
     this.showActivityTracking = true,
     this.showMealMacros = true,
     this.showBmiCard = true,
+    this.showEnergyAndMacros = true,
     this.showMealKcalTargets = true,
     this.notificationsEnabled = false,
     this.notificationHour = 8,
@@ -442,6 +444,7 @@ class ConfigEntity extends Equatable {
     showActivityTracking: dbo.showActivityTracking ?? true,
     showMealMacros: dbo.showMealMacros ?? true,
     showBmiCard: dbo.showBmiCard ?? true,
+    showEnergyAndMacros: dbo.showEnergyAndMacros ?? true,
     showMealKcalTargets: dbo.showMealKcalTargets ?? true,
     notificationsEnabled: dbo.notificationsEnabled ?? false,
     notificationHour: dbo.notificationHour ?? 8,
@@ -600,6 +603,7 @@ class ConfigEntity extends Equatable {
     showActivityTracking,
     showMealMacros,
     showBmiCard,
+    showEnergyAndMacros,
     showMealKcalTargets,
     notificationsEnabled,
     notificationHour,

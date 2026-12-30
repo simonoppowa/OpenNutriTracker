@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:opennutritracker/core/domain/entity/user_activity_entity.dart';
 import 'package:opennutritracker/core/utils/calc/unit_calc.dart';
 import 'package:opennutritracker/core/utils/custom_text_input_formatter.dart';
+import 'package:opennutritracker/core/utils/energy_macros_visibility.dart';
 import 'package:opennutritracker/core/utils/energy_unit_provider.dart';
 import 'package:opennutritracker/core/utils/extensions.dart';
 import 'package:opennutritracker/generated/l10n.dart';
@@ -74,6 +75,10 @@ class _EditActivityDialogState extends State<EditActivityDialog> {
   @override
   Widget build(BuildContext context) {
     final usesKj = context.watch<EnergyUnitProvider>().usesKilojoules;
+    // A Custom activity stores nothing but its energy. While that is hidden
+    // the field starts empty: a new value can be typed, and OK without one
+    // changes nothing (#1312).
+    final hidesStoredValue = _isCustom && !showsEnergyAndMacros(context);
     // For Custom activities the dialog respects the user's Energy unit
     // setting (#177): the displayed value, suffix, and the parsed
     // result handed back to the caller all stay in the unit the user
@@ -87,7 +92,9 @@ class _EditActivityDialogState extends State<EditActivityDialog> {
       final displayValue = (_isCustom && usesKj)
           ? UnitCalc.kcalToKj(storedKcal)
           : storedKcal;
-      _quantityController.text = displayValue.toQuantityText();
+      if (!hidesStoredValue) {
+        _quantityController.text = displayValue.toQuantityText();
+      }
       _seeded = _typed;
     }
 

@@ -1187,6 +1187,8 @@ void registerMealReaders() {
           selection,
           stillWanted: () => _aiStillWanted(selection),
         ),
+        savedDishes: () =>
+            locator<RecipeRepository>().getRecipeNamesLatestFirst(),
       ),
     ),
   );

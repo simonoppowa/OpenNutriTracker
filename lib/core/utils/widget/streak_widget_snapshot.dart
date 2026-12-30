@@ -58,11 +58,21 @@ class StreakWidgetSnapshot {
   final int offsetMinutes;
   final List<StreakWidgetDay> days;
 
+  /// True while the user hides calories, carbs and fat (#1312). The streak
+  /// counts days on the calorie goal, so none is stored then.
+  final bool hidden;
+
   const StreakWidgetSnapshot({
     required this.dayId,
     required this.offsetMinutes,
     required this.days,
-  });
+  }) : hidden = false;
+
+  const StreakWidgetSnapshot.hidden()
+    : dayId = '',
+      offsetMinutes = 0,
+      days = const [],
+      hidden = true;
 
   /// [logicalDay] is the day the load started on, not the one it finishes
   /// in. [restDays] is the profile's setting.
@@ -155,8 +165,24 @@ class StreakWidgetSnapshot {
     ],
   });
 
-  static String encodeLabels(S s) => jsonEncode({
+  /// With [hidden] the placeholder says why it is one. The flag is stored
+  /// too, so a later language change still knows it.
+  static String encodeLabels(S s, {bool hidden = false}) => jsonEncode({
     'title': s.trendsDayStreakLabel,
-    'openApp': s.calorieWidgetOpenAppHint,
+    'openApp': hidden ? s.calorieWidgetHiddenHint : s.calorieWidgetOpenAppHint,
+    if (hidden) 'hidden': true,
   });
+
+  /// Whether [value], which [encodeLabels] wrote, was written while hidden.
+  static bool labelsAreHidden(String? value) {
+    if (value == null) return false;
+    try {
+      return switch (jsonDecode(value)) {
+        {'hidden': true} => true,
+        _ => false,
+      };
+    } on FormatException {
+      return false;
+    }
+  }
 }
