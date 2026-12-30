@@ -126,7 +126,7 @@ void main() {
         AiEndpointProbeRunner(credentials, _FakeProber()),
       );
     // The whole list fits, so every row is built.
-    tester.view.physicalSize = Size(width, 20000);
+    tester.view.physicalSize = Size(width, 30000);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     tester.platformDispatcher.textScaleFactorTestValue = textScale;
