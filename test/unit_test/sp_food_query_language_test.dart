@@ -163,6 +163,9 @@ class _Off extends Fake implements OFFDataSource {}
 class _NoIntake extends Fake implements GetIntakeUsecase {
   @override
   Future<List<IntakeEntity>> getRecentIntake() async => const [];
+
+  @override
+  Future<List<IntakeEntity>> getRecentIntakeIncludingHidden() async => const [];
 }
 
 class _NoCustomMeals extends Fake implements CustomMealDataSource {
