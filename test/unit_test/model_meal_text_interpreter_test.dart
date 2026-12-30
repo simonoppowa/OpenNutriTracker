@@ -107,6 +107,33 @@ void main() {
       },
     );
 
+    test(
+      'asks for English queries where the search reads English names',
+      () async {
+        final client = FakeClient(body: toolReply(const []));
+        await interpreterWith(
+          client,
+        ).interpret('dos huevos y una tostada', localeCode: 'es');
+
+        expect(client.sentBody!['system'], contains('"es"'));
+        expect(
+          client.sentBody!['system'],
+          contains('Write "query" in English'),
+        );
+      },
+    );
+
+    test('keeps the query in the user\'s language where translated names '
+        'are searched', () async {
+      final client = FakeClient(body: toolReply(const []));
+      await interpreterWith(client).interpret('Toast', localeCode: 'de');
+
+      expect(
+        client.sentBody!['system'],
+        isNot(contains('Write "query" in English')),
+      );
+    });
+
     test('does not call out at all for empty input', () async {
       final client = FakeClient(body: toolReply(const []));
       final result = await interpreterWith(client).interpret('   ');
@@ -120,7 +147,7 @@ void main() {
     // The provenance guarantee for tier 1b is structural: the model has
     // nowhere to put a calorie. If someone adds a macro field to the tool
     // schema, this fails — which is the review question we want asked.
-    test('exposes only query, quantity, unit and portion', () async {
+    test('exposes only the two names, quantity, unit and portion', () async {
       final client = FakeClient(body: toolReply(const []));
       await interpreterWith(client).interpret('toast');
 
@@ -138,6 +165,7 @@ void main() {
       // exact is what caught this addition and has to catch the next one.
       expect(((itemProps['properties']) as Map).keys.toSet(), {
         'query',
+        'user_query',
         'quantity',
         'unit',
         'portion',

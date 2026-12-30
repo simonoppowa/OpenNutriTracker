@@ -30,6 +30,7 @@ class SettingsLoadedState extends SettingsState {
   final BodyWeightUnit bodyWeightUnit;
   final bool showActivityTracking;
   final bool showMealMacros;
+  final bool showBmiCard;
   final bool showEnergyAndMacros; // #1312
   final bool showMealKcalTargets; // #1642
   final bool notificationsEnabled;
@@ -76,6 +77,7 @@ class SettingsLoadedState extends SettingsState {
     this.bodyWeightUnit = BodyWeightUnit.kg,
     this.showActivityTracking = true,
     this.showMealMacros = true,
+    this.showBmiCard = true,
     this.showEnergyAndMacros = true,
     this.showMealKcalTargets = true,
     this.notificationsEnabled = false,
@@ -101,35 +103,36 @@ class SettingsLoadedState extends SettingsState {
 
   @override
   List<Object?> get props => [
-        versionNumber,
-        sendAnonymousData,
-        appTheme,
-        usesImperialUnits,
-        usesImperialFoodUnits,
-        usesImperialHeightUnits,
-        bodyWeightUnit,
-        showActivityTracking,
-        showMealMacros,
-        showEnergyAndMacros,
-        showMealKcalTargets,
-        notificationsEnabled,
-        notificationHour,
-        notificationMinute,
-        reminderSkipsLoggedDays,
-        selectedLocale,
-        offCacheCount,
-        offCacheSizeBytes,
-        showMicronutrients,
-        usesKilojoules,
-        dayStartOffsetHours,
-        dayStartOffsetMinutes,
-        useMaterialYou,
-        accentColor,
-        isDemoData,
-        healthImportEnabled,
-        healthWorkoutKcalMultiplier,
-        defaultToRawFoodUnits,
-        customTrackersEnabled,
-        energyEquation,
-      ];
+    versionNumber,
+    sendAnonymousData,
+    appTheme,
+    usesImperialUnits,
+    usesImperialFoodUnits,
+    usesImperialHeightUnits,
+    bodyWeightUnit,
+    showActivityTracking,
+    showMealMacros,
+    showBmiCard,
+    showEnergyAndMacros,
+    showMealKcalTargets,
+    notificationsEnabled,
+    notificationHour,
+    notificationMinute,
+    reminderSkipsLoggedDays,
+    selectedLocale,
+    offCacheCount,
+    offCacheSizeBytes,
+    showMicronutrients,
+    usesKilojoules,
+    dayStartOffsetHours,
+    dayStartOffsetMinutes,
+    useMaterialYou,
+    accentColor,
+    isDemoData,
+    healthImportEnabled,
+    healthWorkoutKcalMultiplier,
+    defaultToRawFoodUnits,
+    customTrackersEnabled,
+    energyEquation,
+  ];
 }

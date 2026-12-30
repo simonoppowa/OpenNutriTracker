@@ -40,6 +40,8 @@ import 'package:opennutritracker/features/settings/presentation/bloc/settings_bl
 import 'package:opennutritracker/features/trends/presentation/bloc/trends_bloc.dart';
 import 'package:opennutritracker/features/settings/domain/auto_export_service.dart';
 import 'package:opennutritracker/features/settings/presentation/widgets/auto_export_screen.dart';
+import 'package:opennutritracker/features/settings/domain/daily_totals_service.dart';
+import 'package:opennutritracker/features/settings/presentation/widgets/daily_totals_screen.dart';
 import 'package:opennutritracker/features/settings/presentation/widgets/export_import_dialog.dart';
 import 'package:opennutritracker/features/settings/presentation/widgets/import_custom_food_data_dialog.dart';
 import 'package:opennutritracker/features/settings/presentation/widgets/food_sources_screen.dart';
@@ -549,6 +551,21 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       _trendsBloc.add(const RefreshTrendsEvent());
                     },
                   ),
+                  _SettingsSwitchTile(
+                    identifier: 'settings-show-bmi-card',
+                    palette: palette,
+                    icon: Icons.speed_rounded,
+                    title: S.of(context).settingsShowBmiCardLabel,
+                    subtitle: S.of(context).settingsShowBmiCardSubtitle,
+                    value: state.showBmiCard,
+                    onChanged: (bool value) async {
+                      // Both reloads read the flag back, so it must be
+                      // stored first.
+                      await _settingsBloc.setShowBmiCard(value);
+                      _settingsBloc.add(LoadSettingsEvent());
+                      _profileBloc.add(LoadProfileEvent());
+                    },
+                  ),
                   // #1518: one switch for every AI surface — the Snap meal tile,
                   // the AI badges, the set-up offer and the AI meal
                   // assistance row — and, while off, nothing is sent to a
@@ -758,6 +775,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       service: locator<AutoExportService>(),
                       palette: palette,
                     ),
+                  DailyTotalsTile(
+                    service: locator<DailyTotalsService>(),
+                    palette: palette,
+                  ),
                   SettingsTile(
                     identifier: 'settings-diary-import',
                     palette: palette,

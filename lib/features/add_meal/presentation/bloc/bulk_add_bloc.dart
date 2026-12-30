@@ -320,7 +320,11 @@ class BulkAddRow extends Equatable {
     final key = fromPhoto ? null : parsed.portion;
     final stated = parsed.unit;
     if (key == null && stated != null && isPortionUnit(stated)) return false;
-    return !servingNamesOne(food.servingSize, key: key, query: parsed.query);
+    // A label is in the language of the shop, so either name may be on it.
+    return ![
+      parsed.query,
+      ?parsed.userQuery,
+    ].any((name) => servingNamesOne(food.servingSize, key: key, query: name));
   }
 
   /// True when the amount on this row is the app's flat fallback — neither

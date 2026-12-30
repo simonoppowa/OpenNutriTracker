@@ -21,6 +21,7 @@ import 'package:opennutritracker/core/domain/usecase/get_waist_log_usecase.dart'
 import 'package:opennutritracker/core/utils/locator.dart';
 import 'package:opennutritracker/core/utils/navigation_options.dart';
 import 'package:opennutritracker/features/profile/presentation/bloc/profile_bloc.dart';
+import 'package:opennutritracker/features/profile/presentation/widgets/bmi_overview.dart';
 import 'package:opennutritracker/features/profile/presentation/widgets/waist_to_height_ratio_label.dart';
 import 'package:opennutritracker/features/profile/profile_page.dart';
 import 'package:opennutritracker/generated/l10n.dart';
@@ -47,9 +48,16 @@ class _User extends Fake implements GetUserUsecase {
 }
 
 class _Config extends Fake implements GetConfigUsecase {
+  bool showBmiCard = true;
+
   @override
-  Future<ConfigEntity> getConfig() async =>
-      ConfigEntity(true, true, false, AppThemeEntity.system);
+  Future<ConfigEntity> getConfig() async => ConfigEntity(
+    true,
+    true,
+    false,
+    AppThemeEntity.system,
+    showBmiCard: showBmiCard,
+  );
 }
 
 class _AddUser extends Fake implements AddUserUsecase {}
@@ -85,8 +93,10 @@ WaistLogEntity _measured(int day, double cm) =>
 void main() {
   late _Waist waist;
   late _User user;
+  late _Config config;
 
   setUp(() {
+    config = _Config();
     waist = _Waist();
     user = _User();
   });
@@ -97,7 +107,7 @@ void main() {
     user,
     _AddUser(),
     _AddTrackedDay(),
-    _Config(),
+    config,
     _KcalGoal(),
     _MacroGoal(),
     getWaistLogUsecase: GetWaistLogUsecase(waist),
@@ -175,6 +185,14 @@ void main() {
     bloc.add(LoadProfileEvent());
     await tester.pumpAndSettle();
     expect(find.byType(WaistToHeightRatioLabel), findsNothing);
+  });
+
+  testWidgets('it stays when the BMI card is hidden', (tester) async {
+    config.showBmiCard = false;
+    waist.entries.add(_measured(2, 87));
+    await pump(tester);
+    expect(find.byType(BMIOverview), findsNothing);
+    expect(find.text('Waist-to-height ratio: 0.48'), findsOneWidget);
   });
 
   testWidgets('it uses the language\'s decimal mark', (tester) async {

@@ -59,6 +59,7 @@ class ConfigEntity extends Equatable {
   final double? userFatGoalGrams;
   final bool showActivityTracking;
   final bool showMealMacros;
+  final bool showBmiCard; // #1753
   final bool showEnergyAndMacros; // #1312
   final bool showMealKcalTargets; // #1642
   final bool notificationsEnabled;
@@ -213,9 +214,11 @@ class ConfigEntity extends Equatable {
   /// #1250: whether this profile shares its recent foods with the device's
   /// other profiles that have this on too, and sees theirs under Recent.
   final bool shareRecentFoods;
+
   /// #1758: less spacing on Home and in the Diary. Device-wide, off unless
   /// switched on.
   final bool compactLayout;
+
   /// #1304: whether the active profile's custom trackers are shown. Off until
   /// the user switches them on; off again keeps what was logged.
   final bool customTrackersEnabled;
@@ -300,6 +303,7 @@ class ConfigEntity extends Equatable {
     this.userFatGoalGrams,
     this.showActivityTracking = true,
     this.showMealMacros = true,
+    this.showBmiCard = true,
     this.showEnergyAndMacros = true,
     this.showMealKcalTargets = true,
     this.notificationsEnabled = false,
@@ -430,6 +434,7 @@ class ConfigEntity extends Equatable {
     userFatGoalGrams: dbo.userFatGoalGrams,
     showActivityTracking: dbo.showActivityTracking ?? true,
     showMealMacros: dbo.showMealMacros ?? true,
+    showBmiCard: dbo.showBmiCard ?? true,
     showEnergyAndMacros: dbo.showEnergyAndMacros ?? true,
     showMealKcalTargets: dbo.showMealKcalTargets ?? true,
     notificationsEnabled: dbo.notificationsEnabled ?? false,
@@ -587,6 +592,7 @@ class ConfigEntity extends Equatable {
     userFatGoalGrams,
     showActivityTracking,
     showMealMacros,
+    showBmiCard,
     showEnergyAndMacros,
     showMealKcalTargets,
     notificationsEnabled,

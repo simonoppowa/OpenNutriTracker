@@ -38,6 +38,7 @@ import 'package:opennutritracker/features/home/presentation/bloc/home_bloc.dart'
 import 'package:opennutritracker/features/meal_detail/meal_detail_screen.dart';
 import 'package:opennutritracker/features/meal_detail/presentation/bloc/meal_detail_bloc.dart';
 import 'package:opennutritracker/features/profile/presentation/bloc/profile_bloc.dart';
+import 'package:opennutritracker/features/settings/domain/daily_totals_service.dart';
 import 'package:opennutritracker/features/settings/presentation/bloc/settings_bloc.dart';
 import 'package:opennutritracker/features/settings/presentation/widgets/ai_assist_dialog.dart';
 import 'package:opennutritracker/features/settings/settings_screen.dart';
@@ -45,6 +46,7 @@ import 'package:opennutritracker/features/trends/presentation/bloc/trends_bloc.d
 import 'package:opennutritracker/generated/l10n.dart';
 
 import '../../../helpers/amount_field_check.dart';
+import '../../../helpers/fake_daily_totals_service.dart';
 import '../../../helpers/fake_dictation_service.dart';
 import '../../../helpers/shown_text.dart';
 import '../../../helpers/test_l10n.dart';
@@ -3678,7 +3680,12 @@ void main() {
           find.bySemanticsIdentifier('quick-add-add-to-list'),
           findsNothing,
         );
-        await tester.tap(find.bySemanticsIdentifier('quick-add-submit'));
+        // The form, with its weight field and extra section, is taller than
+        // the test screen.
+        final submit = find.bySemanticsIdentifier('quick-add-submit');
+        await tester.ensureVisible(submit);
+        await tester.pumpAndSettle();
+        await tester.tap(submit);
         await tester.pumpAndSettle();
 
         expect(tray.items.map((i) => i.meal.name), ['Stew']);
@@ -3736,6 +3743,7 @@ void main() {
         getIt.registerSingleton<AiEndpointProbeRunner>(
           AiEndpointProbeRunner(storage, _FakeProber()),
         );
+        getIt.registerSingleton<DailyTotalsService>(FakeDailyTotalsService());
         getIt.registerSingleton<SettingsBloc>(_FakeSettingsBloc());
         getIt.registerSingleton<ProfileBloc>(_FakeProfileBloc());
         getIt.registerSingleton<TrendsBloc>(_FakeTrendsBloc());

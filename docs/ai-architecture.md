@@ -64,11 +64,13 @@ decoding that would guarantee the reply matches the schema. The app does not rel
 guarantee is re-checked in Dart against a reply that ignored the schema entirely — because a
 guarantee you cannot verify locally is a guarantee held by somebody else.
 
-The permitted fields are exactly four: `query` (the food name, in your language), and optionally
-`quantity`, `unit` — the latter constrained to a fixed list — and `portion`. That list includes
-`l`, `kg` and `lb` for a measured reason recorded in the source: omitting them did not stop the
-model answering, it made the model map a litre onto `ml` and keep the number, turning 1.5 l of milk
-into 1.5 ml. A thousandfold undercount that nothing flagged, because a unit *had* been stated.
+The permitted fields are exactly five: `query` (the food name, in the language the food search
+reads), and optionally `user_query` (the same name in your own words, where `query` is not in
+them), `quantity`, `unit` — the latter constrained to a fixed list — and `portion`. That list
+includes `l`, `kg` and `lb` for a measured reason recorded in the source:
+omitting them did not stop the model answering, it made the model map a litre onto `ml` and keep
+the number, turning 1.5 l of milk into 1.5 ml. A thousandfold undercount that nothing flagged,
+because a unit *had* been stated.
 
 Adding them opened the failure on the other side: a model answering with a unit nobody typed.
 *"ein Glas Milch"* states no amount at all — Anthropic answered `1 l`, OpenAI answered
@@ -242,7 +244,14 @@ The system prompt is about two hundred words, and it is rules rather than data: 
 food, `query` is the food name alone in the language you wrote in, an amount only where you stated
 one, never converted between units, and an empty list when the input holds no food. Your app
 language is appended to it as a single sentence — *The user's app language is "de"* — and that is
-the bare language code, with no region and nothing else about the device it came from.
+the bare language code, with no region and nothing else about the device it came from. Where the
+food search has no translated names for that language (`SPConst.translationLocaleOf` returns null:
+English, Spanish, Hungarian and Russian today) a second sentence asks for `query` in English,
+because that search matches English names only and a query in Spanish finds no generic food. A
+third asks for `user_query` beside it: your own meals and recipes are saved under the names you
+gave them, so they are looked up by that one as well. That lookup stays on the device, and
+`user_query` goes to no food database. Both sentences are derived from the same code, so nothing
+more about you is sent.
 
 **Nothing else is attached, and there is nowhere for it to be attached.** Not a diary entry, a
 past meal, a goal, a weight, an age or anything else from your profile; not an earlier request or
@@ -270,12 +279,20 @@ flowchart TD
     Cache --> Enc{"Re-encode in memory<br/>shortest edge 1024 px, quality 80"}
     Enc -->|"succeeded"| Out["WebP to hosted providers<br/>JPEG to a server you run"]
     Enc -->|"no usable encoder on this device"| Raw["The original file at its own resolution<br/>metadata stripped first<br/>only if its format is one the provider takes,<br/>its metadata parses, and it is under 3 MB"]
-    Out --> Send["base64, one request"]
+    Out --> Send["base64, one request<br/>after a brief 429 the same one once more,<br/>from memory"]
     Raw --> Send
     Cache --> Del["Cache copy deleted, encoded or not<br/>best effort: if the delete fails, the OS clears it later"]
     Send --> Gone["Bytes dropped"]
-    Gone -. never .-> Never["documents/ · the export zip · a second send"]
+    Gone -. never .-> Never["documents/ · the export zip"]
 ```
+
+**A photo can go out twice.** When the provider answers with a 429 and asks for at most five
+seconds, or names no wait, the app sends the same photo once more. It goes to the same provider,
+within the read's original time limit, from the request still in memory; nothing is stored for it.
+It is not sent again if you meanwhile turned the AI features off or changed the provider, address
+or key. The retry is
+[`rate_limit_retry_client.dart`](../lib/features/add_meal/data/rate_limit_retry_client.dart), and a
+typed meal line gets the same one.
 
 The cache deletion is there because of a measurement, not a theory. `image_picker` does not hand
 back the original file — it copies the chosen photo into the app's cache directory and never
@@ -647,7 +664,7 @@ Independent checks, not a sequence. Each one is pinned by a test that fails if i
 
 | Gate | What it stops | Enforced in | Pinned by |
 |---|---|---|---|
-| Meal schema with no nutrition fields | a model supplying a calorie count for a food a database has | [`meal_items_api.dart`](../lib/features/add_meal/domain/meal_items_api.dart) | [`openrouter_meal_items_api_test.dart`](../test/unit_test/openrouter_meal_items_api_test.dart) — *the schema exposes only query, quantity, unit and portion* |
+| Meal schema with no nutrition fields | a model supplying a calorie count for a food a database has | [`meal_items_api.dart`](../lib/features/add_meal/domain/meal_items_api.dart) | [`openrouter_meal_items_api_test.dart`](../test/unit_test/openrouter_meal_items_api_test.dart) — *the schema exposes only the two names, quantity, unit and portion* |
 | Estimates only on a miss | an estimate standing in for a database value, or for a lookup that failed | [`bulk_add_bloc.dart`](../lib/features/add_meal/presentation/bloc/bulk_add_bloc.dart), [`resolve_parsed_meals_usecase.dart`](../lib/features/add_meal/domain/usecase/resolve_parsed_meals_usecase.dart) | [`bulk_add_bloc_test.dart`](../test/unit_test/bulk_add_bloc_test.dart) — *is asked for the misses alone, after the rows are shown*; *is not asked for when a food source was down* |
 | Estimate checks | missing, negative, absurd or contradictory numbers | [`meal_estimate.dart`](../lib/features/add_meal/domain/meal_estimate.dart) | [`meal_estimate_test.dart`](../test/unit_test/meal_estimate_test.dart) |
 | Acceptance before logging | an estimate reaching the diary unseen | [`bulk_add_bloc.dart`](../lib/features/add_meal/presentation/bloc/bulk_add_bloc.dart) | [`bulk_add_estimate_test.dart`](../test/features/add_meal/presentation/bulk_add_estimate_test.dart) — *an estimate is marked, and waits to be accepted* |
@@ -698,7 +715,8 @@ address**. An IPv4-only check would never have seen where the connection actuall
   [the one rule](#the-one-rule-that-shapes-everything). Where none has it, an estimate is
   [offered and marked](#a-food-no-database-has), never logged on its own.
 - **No on-device model.** The local tier is a deterministic parser, not a small model.
-- **No photo kept.** Not in the documents directory, not in an export, not for a retry.
+- **No photo kept.** Not in the documents directory, not in an export. The one retry after a brief
+  429 sends it again from memory, not from a stored copy.
 - **No silent provider substitution.** A provider name this build does not recognise refuses to
   send rather than falling back to a default.
 - **Not on by default.** The feature is inert until a credential is stored, and it carries an
