@@ -3,7 +3,7 @@
 [`com.opennutritracker.ont.opennutritracker.yml`](com.opennutritracker.ont.opennutritracker.yml)
 is the draft of what F-Droid needs to build this app. **It has not been
 submitted, and `fdroid build` has not run with it yet.** The state of the
-submission and the open decision about signing are in
+submission and what has been decided are in
 [`fdroid-submission-feasibility.md`](../fdroid-submission-feasibility.md).
 
 It is kept here so that CI notices when the app changes under it. F-Droid reads
@@ -109,7 +109,10 @@ test would pass with the wrong key.
 - **`UpdateCheckMode: Tags ^v[\d.]+$`**: without the pattern F-Droid would also
   read the `deployed/<build>` tags, which record store uploads, not releases.
 
-There is no signing step because `fdroidserver` removes `signingConfig` itself.
+F-Droid signs the app with its own key. There is no signing step, because
+`fdroidserver` removes `signingConfig` itself, and no `Binaries` or
+`AllowedAPKSigningKeys`, which are for apps that their developers sign.
+
 Write each step on one line, and `sed` as `sed -i -e '…' file`: the check reads
 the file line by line and also runs with macOS's `sed`.
 

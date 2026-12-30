@@ -6,7 +6,7 @@ Research notes for [#575](https://github.com/simonoppowa/OpenNutriTracker/issues
 
 This section describes `develop` at `7ef6282c52` (version `2.7.0+69`) and F-Droid's documentation, `fdroiddata` and `fdroidserver` as read on 2026-12-30. Everything from "Verdict" on is the review of 2026-08-05 and describes `2.0.2+61`; where it was wrong or is outdated, a note says so.
 
-**The app can be built without its two proprietary libraries, and there is a [complete recipe](fdroid/README.md). Nothing has been submitted.** What is left are the decision about signing, a key for F-Droid, a release that contains the recipe, and a run of `fdroid build`.
+**The app can be built without its two proprietary libraries, and there is a [complete recipe](fdroid/README.md). Nothing has been submitted.** What is left are the licence identifier, a Supabase key for F-Droid, a release that contains the recipe, and a run of `fdroid build`.
 
 ### Done
 
@@ -56,23 +56,27 @@ By everything that can be read, yes. No request with such a key was sent to a re
 
 **The old `anon` keys are going away.** Supabase [says](https://supabase.com/docs/guides/getting-started/api-keys) it deprecates them in early 2027; its [announcement](https://github.com/orgs/supabase/discussions/29260) says that apps still using them will break once they are removed. If the store builds still use an `anon` key, which was not looked at here, they need a publishable key of their own, in a release that reaches users before then.
 
-### Open decision for the maintainer
+### Decided: F-Droid signs
 
-**Signed by F-Droid, or by us with a reproducible build?** Recommended: by F-Droid. **This cannot be changed later** without every F-Droid user reinstalling.
+The maintainer decided on 2026-12-30 that F-Droid signs its version of the app. The submission needs no reproducible build, and the recipe has no `Binaries` or `AllowedAPKSigningKeys`.
 
-- *Signed by F-Droid* needs no work. Someone who has the app from Google Play or GitHub cannot update to it in place: they export, uninstall, install and import. F-Droid's merge request form asks for a reason; the ones below are enough.
-- *Signed by us* lets people switch between the sources. It costs:
-  1. A second APK in every release. F-Droid would compare with an APK we sign, and the one on GitHub contains ML Kit and Play Billing, so it can never match.
-  2. A change in the app: `envied` picks new random keys on every run, so two builds from the same `.env` differ. It has a `randomSeed` option for this, not tried here.
-  3. `dependenciesInfo { includeInApk = false }` in Gradle, because F-Droid rejects the block that Google's plugin adds to signed APKs.
-  4. Building that APK on Linux in the same folder as F-Droid.
-  5. A release that does not match is not published on F-Droid at all.
+- **Why**: it needs no work in the app or in a release. Signing it ourselves would need a second APK in every release, built on Linux from this recipe, because the one on GitHub contains ML Kit and Play Billing and can never match F-Droid's. It would also need a fixed seed for `envied`, whose random keys make every build differ, and F-Droid would not publish a release that does not match.
+- **What it costs now**: someone who has the app from Google Play or GitHub cannot update to the F-Droid version in place. They export their data, uninstall, install from F-Droid and import. The same goes for the way back.
+- **What it costs later**: another signer would make every F-Droid user reinstall in the same way.
 
-  With `env.g.dart` held fixed, two builds in the same folder on the same Mac were identical byte for byte. That says nothing yet about two different machines.
+F-Droid's merge request form asks for a reason when a build is not reproducible; the first point is that reason.
+
+### Open: the licence identifier
+
+The recipe says `GPL-3.0-only`; the alternative is `GPL-3.0-or-later`. **The repository supports `GPL-3.0-only`**, but this is for the maintainer to confirm:
+
+- The README says "licensed under the GNU General Public License v3.0", and the app's own label is "GPL-3.0 license".
+- "Or any later version" appears only inside the text of `LICENSE`, which is the same for everyone. Section 14 of it gives that choice when a program says so, and nothing here does: not the README, a file header or the store texts.
+- `GPL-3.0-or-later` would therefore be a new permission. The code has other contributors, so it is not only a change of wording.
 
 ### What the maintainer has to do
 
-1. Decide who signs, and whether the licence is `GPL-3.0-only`, as the recipe says, or `GPL-3.0-or-later`; the repository does not say.
+1. Confirm the [licence identifier](#open-the-licence-identifier).
 2. [Create the key for F-Droid](fdroid/README.md#create-the-supabase-key) and [try it in the app](fdroid/README.md#try-the-key-before-submitting).
 3. Release a version that contains `docs/fdroid/`, with its `changelogs/<versionCode>.txt`.
 4. Say on [RFP #2540](https://gitlab.com/fdroid/rfp/-/issues/2540) that you are submitting the app yourself. It needs a GitLab account.
@@ -388,7 +392,7 @@ CurrentVersionCode: 61
 
 That `UpdateCheckData` is the literal example the [Build Metadata Reference](https://f-droid.org/docs/Build_Metadata_Reference/) gives for "Flutter app with the pubspec.yaml in the repo root", and it is what both Energize and studip use. `AutoUpdateMode: Version` with no pattern is correct here because with `UpdateCheckMode: Tags` "the checked tag is used directly", so the historic `v.1.3.x` oddities do not matter.
 
-**On reproducible builds / `Binaries`:** do not attempt this for the first submission. Verified builds would require (a) the exact same four `.env` values as the release build, byte for byte, (b) mirroring GitHub Actions' `/home/runner/work/OpenNutriTracker/OpenNutriTracker` working directory to defeat Flutter's embedded build paths, and (c) matching the AGP/NDK/apksigner versions. The `AllowedAPKSigningKeys` value is available if it is ever wanted, but the pragmatic path is an F-Droid-signed build. The cost of that is real and should be stated in #575: **F-Droid-signed APKs cannot upgrade an existing Play Store or GitHub install** — users switching have to uninstall and lose local data unless they export first.
+**On reproducible builds / `Binaries`:** *not needed, F-Droid signs, decided on 2026-12-30.* Do not attempt this for the first submission. Verified builds would require (a) the exact same four `.env` values as the release build, byte for byte, (b) mirroring GitHub Actions' `/home/runner/work/OpenNutriTracker/OpenNutriTracker` working directory to defeat Flutter's embedded build paths, and (c) matching the AGP/NDK/apksigner versions. The `AllowedAPKSigningKeys` value is available if it is ever wanted, but the pragmatic path is an F-Droid-signed build. The cost of that is real and should be stated in #575: **F-Droid-signed APKs cannot upgrade an existing Play Store or GitHub install** — users switching have to uninstall and lose local data unless they export first.
 
 Category: `Diet` and `Sports & Health` both exist in `config/categories.yml`; Energize uses both.
 
@@ -441,7 +445,7 @@ One thing #575 gets right and is worth repeating: do **not** commit F-Droid buil
 1. **Barcode scanning.** *Decided on 2026-12-28: neither. The store builds keep `mobile_scanner`, and the F-Droid recipe swaps in [`packages/mobile_scanner_zxing`](../packages/mobile_scanner_zxing/README.md), a package of the same name on `flutter_zxing`, by copying one file before `flutter pub get`. No source file changes and the description stays true. What stood here before:* Replace `mobile_scanner` with `flutter_zxing` everywhere (my recommendation — one dependency swap, no permanent fork, F-Droid gets feature parity), or maintain `.fdroid` source variants and ship a scanner-less F-Droid build with a trimmed description. There is no third option that keeps ML Kit.
 2. **The Supabase credentials.** *Decided on 2026-12-30: published, with a publishable key made only for F-Droid. What stood here before:* Publish the project URL and anon key in public fdroiddata metadata (following Energize's precedent), or ship stubs and accept an Open-Food-Facts-only F-Droid build.
 3. **Sentry**, if a reviewer objects: accept a `Tracking` anti-feature, or strip it from the F-Droid build.
-4. **Signing stance**: F-Droid-signed (simple, but no upgrade path from existing installs) versus reproducible/`Binaries` (preserves the signature, but Flutter build-path reproducibility is a project of its own).
+4. **Signing stance**: *Decided on 2026-12-30: signed by F-Droid. What stood here before:* F-Droid-signed (simple, but no upgrade path from existing installs) versus reproducible/`Binaries` (preserves the signature, but Flutter build-path reproducibility is a project of its own).
 
 ---
 
