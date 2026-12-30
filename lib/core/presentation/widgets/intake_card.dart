@@ -155,11 +155,24 @@ class IntakeCard extends StatelessWidget {
                         overflow: TextOverflow.ellipsis,
                       ),
                       const SizedBox(height: 2),
-                      _Amount(
-                        intake: intake,
-                        usesImperialUnits: usesImperialUnits,
-                        editable: onItemTapped != null,
-                      ),
+                      // A Quick Add without a weight has no amount to show,
+                      // only the made-up 100 g/ml it is stored at (#705), and
+                      // no amount to change, so no pencil either.
+                      if (intake.hasFixedTotals)
+                        Text(
+                          s.quickAddCardLabel,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: textTheme.bodySmall?.copyWith(
+                            color: palette.textMuted,
+                          ),
+                        )
+                      else
+                        _Amount(
+                          intake: intake,
+                          usesImperialUnits: usesImperialUnits,
+                          editable: onItemTapped != null,
+                        ),
                       if (intake.meal.isAiEstimate)
                         const AiEstimateLabel(),
                     ],
@@ -297,6 +310,14 @@ class IntakeCard extends StatelessWidget {
   }
 
   void onTappedItem(BuildContext context, bool usesImperialUnits) {
+    // Its totals were typed for no particular weight, so there is no
+    // amount to change them by (#705). Say so rather than ignore the tap.
+    if (intake.hasFixedTotals) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(S.of(context).quickAddFixedTotalsSnack)),
+      );
+      return;
+    }
     onItemTapped?.call(context, intake, usesImperialUnits);
   }
 }
