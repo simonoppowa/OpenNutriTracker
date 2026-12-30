@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:opennutritracker/core/data/data_source/meal_photo_usage_data_source.dart';
 import 'package:opennutritracker/core/data/repository/favourite_meal_repository.dart';
 import 'package:opennutritracker/core/data/repository/recipe_repository.dart';
 import 'package:opennutritracker/core/domain/entity/recipe_entity.dart';
@@ -67,7 +68,7 @@ void main() {
     locator.registerFactory<RecipeDetailBloc>(
       () => RecipeDetailBloc(
         GetRecipeByIdUseCase(recipes),
-        DeleteRecipeUseCase(recipes, _FakeFavourites()),
+        DeleteRecipeUseCase(recipes, _FakeFavourites(), _PhotoUsage()),
       ),
     );
     addTearDown(locator.reset);
@@ -320,3 +321,5 @@ class _FakePathProvider extends PathProviderPlatform
   @override
   Future<String?> getApplicationDocumentsPath() async => documentsPath;
 }
+
+class _PhotoUsage extends Fake implements MealPhotoUsageDataSource {}

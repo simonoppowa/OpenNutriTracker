@@ -373,6 +373,7 @@ void main() {
   }
 
   final onFoods = [
+    l10nEn.copyToOtherMealLabel,
     l10nEn.deleteAllLabel,
     l10nEn.diarySelectEntriesLabel,
     l10nEn.shareMealLabel,
