@@ -14,10 +14,13 @@ import 'package:opennutritracker/features/diary/presentation/bloc/calendar_day_b
 import 'package:opennutritracker/features/diary/presentation/bloc/diary_bloc.dart';
 import 'package:opennutritracker/features/home/presentation/bloc/home_bloc.dart';
 import 'package:opennutritracker/features/profile/presentation/bloc/profile_bloc.dart';
+import 'package:opennutritracker/features/settings/domain/daily_totals_service.dart';
 import 'package:opennutritracker/features/settings/presentation/bloc/settings_bloc.dart';
 import 'package:opennutritracker/features/settings/settings_screen.dart';
 import 'package:opennutritracker/features/trends/presentation/bloc/trends_bloc.dart';
 import 'package:opennutritracker/generated/l10n.dart';
+
+import '../../helpers/fake_daily_totals_service.dart';
 
 // #538: the switch under the daily reminder that leaves it out on days with
 // food logged.
@@ -95,6 +98,7 @@ void main() {
     scheduler = _FakeScheduler();
     final credentials = AiCredentialStorage(_EmptyStorage());
     GetIt.instance
+      ..registerSingleton<DailyTotalsService>(FakeDailyTotalsService())
       ..registerSingleton<SettingsBloc>(bloc)
       ..registerSingleton<DailyReminderScheduler>(scheduler)
       ..registerSingleton<ProfileBloc>(_FakeProfileBloc())
