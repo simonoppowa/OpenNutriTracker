@@ -470,19 +470,22 @@ void main() {
       // The 11th under a 04:00 boundary, with the 10th missed.
       DayBoundaryCalc.clock = () => DateTime(2026, 10, 12, 3, 59);
       final store = _RecordingStore();
+      final trackedDays = _TrackedDays([
+        for (final day in [3, 4, 5, 6, 7, 8, 9, 11])
+          TrackedDayEntity(
+            day: DateTime(2026, 10, day),
+            calorieGoal: 2000,
+            caloriesTracked: 2000,
+          ),
+      ]);
       final bloc = await home(
         store,
         streakRestDays: true,
-        trackedDays: _TrackedDays([
-          for (final day in [3, 4, 5, 6, 7, 8, 9, 11])
-            TrackedDayEntity(
-              day: DateTime(2026, 10, day),
-              calorieGoal: 2000,
-              caloriesTracked: 2000,
-            ),
-        ]),
+        trackedDays: trackedDays,
       );
       await load(bloc);
+      // Food logged ahead decides whether its day uses one.
+      expect(trackedDays.end, DateTime(2026, 10, 25, 23, 59, 59));
       expect(store.streaks.last.days.first, (streak: 8, counted: true));
 
       await configs.setConfigStreakRestDays(false);

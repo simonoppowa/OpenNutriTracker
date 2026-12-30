@@ -382,9 +382,13 @@ class HomeBloc extends Bloc<HomeEvent, HomeState> {
     required int generation,
   }) async {
     try {
+      final end = StreakWidgetSnapshot.lastDayNeeded(
+        logicalDay,
+        restDays: restDays,
+      );
       final trackedDays = await _getTrackedDayUsecase?.getTrackedDaysByRange(
         DateTime(2000),
-        DateTime(logicalDay.year, logicalDay.month, logicalDay.day, 23, 59, 59),
+        DateTime(end.year, end.month, end.day, 23, 59, 59),
       );
       if (trackedDays == null) return;
       await _calorieWidgetStore.writeStreak(

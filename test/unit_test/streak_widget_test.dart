@@ -163,6 +163,54 @@ void main() {
         }
       });
 
+      test('follows food logged ahead, once its day is over', () {
+        for (final planned in [
+          [day(-1, kcal: 500)],
+          [day(-1)],
+          [day(-2, kcal: 5000)],
+          [day(-1), day(-2), day(-3)],
+          [day(-2), day(-9)],
+          [for (var ahead = 1; ahead <= 14; ahead++) day(-ahead)],
+        ]) {
+          final days = [...run(13, 0), ...planned];
+          final shown = snapshot(days, restDays: true).days;
+          for (var ahead = 0; ahead < shown.length + 2; ahead++) {
+            final date = DateTime(today.year, today.month, today.day + ahead);
+            // What Trends says then, before its own day's food is looked at.
+            final trends = StreakHistory([
+              for (final d in days)
+                if (ahead == 0 || d.day != date) d,
+            ], restDays: true).on(date);
+            final value = shown[ahead.clamp(0, shown.length - 1)];
+            expect(value.streak, trends.current, reason: '$planned, $ahead');
+            expect(value.counted, ahead == 0);
+          }
+        }
+      });
+
+      test('a day with food logged ahead that is off track uses none', () {
+        final days = [...run(13, 0), day(-1, kcal: 500)];
+        expect(snapshot(days, restDays: true).days.map((day) => day.streak), [
+          14,
+          14,
+          0,
+          0,
+          0,
+        ]);
+      });
+
+      test('food logged far ahead does not stretch what is stored', () {
+        final days = [...run(13, 0), day(-15), day(-900)];
+        expect(snapshot(days, restDays: true).days, hasLength(5));
+      });
+
+      test('food logged ahead changes nothing while they are off', () {
+        expect(
+          snapshot([...run(13, 0), day(-1), day(-2)]).days,
+          snapshot(run(13, 0)).days,
+        );
+      });
+
       test('goes on for the saved days when the app stays closed, and then '
           'ends', () {
         final days = snapshot(run(13, 0), restDays: true).days;

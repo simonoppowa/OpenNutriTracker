@@ -113,12 +113,13 @@ class StreakHistory {
 
   bool isOnTrack(DateTime day) => _onTrack.contains(_dateOf(day));
 
-  /// The streak as it stands on [day], going by the days known now.
-  StreakStats on(DateTime day) {
+  /// The streak as it stands on [day], going by the days known now. With
+  /// [asOpen], [day] itself does not count even if it is on track already.
+  StreakStats on(DateTime day, {bool asOpen = false}) {
     final today = _dateOf(day);
     final first = _onTrack.fold(today, (a, b) => b.isBefore(a) ? b : a);
     return streakStats(
-      _onTrack,
+      asOpen ? _onTrack.difference({today}) : _onTrack,
       first,
       today,
       daysWithFood: restDays ? _withFood : null,

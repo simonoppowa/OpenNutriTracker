@@ -313,7 +313,8 @@ class _StreakCard extends StatelessWidget {
                     S.of(context).trendsRestDaysSavedLabel(stats.restDaysSaved),
                     style: text.bodySmall?.copyWith(color: palette.textMuted),
                   ),
-                // By its date: a rest day is not one of the days counted.
+                // By its date: a rest day is not one of the days counted. With
+                // the year, as it can be long ago in a long streak.
                 if (stats.lastRestDay case final restDay?)
                   Text(
                     S
@@ -321,7 +322,7 @@ class _StreakCard extends StatelessWidget {
                         .trendsLastRestDayLabel(
                           MaterialLocalizations.of(
                             context,
-                          ).formatMediumDate(restDay),
+                          ).formatShortDate(restDay),
                         ),
                     style: text.bodySmall?.copyWith(color: palette.textMuted),
                   ),

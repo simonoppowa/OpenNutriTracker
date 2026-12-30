@@ -1,6 +1,8 @@
 import 'dart:convert';
+import 'dart:math';
 
 import 'package:opennutritracker/core/domain/entity/tracked_day_entity.dart';
+import 'package:opennutritracker/core/utils/calc/calendar_day_calc.dart';
 import 'package:opennutritracker/core/utils/widget/calorie_widget_snapshot.dart';
 import 'package:opennutritracker/features/trends/presentation/trends_calc.dart';
 import 'package:opennutritracker/generated/l10n.dart';
@@ -15,11 +17,15 @@ typedef StreakWidgetDay = ({int streak, bool counted});
 /// [TrackedDayEntity.isOnTrack] rates a day. The provider
 /// (`StreakWidgetProvider.kt`) knows neither, so [days] holds their answer
 /// for the snapshot's day and, while nothing more is logged, for the two
-/// days after it, plus one for every rest day that can be saved. Food is only
-/// logged in the app, and opening the app rewrites this. Food logged ahead
-/// for those days is left out on purpose: it would make a day that has just
-/// started look done. No later day can differ from the last one: a streak
-/// needs the day itself, the day before, or a rest day for each day between.
+/// days after it. Food is only logged in the app, and opening the app
+/// rewrites this. Food logged ahead for a day is left out on that day on
+/// purpose: it would make a day that has just started look done. No later day
+/// can differ from the last one: a streak needs the day itself or the day
+/// before.
+///
+/// With rest days on, there is one more day for each that can be saved, and
+/// food logged ahead decides about its day once that day is over. Without it,
+/// a day with food would use a rest day here and not on Trends.
 class StreakWidgetSnapshot {
   static const storageKey = 'ont_streak_snapshot';
 
@@ -31,6 +37,20 @@ class StreakWidgetSnapshot {
   /// [CalorieWidgetSnapshot.androidWidgetQualifiedName].
   static const androidWidgetQualifiedName =
       'com.opennutritracker.ont.opennutritracker.StreakWidgetProvider';
+
+  /// How many days ahead food logged ahead is looked at with rest days on.
+  static const _plannedDays = 14;
+
+  /// The last day whose tracked days [StreakWidgetSnapshot.fromTrackedDays]
+  /// needs.
+  static DateTime lastDayNeeded(
+    DateTime logicalDay, {
+    required bool restDays,
+  }) => DateTime(
+    logicalDay.year,
+    logicalDay.month,
+    logicalDay.day + (restDays ? _plannedDays : 0),
+  );
 
   final String dayId;
   final int offsetMinutes;
@@ -50,22 +70,35 @@ class StreakWidgetSnapshot {
     required int offsetMinutes,
     required bool restDays,
   }) {
-    final history = StreakHistory(trackedDays, restDays: restDays);
+    final end = lastDayNeeded(logicalDay, restDays: restDays);
+    final days = [
+      for (final d in trackedDays)
+        if (CalendarDayCalc.daysBetween(d.day, end) >= 0) d,
+    ];
+    final history = StreakHistory(days, restDays: restDays);
     StreakWidgetDay on(int daysAhead) {
       final day = DateTime(
         logicalDay.year,
         logicalDay.month,
         logicalDay.day + daysAhead,
       );
-      return (streak: history.on(day).current, counted: history.isOnTrack(day));
+      return (
+        streak: history.on(day, asOpen: daysAhead > 0).current,
+        counted: daysAhead == 0 && history.isOnTrack(day),
+      );
     }
+
+    // A streak can go on from the last day logged ahead.
+    final lastLogged = days
+        .where((d) => d.isOnTrack)
+        .map((d) => CalendarDayCalc.daysBetween(logicalDay, d.day))
+        .fold(0, max);
+    final daysHeld = lastLogged + 3 + (restDays ? maxSavedRestDays : 0);
 
     return StreakWidgetSnapshot(
       dayId: CalorieWidgetSnapshot.formatDayId(logicalDay),
       offsetMinutes: CalorieWidgetSnapshot.sanitiseOffsetMinutes(offsetMinutes),
-      days: [
-        for (var i = 0; i < 3 + (restDays ? maxSavedRestDays : 0); i++) on(i),
-      ],
+      days: [for (var i = 0; i < daysHeld; i++) on(i)],
     );
   }
 

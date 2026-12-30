@@ -695,7 +695,7 @@
     "placeholders": {
       "date": {
         "type": "String",
-        "example": "Tue, Jun 9"
+        "example": "Jun 9, 2026"
       }
     }
   },

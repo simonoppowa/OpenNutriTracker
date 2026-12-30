@@ -295,7 +295,7 @@ void main() {
   group('rest days (#533)', () {
     final missedTheTenth = [..._run(14, 6), ..._run(4, 0)];
     String saved(int count) => l10nEn.trendsRestDaysSavedLabel(count);
-    final june10 = l10nEn.trendsLastRestDayLabel('Wed, Jun 10');
+    final june10 = l10nEn.trendsLastRestDayLabel('Jun 10, 2026');
 
     testWidgets('off, a missed day ends the streak and nothing is said about '
         'rest days', (tester) async {
@@ -353,7 +353,7 @@ void main() {
       _expectStreak(tester, 7, best: 7, todayOpen: true);
       expect(find.text(saved(0)), findsOneWidget);
       expect(
-        find.text(l10nEn.trendsLastRestDayLabel('Mon, Jun 15')),
+        find.text(l10nEn.trendsLastRestDayLabel('Jun 15, 2026')),
         findsOneWidget,
       );
     });
