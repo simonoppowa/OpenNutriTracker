@@ -4,6 +4,9 @@ import 'package:opennutritracker/generated/l10n.dart';
 
 /// Points to the + button while nothing is logged. Low, so that Home shows it
 /// without scrolling; its text wraps in full at a large text size.
+/// Not always: in a running fast, where the quick-log row just fits under the
+/// dashboard (393 wide: 852 to 896 high), the hint can end behind the +
+/// button. Moving it would move the water row (#530).
 class FirstLogHint extends StatelessWidget {
   const FirstLogHint({super.key});
 
