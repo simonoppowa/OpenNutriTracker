@@ -113,10 +113,7 @@ class AnthropicMealItemsApi with MealToolCalls {
       // Deliberately not logging `e`: a socket error can carry the request
       // URL and, on some platforms, part of the payload — which for the
       // photo path is the photograph.
-      throw const MealInterpreterException(
-        'request failed',
-        hasAnswer: false,
-      );
+      throw const MealInterpreterException('request failed', hasAnswer: false);
     }
 
     if (response.statusCode != 200) {

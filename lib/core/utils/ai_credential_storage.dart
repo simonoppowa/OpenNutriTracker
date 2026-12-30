@@ -1422,7 +1422,9 @@ class AiCredentialStorage {
   static String? _activityDestination(AiProvider provider, String? endpoint) {
     if (provider != AiProvider.ownServer) return provider.name;
     final host = displayHost(endpoint ?? '');
-    return host == null ? null : '${Uri.parse(endpoint!.trim()).scheme}://$host';
+    return host == null
+        ? null
+        : '${Uri.parse(endpoint!.trim()).scheme}://$host';
   }
 
   /// False only for an own-server address at Google's Gemini API with no
