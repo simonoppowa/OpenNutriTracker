@@ -26,6 +26,8 @@ class HomeLoadedState extends HomeState {
   // #749: the ISO weekday whose own target today's goal is, or null on a
   // day with the normal goal.
   final int? kcalTargetWeekday;
+  // #749: whether today's goal is a target set for this date only.
+  final bool isKcalTargetForDate;
   final double totalKcalLeft;
   final double totalKcalSupplied;
   final double totalKcalBurned;
@@ -107,6 +109,7 @@ class HomeLoadedState extends HomeState {
     required this.waterGoalMl,
     required this.waterIntakes,
     this.kcalTargetWeekday,
+    this.isKcalTargetForDate = false,
     this.showActivityTracking = true,
     this.showMealMacros = true,
     this.extraMeals = const [],
@@ -124,6 +127,7 @@ class HomeLoadedState extends HomeState {
     userWeightKg,
     totalKcalDaily,
     kcalTargetWeekday,
+    isKcalTargetForDate,
     waterMlToday,
     waterGoalMl,
     waterIntakes,

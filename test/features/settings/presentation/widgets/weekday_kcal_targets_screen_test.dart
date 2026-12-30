@@ -32,6 +32,9 @@ class _FakeSettingsBloc extends Fake implements SettingsBloc {
   Future<KcalScheduleEntity> getKcalSchedule() async => stored;
 
   @override
+  Future<DateTime> getCurrentLogicalDay() async => DateTime.utc(2026, 12, 23);
+
+  @override
   Future<void> setKcalSchedule(KcalScheduleEntity schedule) async {
     await writeGate?.future;
     if (fails) throw StateError('disk full');
@@ -70,6 +73,7 @@ void main() {
   Future<_FakeSettingsBloc> open(
     WidgetTester tester, {
     Map<int, int> stored = const {},
+    Map<String, int?> dates = const {},
     bool paused = false,
     bool usesKilojoules = false,
     double textScale = 1,
@@ -79,7 +83,11 @@ void main() {
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     final settingsBloc = _FakeSettingsBloc(
-      KcalScheduleEntity(weekdayTargets: stored, paused: paused),
+      KcalScheduleEntity(
+        weekdayTargets: stored,
+        dateTargets: dates,
+        paused: paused,
+      ),
     );
     await tester.pumpWidget(
       ChangeNotifierProvider(
@@ -240,6 +248,134 @@ void main() {
     expect(bloc.savedSchedules, [KcalScheduleEntity.none]);
   });
 
+  group('single dates', () {
+    // Today is Wednesday, 2026-12-23.
+    const christmasEve = 'Thu, Dec 24, 2026';
+
+    Future<void> pick(WidgetTester tester, String day) async {
+      await tester.tap(find.text('Add a date'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(day));
+      await tester.tap(find.text('OK'));
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('can be added with a target, or empty for the normal goal', (
+      tester,
+    ) async {
+      final bloc = await open(tester, stored: {4: 1800});
+      await pick(tester, '25');
+      await pick(tester, '24');
+      await tester.enterText(field(christmasEve), '2800');
+      await save(tester);
+
+      expect(bloc.savedSchedules, [
+        const KcalScheduleEntity(
+          weekdayTargets: {4: 1800},
+          dateTargets: {'2026-12-24': 2800, '2026-12-25': null},
+        ),
+      ]);
+    });
+
+    testWidgets('are listed in order from today on, and past ones are kept '
+        'when the rest is saved', (tester) async {
+      final bloc = await open(
+        tester,
+        dates: {
+          '2027-01-01': null,
+          '2026-12-23': 2600,
+          '2026-12-24': 700,
+          '2026-12-22': 2500,
+        },
+      );
+      expect(find.textContaining('Dec 22'), findsNothing);
+      expect(textOf(tester, 'Wed, Dec 23, 2026'), '2600');
+      expect(textOf(tester, christmasEve), '1500', reason: 'the minimum');
+      expect(textOf(tester, 'Fri, Jan 1, 2027'), isEmpty);
+      final tops = [
+        for (final date in ['Wed, Dec 23', 'Thu, Dec 24', 'Fri, Jan 1'])
+          tester.getTopLeft(find.textContaining(date)).dy,
+      ];
+      expect(tops, [...tops]..sort());
+
+      await save(tester);
+      expect(bloc.savedSchedules.single.dateTargets, {
+        '2026-12-22': 2500,
+        '2026-12-23': 2600,
+        '2026-12-24': 1500,
+        '2027-01-01': null,
+      });
+    });
+
+    testWidgets('can be removed, also one with an entry that was refused', (
+      tester,
+    ) async {
+      final bloc = await open(
+        tester,
+        dates: {'2026-12-24': 2800, '2026-12-25': 2700},
+      );
+      await tester.enterText(field(christmasEve), '1499');
+      await save(tester);
+      expect(bloc.saved, isEmpty);
+      expect(find.byType(LowKcalWarningCard), findsOneWidget);
+
+      await tester.tap(find.byTooltip('Remove $christmasEve'));
+      await tester.pumpAndSettle();
+      expect(find.byType(LowKcalWarningCard), findsNothing);
+      expect(textOf(tester, 'Fri, Dec 25, 2026'), '2700');
+      await save(tester);
+      expect(bloc.savedSchedules.single.dateTargets, {'2026-12-25': 2700});
+    });
+
+    testWidgets('a removed date starts empty when it is added again', (
+      tester,
+    ) async {
+      final bloc = await open(tester, dates: {'2026-12-24': 2800});
+      await tester.tap(find.byTooltip('Remove $christmasEve'));
+      await tester.pumpAndSettle();
+      await pick(tester, '24');
+      expect(textOf(tester, christmasEve), isEmpty);
+      await save(tester);
+      expect(bloc.savedSchedules.single.dateTargets, {'2026-12-24': null});
+    });
+
+    testWidgets('cannot be picked twice or in the past, and closing the '
+        'picker adds none', (tester) async {
+      final bloc = await open(tester, dates: {'2026-12-23': 2600});
+      await tester.tap(find.text('Add a date'));
+      await tester.pumpAndSettle();
+      for (final day in ['22', '23']) {
+        await tester.tap(find.text(day));
+        await tester.pump();
+      }
+      await tester.tap(find.text('Cancel'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Add a date'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('22'));
+      await tester.tap(find.text('OK'));
+      await tester.pumpAndSettle();
+      await save(tester);
+
+      expect(bloc.savedSchedules.single.dateTargets, {
+        '2026-12-23': 2600,
+        '2026-12-24': null,
+      }, reason: 'the 24th is the first free date the picker starts at');
+    });
+
+    testWidgets('are cleared by Reset, past ones too', (tester) async {
+      final bloc = await open(
+        tester,
+        dates: {'2026-12-22': 2500, '2026-12-24': 2800},
+      );
+      await tester.tap(find.text('Reset'));
+      await tester.pumpAndSettle();
+      expect(field(christmasEve), findsNothing);
+      await save(tester);
+      expect(bloc.savedSchedules, [KcalScheduleEntity.none]);
+    });
+  });
+
   testWidgets('does not accept a target below the recommended minimum and '
       'shows the low-calorie warning', (tester) async {
     final bloc = await open(tester);
@@ -335,7 +471,12 @@ void main() {
 
   testWidgets('names the weekdays in the app language and fits a narrow '
       'screen with large text', (tester) async {
-    await open(tester, locale: const Locale('de'), textScale: 2);
+    await open(
+      tester,
+      locale: const Locale('de'),
+      textScale: 2,
+      dates: {'2026-12-24': 2800},
+    );
     expect(find.text('Donnerstag'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });

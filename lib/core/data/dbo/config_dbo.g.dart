@@ -75,6 +75,7 @@ class ConfigDBOAdapter extends TypeAdapter<ConfigDBO> {
         autoExportFolder: fields[71] as String?,
         autoExportState: (fields[72] as Map?)?.cast<String, String>(),
         weekdayKcalTargetsPaused: fields[89] as bool?,
+        dateKcalTargets: (fields[90] as Map?)?.cast<String, int?>(),
       )
       ..userCarbGoalPct = (fields[6] as num?)?.toDouble()
       ..userProteinGoalPct = (fields[7] as num?)?.toDouble()
@@ -84,7 +85,7 @@ class ConfigDBOAdapter extends TypeAdapter<ConfigDBO> {
   @override
   void write(BinaryWriter writer, ConfigDBO obj) {
     writer
-      ..writeByte(61)
+      ..writeByte(62)
       ..writeByte(0)
       ..write(obj.hasAcceptedDisclaimer)
       ..writeByte(1)
@@ -206,7 +207,9 @@ class ConfigDBOAdapter extends TypeAdapter<ConfigDBO> {
       ..writeByte(76)
       ..write(obj.customTrackersEnabled)
       ..writeByte(89)
-      ..write(obj.weekdayKcalTargetsPaused);
+      ..write(obj.weekdayKcalTargetsPaused)
+      ..writeByte(90)
+      ..write(obj.dateKcalTargets);
   }
 
   @override
@@ -311,6 +314,8 @@ ConfigDBO _$ConfigDBOFromJson(Map<String, dynamic> json) =>
         autoExportState: (json['autoExportState'] as Map<String, dynamic>?)
             ?.map((k, e) => MapEntry(k, e as String)),
         weekdayKcalTargetsPaused: json['weekdayKcalTargetsPaused'] as bool?,
+        dateKcalTargets: (json['dateKcalTargets'] as Map<String, dynamic>?)
+            ?.map((k, e) => MapEntry(k, (e as num?)?.toInt())),
       )
       ..userCarbGoalPct = (json['userCarbGoalPct'] as num?)?.toDouble()
       ..userProteinGoalPct = (json['userProteinGoalPct'] as num?)?.toDouble()
@@ -382,6 +387,7 @@ Map<String, dynamic> _$ConfigDBOToJson(ConfigDBO instance) => <String, dynamic>{
   'userNutrientGoals': instance.userNutrientGoals,
   'customTrackersEnabled': instance.customTrackersEnabled,
   'weekdayKcalTargetsPaused': instance.weekdayKcalTargetsPaused,
+  'dateKcalTargets': instance.dateKcalTargets,
 };
 
 const _$AppThemeDBOEnumMap = {

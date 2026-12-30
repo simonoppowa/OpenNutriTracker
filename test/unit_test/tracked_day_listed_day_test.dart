@@ -698,6 +698,26 @@ void main() {
       },
     );
 
+    test('for a single date does not spread to its neighbour, nor to the '
+        'next day with the target of that weekday', () async {
+      await ConfigDataSource(db).setConfigWeekdayKcalTargets(
+        {1: 2600},
+        dateTargets: {'2026-10-05': 3000, '2026-10-12': null},
+      );
+      await addRow(DateTime.utc(2026, 9, 28), 2600);
+      await addRow(DateTime.utc(2026, 10, 2), 2000);
+      await addRow(DateTime.utc(2026, 10, 5), 3000);
+      await addLoggedIntake('tuesday', DateTime.utc(2026, 10, 6));
+      await addLoggedIntake('normal-monday', DateTime.utc(2026, 10, 12));
+      await addLoggedIntake('monday', DateTime.utc(2026, 10, 19));
+
+      await reconcile();
+
+      expect(trackedDayBox.get('2026-10-06')!.calorieGoal, 2000);
+      expect(trackedDayBox.get('2026-10-12')!.calorieGoal, 2000);
+      expect(trackedDayBox.get('2026-10-19')!.calorieGoal, 2600);
+    });
+
     test('does not spread either while the targets are paused: the '
         'neighbour can be from before', () async {
       await ConfigDataSource(

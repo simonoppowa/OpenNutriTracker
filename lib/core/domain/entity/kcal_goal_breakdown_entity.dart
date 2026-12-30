@@ -66,11 +66,12 @@ class KcalGoalBreakdownEntity extends Equatable {
   /// still filled in for reference but do not enter [totalKcalGoal].
   final double? fixedKcalGoal;
 
-  /// The target set for today's weekday, or null on a day without one. It
+  /// The target set for today, or null on a day without one. It
   /// replaces steps 1 to 3, and a [fixedKcalGoal] too (#749).
   final double? scheduledKcalTarget;
 
-  /// The ISO weekday [scheduledKcalTarget] is set for.
+  /// The ISO weekday [scheduledKcalTarget] is set for, or null when it is an
+  /// exception for today's date.
   final int? scheduledWeekday;
 
   /// The resulting goal: [scheduledKcalTarget], or without one
@@ -386,7 +387,7 @@ class KcalGoalBreakdownEntity extends Equatable {
 
 /// One term of the daily calorie target, in calculation order.
 enum KcalGoalSummaryTerm {
-  /// The target set for today's weekday, in place of the next three.
+  /// The target set for today's weekday or date, in place of the next three.
   weekdayTarget,
 
   /// Estimated maintenance energy (TDEE).

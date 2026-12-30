@@ -2445,6 +2445,11 @@
     "description": "Shown on Home and in the goal breakdown when today's calorie goal is the one set for its weekday. weekday is a full weekday name.",
     "placeholders": {"weekday": {"type": "String"}}
   },
+  "homeDateKcalTargetLabel": "Target for today",
+  "dateKcalTargetsLabel": "Single dates",
+  "dateKcalTargetsDescription": "For days that are different, such as a holiday. The target of a date replaces the one of its weekday. Leave it empty to use your normal goal on that date.",
+  "dateKcalTargetsAddLabel": "Add a date",
+  "kcalGoalInfoDateTargetExplanation": "You set a calorie target for this date in Settings. Today it replaces steps 1 to 3, which are shown for reference only.",
   "kcalGoalInfoWeekdayTargetExplanation": "You set a calorie target for this weekday in Settings. Today it replaces steps 1 to 3, which are shown for reference only.",
   "calendarPreviousMonthLabel": "Previous month",
   "@calendarPreviousMonthLabel": {

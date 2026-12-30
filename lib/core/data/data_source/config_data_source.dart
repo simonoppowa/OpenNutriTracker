@@ -72,6 +72,7 @@ class ConfigDataSource {
       merged.dailyWaterGoalMl = profile.dailyWaterGoalMl;
       merged.weekdayKcalTargets = profile.weekdayKcalTargets;
       merged.weekdayKcalTargetsPaused = profile.weekdayKcalTargetsPaused;
+      merged.dateKcalTargets = profile.dateKcalTargets;
       merged.healthImportEnabled = profile.healthImportEnabled;
       merged.healthWorkoutKcalMultiplier = profile.healthWorkoutKcalMultiplier;
       merged.healthLastImportAt = profile.healthLastImportAt;
@@ -104,6 +105,7 @@ class ConfigDataSource {
       merged.dailyWaterGoalMl = null;
       merged.weekdayKcalTargets = null;
       merged.weekdayKcalTargetsPaused = null;
+      merged.dateKcalTargets = null;
       merged.healthImportEnabled = null;
       merged.healthWorkoutKcalMultiplier = null;
       merged.healthLastImportAt = null;
@@ -554,15 +556,17 @@ class ConfigDataSource {
     await _update((c) => c.userNutrientGoals = Map<String, double>.from(goals));
   }
 
-  /// Stores the calorie targets of chosen weekdays, and whether they are
-  /// [paused] (#749). An empty map turns the schedule off. One write, so the
-  /// two cannot end up half saved.
+  /// Stores the calorie targets of chosen weekdays, their exceptions for
+  /// single dates, and whether they are [paused] (#749). Without any the
+  /// schedule is off. One write, so they cannot end up half saved.
   Future<void> setConfigWeekdayKcalTargets(
     Map<int, int> targets, {
+    Map<String, int?> dateTargets = const {},
     bool paused = false,
   }) async {
     await _update((c) {
       c.weekdayKcalTargets = Map<int, int>.from(targets);
+      c.dateKcalTargets = Map<String, int?>.from(dateTargets);
       c.weekdayKcalTargetsPaused = paused;
     });
   }
@@ -586,6 +590,7 @@ class ConfigDataSource {
     required Map<String, double>? nutrientGoals,
     required Map<int, int>? weekdayKcalTargets,
     required bool? weekdayKcalTargetsPaused,
+    required Map<String, int?>? dateKcalTargets,
   }) async {
     await _update((c) {
       c.userKcalAdjustment = kcalAdjustment;
@@ -610,6 +615,9 @@ class ConfigDataSource {
           ? null
           : Map<int, int>.from(weekdayKcalTargets);
       c.weekdayKcalTargetsPaused = weekdayKcalTargetsPaused;
+      c.dateKcalTargets = dateKcalTargets == null
+          ? null
+          : Map<String, int?>.from(dateKcalTargets);
     });
   }
 

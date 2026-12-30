@@ -330,6 +330,7 @@ TrackedDayDBO? _newRow(
       DateTime.utc(day.year, day.month, day.day).millisecondsSinceEpoch ~/
       Duration.millisecondsPerDay;
   final target = dayNumber(date);
+  final kcalTarget = kcalSchedule.storedTargetOn(date);
   String? nearestKey;
   int? nearestDistance;
   var nearestHasSameTarget = false;
@@ -337,9 +338,7 @@ TrackedDayDBO? _newRow(
     final rowDate = key is String ? DateTime.tryParse(key) : null;
     if (rowDate == null) continue;
     final distance = (dayNumber(rowDate) - target).abs();
-    final hasSameTarget =
-        kcalSchedule.storedTargetOn(rowDate) ==
-        kcalSchedule.storedTargetOn(date);
+    final hasSameTarget = kcalSchedule.storedTargetOn(rowDate) == kcalTarget;
     if (nearestHasSameTarget && !hasSameTarget) continue;
     // Ties go to the earlier day.
     if (nearestDistance == null ||

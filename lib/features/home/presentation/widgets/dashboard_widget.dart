@@ -28,6 +28,9 @@ class DashboardWidget extends StatefulWidget {
   /// The ISO weekday whose own target [totalKcalDaily] is, or null (#749).
   final int? kcalTargetWeekday;
 
+  /// Whether [totalKcalDaily] is a target set for this date only (#749).
+  final bool isKcalTargetForDate;
+
   const DashboardWidget({
     super.key,
     required this.totalKcalSupplied,
@@ -41,6 +44,7 @@ class DashboardWidget extends StatefulWidget {
     required this.totalFatsGoal,
     required this.totalProteinsGoal,
     this.kcalTargetWeekday,
+    this.isKcalTargetForDate = false,
   });
 
   @override
@@ -79,6 +83,14 @@ class _DashboardWidgetState extends State<DashboardWidget> {
       gaugeValue =
           (widget.totalKcalDaily - widget.totalKcalLeft) / widget.totalKcalDaily;
     }
+    final kcalTargetLabel = switch (widget.kcalTargetWeekday) {
+      final weekday? => S.of(context).homeWeekdayKcalTargetLabel(
+          weekdayName(context, weekday),
+        ),
+      null when widget.isKcalTargetForDate =>
+        S.of(context).homeDateKcalTargetLabel,
+      null => null,
+    };
     final displayValue = usesKilojoules ? UnitCalc.kcalToKj(kcalValue) : kcalValue;
     final displaySupplied = usesKilojoules
         ? UnitCalc.kcalToKj(widget.totalKcalSupplied)
@@ -216,12 +228,10 @@ class _DashboardWidgetState extends State<DashboardWidget> {
                     ),
                   ),
                 ),
-                if (widget.kcalTargetWeekday case final weekday?) ...[
+                if (kcalTargetLabel != null) ...[
                   const SizedBox(height: Dimens.spacing12),
                   Text(
-                    S.of(context).homeWeekdayKcalTargetLabel(
-                          weekdayName(context, weekday),
-                        ),
+                    kcalTargetLabel,
                     textAlign: TextAlign.center,
                     style: textTheme.bodySmall
                         ?.copyWith(color: palette.textMuted),

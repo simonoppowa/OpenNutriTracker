@@ -184,6 +184,23 @@ void main() {
       expect(find.text('Estimated maintenance (TDEE)'), findsNothing);
     });
 
+    testWidgets('explains a target for a single date without naming the '
+        'weekday (#749)', (tester) async {
+      await _pump(
+        tester,
+        KcalGoalBreakdownEntity.compute(
+          user: _buildUser(),
+          totalKcalActivities: 320,
+          scheduledKcalTarget: 2400,
+        ),
+      );
+
+      expect(find.textContaining('target for this date'), findsOneWidget);
+      expect(find.textContaining('for this weekday'), findsNothing);
+      expect(find.text('Target for today'), findsNWidgets(2));
+      expect(find.text('2720 kcal'), findsOneWidget);
+    });
+
     testWidgets('says nothing about weekdays on a day without a target', (
       tester,
     ) async {

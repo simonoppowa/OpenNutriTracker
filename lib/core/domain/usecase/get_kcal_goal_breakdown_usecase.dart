@@ -48,7 +48,9 @@ class GetKcalGoalBreakdownUsecase {
       userProteinsGoalPct: config.userProteinGoalPct,
       macroGramGoals: config.macroGramGoals,
       scheduledKcalTarget: config.kcalSchedule.targetOn(today),
-      scheduledWeekday: today.weekday,
+      scheduledWeekday: config.kcalSchedule.isException(today)
+          ? null
+          : today.weekday,
     );
   }
 }

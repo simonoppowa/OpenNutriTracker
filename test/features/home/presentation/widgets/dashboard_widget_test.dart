@@ -60,6 +60,7 @@ void main() {
   DashboardWidget dashboardWidget({
     required double totalKcalLeft,
     int? kcalTargetWeekday,
+    bool isKcalTargetForDate = false,
   }) {
     return DashboardWidget(
       totalKcalSupplied: 2800,
@@ -73,6 +74,7 @@ void main() {
       totalFatsGoal: 69,
       totalProteinsGoal: 93,
       kcalTargetWeekday: kcalTargetWeekday,
+      isKcalTargetForDate: isKcalTargetForDate,
     );
   }
 
@@ -89,6 +91,12 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(find.text('Target for Wednesday'), findsOneWidget);
+
+    await tester.pumpWidget(
+      _wrap(dashboardWidget(totalKcalLeft: 300, isKcalTargetForDate: true)),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Target for today'), findsOneWidget);
 
     await tester.pumpWidget(_wrap(dashboardWidget(totalKcalLeft: 300)));
     await tester.pumpAndSettle();

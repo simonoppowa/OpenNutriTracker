@@ -336,6 +336,12 @@ class ConfigDBO extends HiveObject {
   @HiveField(89)
   bool? weekdayKcalTargetsPaused;
 
+  // #749: the exceptions to [weekdayKcalTargets] for single dates, in kcal,
+  // keyed by `yyyy-MM-dd`. A null value means the normal goal on that date.
+  // Null or an empty map means there are none. Per profile, like them.
+  @HiveField(90)
+  Map<String, int?>? dateKcalTargets;
+
   ConfigDBO(
     this.hasAcceptedDisclaimer,
     this.hasAcceptedPolicy,
@@ -395,6 +401,7 @@ class ConfigDBO extends HiveObject {
     this.autoExportFolder,
     this.autoExportState,
     this.weekdayKcalTargetsPaused,
+    this.dateKcalTargets,
   });
 
   factory ConfigDBO.empty() =>

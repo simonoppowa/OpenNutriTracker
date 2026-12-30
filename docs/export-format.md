@@ -487,6 +487,10 @@ keeps its own goals. Those older builds ignore the file when they meet it.
   },
   "weekdayKcalTargetsPaused": true, // the targets are kept but not in effect; only
                                     //   there while they are paused
+  "dateKcalTargets": {              // exceptions for single dates, only when there
+    "2026-12-24": 2800,             //   are any: 500..10000 goes before the target
+    "2026-12-31": null              //   of the weekday, null is the normal goal
+  },
   "extraMeals": ["Supper"]          // names of the extra meals, only when there are any
 }
 ```
@@ -518,10 +522,11 @@ file from such a build has no key, so importing it switches a fixed goal back
 to the calculated one. While a fixed goal is set, `kcalAdjustment` is kept but
 not applied, so switching back in Settings restores it.
 
-`weekdayKcalTargetsPaused` ([#749](https://github.com/simonoppowa/OpenNutriTracker/issues/749))
-came without a bump too: a build that predates it ignores the key and restores
-the targets as in effect. A file without the key restores them in effect as
-well.
+`weekdayKcalTargetsPaused` and `dateKcalTargets` ([#749](https://github.com/simonoppowa/OpenNutriTracker/issues/749))
+came without a bump too: a build that predates them ignores the keys, so it
+restores paused targets as in effect, and dates with an exception follow their
+weekday. A file without the keys restores the targets in effect and without
+exceptions.
 
 `energyEquation` came after version 1 without a bump: a build that predates it
 ignores the key and calculates with IOM 2005, the only equation it has. A file

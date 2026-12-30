@@ -351,7 +351,11 @@ void main() {
     });
     await config.setConfigDailyWaterGoalMl(3100);
     await config.setConfigUserNutrientGoals({'iron': 30, 'sugars': 0});
-    await config.setConfigWeekdayKcalTargets({2: 2100, 7: 1900}, paused: true);
+    await config.setConfigWeekdayKcalTargets(
+      {2: 2100, 7: 1900},
+      dateTargets: {'2026-12-24': 2800, '2026-12-31': null},
+      paused: true,
+    );
   }
 
   Future<Map<String, Object?>> goals() async {
@@ -368,6 +372,7 @@ void main() {
       'nutrientGoals': c.userNutrientGoals,
       'weekdayKcalTargets': c.weekdayKcalTargets,
       'weekdayKcalTargetsPaused': c.weekdayKcalTargetsPaused,
+      'dateKcalTargets': c.dateKcalTargets,
     };
   }
 
@@ -772,8 +777,8 @@ void main() {
     expect(restored['weekdayKcalTargetsPaused'], isNull);
   });
 
-  test('a backup from before the targets could be paused restores them in '
-      'effect, also over paused ones', () async {
+  test('a backup from before the targets could be paused or have exceptions '
+      'restores them in effect and without any', () async {
     await setCustomGoals();
     writeZip({
       ExportImportBloc.goalSettingsJsonFileName: jsonEncode(_goalsJson()),
@@ -928,6 +933,26 @@ void main() {
       'weekday target not a whole number': jsonEncode({
         ..._goalsJson(),
         'weekdayKcalTargets': {'1': 2400.5},
+      }),
+      'date targets not an object': jsonEncode({
+        ..._goalsJson(),
+        'dateKcalTargets': ['2026-12-24'],
+      }),
+      'date target under a date that does not exist': jsonEncode({
+        ..._goalsJson(),
+        'dateKcalTargets': {'2026-02-30': 2400},
+      }),
+      'date target under a moment': jsonEncode({
+        ..._goalsJson(),
+        'dateKcalTargets': {'2026-12-24T00:00:00': 2400},
+      }),
+      'date target out of range': jsonEncode({
+        ..._goalsJson(),
+        'dateKcalTargets': {'2026-12-24': 2400, '2026-12-25': 0},
+      }),
+      'date target is text': jsonEncode({
+        ..._goalsJson(),
+        'dateKcalTargets': {'2026-12-24': '2400'},
       }),
       'weekday targets paused is text': jsonEncode({
         ..._goalsJson(),
@@ -1426,7 +1451,8 @@ void main() {
         ..userFatGoalPct = 0.6
         ..mealKcalSharesPct = {'breakfast': 100}
         ..dailyWaterGoalMl = 20
-        ..weekdayKcalTargets = {0: 2000, 1: 2400, 2: 3};
+        ..weekdayKcalTargets = {0: 2000, 1: 2400, 2: 3}
+        ..dateKcalTargets = {'2026-12-24': 3, 'x': 2000, '2026-12-25': null};
 
       final backup = GoalSettingsBackup.fromConfigDBO(stored);
       final reread = GoalSettingsBackup.fromJson(
@@ -1441,6 +1467,7 @@ void main() {
       expect(reread.mealKcalSharesPct, isNull);
       expect(reread.dailyWaterGoalMl, isNull);
       expect(reread.weekdayKcalTargets, {1: 2400});
+      expect(reread.dateKcalTargets, {'2026-12-25': null});
     });
 
     test('writes a non-finite stored kcal adjustment or macro as null, so '

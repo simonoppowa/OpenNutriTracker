@@ -517,6 +517,7 @@ class ImportDataUsecase {
           nutrientGoals: goalSettings.nutrientGoals,
           weekdayKcalTargets: goalSettings.weekdayKcalTargets,
           weekdayKcalTargetsPaused: goalSettings.weekdayKcalTargetsPaused,
+          dateKcalTargets: goalSettings.dateKcalTargets,
         );
         await _restoreUserGoalSettings(goalSettings);
         if (goalSettings.extraMeals.isNotEmpty) {

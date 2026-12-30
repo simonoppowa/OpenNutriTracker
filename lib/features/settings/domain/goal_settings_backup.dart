@@ -48,6 +48,7 @@ class GoalSettingsBackup {
   static const _weeklyWeightGoalKey = 'weeklyWeightGoalKg';
   static const _caloriesTaperKey = 'caloriesTaperEnabled';
   static const _targetsPausedKey = 'weekdayKcalTargetsPaused';
+  static const _dateTargetsKey = 'dateKcalTargets';
 
   static const _mealKeys = [
     ConfigEntity.mealKeyBreakfast,
@@ -103,6 +104,11 @@ class GoalSettingsBackup {
   /// targets as in effect, where a bump would make it skip every goal.
   final bool? weekdayKcalTargetsPaused;
 
+  /// The exceptions to [weekdayKcalTargets] for single dates, keyed by
+  /// `yyyy-MM-dd`; null means the normal goal. An older reader ignores them,
+  /// and those dates then follow their weekday.
+  final Map<String, int?>? dateKcalTargets;
+
   const GoalSettingsBackup({
     this.kcalAdjustment,
     this.fixedKcalGoal,
@@ -121,6 +127,7 @@ class GoalSettingsBackup {
     this.nutrientGoals,
     this.weekdayKcalTargets,
     this.weekdayKcalTargetsPaused,
+    this.dateKcalTargets,
     this.extraMeals = const [],
   });
 
@@ -193,6 +200,9 @@ class GoalSettingsBackup {
           : NutrientGoalKeys.sanitise(nutrients),
       weekdayKcalTargets: weekdayTargets.isEmpty ? null : weekdayTargets,
       weekdayKcalTargetsPaused: config.weekdayKcalTargetsPaused,
+      dateKcalTargets: ConfigEntity.validDateKcalTargets(
+        config.dateKcalTargets,
+      ),
       extraMeals: ExtraMealName.cleanAll(config.extraMeals ?? const []),
     );
   }
@@ -271,6 +281,7 @@ class GoalSettingsBackup {
       nutrientGoals: nutrients,
       weekdayKcalTargets: weekdayTargets,
       weekdayKcalTargetsPaused: _optionalBool(json, _targetsPausedKey),
+      dateKcalTargets: _optionalDateTargets(json, _dateTargetsKey),
       extraMeals: extraMeals,
     );
   }
@@ -297,6 +308,7 @@ class GoalSettingsBackup {
       (weekday, kcal) => MapEntry('$weekday', kcal),
     ),
     if (weekdayKcalTargetsPaused == true) _targetsPausedKey: true,
+    if (dateKcalTargets?.isNotEmpty ?? false) _dateTargetsKey: dateKcalTargets,
     if (extraMeals.isNotEmpty) 'extraMeals': extraMeals,
   };
 
@@ -419,6 +431,27 @@ class GoalSettingsBackup {
       );
     }
     return valid.isEmpty ? null : valid;
+  }
+
+  static Map<String, int?>? _optionalDateTargets(
+    Map<String, dynamic> json,
+    String key,
+  ) {
+    final value = json[key];
+    if (value == null) return null;
+    if (value is! Map<String, dynamic> ||
+        value.values.any((kcal) => kcal is! int?)) {
+      throw FormatException('$key must map dates to whole numbers or null');
+    }
+    final valid = ConfigEntity.validDateKcalTargets(value.cast<String, int?>());
+    if (valid.length != value.length) {
+      throw FormatException(
+        '$key must map dates (yyyy-MM-dd) to null or whole numbers between '
+        '${Ranges.minStoredWeekdayKcalTarget} and '
+        '${Ranges.maxWeekdayKcalTarget}, got $value',
+      );
+    }
+    return valid;
   }
 
   static String? _kcalAdjustmentError(double? kcal) {

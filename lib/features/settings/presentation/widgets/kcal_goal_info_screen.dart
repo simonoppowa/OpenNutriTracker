@@ -149,7 +149,7 @@ class _KcalGoalInfoScreenState extends State<KcalGoalInfoScreen> {
   }
 }
 
-/// The target set for today's weekday (#749), which replaces steps 1 to 3.
+/// The target set for today (#749), which replaces steps 1 to 3.
 class _WeekdayTargetCard extends StatelessWidget {
   final KcalGoalBreakdownEntity breakdown;
 
@@ -162,7 +162,9 @@ class _WeekdayTargetCard extends StatelessWidget {
       title: l10n.settingsWeekdayKcalTargetsLabel,
       children: [
         Text(
-          l10n.kcalGoalInfoWeekdayTargetExplanation,
+          breakdown.scheduledWeekday == null
+              ? l10n.kcalGoalInfoDateTargetExplanation
+              : l10n.kcalGoalInfoWeekdayTargetExplanation,
           style: Theme.of(context).textTheme.bodyMedium,
         ),
         const Divider(height: Dimens.spacing20),
@@ -172,6 +174,14 @@ class _WeekdayTargetCard extends StatelessWidget {
   }
 }
 
+String _targetLabel(BuildContext context, KcalGoalBreakdownEntity breakdown) =>
+    switch (breakdown.scheduledWeekday) {
+      final weekday? => S
+          .of(context)
+          .homeWeekdayKcalTargetLabel(weekdayName(context, weekday)),
+      null => S.of(context).homeDateKcalTargetLabel,
+    };
+
 class _WeekdayTargetRow extends StatelessWidget {
   final KcalGoalBreakdownEntity breakdown;
   final bool emphasized;
@@ -180,11 +190,7 @@ class _WeekdayTargetRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => _ValueRow(
-    label: S
-        .of(context)
-        .homeWeekdayKcalTargetLabel(
-          weekdayName(context, breakdown.scheduledWeekday!),
-        ),
+    label: _targetLabel(context, breakdown),
     value: EnergyDisplay.formatWithUnit(
       context,
       breakdown.scheduledKcalTarget!,
@@ -594,9 +600,7 @@ class _SummaryCard extends StatelessWidget {
     final l10n = S.of(context);
     switch (term) {
       case KcalGoalSummaryTerm.weekdayTarget:
-        return l10n.homeWeekdayKcalTargetLabel(
-          weekdayName(context, breakdown.scheduledWeekday!),
-        );
+        return _targetLabel(context, breakdown);
       case KcalGoalSummaryTerm.maintenance:
         return l10n.kcalGoalInfoSummaryMaintenanceRow;
       case KcalGoalSummaryTerm.weightGoal:

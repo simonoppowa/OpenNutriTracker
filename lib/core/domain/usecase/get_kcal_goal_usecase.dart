@@ -18,14 +18,14 @@ class GetKcalGoalUsecase {
   );
 
   /// The calorie goal of [day], or of the current logical day without one.
-  /// Applies the target of the day's weekday, if it has one and the targets
-  /// are not paused (#749).
+  /// Applies the target of the day's date or weekday, if it has one and the
+  /// targets are not paused (#749).
   ///
   /// [day] is a day label or a moment, read the way `TrackedDayDataSource`
   /// reads it, so the weekday is always that of the row the goal is written
   /// to. The activities counted are those of the same day.
   ///
-  /// [applySchedule] false gives the normal goal, whatever the weekday.
+  /// [applySchedule] false gives the normal goal, whatever the day.
   Future<double> getKcalGoal({
     UserEntity? userEntity,
     double? totalKcalActivitiesParam,
