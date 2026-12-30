@@ -21,7 +21,7 @@ class MealTitleExpanded extends StatelessWidget {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final palette = isDark ? AppPalette.dark : AppPalette.light;
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 16),
+      padding: const EdgeInsets.fromLTRB(16, 0, 16, 4),
       child: Center(
         child: Column(
           mainAxisAlignment: MainAxisAlignment.end,

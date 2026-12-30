@@ -283,6 +283,11 @@ class _MealDetailBottomSheetState extends State<MealDetailBottomSheet> {
                                 border: const OutlineInputBorder(
                                   borderRadius: Dimens.borderRadiusM,
                                 ),
+                                // 56 tall, as the unit field beside it.
+                                contentPadding: const EdgeInsets.symmetric(
+                                  horizontal: 16,
+                                  vertical: 16,
+                                ),
                                 labelText: S.of(context).quantityLabel,
                               ),
                             ),

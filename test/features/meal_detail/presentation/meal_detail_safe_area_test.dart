@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import 'package:auto_size_text/auto_size_text.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_cache_manager/flutter_cache_manager.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -18,6 +19,7 @@ import 'package:opennutritracker/core/domain/usecase/get_kcal_goal_usecase.dart'
 import 'package:opennutritracker/core/domain/usecase/get_macro_goal_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_tracked_day_usecase.dart';
 import 'package:opennutritracker/core/styles/app_palette.dart';
+import 'package:opennutritracker/core/styles/app_theme.dart';
 import 'package:opennutritracker/core/utils/energy_unit_provider.dart';
 import 'package:opennutritracker/core/utils/navigation_options.dart';
 import 'package:opennutritracker/features/add_meal/data/repository/products_repository.dart';
@@ -29,11 +31,13 @@ import 'package:opennutritracker/features/diary/presentation/bloc/diary_bloc.dar
 import 'package:opennutritracker/features/home/presentation/bloc/home_bloc.dart';
 import 'package:opennutritracker/features/meal_detail/meal_detail_screen.dart';
 import 'package:opennutritracker/features/meal_detail/presentation/bloc/meal_detail_bloc.dart';
+import 'package:opennutritracker/features/meal_detail/presentation/widgets/daily_kcal_overview.dart';
 import 'package:opennutritracker/features/meal_detail/presentation/widgets/meal_detail_bottom_sheet.dart';
 import 'package:opennutritracker/features/meal_detail/presentation/widgets/meal_title_expanded.dart';
 import 'package:opennutritracker/generated/l10n.dart';
 import 'package:provider/provider.dart';
 
+import '../../../helpers/day_screens.dart';
 import '../../../helpers/fake_favourites.dart';
 
 /// The meal detail screen paints its canvas colour behind the status bar and
@@ -56,6 +60,8 @@ void main() {
   const bottomInset = 34.0;
   const keyboardHeight = 300.0;
   const devicePixelRatio = 3.0;
+
+  setUpAll(loadAppFont);
 
   setUp(() {
     getTrackedDay = _FakeGetTrackedDayUsecase();
@@ -109,8 +115,10 @@ void main() {
 
   Future<void> pumpMealDetail(
     WidgetTester tester,
-    Brightness brightness,
-  ) async {
+    Brightness brightness, {
+    MealEntity shown = meal,
+    ThemeData? theme,
+  }) async {
     tester.view.physicalSize = screen * devicePixelRatio;
     tester.view.devicePixelRatio = devicePixelRatio;
     tester.view.padding = const FakeViewPadding(
@@ -132,7 +140,7 @@ void main() {
       ChangeNotifierProvider<EnergyUnitProvider>(
         create: (_) => EnergyUnitProvider(),
         child: MaterialApp(
-          theme: ThemeData(brightness: brightness),
+          theme: theme ?? ThemeData(brightness: brightness),
           localizationsDelegates: const [S.delegate],
           supportedLocales: S.supportedLocales,
           initialRoute: NavigationOptions.mealDetailRoute,
@@ -141,7 +149,7 @@ void main() {
               RouteSettings(
                 name: NavigationOptions.mealDetailRoute,
                 arguments: MealDetailScreenArguments(
-                  meal,
+                  shown,
                   IntakeTypeEntity.breakfast,
                   DateTime(2026, 10, 25),
                   false,
@@ -155,6 +163,40 @@ void main() {
     );
     await tester.pumpAndSettle();
   }
+
+  testWidgets('the day total does not cover the name', (tester) async {
+    getTrackedDay.tracked = TrackedDayEntity(
+      day: DateTime(2026, 10, 25),
+      calorieGoal: 2500,
+      caloriesTracked: 0,
+    );
+    await pumpMealDetail(
+      tester,
+      Brightness.light,
+      shown: MealEntity(
+        code: meal.code,
+        name: 'Greek yogurt',
+        url: null,
+        mealQuantity: null,
+        mealUnit: 'g',
+        servingQuantity: null,
+        servingUnit: 'g',
+        servingSize: null,
+        nutriments: meal.nutriments,
+        source: MealSourceEntity.custom,
+      ),
+      theme: buildAppTheme(AppPalette.light),
+    );
+
+    final nameRect = tester.getRect(
+      find.descendant(
+        of: find.byType(MealTitleExpanded),
+        matching: find.byType(AutoSizeText),
+      ),
+    );
+    final overviewRect = tester.getRect(find.byType(DailyKcalOverview));
+    expect(nameRect.bottom, lessThanOrEqualTo(overviewRect.top));
+  });
 
   testWidgets('a moving keyboard does not reload the day totals', (
     tester,
@@ -483,11 +525,12 @@ class _FakeGetMacroGoalUsecase implements GetMacroGoalUsecase {
 
 class _FakeGetTrackedDayUsecase implements GetTrackedDayUsecase {
   int reads = 0;
+  TrackedDayEntity? tracked;
 
   @override
   Future<TrackedDayEntity?> getTrackedDay(DateTime day) async {
     reads++;
-    return null;
+    return tracked;
   }
 
   @override

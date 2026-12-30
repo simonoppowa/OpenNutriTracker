@@ -100,9 +100,8 @@ class _MealDetailScreenState extends State<MealDetailScreen> {
   bool _applyingInitialSelection = false;
 
   // Scroll distance from expandedHeight down to the collapsed SliverAppBar
-  // (toolbar + bottom bar): 268-124 with the DailyKcalOverview bottom bar,
-  // 200-56 without it — always 144 either way, so no need to key it off
-  // dayKcalGoal.
+  // (toolbar + bottom bar): 200-56, and the DailyKcalOverview bottom bar adds
+  // its height to both — always 144, so no need to key it off dayKcalGoal.
   static const double _collapseScrollThreshold = 144.0;
   bool _showAppBarTitle = false;
 
