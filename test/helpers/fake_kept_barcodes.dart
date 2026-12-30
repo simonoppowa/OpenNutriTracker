@@ -67,8 +67,14 @@ class FakeBarcodeSearch extends Fake implements SearchProductByBarcodeUseCase {
   final answers = <String, Object>{};
   final requests = <String>[];
 
+  /// Barcodes [findStored] fails for.
+  final unreadable = <String>{};
+
   @override
-  MealEntity? findStored(String barcode) => stored[barcode];
+  Future<MealEntity?> findStored(String barcode) async {
+    if (unreadable.contains(barcode)) throw StateError('no settings');
+    return stored[barcode];
+  }
 
   @override
   Future<MealEntity> searchProductByBarcode(String barcode) async {
