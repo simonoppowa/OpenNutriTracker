@@ -182,6 +182,17 @@ void main() {
     expect(find.bySemanticsIdentifier('intake-create-recipe'), findsOneWidget);
   });
 
+  testWidgets('is not offered for a meal with an AI estimate, which a recipe '
+      'could not mark', (tester) async {
+    await openMenu(tester, [
+      _logged('Oats', 50),
+      _logged('Stew', 300, source: MealSourceEntity.aiEstimate),
+    ]);
+
+    expect(find.text(l10nEn.shareMealLabel), findsOneWidget);
+    expect(find.text(l10nEn.createRecipeTitle), findsNothing);
+  });
+
   testWidgets('fills in the foods and saves only on Save', (tester) async {
     await openEditor(tester, [
       _logged('Oats', 50),
