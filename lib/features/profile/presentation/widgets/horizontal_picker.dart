@@ -49,7 +49,6 @@ class HorizontalPicker extends StatefulWidget {
 
 class _HorizontalPickerState extends State<HorizontalPicker> {
   static const _stepWidth = 60.0;
-  static final _markerColor = Colors.red.withAlpha(0x4D);
 
   late final double _minValue;
   late final double _step;
@@ -171,18 +170,36 @@ class _HorizontalPickerState extends State<HorizontalPicker> {
               ),
             ),
           ),
-          Container(
-            alignment: Alignment.center,
-            padding: const EdgeInsets.all(5),
-            child: Container(
-              width: 3,
-              decoration: BoxDecoration(
-                color: _markerColor,
-                borderRadius: const BorderRadius.all(Radius.circular(10)),
-              ),
+          // A bar above and below the chosen value rather than a line
+          // through it.
+          const Positioned.fill(
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                _Marker(key: ValueKey('ruler-marker-top')),
+                _Marker(key: ValueKey('ruler-marker-bottom')),
+              ],
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// Half of the fixed marker. In the text colour, not the accent: several accent
+/// presets are too faint for a shape this thin.
+class _Marker extends StatelessWidget {
+  const _Marker({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: 3,
+      height: 12,
+      decoration: BoxDecoration(
+        color: Theme.of(context).colorScheme.onSurface,
+        borderRadius: const BorderRadius.all(Radius.circular(10)),
       ),
     );
   }
@@ -203,7 +220,8 @@ class _StepLabel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = selected ? Colors.blue : Colors.grey;
+    final scheme = Theme.of(context).colorScheme;
+    final color = selected ? scheme.onSurface : scheme.onSurfaceVariant;
     final fontSize = selected ? 15.0 : 14.0;
     final [whole, decimal] = value.toStringAsFixed(1).split('.');
     final isWhole = decimal == '0';

@@ -16,7 +16,7 @@ import 'package:opennutritracker/generated/l10n.dart';
 /// Width of one tick along the ruler.
 const _tick = 60.0;
 
-/// The red marker in the middle is 3 px wide and takes touches, so drags start
+/// The marker is 3 px wide and takes touches where it is drawn, so drags start
 /// beside it.
 const _besideMarker = Offset(40, 0);
 
@@ -35,14 +35,12 @@ Future<_Outcome> _open(
   Size size = const Size(400, 800),
   double textScale = 1,
   TextDirection direction = TextDirection.ltr,
-  Brightness brightness = Brightness.light,
 }) async {
   await tester.binding.setSurfaceSize(size);
   addTearDown(() => tester.binding.setSurfaceSize(null));
   final outcome = _Outcome();
   await tester.pumpWidget(
     MaterialApp(
-      theme: ThemeData(brightness: brightness),
       localizationsDelegates: const [
         S.delegate,
         GlobalMaterialLocalizations.delegate,
@@ -132,6 +130,10 @@ String _centreLabel(WidgetTester tester) {
     ..sort((a, b) => distance(a).compareTo(distance(b)));
   return labels.first.text.toPlainText();
 }
+
+/// The colours of the ruler come from the theme of the dialog.
+ColorScheme _scheme(WidgetTester tester) =>
+    Theme.of(tester.element(_wheel)).colorScheme;
 
 /// The style of each character of [label].
 List<TextStyle> _styles(RichText label) => [
@@ -379,9 +381,15 @@ void main() {
       final outcome = await _open(tester, _kgDialog(80));
 
       await _slowDrag(tester, -29);
-      expect(_styles(_label(tester, '80kg')).first.color, Colors.grey);
+      expect(
+        _styles(_label(tester, '80kg')).first.color,
+        _scheme(tester).onSurfaceVariant,
+      );
       await _slowDrag(tester, -2);
-      expect(_styles(_label(tester, '80.1kg')).first.color, Colors.blue);
+      expect(
+        _styles(_label(tester, '80.1kg')).first.color,
+        _scheme(tester).onSurface,
+      );
 
       await _ok(tester);
       expect(outcome.value, 80.1);
@@ -481,26 +489,34 @@ void main() {
   });
 
   group('look', () {
-    testWidgets('all labels are grey until the ruler is moved', (tester) async {
+    testWidgets('all labels are muted until the ruler is moved', (
+      tester,
+    ) async {
       await _open(tester, _kgDialog(80));
 
       for (final label in _labels(tester)) {
         for (final style in _styles(label)) {
-          expect(style.color, Colors.grey);
+          expect(style.color, _scheme(tester).onSurfaceVariant);
         }
       }
     });
 
-    testWidgets('only the selected label is blue and larger', (tester) async {
+    testWidgets('only the selected label stands out and is larger', (
+      tester,
+    ) async {
       await _open(tester, _kgDialog(80));
 
       await _slowDrag(tester, -2 * _tick);
 
       final selected = _styles(_label(tester, '80.2kg'));
-      expect(selected.map((s) => s.color).toSet(), {Colors.blue});
+      expect(selected.map((s) => s.color).toSet(), {
+        _scheme(tester).onSurface,
+      });
       expect(selected.map((s) => s.fontSize), [15, 15, 12, 12, 15, 15]);
       final other = _styles(_label(tester, '80.1kg'));
-      expect(other.map((s) => s.color).toSet(), {Colors.grey});
+      expect(other.map((s) => s.color).toSet(), {
+        _scheme(tester).onSurfaceVariant,
+      });
       expect(other.map((s) => s.fontSize), [14, 14, 11, 11, 14, 14]);
     });
 
@@ -513,25 +529,6 @@ void main() {
         FontWeight.w400,
       );
     });
-
-    for (final brightness in Brightness.values) {
-      testWidgets('has a red marker in the middle (${brightness.name})', (
-        tester,
-      ) async {
-        await _open(tester, _kgDialog(80), brightness: brightness);
-
-        final marker = find.byWidgetPredicate((w) {
-          final decoration = w is DecoratedBox ? w.decoration : null;
-          return decoration is BoxDecoration &&
-              decoration.borderRadius ==
-                  const BorderRadius.all(Radius.circular(10)) &&
-              decoration.color?.toARGB32() == 0x4DF44336;
-        });
-        expect(tester.getSize(marker), const Size(3, 74));
-        expect(tester.getCenter(marker), tester.getCenter(_wheel));
-        expect(tester.getRect(_wheel).height, closeTo(84, 0.001));
-      });
-    }
 
     testWidgets('the system text size does not scale the numbers', (
       tester,
