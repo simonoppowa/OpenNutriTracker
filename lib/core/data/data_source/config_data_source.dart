@@ -26,7 +26,8 @@ import 'package:opennutritracker/core/utils/hive_db_provider.dart';
 ///   the same reason: the rows are per-profile too, as are the custom
 ///   trackers and the switch that shows them. So is `isDemoData`:
 ///   it says whether *this* profile holds sample data, and onboarding a
-///   second profile must not take the demo-mode banner off the first.
+///   second profile must not take the demo-mode banner off the first. So
+///   is the automatic export, whose folder belongs to one profile (#1356).
 ///   The choice to share recent foods is here too, which each profile makes
 ///   for itself (#1250).
 ///
@@ -82,6 +83,8 @@ class ConfigDataSource {
       merged.userFatGoalGrams = profile.userFatGoalGrams;
       merged.isDemoData = profile.isDemoData;
       merged.userNutrientGoals = profile.userNutrientGoals;
+      merged.autoExportFolder = profile.autoExportFolder;
+      merged.autoExportState = profile.autoExportState;
       merged.customTrackersEnabled = profile.customTrackersEnabled;
       merged.shareRecentFoods = profile.shareRecentFoods;
     } else {
@@ -111,6 +114,8 @@ class ConfigDataSource {
       merged.userFatGoalGrams = null;
       merged.isDemoData = null;
       merged.userNutrientGoals = null;
+      merged.autoExportFolder = null;
+      merged.autoExportState = null;
       merged.customTrackersEnabled = null;
       merged.shareRecentFoods = null;
     }
@@ -527,6 +532,14 @@ class ConfigDataSource {
   Future<void> setConfigTrackedDaysOffsetMinutes(int minutes) async {
     await _update((c) => c.trackedDaysOffsetMinutes = minutes);
   }
+
+  /// Records the active profile's automatic export (#1356). See
+  /// [ConfigDBO.autoExportFolder].
+  Future<void> setAutoExport(String? folder, Map<String, String>? state) =>
+      _update((c) {
+        c.autoExportFolder = folder;
+        c.autoExportState = state;
+      });
 
   Future<void> setConfigDailyWaterGoalMl(int goalMl) async {
     await _update((c) => c.dailyWaterGoalMl = goalMl);

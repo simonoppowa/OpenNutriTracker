@@ -147,6 +147,26 @@ have the schemas described here, with fewer rows and fewer files:
 The figures are in kcal and grams, whatever units the app shows. The zip
 imports like any other and leaves other days alone, but it is not a backup.
 
+## Automatic export (Android)
+
+**Settings → Automatic export** keeps one JSON bundle, in exactly the format
+described here, in a folder the user picks
+([#1356](https://github.com/simonoppowa/OpenNutriTracker/issues/1356)). It is off by default.
+
+- **Not encrypted.** Like every export, and unlike the data in the app. Anyone who can read the
+  folder, or a copy of it, can read the file.
+- **One way.** The app writes the file and never reads it back. It is not a sync: restoring it on
+  another device is a normal import there.
+- **One file per profile**, `opennutritracker-export-<8 hex digits>.zip`. The digits are random and
+  made once per profile and install, so two devices that share a folder write two files.
+- **When.** 15 seconds after the last change, or as soon as the app leaves the foreground. Only the
+  active profile is exported. An export with the same content as the last one is not written, unless
+  the user taps **Export now**.
+- **Helper files.** A new export is written to `<name>.part` first. The current file then moves to
+  `<name>.old`, the new one takes its name, and `.old` is deleted. A `.part` or `.old` file that
+  stays behind means the last step was interrupted or failed; the next export cleans it up. A tool that
+  copies the folder can ignore both.
+
 ## JSON schema
 
 The JSON files are direct serializations of the Hive DBO classes via
@@ -181,6 +201,7 @@ Array of intake records:
       "servingUnit": "ml",
       "servingSize": "250 ml",
       "source": "off",               // unknown | custom | off | fdc | recipe
+      // "aiEstimate": true,         // only on an AI estimate, see below
       "nutriments": {
         "energyKcal100": 61.0,
         "carbohydrates100": 4.8,
@@ -217,6 +238,23 @@ Array of intake records:
   }
 ]
 ```
+
+#### AI estimates
+
+A food no database has can be logged with the calories and macros an AI model
+estimated for it
+([#1640](https://github.com/simonoppowa/OpenNutriTracker/issues/1640)). Such a
+meal has `"source": "unknown"` and `"aiEstimate": true`; the key is absent on
+every other meal. It is a key of its own because builds from before it refuse
+the whole file over a `source` they do not know, and ignore an unknown key. They
+import the entry and its numbers without the mark. In the CSV the mark is
+`aiEstimate` in `meal_source`, which those builds read as `unknown`.
+
+Only energy, carbohydrates, fat and protein are ever set on an estimate. The
+other nutriments are `null`, meaning unknown. An estimate of a food the user
+only counted has `servingQuantity` `100` and `servingUnit` `gml` as placeholders
+for one serving of unknown weight: its `*100` values are per serving, and
+`amount` is 100 per serving.
 
 #### Custom foods without a weight
 
@@ -797,7 +835,7 @@ Header lookup is case-insensitive.
 | `meal_code`                     | string | no       | Barcode / FDC ID; empty for custom foods.      |
 | `meal_name`                     | string | no       |                                                |
 | `meal_brands`                   | string | no       |                                                |
-| `meal_source`                   | enum   | no       | `unknown` / `custom` / `off` / `fdc` / `recipe`. |
+| `meal_source`                   | enum   | no       | `unknown` / `custom` / `off` / `fdc` / `recipe` / `aiEstimate` ([AI estimates](#ai-estimates)). |
 | `meal_quantity`                 | string | no       | e.g. `100`. Written with a decimal point, never a comma (#1476). |
 | `meal_unit`                     | string | no       | e.g. `g`.                                      |
 | `meal_serving_quantity`         | number | no       |                                                |

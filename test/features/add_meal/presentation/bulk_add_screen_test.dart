@@ -3186,7 +3186,7 @@ void main() {
       expect(
         find.descendant(
           of: hint,
-          matching: find.textContaining(l10nEn.aiAssistDisclosureCommon),
+          matching: find.textContaining(l10nEn.aiAssistDisclosureShared),
         ),
         findsNothing,
       );
@@ -3574,8 +3574,12 @@ void main() {
 
       // No second tap on Find foods: the rows are already there, the title
       // says what the screen is for now, and the same button re-reads.
+      // Without a list it logs on its own, so the title names the meal too.
       expect(find.text('Toast'), findsOneWidget);
-      expect(find.text(l10nEn.bulkAddReviewTitle), findsOneWidget);
+      expect(
+        find.text('Breakfast · ${l10nEn.bulkAddReviewTitle}'),
+        findsOneWidget,
+      );
       expect(find.text(l10nEn.bulkAddUpdateMatchesLabel), findsOneWidget);
       expect(find.text(l10nEn.bulkAddSubmitLabel(1)), findsOneWidget);
     });

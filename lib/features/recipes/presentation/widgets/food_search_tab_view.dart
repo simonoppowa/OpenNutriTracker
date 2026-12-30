@@ -211,13 +211,17 @@ class _FoodSearchTabViewState extends State<FoodSearchTabView> {
     );
   }
 
-  /// Drops the recipe being edited: it cannot be its own ingredient.
+  /// Drops the recipe being edited: it cannot be its own ingredient. And
+  /// every AI estimate (#1640): a recipe adds its ingredients up into one
+  /// food, which has no place to say that part of it was estimated.
   List<MealEntity> _offered(List<MealEntity> meals) {
     final excluded = widget.excludedRecipeId;
-    if (excluded == null) return meals;
     return [
       for (final meal in meals)
-        if (meal.source != MealSourceEntity.recipe || meal.code != excluded)
+        if (!meal.isAiEstimate &&
+            (excluded == null ||
+                meal.source != MealSourceEntity.recipe ||
+                meal.code != excluded))
           meal,
     ];
   }
