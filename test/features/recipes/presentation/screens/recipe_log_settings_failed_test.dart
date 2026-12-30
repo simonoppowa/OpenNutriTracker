@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:opennutritracker/core/data/data_source/meal_photo_usage_data_source.dart';
 import 'package:opennutritracker/core/data/repository/favourite_meal_repository.dart';
 import 'package:opennutritracker/core/data/repository/recipe_repository.dart';
 import 'package:opennutritracker/core/domain/entity/app_theme_entity.dart';
@@ -37,7 +38,7 @@ void main() {
       ..registerFactory<RecipeDetailBloc>(
         () => RecipeDetailBloc(
           GetRecipeByIdUseCase(recipes),
-          DeleteRecipeUseCase(recipes, _Favourites()),
+          DeleteRecipeUseCase(recipes, _Favourites(), _PhotoUsage()),
         ),
       );
   });
@@ -172,3 +173,5 @@ class _Recipes extends Fake implements RecipeRepository {
 }
 
 class _Favourites extends Fake implements FavouriteMealRepository {}
+
+class _PhotoUsage extends Fake implements MealPhotoUsageDataSource {}

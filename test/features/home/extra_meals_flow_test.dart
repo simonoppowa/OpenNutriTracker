@@ -45,6 +45,7 @@ import 'package:opennutritracker/core/domain/usecase/get_water_intake_usecase.da
 import 'package:opennutritracker/core/domain/usecase/import_workouts_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/update_intake_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/update_user_activity_usecase.dart';
+import 'package:opennutritracker/core/presentation/widgets/copy_to_meal_dialog.dart';
 import 'package:opennutritracker/core/utils/energy_unit_provider.dart';
 import 'package:opennutritracker/core/utils/extensions.dart';
 import 'package:opennutritracker/core/utils/locator.dart';
@@ -552,5 +553,32 @@ void main() {
       findsOneWidget,
     );
     expect(find.text(l10nEn.homeFirstMealHint), findsNothing);
+
+    // "Copy to other meal" (#842) offers them in the same order. Only Supper
+    // has an entry, so only its menu can copy.
+    await tester.tap(find.byTooltip(l10nEn.sectionOptionsLabel('Supper')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(l10nEn.copyToOtherMealLabel));
+    await tester.pumpAndSettle();
+    expect(
+      tester
+          .widgetList<Text>(
+            find.descendant(
+              of: find.descendant(
+                of: find.byType(CopyToMealDialog),
+                matching: find.byType(ListTile),
+              ),
+              matching: find.byType(Text),
+            ),
+          )
+          .map((text) => text.data),
+      [
+        l10nEn.breakfastLabel,
+        'Second breakfast',
+        l10nEn.lunchLabel,
+        l10nEn.dinnerLabel,
+        l10nEn.snackLabel,
+      ],
+    );
   });
 }

@@ -220,6 +220,8 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     final extraMealIntakes = {
       for (final meal in extraMeals) meal.type: meal.intakes,
     };
+    final mealsOfDay = ExtraMealSection.mealsOfDay(meals, extraMeals);
+    final mealTypes = [for (final type in mealsOfDay) AddMealType(type)];
     return Stack(
       children: [
         ListView(
@@ -306,7 +308,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
             // explicitly opted out of. A section that holds intakes always
             // shows, so they stay editable and deletable (#1305). An extra
             // meal has no share, so it always shows.
-            for (final type in ExtraMealSection.mealsOfDay(meals, extraMeals))
+            for (final type in mealsOfDay)
               if (IntakeVerticalList.isShown(
                 sharePct: usualMeals[type]?.sharePct ?? 100,
                 intakes: usualMeals[type]?.intakes ?? const [],
@@ -324,6 +326,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                   onDeleteIntakeCallback: onDeleteIntake,
                   onItemDragCallback: onIntakeItemDrag,
                   onItemTappedCallback: onIntakeItemTapped,
+                  mealTypes: mealTypes,
                   usesImperialUnits: usesImperialUnits,
                   showMealMacros: showMealMacros,
                   mealKcalTarget: usualMeals[type]?.kcalTarget,

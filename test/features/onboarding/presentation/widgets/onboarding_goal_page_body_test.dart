@@ -54,18 +54,56 @@ void main() {
     expect(lastActive, isNull, reason: 'the page must not report a choice');
   });
 
-  testWidgets('a high BMI marks lose and quotes the number and band', (
+  testWidgets('a high BMI marks lose and quotes the number and the range', (
     tester,
   ) async {
     await pumpPage(tester, heightCm: 180, weightKg: 95);
 
     expect(badgeBesideChip(l10nEn.goalLoseWeight), findsOneWidget);
-    // BMI 29.3, which WHO calls pre-obesity.
-    expect(find.textContaining('29.3'), findsOneWidget);
     expect(
-      find.textContaining(l10nEn.nutritionalStatusPreObesity),
+      find.text(l10nEn.onboardingGoalSuggestionBmiRange('29.3')),
       findsOneWidget,
     );
+    expect(find.textContaining('18.5–24.9'), findsOneWidget);
+  });
+
+  // At 100 cm the weight is the BMI, so the edges are exact.
+  for (final (bmi, shown, goal) in [
+    (18.46, '18.4', l10nEn.goalGainWeight),
+    (18.5, '18.5', l10nEn.goalMaintainWeight),
+    (24.97, '24.9', l10nEn.goalMaintainWeight),
+    (25.0, '25.0', l10nEn.goalLoseWeight),
+  ]) {
+    testWidgets('a BMI of $bmi is quoted as $shown, on the side of the range '
+        'that fits the suggested goal', (tester) async {
+      await pumpPage(tester, heightCm: 100, weightKg: bmi);
+
+      expect(badgeBesideChip(goal), findsOneWidget);
+      expect(
+        find.text(l10nEn.onboardingGoalSuggestionBmiRange(shown)),
+        findsOneWidget,
+      );
+    });
+  }
+
+  testWidgets('no category is named, whatever the BMI (#1753)', (tester) async {
+    for (final weightKg in [55.0, 70.0, 88.0, 110.0, 125.0, 140.0]) {
+      await pumpPage(tester, heightCm: 180, weightKg: weightKg);
+
+      expect(find.text(l10nEn.onboardingGoalSuggestedBadge), findsOneWidget);
+      for (final name in [
+        l10nEn.nutritionalStatusUnderweight,
+        l10nEn.nutritionalStatusNormalWeight,
+        l10nEn.nutritionalStatusPreObesity,
+        l10nEn.nutritionalStatusObeseClassI,
+      ]) {
+        expect(
+          find.textContaining(name),
+          findsNothing,
+          reason: '$name at $weightKg kg',
+        );
+      }
+    }
   });
 
   testWidgets('a normal BMI marks maintain', (tester) async {
@@ -95,6 +133,14 @@ void main() {
 
     expect(find.text(l10nEn.onboardingGoalSuggestedBadge), findsNothing);
     expect(find.text(l10nEn.onboardingGoalSuggestionTarget), findsNothing);
+  });
+
+  testWidgets('a height of zero gives no suggestion either', (tester) async {
+    await pumpPage(tester, heightCm: 0, weightKg: 70);
+
+    expect(tester.takeException(), isNull);
+    expect(find.text(l10nEn.onboardingGoalSuggestedBadge), findsNothing);
+    expect(find.textContaining('18.5–24.9'), findsNothing);
   });
 
   testWidgets('changing the weight behind the page moves the suggestion', (

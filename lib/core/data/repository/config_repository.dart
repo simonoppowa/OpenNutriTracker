@@ -107,6 +107,10 @@ class ConfigRepository {
     await _configDataSource.setConfigShowMealMacros(show);
   }
 
+  Future<void> setConfigShowBmiCard(bool show) async {
+    await _configDataSource.setConfigShowBmiCard(show);
+  }
+
   Future<void> setConfigShowMealKcalTargets(bool show) async {
     await _configDataSource.setConfigShowMealKcalTargets(show);
   }

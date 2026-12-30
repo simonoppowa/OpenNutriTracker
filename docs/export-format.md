@@ -232,7 +232,8 @@ Array of intake records:
       "detailed": true,               // see "Where a food comes from" below
       "backendSource": null,          // e.g. "bls", with source "fdc"
       "machineTranslatedName": false,
-      "dataVersion": 1                // see "Micronutrient units" below
+      "dataVersion": 1,               // see "Micronutrient units" below
+      "fixedTotals": null             // true only on a Quick Add without a weight; see below
     }
   }
 ]
@@ -325,6 +326,18 @@ launch after the upgrade — the diary, the Open Food Facts cache, the saved
 custom meals and the recipe library. The app itself never saves an `off`
 product for reuse, so the saved custom meals are covered, on the device and on
 import, for completeness rather than for a known row.
+
+#### Quick Add without a weight
+
+A Quick Add entry saved without a weight
+([#705](https://github.com/simonoppowa/OpenNutriTracker/issues/705)) holds
+the totals the user typed as per-100 values, logged at `amount: 100`, and
+its meal carries `"fixedTotals": true` (`meal_fixed_totals` = `true` in the
+CSV). The app then shows it without a weight and does not let its amount
+be changed. The field is absent or `null` everywhere else, including on
+Quick Add entries saved before it existed, which keep showing 100 g/ml. A
+Quick Add saved with a weight is an ordinary entry: per-100 values and the
+real weight as its `amount`.
 
 #### Foods from a pasted JSON import
 
@@ -879,6 +892,7 @@ Header lookup is case-insensitive.
 | `meal_backend_source`           | string | no       | `backendSource` in the JSON, e.g. `bls`.       |
 | `meal_machine_translated_name`  | flag   | no       | `machineTranslatedName` in the JSON.           |
 | `extra_meal`                    | string | no       | Empty for the four usual meals. See [Extra meals](#extra-meals). |
+| `meal_fixed_totals`             | string | no       | `true` on a Quick Add saved without a weight, empty otherwise. See [Quick Add without a weight](#quick-add-without-a-weight). |
 
 ### `user_activity.csv`
 
