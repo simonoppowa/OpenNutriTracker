@@ -14,6 +14,7 @@ import 'package:opennutritracker/core/utils/navigation_options.dart';
 import 'package:opennutritracker/core/utils/navigation_predicates.dart';
 import 'package:opennutritracker/core/utils/quick_action/quick_action.dart';
 import 'package:opennutritracker/core/utils/quick_action/quick_action_base_route.dart';
+import 'package:opennutritracker/features/add_activity/presentation/add_activity_screen.dart';
 import 'package:opennutritracker/features/add_meal/presentation/add_meal_screen.dart';
 import 'package:opennutritracker/features/add_meal/presentation/add_meal_type.dart';
 import 'package:opennutritracker/features/home/presentation/widgets/log_water_dialog.dart';
@@ -25,11 +26,18 @@ import '../../fixture/user_entity_fixtures.dart';
 
 class _Config extends Fake implements GetConfigUsecase {
   bool fails = false;
+  bool showActivityTracking = true;
 
   @override
   Future<ConfigEntity> getConfig() async => fails
       ? throw StateError('the profile is being switched')
-      : const ConfigEntity(true, true, false, AppThemeEntity.system);
+      : ConfigEntity(
+          true,
+          true,
+          false,
+          AppThemeEntity.system,
+          showActivityTracking: showActivityTracking,
+        );
 }
 
 class _User extends Fake implements GetUserUsecase {
@@ -219,6 +227,71 @@ void main() {
     });
   });
 
+  group('activity', () {
+    testWidgets('opens the activity list for today', (tester) async {
+      final navigator = await pumpApp(tester);
+      await tapWidget(tester, 'activity');
+
+      expect(stack(navigator), ['main', 'addActivity']);
+      final args =
+          ModalRoute.of(
+                tester.element(find.widgetWithText(AppBar, 'addActivity')),
+              )!.settings.arguments!
+              as AddActivityScreenArguments;
+      expect(DateUtils.isSameDay(args.day, DateTime.now()), isTrue);
+
+      navigator.pop();
+      await tester.pumpAndSettle();
+      expect(stack(navigator), ['main']);
+      expect(QuickActionBaseRoute.isOpen, isFalse);
+    });
+
+    testWidgets('tapped twice opens one screen', (tester) async {
+      final navigator = await pumpApp(tester);
+      await tapWidget(tester, 'activity');
+      await tapWidget(tester, 'activity');
+      expect(stack(navigator), ['main', 'addActivity']);
+    });
+
+    testWidgets('does not log into a list left open for yesterday', (
+      tester,
+    ) async {
+      final navigator = await pumpApp(tester);
+      final now = DateTime.now();
+      navigator.pushNamed(
+        NavigationOptions.addActivityRoute,
+        arguments: AddActivityScreenArguments(
+          day: DateTime(now.year, now.month, now.day - 1),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tapWidget(tester, 'activity');
+      expect(stack(navigator), ['main', 'addActivity', 'addActivity']);
+    });
+
+    testWidgets('logging it returns to an open form, not past it', (
+      tester,
+    ) async {
+      final navigator = await pumpApp(tester);
+      await openFormWithText(tester, navigator);
+      await tapWidget(tester, 'activity');
+      navigator.pushNamed(NavigationOptions.activityDetailRoute);
+      await tester.pumpAndSettle();
+      navigator.popUntil(namedRouteOrFirst(NavigationOptions.mainRoute));
+      await tester.pumpAndSettle();
+      expect(find.text('half a soup'), findsOneWidget);
+      expect(QuickActionBaseRoute.isOpen, isFalse);
+    });
+
+    // The widget drops the button, but an old one may still be on screen.
+    testWidgets('opens nothing while activity tracking is off', (tester) async {
+      config.showActivityTracking = false;
+      final navigator = await pumpApp(tester);
+      await tapWidget(tester, 'activity');
+      expect(stack(navigator), ['main']);
+    });
+  });
+
   group('nothing opens for', () {
     for (final (what, value) in [
       ('no tap', null),
@@ -311,7 +384,7 @@ void main() {
   });
 
   group('over a form with unsaved text', () {
-    for (final action in ['food', 'scan', 'water', 'weight']) {
+    for (final action in ['food', 'scan', 'water', 'weight', 'activity']) {
       testWidgets('$action keeps it, going back', (tester) async {
         final navigator = await pumpApp(tester);
         await openFormWithText(tester, navigator);
@@ -403,7 +476,7 @@ void main() {
       await tester.pumpAndSettle();
       await tester.enterText(find.byType(TextField), '4001');
 
-      for (final action in ['scan', 'food', 'water', 'weight']) {
+      for (final action in ['scan', 'food', 'water', 'weight', 'activity']) {
         await tapWidget(tester, action);
         expect(stack(navigator), ['main', 'scanner'], reason: action);
         expect(find.text('4001'), findsOneWidget, reason: action);
@@ -439,6 +512,7 @@ void main() {
     ]) {
       for (final (action, dialog) in [
         ('food', null),
+        ('activity', null),
         ('water', LogWaterDialog),
         ('weight', SetWeightDialog),
       ]) {
@@ -450,7 +524,11 @@ void main() {
           expect(stack(navigator), ['main', 'scanner']);
 
           await tapWidget(tester, action);
-          expect(stack(navigator), ['main', if (dialog == null) 'addMeal']);
+          expect(stack(navigator), [
+            'main',
+            if (action == 'food') 'addMeal',
+            if (action == 'activity') 'addActivity',
+          ]);
           if (dialog != null) expect(find.byType(dialog), findsOneWidget);
 
           navigator.pop();
@@ -490,7 +568,7 @@ void main() {
       navigator.push(MaterialPageRoute<void>(builder: (_) => screen('import')));
       navigator.push(MaterialPageRoute<void>(builder: (_) => const _Camera()));
       await tester.pumpAndSettle();
-      for (final action in ['scan', 'food', 'water', 'weight']) {
+      for (final action in ['scan', 'food', 'water', 'weight', 'activity']) {
         await tapWidget(tester, action);
         expect(find.text('camera'), findsOneWidget, reason: action);
         expect(stack(navigator), ['main', 'import'], reason: action);

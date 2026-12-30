@@ -134,14 +134,18 @@ class _KcalGoal extends Fake implements GetKcalGoalUsecase {
 }
 
 class _MacroGoal extends Fake implements GetMacroGoalUsecase {
-  @override
-  Future<double> getCarbsGoal(double totalCalorieGoal) async => 0;
+  final double grams;
+
+  _MacroGoal(this.grams);
 
   @override
-  Future<double> getFatsGoal(double totalCalorieGoal) async => 0;
+  Future<double> getCarbsGoal(double totalCalorieGoal) async => grams;
 
   @override
-  Future<double> getProteinsGoal(double totalCalorieGoal) async => 0;
+  Future<double> getFatsGoal(double totalCalorieGoal) async => grams;
+
+  @override
+  Future<double> getProteinsGoal(double totalCalorieGoal) async => grams;
 }
 
 class _TrackedDays extends Fake implements GetTrackedDayUsecase {
@@ -226,6 +230,7 @@ void main() {
     GetTrackedDayUsecase? trackedDays,
     List<int> waterMl = const [],
     _KcalGoal? kcalGoal,
+    double macroGoalG = 0,
     int? waterGoalMl,
     bool showMealKcalTargets = true,
     Map<int, int> weekdayKcalTargets = const {},
@@ -256,7 +261,7 @@ void main() {
       _UnusedDeleteUserActivityUsecase(),
       _UnusedAddTrackedDayUsecase(),
       kcalGoal ?? _KcalGoal(),
-      _MacroGoal(),
+      _MacroGoal(macroGoalG),
       _UnusedUpdateUserActivityUsecase(),
       _User(),
       _Water(waterMl),
@@ -378,6 +383,32 @@ void main() {
       expect((bloc.state as HomeLoadedState).kcalTargetWeekday, weekday);
     }
   });
+
+  test('the calorie widget gets the macro goals the dashboard shows, which '
+      'cuts the decimals off (#832)', () async {
+    final store = _RecordingStore();
+
+    await load(await home(store, macroGoalG: 91.7));
+
+    final macros = store.written.single.macros!;
+    expect(
+      [macros.carbsGoalG, macros.fatsGoalG, macros.proteinGoalG],
+      [91, 91, 91],
+    );
+  });
+
+  for (final tracking in [true, false]) {
+    test('the calorie widget learns that activity tracking is '
+        '${tracking ? 'on' : 'off'} (#832)', () async {
+      final store = _RecordingStore();
+      final bloc = await home(store);
+      await configs.setConfigShowActivityTracking(tracking);
+
+      await load(bloc);
+
+      expect(store.written.single.showsActivityTracking, tracking);
+    });
+  }
 
   test('a load that read its figures before the widget was cleared does '
       'not write them back', () async {

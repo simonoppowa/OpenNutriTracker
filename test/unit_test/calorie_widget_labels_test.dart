@@ -38,6 +38,7 @@ void main() {
       'actionFood': 'Add food',
       'actionWater': 'Log water intake',
       'actionWeight': 'Weight',
+      'actionActivity': 'Activity',
     });
     expect(labels.figureJson(), {
       'goal': 'of 2001',

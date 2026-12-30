@@ -89,6 +89,7 @@ class CalorieWidgetLabels {
         'actionFood': s.calorieWidgetAddFoodLabel,
         'actionWater': s.logWaterDialogTitle,
         'actionWeight': s.weightHistoryWeightLabel,
+        'actionActivity': s.activityLabel,
       },
     );
   }

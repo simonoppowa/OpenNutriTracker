@@ -119,6 +119,10 @@ class CalorieWidgetSnapshot {
   /// decoded from an older write.
   final CalorieWidgetMacros? macros;
 
+  /// False while activity tracking is off in Settings, which takes the
+  /// activity button off the Android widget (#832).
+  final bool showsActivityTracking;
+
   const CalorieWidgetSnapshot({
     required this.hasData,
     required this.dayId,
@@ -126,6 +130,7 @@ class CalorieWidgetSnapshot {
     required this.consumedKcal,
     required this.goalKcal,
     this.macros,
+    this.showsActivityTracking = true,
   });
 
   /// Builds the snapshot Home should publish.
@@ -143,6 +148,7 @@ class CalorieWidgetSnapshot {
     required double goalKcal,
     required int offsetMinutes,
     CalorieWidgetMacros? macros,
+    bool showsActivityTracking = true,
     DateTime? logicalDay,
     DateTime? now,
   }) {
@@ -159,6 +165,7 @@ class CalorieWidgetSnapshot {
       consumedKcal: hasData ? consumedKcal.round() : 0,
       goalKcal: hasData ? goal : 0,
       macros: hasData ? macros : null,
+      showsActivityTracking: showsActivityTracking,
     );
   }
 
@@ -193,6 +200,8 @@ class CalorieWidgetSnapshot {
     // Omitted rather than null, so older readers (the iOS extension
     // today) decode the same snapshot without knowing about it.
     if (macros != null) 'macros': macros!.toJson(),
+    // Only when off: a snapshot of an older version has no such key.
+    if (!showsActivityTracking) 'activityTracking': false,
   };
 
   /// The value stored under [storageKey]: this snapshot with the figure

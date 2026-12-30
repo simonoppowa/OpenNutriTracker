@@ -25,6 +25,29 @@ void main() {
       });
     });
 
+    test('activity tracking is stored only while it is off, so a snapshot '
+        'from an older version keeps the button (#832)', () {
+      CalorieWidgetSnapshot at({required bool tracking, double goal = 2000}) =>
+          CalorieWidgetSnapshot.fromHome(
+            consumedKcal: 10,
+            goalKcal: goal,
+            offsetMinutes: 0,
+            now: DateTime(2026, 9, 23, 13, 0),
+            showsActivityTracking: tracking,
+          );
+
+      expect(
+        at(tracking: true).toJson().containsKey('activityTracking'),
+        isFalse,
+      );
+      expect(at(tracking: false).toJson()['activityTracking'], isFalse);
+      // The placeholder has the buttons too.
+      expect(
+        at(tracking: false, goal: 0).toJson()['activityTracking'],
+        isFalse,
+      );
+    });
+
     test('no macro figures are stored as an absent key, not a null', () async {
       // Older readers decode the same snapshot unchanged.
       final snapshot = CalorieWidgetSnapshot.fromHome(

@@ -6,7 +6,8 @@ enum QuickAction {
   scan,
   food,
   water,
-  weight;
+  weight,
+  activity;
 
   /// Hands over the button that was tapped since the last call, or null.
   ///

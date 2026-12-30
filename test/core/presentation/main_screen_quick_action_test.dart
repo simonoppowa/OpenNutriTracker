@@ -14,6 +14,7 @@ import 'package:opennutritracker/core/utils/locator.dart';
 import 'package:opennutritracker/core/utils/navigation_options.dart';
 import 'package:opennutritracker/core/utils/quick_action/quick_action.dart';
 import 'package:opennutritracker/core/utils/widget/calorie_widget_labels.dart';
+import 'package:opennutritracker/core/utils/widget/calorie_widget_snapshot.dart';
 import 'package:opennutritracker/features/activity_detail/presentation/bloc/activity_detail_bloc.dart';
 import 'package:opennutritracker/features/diary/presentation/bloc/calendar_day_bloc.dart';
 import 'package:opennutritracker/features/diary/presentation/bloc/diary_bloc.dart';
@@ -244,6 +245,37 @@ void main() {
         goalKcal: 0,
       );
       expect(keys, labels.actions.keys);
+    });
+
+    test('reads the figures under the keys Dart writes', () {
+      final snapshot = const CalorieWidgetSnapshot(
+        hasData: true,
+        dayId: '2026-12-30',
+        offsetMinutes: 0,
+        consumedKcal: 1,
+        goalKcal: 2,
+        showsActivityTracking: false,
+        macros: CalorieWidgetMacros(
+          proteinIntakeG: 1,
+          proteinGoalG: 2,
+          carbsIntakeG: 3,
+          carbsGoalG: 4,
+          fatsIntakeG: 5,
+          fatsGoalG: 6,
+        ),
+      ).toJson();
+      expect(
+        File('$kotlin/CalorieWidgetProvider.kt').readAsStringSync(),
+        contains('optBoolean("activityTracking", true)'),
+      );
+      expect(snapshot['activityTracking'], isFalse);
+
+      final macros = File('$kotlin/WidgetMacros.kt').readAsStringSync();
+      final keys = RegExp(
+        r'^        [A-Z]+\(\s+"(\w+)",',
+        multiLine: true,
+      ).allMatches(macros).map((m) => m.group(1));
+      expect(keys, (snapshot['macros']! as Map<String, Object>).keys);
     });
 
     test('lets no other app start an action', () {
