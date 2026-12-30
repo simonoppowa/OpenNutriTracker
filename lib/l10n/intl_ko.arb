@@ -23,8 +23,6 @@
       }
     }
   },
-  "foodSourcesAlwaysEnabledLabel": "항상 사용",
-  "foodSourcesHelpText": "검색 결과는 이 식품 데이터베이스에서 가져옵니다. 제품 검색과 바코드 검색은 Open Food Facts가 제공하며, 항상 켜져 있습니다.",
   "machineTranslatedNameHint": "자동으로 번역된 이름",
   "measureUnitBar": "{count, plural, other{바}}",
   "@measureUnitBar": {

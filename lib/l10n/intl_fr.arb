@@ -14,8 +14,6 @@
       }
     }
   },
-  "foodSourcesAlwaysEnabledLabel": "Toujours activé",
-  "foodSourcesHelpText": "Les résultats de recherche proviennent de ces bases de données alimentaires. Open Food Facts alimente la recherche de produits et de codes-barres et est toujours activé.",
   "machineTranslatedNameHint": "Nom traduit automatiquement",
   "measureUnitBar": "{count, plural, one{bar} other{bars}}",
   "@measureUnitBar": {

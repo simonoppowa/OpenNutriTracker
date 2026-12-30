@@ -8,8 +8,6 @@
   "additionalInfoLabelCustom": "自定义餐食项目",
   "additionalInfoLabelFDC": "更多信息请查看\nFoodData Central",
   "additionalInfoLabelSource": "更多信息请查看\n{sourceName}",
-  "foodSourcesAlwaysEnabledLabel": "始终启用",
-  "foodSourcesHelpText": "搜索结果来自这些食品数据库。Open Food Facts 提供产品和条形码搜索，始终处于启用状态。",
   "machineTranslatedNameHint": "名称为自动翻译",
   "measureUnitBar": "{count, plural, other{条}}",
   "@measureUnitBar": {

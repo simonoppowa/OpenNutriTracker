@@ -14,8 +14,6 @@
       }
     }
   },
-  "foodSourcesAlwaysEnabledLabel": "Siempre activado",
-  "foodSourcesHelpText": "Los resultados de búsqueda provienen de estas bases de datos de alimentos. Open Food Facts se usa para la búsqueda de productos y códigos de barras y está siempre activado.",
   "machineTranslatedNameHint": "Nombre traducido automáticamente",
   "measureUnitBar": "{count, plural, one{barra} other{barras}}",
   "@measureUnitBar": {

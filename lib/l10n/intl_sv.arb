@@ -14,8 +14,6 @@
       }
     }
   },
-  "foodSourcesAlwaysEnabledLabel": "Alltid aktiverad",
-  "foodSourcesHelpText": "Sökresultaten hämtas från dessa livsmedelsdatabaser. Open Food Facts används för produkt- och streckkodssökning och är alltid aktiverad.",
   "machineTranslatedNameHint": "Namnet har översatts automatiskt",
   "measureUnitBar": "{count, plural, one{bar} other{bars}}",
   "@measureUnitBar": {

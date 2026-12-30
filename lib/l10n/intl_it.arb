@@ -7,8 +7,6 @@
   "additionalInfoLabelCustom": "Alimento personalizzato",
   "additionalInfoLabelFDC": "Maggiori informazioni su\nFoodData Central",
   "additionalInfoLabelSource": "Maggiori informazioni su\n{sourceName}",
-  "foodSourcesAlwaysEnabledLabel": "Sempre attivo",
-  "foodSourcesHelpText": "I risultati di ricerca provengono da questi database alimentari. Open Food Facts alimenta la ricerca di prodotti e codici a barre ed è sempre attivo.",
   "machineTranslatedNameHint": "Nome tradotto automaticamente",
   "measureUnitBar": "{count, plural, one{barretta} other{barrette}}",
   "@measureUnitBar": {

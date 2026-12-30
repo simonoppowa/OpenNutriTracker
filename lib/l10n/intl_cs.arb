@@ -7,8 +7,6 @@
   "additionalInfoLabelCustom": "Vlastní jídlo",
   "additionalInfoLabelFDC": "Více informadcí na\nFoodData Central",
   "additionalInfoLabelSource": "Více informací na\n{sourceName}",
-  "foodSourcesAlwaysEnabledLabel": "Vždy zapnuto",
-  "foodSourcesHelpText": "Výsledky vyhledávání pocházejí z těchto databází potravin. Open Food Facts pohání vyhledávání produktů a čárových kódů a je vždy zapnutá.",
   "machineTranslatedNameHint": "Název byl přeložen automaticky",
   "measureUnitBar": "{count, plural, one{tyčinka} few{tyčinky} other{tyčinek}}",
   "@measureUnitBar": {

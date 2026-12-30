@@ -14,8 +14,6 @@
       }
     }
   },
-  "foodSourcesAlwaysEnabledLabel": "Mindig engedélyezve",
-  "foodSourcesHelpText": "A keresési eredmények ezekből az élelmiszer-adatbázisokból származnak. Az Open Food Facts biztosítja a termék- és vonalkód-keresés működését, és mindig engedélyezve van.",
   "machineTranslatedNameHint": "A név automatikusan lefordítva",
   "measureUnitBar": "{count, plural, one{bar} other{bars}}",
   "@measureUnitBar": {

@@ -7,8 +7,6 @@
   "additionalInfoLabelCustom": "Власний елемент їжі",
   "additionalInfoLabelFDC": "Більше інформації на\nFoodData Central",
   "additionalInfoLabelSource": "Більше інформації на\n{sourceName}",
-  "foodSourcesAlwaysEnabledLabel": "Завжди ввімкнено",
-  "foodSourcesHelpText": "Результати пошуку надходять із цих баз даних продуктів. Open Food Facts забезпечує пошук продуктів і штрих-кодів і завжди ввімкнена.",
   "machineTranslatedNameHint": "Назву перекладено автоматично",
   "measureUnitBar": "{count, plural, one{батончик} few{батончики} many{батончиків} other{батончика}}",
   "@measureUnitBar": {

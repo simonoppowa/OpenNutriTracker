@@ -7,8 +7,6 @@
   "additionalInfoLabelCustom": "Benutzerdefinierte Mahlzeit",
   "additionalInfoLabelFDC": "Weitere Informationen unter\nFoodData Central",
   "additionalInfoLabelSource": "Weitere Informationen unter\n{sourceName}",
-  "foodSourcesAlwaysEnabledLabel": "Immer aktiviert",
-  "foodSourcesHelpText": "Suchergebnisse stammen aus diesen Lebensmitteldatenbanken. Open Food Facts liefert die Produkt- und Barcode-Suche und ist immer aktiviert.",
   "machineTranslatedNameHint": "Name automatisch übersetzt",
   "measureUnitBar": "{count, plural, one{Riegel} other{Riegel}}",
   "@measureUnitBar": {

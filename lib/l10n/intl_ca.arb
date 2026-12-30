@@ -23,8 +23,6 @@
       }
     }
   },
-  "foodSourcesAlwaysEnabledLabel": "Sempre activada",
-  "foodSourcesHelpText": "Els resultats de la cerca provenen d'aquestes bases de dades d'aliments. Open Food Facts s'utilitza per a la cerca de productes i de codis de barres i sempre està activada.",
   "machineTranslatedNameHint": "Nom traduït automàticament",
   "measureUnitBar": "{count, plural, one{barreta} other{barretes}}",
   "@measureUnitBar": {

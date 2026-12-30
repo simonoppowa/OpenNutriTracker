@@ -7,8 +7,6 @@
   "additionalInfoLabelCustom": "Özel Yemek Öğesi",
   "additionalInfoLabelFDC": "Daha Fazla Bilgi\nFoodData Central'da",
   "additionalInfoLabelSource": "Daha fazla bilgi:\n{sourceName}",
-  "foodSourcesAlwaysEnabledLabel": "Her zaman etkin",
-  "foodSourcesHelpText": "Arama sonuçları bu gıda veritabanlarından gelir. Open Food Facts, ürün ve barkod aramasını sağlar ve her zaman etkindir.",
   "machineTranslatedNameHint": "Ad otomatik olarak çevrildi",
   "measureUnitBar": "{count, plural, other{bar}}",
   "@measureUnitBar": {
