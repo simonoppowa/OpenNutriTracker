@@ -358,7 +358,13 @@ void main() {
       // the food's own record — so the provenance guarantee is unchanged.
       // Kept exact rather than loosened to "contains no macros", because
       // exact is what caught this addition and has to catch the next one.
-        unorderedEquals(['query', 'quantity', 'unit', 'portion']),
+        unorderedEquals([
+          'query',
+          'user_query',
+          'quantity',
+          'unit',
+          'portion',
+        ]),
       );
     },
   );

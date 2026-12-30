@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -7,9 +8,12 @@ import 'package:opennutritracker/core/utils/ai_credential_storage.dart';
 import 'package:opennutritracker/core/utils/ai_model_catalogue.dart';
 import 'package:opennutritracker/features/add_meal/data/anthropic_meal_items_api.dart';
 import 'package:opennutritracker/features/add_meal/data/meal_items_api_factory.dart';
+import 'package:opennutritracker/features/add_meal/data/model_meal_photo_interpreter.dart';
+import 'package:opennutritracker/features/add_meal/data/model_meal_text_interpreter.dart';
 import 'package:opennutritracker/features/add_meal/data/openai_compatible_meal_items_api.dart';
 import 'package:opennutritracker/features/add_meal/data/openai_meal_items_api.dart';
 import 'package:opennutritracker/features/add_meal/domain/meal_items_api.dart';
+import 'package:opennutritracker/features/add_meal/domain/meal_photo_interpreter.dart';
 
 /// Records where a request actually went. Everything else in this suite
 /// checks a shape; this checks a destination.
@@ -92,6 +96,26 @@ Future<CapturingClient> send(AiSelection selection) async {
     selection,
   ).requestItems(content: const MealTextContent('toast'), system: 'system');
   return client;
+}
+
+/// Every string in [json], line breaks collapsed, so a prompt can be searched
+/// wherever a provider's wire format puts it.
+String _allText(Object? json) => switch (json) {
+  final String text => text.replaceAll(RegExp(r'\s+'), ' '),
+  final Map<dynamic, dynamic> map => map.values.map(_allText).join('\n'),
+  final List<dynamic> list => list.map(_allText).join('\n'),
+  _ => '',
+};
+
+/// The description of the `query` field, wherever the tool sits in [json].
+String? _queryDescription(Object? json) {
+  if (json is Map) {
+    final query = json['query'];
+    if (query is Map) return query['description'] as String?;
+    return json.values.map(_queryDescription).nonNulls.firstOrNull;
+  }
+  if (json is List) return json.map(_queryDescription).nonNulls.firstOrNull;
+  return null;
 }
 
 void main() {
@@ -547,6 +571,83 @@ void main() {
           as Map)['parameters'],
       expected,
     );
+  });
+
+  group('one request never names two languages for "query"', () {
+    // The schema travels with every prompt. While it said "in the user's
+    // language", a Spanish request also said "in English", and a model that
+    // followed the schema searched the English names for "huevos".
+    const selections = [
+      AiSelection(provider: AiProvider.anthropic, apiKey: 'k'),
+      AiSelection(provider: AiProvider.openrouter, apiKey: 'k'),
+      AiSelection(provider: AiProvider.openai, apiKey: 'k'),
+      AiSelection(
+        provider: AiProvider.ownServer,
+        endpoint: 'https://llama.example.org/v1/chat/completions',
+        modelId: 'some-model',
+      ),
+    ];
+
+    test('every provider is covered', () {
+      expect({for (final s in selections) s.provider}, {...AiProvider.values});
+    });
+
+    Future<Map<String, dynamic>> textBody(AiSelection to, String locale) async {
+      final client = CapturingClient();
+      await ModelMealTextInterpreter(
+        mealItemsApiFor(client, to),
+      ).interpret('dos huevos', localeCode: locale);
+      return client.body!;
+    }
+
+    Future<Map<String, dynamic>> photoBody(
+      AiSelection to,
+      String locale,
+    ) async {
+      final client = CapturingClient();
+      await ModelMealPhotoInterpreter(mealItemsApiFor(client, to)).interpret(
+        MealPhoto(bytes: Uint8List.fromList([1]), mediaType: 'image/png'),
+        localeCode: locale,
+      );
+      return client.body!;
+    }
+
+    void expectSchemaLeavesTheLanguageToThePrompt(Map<String, dynamic> body) {
+      final description = _queryDescription(body);
+      expect(description, contains('the language the instructions ask for'));
+      expect(description, isNot(contains('user')));
+    }
+
+    for (final selection in selections) {
+      final provider = selection.provider.name;
+
+      test('$provider: a Spanish app asks for English only', () async {
+        for (final body in [
+          await textBody(selection, 'es'),
+          await photoBody(selection, 'es'),
+        ]) {
+          expect(_allText(body), contains('Write "query" in English'));
+          expectSchemaLeavesTheLanguageToThePrompt(body);
+        }
+      });
+
+      test('$provider: a German app still asks for the user\'s '
+          'language', () async {
+        final text = await textBody(selection, 'de');
+        final photo = await photoBody(selection, 'de');
+
+        expect(
+          _allText(text),
+          contains('in the same language the user wrote unless'),
+        );
+        expect(_allText(photo), contains('in the user\'s app language unless'));
+        for (final body in [text, photo]) {
+          expect(_allText(body), contains('The user\'s app language is "de".'));
+          expect(_allText(body), isNot(contains('Write "query" in English')));
+          expectSchemaLeavesTheLanguageToThePrompt(body);
+        }
+      });
+    }
   });
 
   group('each model is asked for its tool call the way it accepts', () {

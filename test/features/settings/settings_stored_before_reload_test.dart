@@ -24,6 +24,7 @@ import 'package:opennutritracker/core/utils/locator.dart';
 import 'package:opennutritracker/core/utils/theme_mode_provider.dart';
 import 'package:opennutritracker/features/add_meal/domain/usecase/run_ai_endpoint_probe_usecase.dart';
 import 'package:opennutritracker/features/profile/presentation/bloc/profile_bloc.dart';
+import 'package:opennutritracker/features/settings/domain/daily_totals_service.dart';
 import 'package:opennutritracker/features/settings/presentation/bloc/settings_bloc.dart';
 import 'package:opennutritracker/features/settings/presentation/widgets/accent_colour_screen.dart';
 import 'package:opennutritracker/features/settings/settings_screen.dart';
@@ -32,6 +33,7 @@ import 'package:opennutritracker/generated/l10n.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:provider/provider.dart';
 
+import '../../helpers/fake_daily_totals_service.dart';
 import '../../helpers/fake_hive_db_provider.dart';
 import '../../helpers/fake_reload_blocs.dart';
 import '../../helpers/test_l10n.dart';
@@ -207,6 +209,7 @@ void main() {
       ..registerSingleton<TrendsBloc>(_TrendsBloc(otherReloads))
       ..registerSingleton<ProfileBloc>(_ProfileBloc(otherReloads))
       ..registerSingleton<SettingsBloc>(settingsBloc)
+      ..registerSingleton<DailyTotalsService>(FakeDailyTotalsService())
       ..registerSingleton<AiCredentialStorage>(
         AiCredentialStorage(_EmptyStorage()),
       )

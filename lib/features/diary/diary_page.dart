@@ -664,6 +664,7 @@ class _DiaryPageState extends State<DiaryPage> with WidgetsBindingObserver {
               burnedKcal,
               activity,
               DateTime.now(),
+              sourceReportedKcal: userActivityEntity.sourceReportedKcal,
             );
       }
       if (!written) {
