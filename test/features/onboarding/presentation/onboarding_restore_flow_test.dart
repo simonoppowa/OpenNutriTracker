@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:opennutritracker/features/recipes/presentation/bloc/prepared_food_bloc.dart';
 import 'package:opennutritracker/core/domain/entity/app_theme_entity.dart';
 import 'package:opennutritracker/core/domain/entity/body_weight_unit_entity.dart';
 import 'package:opennutritracker/core/domain/entity/config_entity.dart';
@@ -33,6 +34,7 @@ import 'package:opennutritracker/features/settings/presentation/bloc/settings_bl
 import 'package:opennutritracker/generated/l10n.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:provider/provider.dart';
+import '../../../helpers/fake_prepared_food_bloc.dart';
 
 /// Metric units, so the height and weight pages show one field each
 /// whatever the test machine's locale.
@@ -211,6 +213,7 @@ void main() {
       ..registerSingleton<ProfileBloc>(_NoopProfileBloc())
       ..registerSingleton<RecipesBloc>(_NoopRecipesBloc())
       ..registerSingleton<CustomMealsBloc>(_NoopCustomMealsBloc())
+      ..registerSingleton<PreparedFoodBloc>(FakePreparedFoodBloc())
       ..registerSingleton<SettingsBloc>(_NoopSettingsBloc());
   });
 

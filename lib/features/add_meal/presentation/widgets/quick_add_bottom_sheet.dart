@@ -20,6 +20,7 @@ import 'package:opennutritracker/core/utils/navigation_predicates.dart';
 import 'package:opennutritracker/core/utils/reload_diary_and_trends.dart';
 import 'package:opennutritracker/core/utils/sheet_bottom_inset.dart';
 import 'package:opennutritracker/core/utils/tracked_day_lock.dart';
+import 'package:opennutritracker/features/add_meal/presentation/add_meal_type.dart';
 import 'package:opennutritracker/features/add_meal/presentation/log_tray.dart';
 import 'package:opennutritracker/features/add_meal/domain/entity/meal_entity.dart';
 import 'package:opennutritracker/features/add_meal/domain/entity/meal_nutriments_entity.dart';
@@ -246,7 +247,7 @@ class _QuickAddBottomSheetState extends State<QuickAddBottomSheet> {
     // Resolved now: the sheet can be closed while the save runs.
     final messenger = ScaffoldMessenger.of(context);
     final s = S.of(context);
-    final mealTypeLabel = _intakeTypeLabel(context, widget.intakeType);
+    final mealTypeLabel = AddMealType(widget.intakeType).getTypeName(context);
 
     final usesKj = context.read<EnergyUnitProvider>().usesKilojoules;
     final enteredEnergy = _parsed(_energyController)!;
@@ -405,6 +406,7 @@ class _QuickAddBottomSheetState extends State<QuickAddBottomSheet> {
       // A day with no row has no activity: logging one creates the row.
       final kcalGoal = await locator<GetKcalGoalUsecase>().getKcalGoal(
         totalKcalActivitiesParam: 0,
+        day: widget.day,
       );
       final macroGoal = locator<GetMacroGoalUsecase>();
       await addTrackedDay.addNewTrackedDayIfAbsent(
@@ -456,19 +458,6 @@ class _QuickAddBottomSheetState extends State<QuickAddBottomSheet> {
     } catch (e, st) {
       // Not thrown on: it would hide the failure that led here.
       _log.severe('Restoring the totals of a failed save failed', e, st);
-    }
-  }
-
-  String _intakeTypeLabel(BuildContext context, IntakeTypeEntity type) {
-    switch (type) {
-      case IntakeTypeEntity.breakfast:
-        return S.of(context).breakfastLabel;
-      case IntakeTypeEntity.lunch:
-        return S.of(context).lunchLabel;
-      case IntakeTypeEntity.dinner:
-        return S.of(context).dinnerLabel;
-      case IntakeTypeEntity.snack:
-        return S.of(context).snackLabel;
     }
   }
 

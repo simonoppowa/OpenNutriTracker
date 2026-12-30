@@ -24,15 +24,16 @@ class GetKcalGoalBreakdownUsecase {
   Future<KcalGoalBreakdownEntity> getBreakdown() async {
     final user = await _userRepository.getUserData();
     final config = await _configRepository.getConfig();
+    // Same day label as [GetKcalGoalUsecase] resolves (#586) — the two
+    // must agree or the transparency screen contradicts the goal it is
+    // explaining.
+    final today = DayBoundaryCalc.currentLogicalDayLabel(
+      config.dayStartOffsetHours,
+      config.dayStartOffsetMinutes,
+    );
     final totalKcalActivities =
         (await _userActivityRepository.getAllUserActivityByDate(
-          // Same day label as [GetKcalGoalUsecase] resolves (#586) —
-          // the two must agree or the transparency screen contradicts
-          // the goal it is explaining.
-          DayBoundaryCalc.currentLogicalDayLabel(
-            config.dayStartOffsetHours,
-            config.dayStartOffsetMinutes,
-          ),
+          today,
           dayStartOffsetHours: config.dayStartOffsetHours,
           dayStartOffsetMinutes: config.dayStartOffsetMinutes,
         )).map((activity) => activity.burnedKcal).toList().sum;
@@ -40,10 +41,14 @@ class GetKcalGoalBreakdownUsecase {
       user: user,
       userKcalAdjustment: config.userKcalAdjustment,
       fixedKcalGoal: config.userFixedKcalGoal,
+      energyEquation: config.energyEquation,
       totalKcalActivities: totalKcalActivities,
       userCarbsGoalPct: config.userCarbGoalPct,
       userFatsGoalPct: config.userFatGoalPct,
       userProteinsGoalPct: config.userProteinGoalPct,
+      macroGramGoals: config.macroGramGoals,
+      scheduledKcalTarget: config.weekdayKcalTargets[today.weekday],
+      scheduledWeekday: today.weekday,
     );
   }
 }

@@ -37,7 +37,9 @@ class GetRecentIngredientsUsecase {
   /// database food, which a shared recipe also gives an id of its own, unless
   /// its database or serving differs.
   Future<List<MealEntity>> getRecentIngredients() async {
-    final intakes = await _getIntakeUsecase.getRecentIntake();
+    // A food removed from the add-meal Recently list (#1198) is still one
+    // this profile logged, so the picker keeps offering it.
+    final intakes = await _getIntakeUsecase.getRecentIntakeIncludingHidden();
     final library = {
       for (final meal in _customMealDataSource.getAllCustomMeals())
         meal.code ?? meal.name: meal,

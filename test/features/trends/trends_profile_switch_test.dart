@@ -37,6 +37,8 @@ import 'package:provider/provider.dart';
 
 import '../../fixture/user_entity_fixtures.dart';
 import '../../helpers/test_l10n.dart';
+import 'package:opennutritracker/features/recipes/presentation/bloc/prepared_food_bloc.dart';
+import '../../helpers/fake_prepared_food_bloc.dart';
 
 // TrendsBloc outlives a profile switch, and the page keeps its charts while
 // it reloads. The new profile must not see the old one's charts meanwhile.
@@ -194,6 +196,7 @@ void main() {
       calorieWidgetStore: _NoWidgetStore(),
     );
     locator
+      ..registerSingleton<PreparedFoodBloc>(FakePreparedFoodBloc())
       ..registerSingleton<GetProfilesUsecase>(_Profiles(boxes))
       ..registerSingleton<HomeBloc>(_HomeBloc())
       ..registerSingleton<DiaryBloc>(_DiaryBloc())

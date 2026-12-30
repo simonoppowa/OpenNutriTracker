@@ -5,12 +5,14 @@ import 'package:flutter_cache_manager/flutter_cache_manager.dart';
 import 'package:logging/logging.dart';
 import 'package:opennutritracker/core/domain/entity/intake_entity.dart';
 import 'package:opennutritracker/core/domain/entity/intake_type_entity.dart';
+import 'package:opennutritracker/core/domain/entity/kept_barcode_entity.dart';
 import 'package:opennutritracker/core/presentation/widgets/meal_value_unit_text.dart';
 import 'package:opennutritracker/core/presentation/widgets/image_full_screen.dart';
 import 'package:opennutritracker/core/presentation/widgets/user_image.dart';
 import 'package:opennutritracker/core/styles/app_palette.dart';
 import 'package:opennutritracker/core/styles/dimens.dart';
 import 'package:opennutritracker/core/domain/usecase/get_config_usecase.dart';
+import 'package:opennutritracker/core/utils/calc/unit_calc.dart';
 import 'package:opennutritracker/core/utils/energy_display.dart';
 import 'package:opennutritracker/core/utils/extensions.dart';
 import 'package:opennutritracker/core/utils/locator.dart';
@@ -32,7 +34,9 @@ import 'package:opennutritracker/features/meal_detail/presentation/widgets/meal_
 import 'package:opennutritracker/features/meal_detail/presentation/widgets/meal_refresh_button.dart';
 import 'package:opennutritracker/features/meal_detail/presentation/widgets/meal_title_expanded.dart';
 import 'package:opennutritracker/features/meal_detail/presentation/widgets/off_disclaimer.dart';
+import 'package:opennutritracker/features/meal_detail/util/default_amount.dart';
 import 'package:opennutritracker/features/meal_detail/util/last_portion.dart';
+import 'package:opennutritracker/features/meal_detail/util/package_portion.dart';
 import 'package:opennutritracker/generated/l10n.dart';
 
 class MealDetailScreen extends StatefulWidget {
@@ -44,9 +48,6 @@ class MealDetailScreen extends StatefulWidget {
 
 class _MealDetailScreenState extends State<MealDetailScreen> {
   static const _containerSize = 350.0;
-
-  static const String _initialQuantityMetric = '100';
-  static const String _initialQuantityImperial = '1';
 
   final log = Logger('ItemDetailScreen');
 
@@ -61,6 +62,8 @@ class _MealDetailScreenState extends State<MealDetailScreen> {
   late bool _usesImperialUnits;
   LogTray? _logTray;
   LogTrayItem? _editingTrayItem;
+  KeptBarcodeEntity? _keptBarcode;
+  TypedAmount? _typedAmount;
   bool _showMicronutrients = false;
   // #1126: preloaded from `ConfigEntity.defaultToRawFoodUnits`. False keeps
   // the pre-existing "serving wins whenever one exists" default; true
@@ -168,6 +171,9 @@ class _MealDetailScreenState extends State<MealDetailScreen> {
       _usesImperialUnits = args.usesImperialUnits;
       _logTray = args.logTray;
       _editingTrayItem = args.editingTrayItem;
+      _keptBarcode = args.keptBarcode;
+      if (_keptBarcode != null) _mealDetailBloc.readsAgainAfterLog = false;
+      _typedAmount = args.typedAmount ?? args.keptBarcode?.typedAmount;
       _argumentsRead = true;
       final localImagePath = meal.localImagePath;
       if (localImagePath != null) {
@@ -210,25 +216,33 @@ class _MealDetailScreenState extends State<MealDetailScreen> {
     _applyInitialSelection();
   }
 
-  /// Opened from a row on the To-log list: start from that row's amount, and
-  /// mark it as the user's choice so neither the raw-units preference nor
-  /// hydration replaces it with a default.
+  /// Opened from a row on the To-log list, or for a barcode kept with an
+  /// amount: start from that amount, and mark it as the user's choice so
+  /// neither the raw-units preference nor hydration replaces it with a
+  /// default.
   ///
   /// A unit the dropdown does not list for this food — a Describe row's
   /// second portion — opens as its weight in g/ml instead, which is the same
   /// amount and keeps the dropdown valid.
   void _applyEditedSelection() {
     final item = _editingTrayItem;
-    if (item == null || !item.canChangeAmount) return;
-    var unit = item.selectedUnit!;
-    var quantity = item.quantity!;
-    if (!offersUnit(meal, unit)) {
-      unit = _baseUnitFor(meal);
-      // A row whose food has since lost its weight cannot be converted.
-      quantity = meal.isCountedInServings ? 1 : item.amount;
+    String unit;
+    double quantity;
+    if (item != null && item.canChangeAmount) {
+      unit = item.selectedUnit!;
+      quantity = item.quantity!;
+      if (!offersUnit(meal, unit)) {
+        unit = _baseUnitFor(meal);
+        // A row whose food has since lost its weight cannot be converted.
+        quantity = meal.isCountedInServings ? 1 : item.amount;
+      }
+    } else if (_typedAmount case final typed?) {
+      (unit, quantity) = _amountOf(typed);
+    } else {
+      return;
     }
     _initialUnit = unit;
-    _initialQuantity = _formatQuantity(quantity);
+    _initialQuantity = quantity.toQuantityText();
     _userChangedSelection = true;
     _applyingInitialSelection = true;
     try {
@@ -245,6 +259,19 @@ class _MealDetailScreenState extends State<MealDetailScreen> {
     );
   }
 
+  /// The amount of [typed] in a unit the dropdown offers for [meal]. Ounces
+  /// become oz or fl oz with the food's shape; a food whose shape is unknown
+  /// is measured in g/ml only. A food without a weight cannot take a weighed
+  /// amount (#1751), so it opens on one serving.
+  (String, double) _amountOf(TypedAmount typed) {
+    final amount = typed.value;
+    if (meal.isCountedInServings) return (_baseUnitFor(meal), 1);
+    if (!typed.inOunces) return (_baseUnitFor(meal), amount);
+    if (meal.isLiquid) return (UnitDropdownItem.flOz.toString(), amount);
+    if (meal.isSolid) return (UnitDropdownItem.oz.toString(), amount);
+    return (UnitDropdownItem.gml.toString(), UnitCalc.ozToG(amount));
+  }
+
   /// The g, ml or g/ml unit the dropdown always offers for [meal], or a
   /// serving where that is the only unit it has.
   static String _baseUnitFor(MealEntity meal) => meal.isCountedInServings
@@ -255,19 +282,10 @@ class _MealDetailScreenState extends State<MealDetailScreen> {
       ? UnitDropdownItem.g.toString()
       : UnitDropdownItem.gml.toString();
 
-  static String _formatQuantity(double value) {
-    final rounded = (value * 100).round() / 100;
-    return rounded == rounded.roundToDouble()
-        ? rounded.toStringAsFixed(0)
-        : rounded.toString();
-  }
-
   /// Pick the default unit and quantity. A food logged before opens on the
   /// amount it was last logged with, when it still offers that unit (#1265).
-  /// Otherwise, from the meal's shape: serving-based meals default to 1
-  /// serving; others to 100 g/ml (or 1 oz/fl oz in imperial). Guarded so it
-  /// only runs while the user hasn't chosen yet, and re-run after hydration
-  /// reveals serving values.
+  /// Otherwise, see [defaultAmountOf]. Guarded so it only runs while the user
+  /// hasn't chosen yet, and re-run after hydration reveals serving values.
   void _applyInitialSelection() {
     final lastPortion = _initialUnit == "" && _initialQuantity == ""
         ? lastPortionFor(meal, _lastIntake)
@@ -291,55 +309,24 @@ class _MealDetailScreenState extends State<MealDetailScreen> {
       return;
     }
 
-    // #1126: when the user has opted into raw units in Settings, the
-    // scalable-serving branch is skipped so grams/oz (or ml/fl oz)
-    // becomes the very first render's default. `hasScalableServing`
-    // stays the classifier — a record with no parseable serving still
-    // falls through to weight/volume the same way it always did.
-    final preferServing =
-        meal.scalableServingQuantity != null &&
-        (!_defaultToRawFoodUnits || meal.isCountedInServings);
+    final initial = defaultAmountOf(
+      meal,
+      usesImperialUnits: _usesImperialUnits,
+      defaultToRawFoodUnits: _defaultToRawFoodUnits,
+    );
 
     _applyingInitialSelection = true;
     try {
       if (_initialUnit == "") {
-        // `scalableServingQuantity`, not `hasServingValues` (#629): the latter
-        // is true for a record whose serving is unparseable text, and nothing
-        // can scale those — they defaulted to "1 serving" and logged 1 g.
-        if (preferServing) {
-          _initialUnit = UnitDropdownItem.serving.toString();
-        } else if (meal.isLiquid) {
-          _initialUnit = _usesImperialUnits
-              ? UnitDropdownItem.flOz.toString()
-              : UnitDropdownItem.ml.toString();
-        } else if (meal.isSolid) {
-          _initialUnit = _usesImperialUnits
-              ? UnitDropdownItem.oz.toString()
-              : UnitDropdownItem.g.toString();
-        } else {
-          _initialUnit = UnitDropdownItem.gml.toString();
-        }
+        _initialUnit = initial.unit;
         _mealDetailBloc.add(
           UpdateKcalEvent(meal: meal, selectedUnit: _initialUnit),
         );
       }
 
       if (_initialQuantity == "") {
-        // Gated the same way as the unit above, so a bare "1" can never end
-        // up beside a weight unit.
-        if (preferServing) {
-          _initialQuantity = "1";
-          quantityTextController.text = "1";
-        } else if (_usesImperialUnits &&
-            _initialUnit != UnitDropdownItem.gml.toString()) {
-          // 1 means an ounce; in g/ml it would be a hundredth of a Quick Add
-          // entry (#1295).
-          _initialQuantity = _initialQuantityImperial;
-          quantityTextController.text = _initialQuantityImperial;
-        } else {
-          _initialQuantity = _initialQuantityMetric;
-          quantityTextController.text = _initialQuantityMetric;
-        }
+        _initialQuantity = initial.quantity.toQuantityText();
+        quantityTextController.text = _initialQuantity;
         // The unit rides along, not just the quantity: on the re-pick after
         // hydration the bottom sheet is already listening to the controller,
         // and the write above echoes back through onQuantityOrUnitChanged
@@ -376,7 +363,7 @@ class _MealDetailScreenState extends State<MealDetailScreen> {
       final unit = _baseUnitFor(meal);
       final quantity = amount == null
           ? quantityTextController.text
-          : _formatQuantity(amount);
+          : amount.toQuantityText();
       _applyingInitialSelection = true;
       try {
         quantityTextController.text = quantity;
@@ -489,6 +476,7 @@ class _MealDetailScreenState extends State<MealDetailScreen> {
           onQuantityOrUnitChanged: onQuantityOrUnitChanged,
           logTray: _logTray,
           editingTrayItem: _editingTrayItem,
+          keptBarcode: _keptBarcode,
         );
       },
     );
@@ -607,6 +595,7 @@ class _MealDetailScreenState extends State<MealDetailScreen> {
                             _usesImperialUnits,
                             logTray: _logTray,
                             editingTrayItem: _editingTrayItem,
+                            keptBarcode: _keptBarcode,
                           ),
                         );
                       },
@@ -690,6 +679,8 @@ class _MealDetailScreenState extends State<MealDetailScreen> {
                         displayUnit:
                             selectedUnit == UnitDropdownItem.serving.toString()
                                 ? meal.servingUnit
+                                : isPackageUnit(selectedUnit)
+                                ? null // its weight, in the user's units
                                 : selectedUnit,
                         usesImperialUnits: _usesImperialUnits,
                         textStyle: Theme.of(context).textTheme.bodyMedium,
@@ -813,6 +804,15 @@ class MealDetailScreenArguments {
   /// saves over the row instead of adding another.
   final LogTrayItem? editingTrayItem;
 
+  /// The row of the "look up later" list the food was found for. The screen
+  /// opens with its amount, and logging takes the row off that list and
+  /// returns there.
+  final KeptBarcodeEntity? keptBarcode;
+
+  /// Typed on the scanner before the food was known; the screen starts with
+  /// it.
+  final TypedAmount? typedAmount;
+
   MealDetailScreenArguments(
     this.mealEntity,
     this.intakeTypeEntity,
@@ -820,6 +820,8 @@ class MealDetailScreenArguments {
     this.usesImperialUnits, {
     this.logTray,
     this.editingTrayItem,
+    this.keptBarcode,
+    this.typedAmount,
   });
 }
 

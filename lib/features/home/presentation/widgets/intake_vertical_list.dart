@@ -7,6 +7,7 @@ import 'package:opennutritracker/core/domain/entity/intake_entity.dart';
 import 'package:opennutritracker/core/domain/entity/tracked_day_entity.dart';
 import 'package:opennutritracker/core/domain/usecase/get_profiles_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/split_recipe_intake_usecase.dart';
+import 'package:opennutritracker/core/domain/usecase/step_intake_serving_usecase.dart';
 import 'package:opennutritracker/core/presentation/widgets/copy_dialog.dart';
 import 'package:opennutritracker/core/presentation/widgets/copy_to_profile_sheet.dart';
 import 'package:opennutritracker/core/presentation/widgets/delete_all_dialog.dart';
@@ -15,10 +16,12 @@ import 'package:opennutritracker/core/presentation/widgets/placeholder_card.dart
 import 'package:opennutritracker/core/presentation/widgets/share_qr_dialog.dart';
 import 'package:opennutritracker/core/presentation/widgets/split_recipe_dialog.dart';
 import 'package:opennutritracker/core/styles/app_palette.dart';
+import 'package:opennutritracker/core/styles/day_spacing.dart';
 import 'package:opennutritracker/core/styles/dimens.dart';
 import 'package:opennutritracker/core/utils/calc/day_boundary_calc.dart';
 import 'package:opennutritracker/core/utils/energy_display.dart';
 import 'package:opennutritracker/core/utils/locator.dart';
+import 'package:opennutritracker/core/utils/reload_diary_and_trends.dart';
 import 'package:opennutritracker/core/utils/navigation_options.dart';
 import 'package:opennutritracker/core/utils/tracked_day_lock.dart';
 import 'package:opennutritracker/core/utils/vertical_list_popup_menu_selections.dart';
@@ -60,6 +63,8 @@ class IntakeVerticalList extends StatefulWidget {
   /// the meal is being picked.
   final Function(List<IntakeEntity> intakes, AddMealType type,
       ProfileStamp startedOn)? onCopyIntakeCallback;
+  /// The extra meals (#1562) a copy can go to, besides the four usual ones.
+  final List<AddMealType> extraMealTypes;
   final TrackedDayEntity? trackedDayEntity;
   // #150: optional recommended kcal target for this meal section. When
   // supplied and > 0, the section header shows "consumed / target kcal" so
@@ -78,6 +83,16 @@ class IntakeVerticalList extends StatefulWidget {
   /// When null, the sort menu is hidden.
   final ValueChanged<DiarySortType>? onSortTypeChanged;
 
+  /// The ids of the selected entries while the Diary selects entries to
+  /// delete together (#546), and null otherwise. While selecting, a tap on
+  /// an entry only selects it.
+  final Set<String>? selectedIds;
+
+  final ValueChanged<IntakeEntity>? onToggleSelected;
+
+  /// Starts selecting. When null, the section menu does not offer it.
+  final VoidCallback? onStartSelecting;
+
   const IntakeVerticalList({
     super.key,
     required this.day,
@@ -92,10 +107,14 @@ class IntakeVerticalList extends StatefulWidget {
     this.onItemDragCallback,
     this.onItemTappedCallback,
     this.onCopyIntakeCallback,
+    this.extraMealTypes = const [],
     this.trackedDayEntity,
     this.mealKcalTarget,
     this.sortType,
     this.onSortTypeChanged,
+    this.selectedIds,
+    this.onToggleSelected,
+    this.onStartSelecting,
   });
 
   /// Whether a meal section is rendered on Home and in the Diary. A 0 % share
@@ -115,6 +134,14 @@ class IntakeVerticalList extends StatefulWidget {
 class _IntakeVerticalListState extends State<IntakeVerticalList> {
   late HomeBloc _homeBloc;
 
+  /// The ids of the rows in the order they had when a serving was stepped.
+  ///
+  /// Sorted by energy or a macro, a stepped row would move, and the next of
+  /// a few quick taps would land on another food. So the rows stay where
+  /// they are until the list is sorted anew, lists other entries, or one of
+  /// them is opened for editing.
+  List<String>? _heldOrder;
+
   @override
   void initState() {
     _homeBloc = locator<HomeBloc>();
@@ -127,6 +154,27 @@ class _IntakeVerticalListState extends State<IntakeVerticalList> {
   /// Diary passes a day without a time, which stays one.
   DateTime get _logDateTime =>
       DayBoundaryCalc.isDayLabel(widget.day) ? widget.day : DateTime.now();
+
+  @override
+  void didUpdateWidget(IntakeVerticalList oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    final held = _heldOrder;
+    if (held == null) return;
+    final ids = {for (final intake in widget.intakeList) intake.id};
+    if (oldWidget.sortType != widget.sortType ||
+        held.length != widget.intakeList.length ||
+        !held.every(ids.contains)) {
+      _heldOrder = null;
+    }
+  }
+
+  /// The entries in the order they are listed.
+  List<IntakeEntity> get _rows {
+    final held = _heldOrder;
+    if (held == null) return widget.intakeList;
+    final byId = {for (final intake in widget.intakeList) intake.id: intake};
+    return [for (final id in held) byId[id]!];
+  }
 
   double get totalKcal {
     return widget.intakeList
@@ -154,7 +202,8 @@ class _IntakeVerticalListState extends State<IntakeVerticalList> {
   bool get _hasMealKcalTarget =>
       widget.mealKcalTarget != null && widget.mealKcalTarget! > 0;
 
-  bool get _shouldShowHeaderSummary => totalKcal > 0 || _hasMealKcalTarget;
+  bool get _shouldShowHeaderSummary =>
+      widget.intakeList.isNotEmpty || _hasMealKcalTarget;
 
   String _buildHeaderSummary(BuildContext context) {
     final consumed = EnergyDisplay.formatValue(context, totalKcal);
@@ -197,14 +246,15 @@ class _IntakeVerticalListState extends State<IntakeVerticalList> {
     final palette = isDark ? AppPalette.dark : AppPalette.light;
     final accent = Theme.of(context).colorScheme.primary;
     final textTheme = Theme.of(context).textTheme;
+    final spacing = DaySpacing.of(context);
     return Column(
       children: [
         Container(
-          padding: const EdgeInsets.fromLTRB(
+          padding: EdgeInsets.fromLTRB(
             Dimens.spacing16,
-            Dimens.spacing20,
+            spacing.mealHeaderTop,
             Dimens.spacing12,
-            Dimens.spacing8,
+            spacing.headerBottom,
           ),
           alignment: Alignment.centerLeft,
           child: Row(
@@ -253,7 +303,8 @@ class _IntakeVerticalListState extends State<IntakeVerticalList> {
               if (widget.onSortTypeChanged != null &&
                   widget.intakeList.isNotEmpty)
                 _buildSortMenu(context),
-              Semantics(
+              if (widget.selectedIds == null)
+                Semantics(
                   identifier: 'intake-section-menu',
                   // Tight bounds: without this the node inherits the flex
                   // Row's full-width box and coordinate taps miss the button.
@@ -273,8 +324,10 @@ class _IntakeVerticalListState extends State<IntakeVerticalList> {
                       final startedOn = ProfileStamp.now();
                       switch (selection) {
                         case VerticalListPopupMenuSelections.onCopy:
-                          final copyDialog =
-                              CopyDialog(initialValue: widget.addMealType);
+                          final copyDialog = CopyDialog(
+                            initialValue: widget.addMealType,
+                            extraMealTypes: widget.extraMealTypes,
+                          );
                           final selectedMealType =
                               await showDialog<AddMealType>(
                                   context: context,
@@ -292,6 +345,8 @@ class _IntakeVerticalListState extends State<IntakeVerticalList> {
                             onDeleteIntakes(intakes, startedOn);
                             break;
                           }
+                        case VerticalListPopupMenuSelections.onSelect:
+                          widget.onStartSelecting?.call();
                         case VerticalListPopupMenuSelections.onShare:
                           if (context.mounted) {
                             await _shareIntakes(
@@ -357,6 +412,17 @@ class _IntakeVerticalListState extends State<IntakeVerticalList> {
                             PopupMenuItem<VerticalListPopupMenuSelections>(
                                 value: VerticalListPopupMenuSelections.onDelete,
                                 child: Text(S.of(context).deleteAllLabel)),
+                          if (widget.onStartSelecting != null &&
+                              widget.intakeList.isNotEmpty)
+                            PopupMenuItem<VerticalListPopupMenuSelections>(
+                              value: VerticalListPopupMenuSelections.onSelect,
+                              child: Semantics(
+                                identifier: 'intake-select-entries',
+                                child: Text(
+                                  S.of(context).diarySelectEntriesLabel,
+                                ),
+                              ),
+                            ),
                           if (widget.intakeList.isNotEmpty)
                             PopupMenuItem<VerticalListPopupMenuSelections>(
                                 value: VerticalListPopupMenuSelections.onShare,
@@ -384,14 +450,21 @@ class _IntakeVerticalListState extends State<IntakeVerticalList> {
             ],
           ),
         ),
-        DragTarget<IntakeEntity>(
+        if (widget.selectedIds case final selectedIds?)
+          for (final intakeEntity in widget.intakeList)
+            _buildSelectableEntry(
+              intakeEntity,
+              isSelected: selectedIds.contains(intakeEntity.id),
+            )
+        else
+          DragTarget<IntakeEntity>(
           onAcceptWithDetails: (intake) {
             _onItemDropped(intake.data);
           },
           builder: (context, candidateData, rejectedData) {
             return Column(
               children: [
-                for (final intakeEntity in widget.intakeList)
+                for (final intakeEntity in _rows)
                   LongPressDraggable<IntakeEntity>(
                     key: ValueKey(intakeEntity.id),
                     data: intakeEntity,
@@ -414,12 +487,13 @@ class _IntakeVerticalListState extends State<IntakeVerticalList> {
                       ),
                     ),
                     childWhenDragging: Padding(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: Dimens.spacing16,
-                        vertical: Dimens.spacing4,
-                      ),
+                      padding: spacing.rowMargin,
                       child: Container(
-                        height: 76,
+                        height:
+                            spacing.draggedRow +
+                            (IntakeCard.showsServingStepper(intakeEntity)
+                                ? IntakeCard.servingStepperExtent
+                                : 0),
                         decoration: BoxDecoration(
                           color: palette.surfaceMuted,
                           borderRadius: Dimens.borderRadiusM,
@@ -434,12 +508,15 @@ class _IntakeVerticalListState extends State<IntakeVerticalList> {
                       key: ValueKey(intakeEntity.id),
                       intake: intakeEntity,
                       onItemLongPressed: widget.onItemLongPressedCallback,
-                      onItemTapped: widget.onItemTappedCallback,
+                      onItemTapped: widget.onItemTappedCallback == null
+                          ? null
+                          : _onItemTapped,
                       onShare: () => _shareIntakes(
                         [intakeEntity],
                         title: S.of(context).shareFoodLabel,
                         fileBaseName: 'food_qr',
                       ),
+                      onServingStep: _onServingStep,
                       onSplitRecipe: _canSplit(intakeEntity)
                           ? () => _splitRecipe(intakeEntity)
                           : null,
@@ -460,6 +537,35 @@ class _IntakeVerticalListState extends State<IntakeVerticalList> {
           },
         ),
       ],
+    );
+  }
+
+  Widget _buildSelectableEntry(
+    IntakeEntity intake, {
+    required bool isSelected,
+  }) {
+    void toggle() => widget.onToggleSelected?.call(intake);
+    // No key: copies of an entry share an id (#1357).
+    return MergeSemantics(
+      child: Row(
+        children: [
+          const SizedBox(width: Dimens.spacing8),
+          Semantics(
+            identifier: 'intake-select-entry',
+            child: Checkbox(value: isSelected, onChanged: (_) => toggle()),
+          ),
+          Expanded(
+            child: IntakeCard(
+              key: ValueKey(intake.id),
+              intake: intake,
+              onItemTapped: (_, _, _) => toggle(),
+              firstListElement: false,
+              usesImperialUnits: widget.usesImperialUnits,
+              sortType: widget.sortType,
+            ),
+          ),
+        ],
+      ),
     );
   }
 
@@ -538,7 +644,11 @@ class _IntakeVerticalListState extends State<IntakeVerticalList> {
         icon: Icon(Icons.sort_rounded, color: palette.textMuted),
         shape: Dimens.shapeM,
         initialValue: current,
-        onSelected: (sort) => widget.onSortTypeChanged?.call(sort),
+        onSelected: (sort) {
+          // Picking the current sort again sorts the list again.
+          setState(() => _heldOrder = null);
+          widget.onSortTypeChanged?.call(sort);
+        },
         itemBuilder: (context) => <PopupMenuEntry<DiarySortType>>[
           CheckedPopupMenuItem<DiarySortType>(
             value: DiarySortType.timeAdded,
@@ -573,6 +683,28 @@ class _IntakeVerticalListState extends State<IntakeVerticalList> {
   void _onPlaceholderCardTapped(BuildContext context) {
     Navigator.pushNamed(context, NavigationOptions.addMealRoute,
         arguments: AddMealScreenArguments(widget.addMealType, _logDateTime));
+  }
+
+  void _onItemTapped(BuildContext context, IntakeEntity intake, bool imperial) {
+    // An edit moves the row to its place again, as it does without a hold.
+    if (_heldOrder != null) setState(() => _heldOrder = null);
+    widget.onItemTappedCallback?.call(context, intake, imperial);
+  }
+
+  Future<void> _onServingStep(IntakeEntity intake, {required bool add}) async {
+    _heldOrder ??= [for (final row in widget.intakeList) row.id];
+    try {
+      await locator<StepIntakeServingUsecase>().step(intake.id, add: add);
+    } catch (e, st) {
+      Logger('IntakeVerticalList').severe('Serving step failed', e, st);
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(S.of(context).intakeServingStepFailedLabel)),
+        );
+      }
+    }
+    locator<HomeBloc>().add(const LoadItemsEvent());
+    reloadDiaryAndTrends();
   }
 
   Future<void> _onItemDropped(IntakeEntity entity) async {

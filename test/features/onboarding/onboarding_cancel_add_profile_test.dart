@@ -28,6 +28,7 @@ import 'package:opennutritracker/core/utils/energy_unit_provider.dart';
 import 'package:opennutritracker/core/utils/hive_db_provider.dart';
 import 'package:opennutritracker/core/utils/locator.dart';
 import 'package:opennutritracker/core/utils/theme_mode_provider.dart';
+import 'package:opennutritracker/core/utils/widget/calorie_widget_writer.dart';
 import 'package:opennutritracker/features/add_meal/domain/usecase/run_ai_endpoint_probe_usecase.dart';
 import 'package:opennutritracker/features/onboarding/domain/entity/user_activity_selection_entity.dart';
 import 'package:opennutritracker/features/onboarding/domain/entity/user_gender_selection_entity.dart';
@@ -37,6 +38,7 @@ import 'package:opennutritracker/features/onboarding/onboarding_screen.dart';
 import 'package:opennutritracker/features/onboarding/presentation/bloc/onboarding_bloc.dart';
 import 'package:opennutritracker/features/profile/presentation/bloc/profile_bloc.dart';
 import 'package:opennutritracker/features/profile/presentation/utils/profile_switch_coordinator.dart';
+import 'package:opennutritracker/features/recipes/presentation/bloc/prepared_food_bloc.dart';
 import 'package:opennutritracker/features/recipes/presentation/bloc/recipes_bloc.dart';
 import 'package:opennutritracker/features/settings/presentation/bloc/custom_meals_bloc.dart';
 import 'package:opennutritracker/features/settings/presentation/bloc/settings_bloc.dart';
@@ -44,6 +46,7 @@ import 'package:opennutritracker/generated/l10n.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:provider/provider.dart';
 
+import '../../helpers/fake_prepared_food_bloc.dart';
 import '../../helpers/fake_reload_blocs.dart';
 import '../../helpers/recording_add_weight_log_usecase.dart';
 import '../../helpers/test_l10n.dart';
@@ -158,6 +161,12 @@ class _FakeSwitchProfile extends Fake implements SwitchProfileUsecase {
     }
     _profiles.activeId = profile.id;
   }
+}
+
+/// Switching away from the draft clears the home-screen widgets.
+class _FakeWidgetStore extends Fake implements CalorieWidgetStore {
+  @override
+  Future<void> clear() async {}
 }
 
 class _FakeCoordinator extends Fake implements ProfileSwitchCoordinator {
@@ -308,12 +317,18 @@ void main() {
       ..registerSingleton(UpdateProfileUsecase(repository))
       ..registerSingleton<ProfileSwitchCoordinator>(coordinator)
       ..registerSingleton(
-        DeleteProfileUsecase(repository, hive, _FakeSwitchProfile(profiles)),
+        DeleteProfileUsecase(
+          repository,
+          hive,
+          _FakeSwitchProfile(profiles),
+          calorieWidgetStore: _FakeWidgetStore(),
+        ),
       )
       ..registerSingleton<HiveDBProvider>(hive)
       ..registerSingleton<DeleteAllUserDataUsecase>(_FakeDeleteAll(profiles))
       ..registerSingleton<ProfileBloc>(_FakeProfileBloc())
       ..registerSingleton<RecipesBloc>(_FakeRecipesBloc())
+      ..registerSingleton<PreparedFoodBloc>(FakePreparedFoodBloc())
       ..registerSingleton<CustomMealsBloc>(_FakeCustomMealsBloc())
       ..registerSingleton<SettingsBloc>(_FakeSettingsBloc());
     await tester.pumpWidget(

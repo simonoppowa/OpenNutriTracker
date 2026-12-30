@@ -6,6 +6,7 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get_it/get_it.dart';
 import 'package:opennutritracker/core/domain/entity/app_theme_entity.dart';
+import 'package:opennutritracker/core/domain/entity/energy_equation_entity.dart';
 import 'package:opennutritracker/core/utils/ai_credential_storage.dart';
 import 'package:opennutritracker/core/utils/locator.dart';
 import 'package:opennutritracker/features/add_meal/domain/usecase/probe_ai_endpoint_usecase.dart';
@@ -38,6 +39,12 @@ class _DrivenSettingsBloc extends Fake implements SettingsBloc {
   @override
   void add(SettingsEvent event) => events.add(event);
 
+  bool? showMicronutrients;
+
+  @override
+  Future<void> setShowMicronutrients(bool show) async =>
+      showMicronutrients = show;
+
   void push(SettingsState state) {
     _state = state;
     _controller.add(state);
@@ -57,7 +64,12 @@ class _FakeDiaryBloc extends Fake implements DiaryBloc {}
 
 class _FakeCalendarDayBloc extends Fake implements CalendarDayBloc {}
 
-class _FakeTrendsBloc extends Fake implements TrendsBloc {}
+class _FakeTrendsBloc extends Fake implements TrendsBloc {
+  final List<TrendsEvent> events = [];
+
+  @override
+  void add(TrendsEvent event) => events.add(event);
+}
 
 class _EmptyStorage implements FlutterSecureStorage {
   @override
@@ -216,5 +228,57 @@ void main() {
 
     expect(find.text(l10nEn.settingsKjGoalLabel), findsOneWidget);
     expect(find.text(l10nEn.settingsKcalGoalLabel), findsNothing);
+  });
+
+  testWidgets('"Show Micronutrients" reloads Trends, whose nutrient chart '
+      'offers more with it (#1507)', (tester) async {
+    await tester.pumpWidget(_app());
+    await tester.pumpAndSettle();
+    final trends = locator<TrendsBloc>() as _FakeTrendsBloc;
+    final row = find.text(l10nEn.settingsShowMicronutrientsLabel);
+    await tester.scrollUntilVisible(
+      row,
+      300,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.pumpAndSettle();
+    expect(trends.events, isEmpty);
+
+    await tester.tap(row);
+    await tester.pumpAndSettle();
+
+    expect(settingsBloc.showMicronutrients, isTrue);
+    expect(trends.events, [const RefreshTrendsEvent()]);
+  });
+
+  testWidgets('the equation row names the chosen equation (#1311)', (
+    tester,
+  ) async {
+    await tester.pumpWidget(_app());
+    await tester.pumpAndSettle();
+    expect(
+      find.text(
+        '${l10nEn.calculationsTDEEIOM2006Label} '
+        '${l10nEn.calculationsRecommendedLabel}',
+      ),
+      findsOneWidget,
+    );
+
+    settingsBloc.push(
+      const SettingsLoadedState(
+        '1.0.0',
+        false,
+        AppThemeEntity.system,
+        false,
+        energyEquation: EnergyEquationEntity.mifflinStJeor,
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text(l10nEn.calculationsTDEEMifflinLabel), findsOneWidget);
+    expect(
+      find.textContaining(l10nEn.calculationsTDEEIOM2006Label),
+      findsNothing,
+    );
   });
 }

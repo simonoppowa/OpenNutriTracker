@@ -1,6 +1,5 @@
 import 'package:opennutritracker/core/data/data_source/intake_data_source.dart';
 import 'package:opennutritracker/core/data/dbo/intake_dbo.dart';
-import 'package:opennutritracker/core/data/dbo/intake_type_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/meal_dbo.dart';
 import 'package:opennutritracker/core/domain/entity/intake_entity.dart';
 import 'package:opennutritracker/core/domain/entity/intake_type_entity.dart';
@@ -52,7 +51,8 @@ class IntakeRepository {
   Future<bool> moveIntake(String intakeId, IntakeTypeEntity type) =>
       _intakeDataSource.moveIntake(
         intakeId,
-        IntakeTypeDBO.fromIntakeTypeEntity(type),
+        type.storedType,
+        extraMeal: type.extraMeal,
       );
 
   Future<List<IntakeEntity>> getIntakeByDateAndType(
@@ -61,8 +61,19 @@ class IntakeRepository {
     int dayStartOffsetHours = 0,
     int dayStartOffsetMinutes = 0,
   }) async {
+    if (intakeType.isExtra) {
+      final extraMealIntakes = await getExtraMealIntakesByDate(
+        date,
+        dayStartOffsetHours: dayStartOffsetHours,
+        dayStartOffsetMinutes: dayStartOffsetMinutes,
+      );
+      return [
+        for (final intake in extraMealIntakes)
+          if (intake.type == intakeType) intake,
+      ];
+    }
     final intakeDBOList = await _intakeDataSource.getAllIntakesByDate(
-      IntakeTypeDBO.fromIntakeTypeEntity(intakeType),
+      intakeType.storedType,
       date,
       dayStartOffsetHours: dayStartOffsetHours,
       dayStartOffsetMinutes: dayStartOffsetMinutes,
@@ -73,13 +84,44 @@ class IntakeRepository {
         .toList();
   }
 
-  Future<List<IntakeEntity>> getRecentIntake() async {
-    final intakeList = await _intakeDataSource.getRecentlyAddedIntake();
+  Future<List<IntakeEntity>> getExtraMealIntakesByDate(
+    DateTime date, {
+    int dayStartOffsetHours = 0,
+    int dayStartOffsetMinutes = 0,
+  }) async {
+    final intakeDBOList = await _intakeDataSource.getExtraMealIntakesByDate(
+      date,
+      dayStartOffsetHours: dayStartOffsetHours,
+      dayStartOffsetMinutes: dayStartOffsetMinutes,
+    );
+    return intakeDBOList.map(IntakeEntity.fromIntakeDBO).toList();
+  }
+
+  /// See [IntakeDataSource.getRecentlyAddedIntake].
+  Future<List<IntakeEntity>> getRecentIntake({
+    bool Function(String intakeId)? isHidden,
+  }) async {
+    final intakeList = await _intakeDataSource.getRecentlyAddedIntake(
+      isHidden: isHidden,
+    );
 
     return intakeList
         .map((intakeDBO) => IntakeEntity.fromIntakeDBO(intakeDBO))
         .toList();
   }
+
+  /// What makes [meal] one row in the Recently list.
+  static String recentKeyOf(MealEntity meal) =>
+      IntakeDataSource.recentKeyFor(meal.code, meal.name);
+
+  /// The id of every entry behind [meal]'s row in the Recently list.
+  Future<List<String>> getIntakeIdsInRecentRow(MealEntity meal) {
+    return _intakeDataSource.getIntakeIdsByRecentKey(recentKeyOf(meal));
+  }
+
+  /// See [IntakeDataSource.getHiddenRecentKeys].
+  Set<String> getHiddenRecentKeys(bool Function(String intakeId) isHidden) =>
+      _intakeDataSource.getHiddenRecentKeys(isHidden);
 
   Future<IntakeEntity?> getIntakeById(String intakeId) async {
     final result = await _intakeDataSource.getIntakeById(intakeId);

@@ -7,20 +7,27 @@ import 'package:opennutritracker/core/domain/entity/user_weight_goal_entity.dart
 import 'package:opennutritracker/core/data/data_source/custom_activity_template_dbo.dart';
 import 'package:opennutritracker/core/data/data_source/custom_meal_data_source.dart';
 import 'package:opennutritracker/core/data/data_source/user_activity_dbo.dart';
+import 'package:opennutritracker/core/data/dbo/body_fat_log_dbo.dart';
+import 'package:opennutritracker/core/data/dbo/custom_tracker_dbo.dart';
+import 'package:opennutritracker/core/data/dbo/custom_tracker_event_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/favourite_meal_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/intake_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/meal_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/recipe_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/tracked_day_dbo.dart';
+import 'package:opennutritracker/core/data/dbo/waist_log_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/weight_log_dbo.dart';
+import 'package:opennutritracker/core/data/repository/body_fat_log_repository.dart';
 import 'package:opennutritracker/core/data/repository/config_repository.dart';
 import 'package:opennutritracker/core/data/repository/custom_activity_template_repository.dart';
+import 'package:opennutritracker/core/data/repository/custom_tracker_repository.dart';
 import 'package:opennutritracker/core/data/repository/favourite_meal_repository.dart';
 import 'package:opennutritracker/core/data/repository/intake_repository.dart';
 import 'package:opennutritracker/core/data/repository/recipe_repository.dart';
 import 'package:opennutritracker/core/data/repository/tracked_day_repository.dart';
 import 'package:opennutritracker/core/data/repository/user_activity_repository.dart';
 import 'package:opennutritracker/core/data/repository/user_repository.dart';
+import 'package:opennutritracker/core/data/repository/waist_log_repository.dart';
 import 'package:opennutritracker/core/data/repository/weight_log_repository.dart';
 import 'package:opennutritracker/core/utils/csv_data_exporter.dart';
 import 'package:opennutritracker/core/utils/extensions.dart';
@@ -71,12 +78,22 @@ class ImportDataUsecase {
   /// path, a pick of the wrong file) can only be driven from here.
   final PickImportFile _pickFile;
 
+  /// Null only in tests that do not look at the body fat log.
+  final BodyFatLogRepository? _bodyFatLogRepository;
+
   /// Null only in tests that do not look at the rows' keys.
   final RestoreTrackedDays? _restoreTrackedDays;
 
   /// Null only in tests whose zips hold no saved custom meals: importing one
   /// that does throws, rather than losing them.
   final CustomMealDataSource? _customMealDataSource;
+
+  /// Null only in tests whose zips hold no waist measurements: importing one
+  /// that does throws, rather than losing them.
+  final WaistLogRepository? _waistLogRepository;
+
+  /// Null only in tests whose zips hold no custom trackers, as above.
+  final CustomTrackerRepository? _customTrackerRepository;
 
   /// The goal settings of the last import that had no user to go to, for
   /// [applyPendingUserGoalSettings].
@@ -95,15 +112,22 @@ class ImportDataUsecase {
     PickImportFile pickFile = _pickAnyFile,
     RestoreTrackedDays? restoreTrackedDays,
     CustomMealDataSource? customMealDataSource,
+    WaistLogRepository? waistLogRepository,
+    BodyFatLogRepository? bodyFatLogRepository,
+    CustomTrackerRepository? customTrackerRepository,
   }) : _userRepository = userRepository,
        _pickFile = pickFile,
        _restoreTrackedDays = restoreTrackedDays,
-       _customMealDataSource = customMealDataSource;
+       _customMealDataSource = customMealDataSource,
+       _waistLogRepository = waistLogRepository,
+       _bodyFatLogRepository = bodyFatLogRepository,
+       _customTrackerRepository = customTrackerRepository;
 
   /// Imports user activity, intake, tracked day, and (optionally) recipe,
-  /// custom meal, weight log, Custom activity template, goal settings and
-  /// favourites data from a zip file containing JSON files. Every file but
-  /// the activity, intake and tracked day ones is treated as optional
+  /// custom meal, weight log, body fat log, waist log, Custom activity
+  /// template, goal settings, favourites and custom tracker data from a zip
+  /// file containing JSON files. Every file but the activity, intake and
+  /// tracked day ones is treated as optional
   /// so zips exported by older versions still import.
   ///
   /// Returns true when the import completed. Throws an
@@ -142,13 +166,14 @@ class ImportDataUsecase {
     // those rows on the way in, the same way the startup pass does for rows
     // already on disk (#1152). A bundle from a repaired build carries the
     // stamp and passes through unchanged.
-    final intakeDBOs = _decodeJsonList(
-      _requireEntry(archive, userIntakeJsonFileName),
-      IntakeDBO.fromJson,
-    )
-        .map(OffMicronutrientRepair.repairIntake)
-        .map(JsonImportUnitRepair.repairIntake)
-        .toList();
+    final intakeDBOs =
+        _decodeJsonList(
+              _requireEntry(archive, userIntakeJsonFileName),
+              IntakeDBO.fromJson,
+            )
+            .map(OffMicronutrientRepair.repairIntake)
+            .map(JsonImportUnitRepair.repairIntake)
+            .toList();
 
     final trackedDayDBOs = _decodeJsonList(
       _requireEntry(archive, trackedDayJsonFileName),
@@ -171,13 +196,10 @@ class ImportDataUsecase {
     final customMealFile = archive.findFile(CustomMealBackup.jsonFileName);
     final customMealDBOs = customMealFile == null
         ? null
-        : _decodeJsonList(
-            customMealFile,
-            MealDBO.fromJson,
-          )
-            .map(OffMicronutrientRepair.repairMeal)
-            .map(JsonImportUnitRepair.repairMeal)
-            .toList();
+        : _decodeJsonList(customMealFile, MealDBO.fromJson)
+              .map(OffMicronutrientRepair.repairMeal)
+              .map(JsonImportUnitRepair.repairMeal)
+              .toList();
     final customMealDataSource = _customMealDataSource;
     if (customMealDataSource == null && (customMealDBOs ?? []).isNotEmpty) {
       throw StateError('No library to import the saved custom meals into');
@@ -187,6 +209,24 @@ class ImportDataUsecase {
     final weightLogDBOs = weightLogFile == null
         ? null
         : _decodeJsonList(weightLogFile, WeightLogDBO.fromJson);
+
+    // The waist log (#1629), absent from zips written before it existed.
+    final waistLogFile = archive.findFile(WaistLogRepository.backupFileName);
+    final waistLogDBOs = waistLogFile == null
+        ? null
+        : _decodeJsonList(waistLogFile, WaistLogDBO.fromJson);
+    final waistLogRepository = _waistLogRepository;
+    if (waistLogRepository == null && (waistLogDBOs ?? []).isNotEmpty) {
+      throw StateError('No log to import the waist measurements into');
+    }
+
+    // The body fat log (#1287), absent from zips written before it existed.
+    final bodyFatLogFile = archive.findFile(
+      BodyFatLogRepository.backupFileName,
+    );
+    final bodyFatLogDBOs = bodyFatLogFile == null
+        ? null
+        : _decodeJsonList(bodyFatLogFile, BodyFatLogDBO.fromJson);
 
     final templateFile = archive.findFile(customActivityTemplateJsonFileName);
     final templateDBOs = templateFile == null
@@ -203,6 +243,30 @@ class ImportDataUsecase {
             favouriteFile,
             FavouriteMealDBO.fromJson,
           ).map(JsonImportUnitRepair.repairFavourite).toList();
+
+    // The custom trackers (#1304), absent from zips written before them. The
+    // two files are checked against each other too.
+    final trackerFile = archive.findFile(
+      CustomTrackerRepository.trackersFileName,
+    );
+    final trackerDBOs = trackerFile == null
+        ? const <CustomTrackerDBO>[]
+        : _decodeJsonList(trackerFile, CustomTrackerDBO.fromJson);
+    final trackerEventFile = archive.findFile(
+      CustomTrackerRepository.eventsFileName,
+    );
+    final trackerEventDBOs = trackerEventFile == null
+        ? const <CustomTrackerEventDBO>[]
+        : _decodeJsonList(trackerEventFile, CustomTrackerEventDBO.fromJson);
+    ExportImportFailure.guardSync(
+      ExportImportFailureReason.unreadableOrWrongFormat,
+      'The custom tracker files do not match',
+      () => CustomTrackerRepository.checkBackup(trackerDBOs, trackerEventDBOs),
+    );
+    final customTrackerRepository = _customTrackerRepository;
+    if (customTrackerRepository == null && trackerDBOs.isNotEmpty) {
+      throw StateError('Nowhere to import the custom trackers into');
+    }
 
     // The profile's goal settings (#1363), absent from zips written before
     // they were exported. Checked here with everything else, so a bad
@@ -254,6 +318,7 @@ class ImportDataUsecase {
         intakeDBOs,
         trackedDayDBOs,
         keyedBy,
+        goalSettings: goalSettings,
       );
       if (recipeDBOs != null) {
         await _recipeRepository.addAllRecipeDBOs(recipeDBOs);
@@ -264,6 +329,12 @@ class ImportDataUsecase {
       if (weightLogDBOs != null) {
         await _weightLogRepository.addAllEntries(weightLogDBOs);
       }
+      if (waistLogDBOs != null) {
+        await waistLogRepository?.addAllEntriesDBO(waistLogDBOs);
+      }
+      if (bodyFatLogDBOs != null) {
+        await _bodyFatLogRepository?.addAllEntriesDBO(bodyFatLogDBOs);
+      }
       if (templateDBOs != null) {
         await _customActivityTemplateRepository.upsertAllTemplateDBOs(
           templateDBOs,
@@ -273,19 +344,10 @@ class ImportDataUsecase {
         // Upsert by identity while retaining favourites not in this backup.
         await _favouriteMealRepository.addAllFavouriteDBOs(favouriteDBOs);
       }
-      if (goalSettings != null) {
-        await _configRepository.setConfigGoalSettings(
-          kcalAdjustment: goalSettings.kcalAdjustment,
-          fixedKcalGoal: goalSettings.fixedKcalGoal,
-          carbGoalPct: goalSettings.carbGoalPct,
-          proteinGoalPct: goalSettings.proteinGoalPct,
-          fatGoalPct: goalSettings.fatGoalPct,
-          mealKcalSharesPct: goalSettings.mealKcalSharesPct,
-          dailyWaterGoalMl: goalSettings.dailyWaterGoalMl,
-          nutrientGoals: goalSettings.nutrientGoals,
-        );
-        await _restoreUserGoalSettings(goalSettings);
-      }
+      await customTrackerRepository?.restoreBackup(
+        trackerDBOs,
+        trackerEventDBOs,
+      );
 
       final recipeDir = await UserImageStorage.ensureDirectory(
         UserImageKind.recipe,
@@ -314,10 +376,10 @@ class ImportDataUsecase {
   /// Symmetric CSV counterpart to [importData]. Reads a zip produced by
   /// `ExportDataUsecase.exportData(format: ExportFormat.csv)` and feeds
   /// each CSV through the matching `parse...FromCsv` helper on
-  /// [CsvDataExporter]. Recipes, custom meals, photos, the weight log and
-  /// Custom activity templates are intentionally not handled here — CSV
-  /// export omits them by design (nested or binary shapes don't flatten
-  /// cleanly), so a CSV-only round trip does not restore them. A user
+  /// [CsvDataExporter]. Recipes, custom meals, photos, the weight and
+  /// waist logs and Custom activity templates are intentionally not handled
+  /// here — CSV export omits them by design (nested or binary shapes don't
+  /// flatten cleanly), so a CSV-only round trip does not restore them. A user
   /// who needs them in their backup should choose the JSON format
   /// instead.
   Future<bool> importDataCsv({
@@ -336,13 +398,14 @@ class ImportDataUsecase {
     );
     // Same pre-#775 scaling as the JSON leg: a CSV without the
     // `meal_data_version` column came from a build that wrote raw grams.
-    final intakeDBOs = _decodeCsv(
-      _requireEntry(archive, userIntakeCsvFileName),
-      CsvDataExporter.parseIntakesFromCsv,
-    )
-        .map(OffMicronutrientRepair.repairIntake)
-        .map(JsonImportUnitRepair.repairIntake)
-        .toList();
+    final intakeDBOs =
+        _decodeCsv(
+              _requireEntry(archive, userIntakeCsvFileName),
+              CsvDataExporter.parseIntakesFromCsv,
+            )
+            .map(OffMicronutrientRepair.repairIntake)
+            .map(JsonImportUnitRepair.repairIntake)
+            .toList();
     final trackedDayDBOs = _decodeCsv(
       _requireEntry(archive, trackedDayCsvFileName),
       CsvDataExporter.parseTrackedDaysFromCsv,
@@ -423,15 +486,43 @@ class ImportDataUsecase {
   /// boundary the archive recorded, [keyedBy], onto the configured one
   /// (#1317). Under the tracked-day lock, so no writer adds an entry to a
   /// row between the import writing it and the move.
+  ///
+  /// The [goalSettings] go in before the move: a row it has to create starts
+  /// from one with the same weekday target (#749), and the archive's rows
+  /// were stored under the archive's targets.
   Future<void> _writeEntriesAndRows(
     List<UserActivityDBO> activities,
     List<IntakeDBO> intakes,
     List<TrackedDayDBO> trackedDays,
-    int? keyedBy,
-  ) => withTrackedDayLock(() async {
+    int? keyedBy, {
+    GoalSettingsBackup? goalSettings,
+  }) => withTrackedDayLock(() async {
     Future<void> write() async {
       await _userActivityRepository.upsertAllUserActivityDBOs(activities);
       await _intakeRepository.upsertAllIntakeDBOs(intakes);
+      if (goalSettings != null) {
+        await _configRepository.setConfigGoalSettings(
+          kcalAdjustment: goalSettings.kcalAdjustment,
+          fixedKcalGoal: goalSettings.fixedKcalGoal,
+          energyEquation: goalSettings.energyEquation,
+          carbGoalPct: goalSettings.carbGoalPct,
+          proteinGoalPct: goalSettings.proteinGoalPct,
+          fatGoalPct: goalSettings.fatGoalPct,
+          mealKcalSharesPct: goalSettings.mealKcalSharesPct,
+          dailyWaterGoalMl: goalSettings.dailyWaterGoalMl,
+          macroGoalsInGrams: goalSettings.macroGoalsInGrams,
+          carbGoalGrams: goalSettings.carbGoalGrams,
+          proteinGoalGrams: goalSettings.proteinGoalGrams,
+          fatGoalGrams: goalSettings.fatGoalGrams,
+          nutrientGoals: goalSettings.nutrientGoals,
+          weekdayKcalTargets: goalSettings.weekdayKcalTargets,
+        );
+        await _restoreUserGoalSettings(goalSettings);
+        if (goalSettings.extraMeals.isNotEmpty) {
+          await _configRepository.addConfigExtraMeals(goalSettings.extraMeals);
+        }
+      }
+      // Last: a restore that fails takes the archive's rows for not stored.
       await _trackedDayRepository.addAllTrackedDays(trackedDays);
     }
 

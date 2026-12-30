@@ -193,7 +193,8 @@ void main() {
     await settle(tester);
     expect(notFound, findsOneWidget);
 
-    await tester.enterText(find.byType(TextField), _typed);
+    // The page behind the dialog has a field too, the amount to keep.
+    await tester.enterText(find.byType(TextField).last, _typed);
     await tester.tap(submit);
     await settle(tester);
     expect(notFound, findsNothing);
@@ -267,9 +268,13 @@ class _FakeGetConfig extends Fake implements GetConfigUsecase {
 
 class _SlowConfig extends Fake implements GetConfigUsecase {
   final _read = Completer<ConfigEntity>();
+  var _reads = 0;
 
+  /// The units for the loading screen come at once, the one after the first
+  /// lookup only with [finish].
   @override
-  Future<ConfigEntity> getConfig() => _read.future;
+  Future<ConfigEntity> getConfig() async =>
+      ++_reads == 2 ? await _read.future : _config;
 
   void finish() => _read.complete(_config);
 }

@@ -1086,12 +1086,7 @@ void main() {
       final deleted = await deleteUsecase.deleteUserActivity(await row());
       final addTrackedDay = AddTrackedDayUsecase(trackedDayRepository);
       await addTrackedDay.reduceDayCalorieGoal(day, deleted!.burnedKcal);
-      await addTrackedDay.reduceDayMacroGoals(
-        day,
-        carbsAmount: MacroCalc.getTotalCarbsGoal(deleted.burnedKcal),
-        fatAmount: MacroCalc.getTotalFatsGoal(deleted.burnedKcal),
-        proteinAmount: MacroCalc.getTotalProteinsGoal(deleted.burnedKcal),
-      );
+      await addTrackedDay.addDayActivityMacroGoals(day, -deleted.burnedKcal);
       await expectSplitOf(base);
     });
 

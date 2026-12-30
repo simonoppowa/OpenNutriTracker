@@ -1,5 +1,6 @@
 import 'package:equatable/equatable.dart';
 import 'package:opennutritracker/core/domain/entity/calories_profile_entity.dart';
+import 'package:opennutritracker/core/domain/entity/energy_equation_entity.dart';
 import 'package:opennutritracker/core/domain/entity/user_entity.dart';
 import 'package:opennutritracker/core/domain/entity/user_gender_entity.dart';
 import 'package:opennutritracker/core/domain/entity/user_pal_entity.dart';
@@ -35,6 +36,10 @@ class KcalGoalBreakdownEntity extends Equatable {
   // formula does not participate in the user's TDEE (e.g. [paMaleFormula]
   // is null for a binary female profile). For the non-binary averaged
   // profile both sides are set and [tdeeKcal] is their midpoint.
+  //
+  // [palValue] is the one [energyEquation] uses. The PA coefficients belong
+  // to the IOM equation, so both are null with Mifflin-St Jeor.
+  final EnergyEquationEntity energyEquation;
   final double palValue;
   final double? paMaleFormula;
   final double? paFemaleFormula;
@@ -61,9 +66,16 @@ class KcalGoalBreakdownEntity extends Equatable {
   /// still filled in for reference but do not enter [totalKcalGoal].
   final double? fixedKcalGoal;
 
-  /// The resulting goal; always equals
-  /// TDEE + effective adjustment + manual offset + activity kcal, or
-  /// [fixedKcalGoal] + activity kcal when a fixed goal is set, and always
+  /// The target set for today's weekday, or null on a day without one. It
+  /// replaces steps 1 to 3, and a [fixedKcalGoal] too (#749).
+  final double? scheduledKcalTarget;
+
+  /// The ISO weekday [scheduledKcalTarget] is set for.
+  final int? scheduledWeekday;
+
+  /// The resulting goal: [scheduledKcalTarget], or without one
+  /// [fixedKcalGoal], or without either
+  /// TDEE + effective adjustment + manual offset, plus activity kcal. Always
   /// equals [CalorieGoalCalc.getTotalKcalGoal] for the same inputs.
   final double totalKcalGoal;
 
@@ -78,6 +90,10 @@ class KcalGoalBreakdownEntity extends Equatable {
   final double fatsGoalGrams;
   final double proteinsGoalGrams;
 
+  /// #642: the gram goals are the user's own, not derived from
+  /// [totalKcalGoal]; the fractions above are then unused.
+  final bool macroGoalsInGrams;
+
   const KcalGoalBreakdownEntity({
     required this.age,
     required this.heightCM,
@@ -89,6 +105,7 @@ class KcalGoalBreakdownEntity extends Equatable {
     required this.weeklyWeightGoalKg,
     required this.targetWeightKg,
     required this.taperEnabled,
+    required this.energyEquation,
     required this.palValue,
     required this.paMaleFormula,
     required this.paFemaleFormula,
@@ -100,6 +117,8 @@ class KcalGoalBreakdownEntity extends Equatable {
     required this.manualKcalAdjustment,
     required this.activityKcal,
     this.fixedKcalGoal,
+    this.scheduledKcalTarget,
+    this.scheduledWeekday,
     required this.totalKcalGoal,
     required this.carbsFractionGoal,
     required this.fatsFractionGoal,
@@ -107,6 +126,7 @@ class KcalGoalBreakdownEntity extends Equatable {
     required this.carbsGoalGrams,
     required this.fatsGoalGrams,
     required this.proteinsGoalGrams,
+    this.macroGoalsInGrams = false,
   });
 
   /// Whether the taper actually changed the adjustment for this snapshot.
@@ -114,7 +134,8 @@ class KcalGoalBreakdownEntity extends Equatable {
       taperEnabled && baseAdjustmentKcal != effectiveAdjustmentKcal;
 
   /// Whether a fixed daily goal replaces the calculated one.
-  bool get usesFixedGoal => fixedKcalGoal != null;
+  bool get usesFixedGoal =>
+      fixedKcalGoal != null && scheduledKcalTarget == null;
 
   /// Whether the averaged non-binary midpoint is in effect.
   bool get usesAveragedReference =>
@@ -135,16 +156,19 @@ class KcalGoalBreakdownEntity extends Equatable {
   /// activity, no manual offset, a fully tapered goal) gets no row. The
   /// total is not clamped, because the goal is not clamped anywhere else.
   ///
-  /// A fixed daily goal (#671) replaces the first three terms with a single
-  /// [KcalGoalSummaryTerm.fixedGoal] row, which is always shown; the
-  /// activity row stays.
+  /// [scheduledKcalTarget] replaces the first three terms with a single row,
+  /// as it does in the calculation (#749). So does a fixed daily goal (#671)
+  /// on a day without a target. The activity row stays.
   KcalGoalSummary summary({bool kilojoules = false}) {
     int toUnit(double kcal) =>
         (kilojoules ? UnitCalc.kcalToKj(kcal) : kcal).round();
 
+    final scheduled = scheduledKcalTarget;
     final fixed = fixedKcalGoal;
     final terms = <(KcalGoalSummaryTerm, double)>[
-      if (fixed != null)
+      if (scheduled != null)
+        (KcalGoalSummaryTerm.weekdayTarget, scheduled)
+      else if (fixed != null)
         (KcalGoalSummaryTerm.fixedGoal, fixed)
       else ...[
         (KcalGoalSummaryTerm.maintenance, tdeeKcal),
@@ -165,9 +189,7 @@ class KcalGoalBreakdownEntity extends Equatable {
       final shownRunning = i == terms.length - 1 ? total : toUnit(runningKcal);
       final value = shownRunning - shownSoFar;
       shownSoFar = shownRunning;
-      if (term == KcalGoalSummaryTerm.maintenance ||
-          term == KcalGoalSummaryTerm.fixedGoal ||
-          value != 0) {
+      if (term.isBase || value != 0) {
         rows.add(KcalGoalSummaryRow(term: term, value: value));
       }
     }
@@ -178,15 +200,17 @@ class KcalGoalBreakdownEntity extends Equatable {
     required UserEntity user,
     double? userKcalAdjustment,
     double? fixedKcalGoal,
+    EnergyEquationEntity energyEquation = EnergyEquationEntity.defaultEquation,
     required double totalKcalActivities,
     double? userCarbsGoalPct,
     double? userFatsGoalPct,
     double? userProteinsGoalPct,
+    MacroGrams? macroGramGoals,
+    int? scheduledKcalTarget,
+    int? scheduledWeekday,
   }) {
-    final palValue = PalCalc.getPALValueFromActivityCategory(user);
-
     // Resolve which reference formula sides participate, mirroring
-    // TDEECalc.getTDEEKcalIOM2005 exactly.
+    // TDEECalc exactly.
     bool usesMaleSide;
     bool usesFemaleSide;
     switch (user.gender) {
@@ -215,19 +239,36 @@ class KcalGoalBreakdownEntity extends Equatable {
         }
     }
 
-    final paMale = usesMaleSide
-        ? PalCalc.getPAValueForFormula(palValue: palValue, isMaleFormula: true)
-        : null;
-    final paFemale = usesFemaleSide
-        ? PalCalc.getPAValueForFormula(palValue: palValue, isMaleFormula: false)
-        : null;
-    final tdeeMale = usesMaleSide
-        ? TDEECalc.iom2005MaleReferenceKcal(user, palValue)
-        : null;
-    final tdeeFemale = usesFemaleSide
-        ? TDEECalc.iom2005FemaleReferenceKcal(user, palValue)
-        : null;
-    final tdee = TDEECalc.getTDEEKcalIOM2005(user);
+    final double palValue;
+    double? paMale;
+    double? paFemale;
+    double? tdeeMale;
+    double? tdeeFemale;
+    switch (energyEquation) {
+      case EnergyEquationEntity.iom2005:
+        palValue = PalCalc.getPALValueFromActivityCategory(user);
+        if (usesMaleSide) {
+          paMale = PalCalc.getPAValueForFormula(
+            palValue: palValue,
+            isMaleFormula: true,
+          );
+          tdeeMale = TDEECalc.iom2005MaleReferenceKcal(user, palValue);
+        }
+        if (usesFemaleSide) {
+          paFemale = PalCalc.getPAValueForFormula(
+            palValue: palValue,
+            isMaleFormula: false,
+          );
+          tdeeFemale = TDEECalc.iom2005FemaleReferenceKcal(user, palValue);
+        }
+      case EnergyEquationEntity.mifflinStJeor:
+        palValue = PalCalc.getRestingEnergyMultiplier(user.pal);
+        if (usesMaleSide) tdeeMale = TDEECalc.mifflinMaleReferenceKcal(user);
+        if (usesFemaleSide) {
+          tdeeFemale = TDEECalc.mifflinFemaleReferenceKcal(user);
+        }
+    }
+    final tdee = TDEECalc.getTDEEKcal(user, equation: energyEquation);
 
     final baseAdjustment = CalorieGoalCalc.getKcalGoalAdjustment(
       user.goal,
@@ -246,6 +287,8 @@ class KcalGoalBreakdownEntity extends Equatable {
       kcalUserAdjustment: userKcalAdjustment,
       caloriesTaperEnabled: user.caloriesTaperEnabled,
       fixedKcalGoal: fixedKcalGoal,
+      energyEquation: energyEquation,
+      scheduledKcalTarget: scheduledKcalTarget,
     );
 
     final carbsGrams = MacroCalc.getTotalCarbsGoal(
@@ -272,6 +315,7 @@ class KcalGoalBreakdownEntity extends Equatable {
       weeklyWeightGoalKg: user.weeklyWeightGoalKg,
       targetWeightKg: user.targetWeightKg,
       taperEnabled: user.caloriesTaperEnabled,
+      energyEquation: energyEquation,
       palValue: palValue,
       paMaleFormula: paMale,
       paFemaleFormula: paFemale,
@@ -283,14 +327,23 @@ class KcalGoalBreakdownEntity extends Equatable {
       manualKcalAdjustment: userKcalAdjustment ?? 0,
       activityKcal: totalKcalActivities,
       fixedKcalGoal: CalorieGoalCalc.validFixedKcalGoal(fixedKcalGoal),
+      scheduledKcalTarget: scheduledKcalTarget == null
+          ? null
+          : CalorieGoalCalc.effectiveScheduledKcalTarget(
+              scheduledKcalTarget,
+              gender: user.gender,
+              caloriesProfile: user.caloriesProfile,
+            ),
+      scheduledWeekday: scheduledKcalTarget == null ? null : scheduledWeekday,
       totalKcalGoal: totalGoal,
       carbsFractionGoal: userCarbsGoalPct ?? MacroCalc.defaultCarbsPercentageGoal,
       fatsFractionGoal: userFatsGoalPct ?? MacroCalc.defaultFatsPercentageGoal,
       proteinsFractionGoal:
           userProteinsGoalPct ?? MacroCalc.defaultProteinsPercentageGoal,
-      carbsGoalGrams: carbsGrams,
-      fatsGoalGrams: fatsGrams,
-      proteinsGoalGrams: proteinsGrams,
+      carbsGoalGrams: macroGramGoals?.carbs ?? carbsGrams,
+      fatsGoalGrams: macroGramGoals?.fat ?? fatsGrams,
+      proteinsGoalGrams: macroGramGoals?.protein ?? proteinsGrams,
+      macroGoalsInGrams: macroGramGoals != null,
     );
   }
 
@@ -306,6 +359,7 @@ class KcalGoalBreakdownEntity extends Equatable {
     weeklyWeightGoalKg,
     targetWeightKg,
     taperEnabled,
+    energyEquation,
     palValue,
     paMaleFormula,
     paFemaleFormula,
@@ -317,6 +371,8 @@ class KcalGoalBreakdownEntity extends Equatable {
     manualKcalAdjustment,
     activityKcal,
     fixedKcalGoal,
+    scheduledKcalTarget,
+    scheduledWeekday,
     totalKcalGoal,
     carbsFractionGoal,
     fatsFractionGoal,
@@ -324,11 +380,15 @@ class KcalGoalBreakdownEntity extends Equatable {
     carbsGoalGrams,
     fatsGoalGrams,
     proteinsGoalGrams,
+    macroGoalsInGrams,
   ];
 }
 
 /// One term of the daily calorie target, in calculation order.
 enum KcalGoalSummaryTerm {
+  /// The target set for today's weekday, in place of the next three.
+  weekdayTarget,
+
   /// Estimated maintenance energy (TDEE).
   maintenance,
 
@@ -343,7 +403,12 @@ enum KcalGoalSummaryTerm {
   fixedGoal,
 
   /// Energy burned by activities logged today.
-  activities,
+  activities;
+
+  /// Whether the other terms are added to this one. Always has a row, and
+  /// is a figure of its own rather than a change.
+  bool get isBase =>
+      this == weekdayTarget || this == fixedGoal || this == maintenance;
 }
 
 /// A row of [KcalGoalSummary]: a term and what it adds, in whole display

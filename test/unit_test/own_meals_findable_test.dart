@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hive_ce/hive.dart';
 import 'package:opennutritracker/core/data/data_source/custom_meal_data_source.dart';
+import 'package:opennutritracker/core/data/data_source/hidden_recent_data_source.dart';
 import 'package:opennutritracker/core/data/data_source/intake_data_source.dart';
 import 'package:opennutritracker/core/data/data_source/recipe_data_source.dart';
 import 'package:opennutritracker/core/data/data_source/remote_search_cache_data_source.dart';
@@ -33,6 +34,7 @@ void main() {
   late Box<IntakeDBO> otherProfileIntakeBox;
   late Box<MealDBO> cacheBox;
   late Box<RecipeDBO> recipeBox;
+  late Box<DateTime> hiddenRecentBox;
   late CustomMealDataSource library;
 
   setUpAll(() {
@@ -49,6 +51,7 @@ void main() {
     );
     cacheBox = await Hive.openBox<MealDBO>('findable_cache_$tag');
     recipeBox = await Hive.openBox<RecipeDBO>('findable_recipes_$tag');
+    hiddenRecentBox = await Hive.openBox<DateTime>('findable_hidden_$tag');
     library = CustomMealDataSource(
       FakeHiveDBProvider(customMealBox: customMealBox),
     );
@@ -61,6 +64,7 @@ void main() {
       otherProfileIntakeBox,
       cacheBox,
       recipeBox,
+      hiddenRecentBox,
     ]) {
       await box.deleteFromDisk();
     }
@@ -72,10 +76,12 @@ void main() {
     final db = FakeHiveDBProvider(
       intakeBox: otherProfile ? otherProfileIntakeBox : intakeBox,
       recipeBox: recipeBox,
+      hiddenRecentBox: hiddenRecentBox,
     );
     return GetIntakeUsecase(
       IntakeRepository(IntakeDataSource(db)),
       RecipeRepository(RecipeDataSource(db)),
+      HiddenRecentDataSource(db),
     );
   }
 

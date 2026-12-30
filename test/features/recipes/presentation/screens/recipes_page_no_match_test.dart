@@ -14,6 +14,8 @@ import 'package:opennutritracker/features/recipes/presentation/screens/recipes_p
 import 'package:opennutritracker/features/settings/presentation/bloc/custom_meals_bloc.dart';
 import 'package:opennutritracker/generated/l10n.dart';
 import 'package:provider/provider.dart';
+import 'package:opennutritracker/features/recipes/presentation/bloc/prepared_food_bloc.dart';
+import '../../../../helpers/fake_prepared_food_bloc.dart';
 
 import '../../../../helpers/test_l10n.dart';
 
@@ -27,6 +29,7 @@ void main() {
       _recipe('Pie', tags: ['sweet']),
     ]);
     locator
+      ..registerSingleton<PreparedFoodBloc>(FakePreparedFoodBloc())
       ..registerSingleton<GetConfigUsecase>(_Config())
       ..registerSingleton<DeleteRecipeUseCase>(recipes)
       ..registerLazySingleton(() => RecipesBloc(recipes))

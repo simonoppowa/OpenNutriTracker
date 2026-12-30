@@ -11,6 +11,8 @@ import 'package:opennutritracker/core/data/dbo/meal_dbo.dart';
 import 'package:opennutritracker/core/utils/barcode_validator.dart';
 import 'package:opennutritracker/core/utils/calc/day_boundary_calc.dart';
 import 'package:opennutritracker/core/utils/calc/logged_time.dart';
+import 'package:opennutritracker/core/utils/diary_import_meal_code.dart';
+import 'package:opennutritracker/core/utils/extra_meal_name.dart';
 import 'package:opennutritracker/core/utils/hive_db_provider.dart';
 import 'package:opennutritracker/features/add_meal/domain/entity/meal_entity.dart';
 
@@ -61,22 +63,43 @@ class IntakeDataSource {
   /// Where a bundle holds an id twice the first row wins — the old edit
   /// rewrote the first copy in place. A row with a blank id gets one
   /// derived from its content first ([withContentIds]).
+  ///
+  /// A snack without an extra meal does not take a stored entry out of its
+  /// extra meal (#1562): such a row usually went through a build that does
+  /// not know the name.
   Future<void> upsertAllIntakes(List<IntakeDBO> intakeDBOList) async {
     log.fine('Upserting intake items into db');
-    await _intakeBox.upsertAllBy(
-      withContentIds(
-        intakeDBOList,
-        idOf: (dbo) => dbo.id,
-        contentOf: _contentOf,
-        withId: (dbo, id) => IntakeDBO(
-          id: id,
+    final storedExtraMeals = {
+      for (final dbo in _intakeBox.values)
+        if (!isBlankId(dbo.id)) dbo.id: ?ExtraMealName.clean(dbo.extraMeal),
+    };
+    IntakeDBO copyOf(IntakeDBO dbo, {String? id, String? extraMeal}) =>
+        IntakeDBO(
+          id: id ?? dbo.id,
           unit: dbo.unit,
           amount: dbo.amount,
           type: dbo.type,
           meal: dbo.meal,
           dateTime: dbo.dateTime,
           loggedUtcOffsetMinutes: dbo.loggedUtcOffsetMinutes,
-        ),
+          extraMeal: extraMeal ?? dbo.extraMeal,
+        );
+    // Before the blank ids are filled in: of two equal rows without an id,
+    // one in an extra meal, only the file tells which is which.
+    final rows = [
+      for (final dbo in intakeDBOList)
+        dbo.type == IntakeTypeDBO.snack &&
+                ExtraMealName.clean(dbo.extraMeal) == null &&
+                storedExtraMeals.containsKey(dbo.id)
+            ? copyOf(dbo, extraMeal: storedExtraMeals[dbo.id])
+            : dbo,
+    ];
+    await _intakeBox.upsertAllBy(
+      withContentIds(
+        rows,
+        idOf: (dbo) => dbo.id,
+        contentOf: _contentOf,
+        withId: (dbo, id) => copyOf(dbo, id: id),
       ),
       (dbo) => isBlankId(dbo.id) ? null : dbo.id,
       winner: UpsertWinner.first,
@@ -88,7 +111,9 @@ class IntakeDataSource {
   /// written. The nutriments are left out — the import rescales old Open
   /// Food Facts values (#1152), so they are not a fixed property of the
   /// backup row — and two rows that differ only there still both stay, as
-  /// any two equal rows do. Changing this list moves every derived id, and
+  /// any two equal rows do. The extra meal's name (#1562) is left out
+  /// because a build that does not know it derives the id without it.
+  /// Changing this list moves every derived id, and
   /// re-importing an old backup would then duplicate its blank-id rows.
   static List<String?> _contentOf(IntakeDBO dbo) => [
     LoggedTime.exportText(dbo.dateTime, dbo.loggedUtcOffsetMinutes),
@@ -174,26 +199,34 @@ class IntakeDataSource {
     return _intakeBox.values.toList();
   }
 
-  /// Files every stored copy of [intakeId] under the meal [type], in one
-  /// write: all of them move or none. Returns false when there is none.
-  Future<bool> moveIntake(String intakeId, IntakeTypeDBO type) async {
+  /// Files every stored copy of [intakeId] under the meal [type], and an
+  /// [extraMeal] of that name (#1562) or none, in one write: all of them move or none. Returns false when there is none.
+  Future<bool> moveIntake(
+    String intakeId,
+    IntakeTypeDBO type, {
+    String? extraMeal,
+  }) async {
     final copies = {
       for (final MapEntry(:key, :value) in _intakeBox.toMap().entries)
         if (value.id == intakeId) key: value,
     };
     if (copies.isEmpty) return false;
-    final before = [for (final copy in copies.values) (copy, copy.type)];
+    final before = [
+      for (final copy in copies.values) (copy, copy.type, copy.extraMeal),
+    ];
     // Changed in place: Hive detaches an object that another one replaces,
     // and does not attach it again when the write fails. It could not be
     // deleted after that.
     for (final copy in copies.values) {
       copy.type = type;
+      copy.extraMeal = extraMeal;
     }
     try {
       await _intakeBox.putAll(copies);
     } catch (_) {
-      for (final (copy, type) in before) {
+      for (final (copy, type, extraMeal) in before) {
         copy.type = type;
+        copy.extraMeal = extraMeal;
       }
       rethrow;
     }
@@ -227,7 +260,32 @@ class IntakeDataSource {
                 intake.loggedWallClock,
                 totalMinutes,
               ) &&
-              intake.type == intakeType,
+              intake.type == intakeType &&
+              ExtraMealName.clean(intake.extraMeal) == null,
+        )
+        .toList();
+  }
+
+  /// Intakes of every extra meal (#1562) filed under the calendar day [day],
+  /// by the rules of [getAllIntakesByDate], which leaves them out.
+  Future<List<IntakeDBO>> getExtraMealIntakesByDate(
+    DateTime day, {
+    int dayStartOffsetHours = 0,
+    int dayStartOffsetMinutes = 0,
+  }) async {
+    final totalMinutes = DayBoundaryCalc.totalMinutesOf(
+      dayStartOffsetHours,
+      dayStartOffsetMinutes,
+    );
+    return _intakeBox.values
+        .where(
+          (intake) =>
+              ExtraMealName.clean(intake.extraMeal) != null &&
+              DayBoundaryCalc.isMomentInLogicalDayMinutes(
+                day,
+                intake.loggedWallClock,
+                totalMinutes,
+              ),
         )
         .toList();
   }
@@ -238,7 +296,14 @@ class IntakeDataSource {
     return (clock.year * 100 + clock.month) * 100 + clock.day;
   }
 
-  Future<List<IntakeDBO>> getRecentlyAddedIntake({int number = 100000}) async {
+  /// One entry per food, newest first. A food is [recentKeyOf] its meal.
+  ///
+  /// With [isHidden], a food is left out while every entry behind it is
+  /// hidden (#1198), so a new entry for it brings it back.
+  Future<List<IntakeDBO>> getRecentlyAddedIntake({
+    int number = 100000,
+    bool Function(String intakeId)? isHidden,
+  }) async {
     // Newest day first and, within a day, last added first. The time of day
     // says nothing about the order here: an entry logged from the Diary has
     // its day's midnight, one logged from Home the time it was logged. The
@@ -246,23 +311,59 @@ class IntakeDataSource {
     // food corrected and logged again back uncorrected (#506).
     final byDay = [
       for (final intake in _intakeBox.values.toList().reversed)
-        (day: _dayNumberOf(intake), intake: intake),
+        // A meal's total from another app is a record of that day, not a food
+        // to log again, and an import brings thousands of them (#1641).
+        if (!isDiaryImportMealCode(intake.meal.code))
+          (day: _dayNumberOf(intake), intake: intake),
     ];
     // Unlike List.sort, this keeps the order of equal days.
     mergeSort(byDay, compare: (a, b) => b.day.compareTo(a.day));
     final intakeList = byDay.map((entry) => entry.intake);
 
-    final filterCodes = <String>{};
-    final uniqueIntake = intakeList
-        .where(
-          (intake) => filterCodes.add(switch (intake.meal.code) {
-            final code? => barcodeKey(code),
-            null => intake.meal.name ?? "",
-          }),
-        )
-        .toList();
+    final newestByKey = <String, IntakeDBO>{};
+    final shownKeys = <String>{};
+    for (final intake in intakeList) {
+      final key = recentKeyOf(intake.meal);
+      newestByKey.putIfAbsent(key, () => intake);
+      if (isHidden == null || !isHidden(intake.id)) shownKeys.add(key);
+    }
 
-    return uniqueIntake.take(number).toList();
+    return newestByKey.entries
+        .where((entry) => shownKeys.contains(entry.key))
+        .map((entry) => entry.value)
+        .take(number)
+        .toList();
+  }
+
+  /// What makes two entries one row in the Recently list: the food's code,
+  /// with a UPC-A and its EAN-13 form as one ([barcodeKey]), or its name
+  /// when it has none.
+  static String recentKeyOf(MealDBO meal) => recentKeyFor(meal.code, meal.name);
+
+  /// [recentKeyOf] for a food known by [code] and [name].
+  static String recentKeyFor(String? code, String? name) =>
+      code != null ? barcodeKey(code) : name ?? "";
+
+  /// The [recentKeyOf] of every food all of whose entries [isHidden] hides
+  /// (#1198): the foods removed from the Recently list. One pass over the
+  /// box, without sorting or copying it.
+  Set<String> getHiddenRecentKeys(bool Function(String intakeId) isHidden) {
+    final logged = <String>{};
+    final shown = <String>{};
+    for (final intake in _intakeBox.values) {
+      final key = recentKeyOf(intake.meal);
+      logged.add(key);
+      if (!isHidden(intake.id)) shown.add(key);
+    }
+    return logged.difference(shown);
+  }
+
+  /// The id of every entry behind the Recently row for [recentKey].
+  Future<List<String>> getIntakeIdsByRecentKey(String recentKey) async {
+    return _intakeBox.values
+        .where((intake) => recentKeyOf(intake.meal) == recentKey)
+        .map((intake) => intake.id)
+        .toList();
   }
 
   /// The newest intake of the food [source] knows as [code] in the active
@@ -489,6 +590,7 @@ class IntakeDataSource {
         meal: rewrite(dbo.meal),
         dateTime: dbo.dateTime,
         loggedUtcOffsetMinutes: dbo.loggedUtcOffsetMinutes,
+        extraMeal: dbo.extraMeal,
       );
       await box.put(entry.key, updated);
       undo?.add(() => box.put(entry.key, dbo));

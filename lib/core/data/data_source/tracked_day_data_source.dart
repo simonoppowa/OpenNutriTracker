@@ -12,7 +12,6 @@ import 'package:opennutritracker/core/domain/entity/nutrient_goal_keys.dart';
 import 'package:opennutritracker/core/utils/calc/activity_macro_calc.dart';
 import 'package:opennutritracker/core/utils/calc/calendar_day_calc.dart';
 import 'package:opennutritracker/core/utils/calc/day_boundary_calc.dart';
-import 'package:opennutritracker/core/utils/calc/macro_calc.dart';
 import 'package:opennutritracker/core/utils/extensions.dart';
 import 'package:opennutritracker/core/utils/hive_db_provider.dart';
 
@@ -42,6 +41,14 @@ class TrackedDayDataSource {
     return DayBoundaryCalc.dayLabelOf(day, config.dayStartOffsetTotalMinutes);
   }
 
+  /// Whether macro goals written now are gram goals (#642). Read without a
+  /// yield, so it can go between a check and the write it guards.
+  bool _macroGoalsInGramsNow() =>
+      ConfigEntity.fromConfigDBO(
+        ConfigDataSource(_db).getConfigNow(),
+      ).macroGramGoals !=
+      null;
+
   /// The weight goal of the profile these rows belong to (#548). A row gets
   /// it whenever it gets a calorie goal computed from the profile, so the day
   /// is rated by the goal it was tracked under, also after the goal changes.
@@ -55,17 +62,21 @@ class TrackedDayDataSource {
     ConfigDataSource(_db).getConfigNow().userNutrientGoals,
   );
 
+  /// Writes [trackedDayDBO] with the current goals, and records the mode its
+  /// macro goals were set in.
   Future<void> saveTrackedDay(TrackedDayDBO trackedDayDBO) async {
     log.fine('Updating tracked day in db');
     // Stored as the label too: the Diary calendar keys its map by `day`.
     trackedDayDBO.day = await _diaryDayOf(trackedDayDBO.day);
+    trackedDayDBO.macroGoalsInGrams = _macroGoalsInGramsNow();
     trackedDayDBO.weightGoal ??= _currentWeightGoal;
     await _trackedDayBox.put(trackedDayDBO.day.toParsedDay(), trackedDayDBO);
   }
 
-  /// Replaces the rows of the given days. A row without a weight goal, as in
-  /// a CSV file or a backup from an older build, keeps the one stored for its
-  /// day, so importing it does not change how that day is rated (#548).
+  /// Replaces the rows of the given days. Each row keeps the macro-goal mode
+  /// it came with (#642). A row without a weight goal, as in a CSV file or a
+  /// backup from an older build, keeps the one stored for its day, so
+  /// importing it does not change how that day is rated (#548).
   Future<void> saveAllTrackedDays(List<TrackedDayDBO> trackedDayDBOList) async {
     log.fine('Updating tracked days in db');
     for (final trackedDayDBO in trackedDayDBOList) {
@@ -98,6 +109,7 @@ class TrackedDayDataSource {
     final key = trackedDayDBO.day.toParsedDay();
     if (_trackedDayBox.containsKey(key)) return false;
     log.fine('Creating tracked day in db');
+    trackedDayDBO.macroGoalsInGrams = _macroGoalsInGramsNow();
     trackedDayDBO.weightGoal ??= _currentWeightGoal;
     await _trackedDayBox.put(key, trackedDayDBO);
     return true;
@@ -192,11 +204,14 @@ class TrackedDayDataSource {
     }
   }
 
+  // The four increase/reduce methods add burned energy to a goal. A row
+  // without one (`hasNoGoal`) stays without one: the burned energy alone is
+  // not a goal.
   Future<void> increaseDayCalorieGoal(DateTime day, double amount) async {
     log.fine('Increasing tracked day total calories');
     final updateDay = await getTrackedDay(day);
 
-    if (updateDay != null) {
+    if (updateDay != null && !updateDay.hasNoGoal) {
       updateDay.calorieGoal += amount;
       await updateDay.save();
     }
@@ -206,7 +221,7 @@ class TrackedDayDataSource {
     log.fine('Reducing tracked day total calories');
     final updateDay = await getTrackedDay(day);
 
-    if (updateDay != null) {
+    if (updateDay != null && !updateDay.hasNoGoal) {
       updateDay.calorieGoal -= amount;
       await updateDay.save();
     }
@@ -263,49 +278,50 @@ class TrackedDayDataSource {
       if (proteinGoal != null) {
         updateDay.proteinGoal = proteinGoal;
       }
+      updateDay.macroGoalsInGrams = _macroGoalsInGramsNow();
       await updateDay.save();
     }
   }
 
-  /// Raises the macro goals of [day] by the default split of what an activity
-  /// burned. A day that holds another split gets the same energy in its own.
+  /// Puts the macro goals of [day] back to what they were before a write that
+  /// failed. Unlike [updateDayMacroGoals], a goal that was unset is unset
+  /// again, and the day keeps the mode its goals were set in (#642).
+  Future<void> restoreDayMacroGoals(
+    DateTime day, {
+    required double? carbsGoal,
+    required double? fatGoal,
+    required double? proteinGoal,
+    required bool? inGrams,
+  }) async {
+    log.fine('Restoring tracked day macro goals');
+    final row = await getTrackedDay(day);
+
+    if (row != null) {
+      row
+        ..carbsGoal = carbsGoal
+        ..fatGoal = fatGoal
+        ..proteinGoal = proteinGoal
+        ..macroGoalsInGrams = inGrams;
+      await row.save();
+    }
+  }
+
+  /// Moves the macro goals of [day] along with an activity that burned
+  /// [burnedKcal], down when negative. A day that holds a split keeps it, see
+  /// [ActivityMacroCalc.move]; call it after the calorie goal was moved.
   ///
-  /// Call it after the calorie goal was moved, see [ActivityMacroCalc.move].
-  Future<void> increaseDayMacroGoal(
-    DateTime day, {
-    double? carbsAmount,
-    double? fatAmount,
-    double? proteinAmount,
-  }) async {
-    log.fine('Increasing tracked day macro goals');
-    await _moveDayMacroGoals(
-      day,
-      _energyOf(carbs: carbsAmount, fat: fatAmount, protein: proteinAmount),
-    );
-  }
-
-  /// The reverse of [increaseDayMacroGoal].
-  Future<void> reduceDayMacroGoal(
-    DateTime day, {
-    double? carbsAmount,
-    double? fatAmount,
-    double? proteinAmount,
-  }) async {
-    log.fine('Reducing tracked day macro goals');
-    await _moveDayMacroGoals(
-      day,
-      -_energyOf(carbs: carbsAmount, fat: fatAmount, protein: proteinAmount),
-    );
-  }
-
-  static double _energyOf({double? carbs, double? fat, double? protein}) =>
-      (carbs ?? 0) * MacroCalc.carbsKcalPerGram +
-      (fat ?? 0) * MacroCalc.fatKcalPerGram +
-      (protein ?? 0) * MacroCalc.proteinKcalPerGram;
-
-  Future<void> _moveDayMacroGoals(DateTime day, double burnedKcal) async {
+  /// Goes by the mode the row's goals were set in, not the current setting
+  /// (#642): gram goals do not move with activities, and an activity that
+  /// never raised a day's gram goals must not lower them once the user is
+  /// back on percentages.
+  Future<void> addDayActivityMacroGoals(DateTime day, double burnedKcal) async {
+    log.fine('Moving tracked day macro goals with an activity');
     final updateDay = await getTrackedDay(day);
-    if (updateDay == null) return;
+    if (updateDay == null ||
+        updateDay.hasNoGoal ||
+        updateDay.macroGoalsInGrams == true) {
+      return;
+    }
     final goals = ActivityMacroCalc.move(
       (
         carbs: updateDay.carbsGoal ?? 0,

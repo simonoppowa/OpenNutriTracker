@@ -82,7 +82,10 @@ class MergeCustomMealsUseCase {
       await _otherProfileDiaries.forEachLoggingCustomMeal(
         loserKey,
         onActive: () => remap(_intakeRepository, _addTrackedDayUsecase),
-        remap,
+        // The entries keep their ids and amounts, so prepared food (#745)
+        // stays as it is.
+        (intakeRepository, addTrackedDayUsecase, _) =>
+            remap(intakeRepository, addTrackedDayUsecase),
       );
 
       // A starred loser becomes a starred winner, in every profile, before

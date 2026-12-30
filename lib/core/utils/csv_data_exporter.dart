@@ -8,6 +8,7 @@ import 'package:opennutritracker/core/data/dbo/tracked_day_dbo.dart';
 import 'package:opennutritracker/core/utils/calc/logged_time.dart';
 import 'package:opennutritracker/core/utils/csv_row_parser.dart';
 import 'package:opennutritracker/core/utils/extensions.dart';
+import 'package:opennutritracker/core/utils/extra_meal_name.dart';
 import 'package:opennutritracker/core/utils/web_url.dart';
 import 'package:opennutritracker/core/utils/strict_import_values.dart';
 
@@ -86,6 +87,10 @@ class CsvDataExporter {
     'meal_detailed',
     'meal_backend_source',
     'meal_machine_translated_name',
+    // Appended last for the same reason. The name of the extra meal the
+    // entry is in (#1562); `type` is then `snack`, which is where a build
+    // without this column lists it.
+    'extra_meal',
     // Appended after them, so older files read the same. Mirrors
     // `MealDBO.fixedTotals` (#705): `true` on a Quick Add saved without a
     // weight, empty everywhere else.
@@ -121,6 +126,8 @@ class CsvDataExporter {
     'fat_tracked',
     'protein_goal',
     'protein_tracked',
+    // Appended for #642, so older readers still find their columns.
+    'macro_goals_in_grams',
   ];
 
   /// Build the intakes CSV string from a list of [IntakeDBO]. Each row
@@ -185,6 +192,7 @@ class CsvDataExporter {
         _flag(meal.detailed),
         _cell(meal.backendSource),
         _flag(meal.machineTranslatedName),
+        _cell(ExtraMealName.clean(intake.extraMeal)),
         _cell(meal.fixedTotals == true ? 'true' : null),
       ];
       buf.writeln(cells.join(','));
@@ -240,6 +248,7 @@ class CsvDataExporter {
         _num(d.fatTracked),
         _num(d.proteinGoal),
         _num(d.proteinTracked),
+        _flag(d.macroGoalsInGrams),
       ];
       buf.writeln(cells.join(','));
     }
@@ -312,6 +321,7 @@ class CsvDataExporter {
           meal: meal,
           dateTime: LoggedTime.momentOfText(loggedAt),
           loggedUtcOffsetMinutes: LoggedTime.offsetOfText(loggedAt),
+          extraMeal: ExtraMealName.clean(row['extra_meal']),
         ),
       );
     }
@@ -377,6 +387,7 @@ class CsvDataExporter {
           fatTracked: _double(row['fat_tracked']),
           proteinGoal: _double(row['protein_goal']),
           proteinTracked: _double(row['protein_tracked']),
+          macroGoalsInGrams: _parseFlag(row['macro_goals_in_grams']),
         ),
       );
     }

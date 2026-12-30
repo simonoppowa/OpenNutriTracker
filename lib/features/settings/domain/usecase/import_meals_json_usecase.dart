@@ -107,6 +107,7 @@ class ImportMealsJsonUsecase {
       now: DayBoundaryCalc.currentLogicalDayMinutes(
         config.dayStartOffsetTotalMinutes,
       ),
+      extraMeals: config.extraMeals,
     );
 
     // Pre-compute the names already in the custom-meals box (lower-cased)
@@ -169,6 +170,7 @@ class ImportMealsJsonUsecase {
     // A day with no row has no activity: logging one creates the row.
     final totalKcalGoal = await _getKcalGoalUsecase.getKcalGoal(
       totalKcalActivitiesParam: 0,
+      day: day,
     );
     final totalCarbsGoal = await _getMacroGoalUsecase.getCarbsGoal(
       totalKcalGoal,
