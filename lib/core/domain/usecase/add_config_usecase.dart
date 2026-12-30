@@ -113,6 +113,10 @@ class AddConfigUsecase {
     await _configRepository.setConfigShowBmiCard(show);
   }
 
+  Future<void> setConfigShowEnergyAndMacros(bool show) async {
+    await _configRepository.setConfigShowEnergyAndMacros(show);
+  }
+
   Future<void> setConfigShowMealKcalTargets(bool show) async {
     await _configRepository.setConfigShowMealKcalTargets(show);
   }

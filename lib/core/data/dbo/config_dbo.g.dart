@@ -77,6 +77,7 @@ class ConfigDBOAdapter extends TypeAdapter<ConfigDBO> {
         autoExportState: (fields[72] as Map?)?.cast<String, String>(),
         weekdayKcalTargetsPaused: fields[89] as bool?,
         dateKcalTargets: (fields[90] as Map?)?.cast<String, int?>(),
+        showEnergyAndMacros: fields[64] as bool?,
         dailyTotalsEnabled: fields[74] as bool?,
         dailyTotalsState: (fields[75] as Map?)?.cast<String, String>(),
       )
@@ -88,7 +89,7 @@ class ConfigDBOAdapter extends TypeAdapter<ConfigDBO> {
   @override
   void write(BinaryWriter writer, ConfigDBO obj) {
     writer
-      ..writeByte(65)
+      ..writeByte(66)
       ..writeByte(0)
       ..write(obj.hasAcceptedDisclaimer)
       ..writeByte(1)
@@ -197,6 +198,8 @@ class ConfigDBOAdapter extends TypeAdapter<ConfigDBO> {
       ..write(obj.reminderSkipsLoggedDays)
       ..writeByte(63)
       ..write(obj.energyEquation)
+      ..writeByte(64)
+      ..write(obj.showEnergyAndMacros)
       ..writeByte(66)
       ..write(obj.shareRecentFoods)
       ..writeByte(68)
@@ -326,6 +329,7 @@ ConfigDBO _$ConfigDBOFromJson(Map<String, dynamic> json) =>
         weekdayKcalTargetsPaused: json['weekdayKcalTargetsPaused'] as bool?,
         dateKcalTargets: (json['dateKcalTargets'] as Map<String, dynamic>?)
             ?.map((k, e) => MapEntry(k, (e as num?)?.toInt())),
+        showEnergyAndMacros: json['showEnergyAndMacros'] as bool?,
         dailyTotalsEnabled: json['dailyTotalsEnabled'] as bool?,
         dailyTotalsState: (json['dailyTotalsState'] as Map<String, dynamic>?)
             ?.map((k, e) => MapEntry(k, e as String)),
@@ -396,6 +400,7 @@ Map<String, dynamic> _$ConfigDBOToJson(ConfigDBO instance) => <String, dynamic>{
   ),
   'autoExportFolder': instance.autoExportFolder,
   'autoExportState': instance.autoExportState,
+  'showEnergyAndMacros': instance.showEnergyAndMacros,
   'dailyTotalsEnabled': instance.dailyTotalsEnabled,
   'dailyTotalsState': instance.dailyTotalsState,
   'showBmiCard': instance.showBmiCard,

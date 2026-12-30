@@ -4,6 +4,7 @@ import 'package:opennutritracker/core/presentation/sources_screen.dart';
 import 'package:opennutritracker/core/presentation/widgets/low_kcal_warning_card.dart';
 import 'package:opennutritracker/core/utils/calc/unit_calc.dart';
 import 'package:opennutritracker/core/utils/energy_display.dart';
+import 'package:opennutritracker/core/utils/energy_macros_visibility.dart';
 import 'package:opennutritracker/core/utils/energy_unit_provider.dart';
 import 'package:opennutritracker/features/settings/presentation/widgets/kcal_goal_info_screen.dart';
 import 'package:opennutritracker/generated/l10n.dart';
@@ -48,6 +49,9 @@ class OnboardingOverviewPageBody extends StatelessWidget {
     final perDayLabel = usesKilojoules
         ? S.of(context).onboardingKjPerDayLabel
         : S.of(context).onboardingKcalPerDayLabel;
+    // Onboarding also runs for a second profile, when the figures may already
+    // be hidden on this device (#1312).
+    final showEnergyAndMacros = showsEnergyAndMacros(context);
     return SizedBox(
       width: double.infinity,
       child: Column(
@@ -59,36 +63,38 @@ class OnboardingOverviewPageBody extends StatelessWidget {
             style: Theme.of(context).textTheme.headlineSmall,
           ),
           const SizedBox(height: 32.0),
-          Text(
-            S.of(context).onboardingYourGoalLabel,
-            style: Theme.of(context).textTheme.bodyLarge,
-          ),
-          const SizedBox(height: 8.0),
-          Center(
-            child: Column(
-              mainAxisSize: MainAxisSize.max,
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Text(
-                  displayGoalString,
-                  style: Theme.of(context).textTheme.headlineMedium?.copyWith(
-                        color: Theme.of(context).colorScheme.primary,
-                      ),
-                ),
-                Text(
-                  perDayLabel,
-                  style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                        color: Theme.of(
-                          context,
-                        ).colorScheme.onSurface.withValues(alpha: 0.6),
-                      ),
-                ),
-              ],
+          if (showEnergyAndMacros) ...[
+            Text(
+              S.of(context).onboardingYourGoalLabel,
+              style: Theme.of(context).textTheme.bodyLarge,
             ),
-          ),
-          if (breakdown != null) ...[
-            const SizedBox(height: 16.0),
-            _buildDerivation(context, breakdown!),
+            const SizedBox(height: 8.0),
+            Center(
+              child: Column(
+                mainAxisSize: MainAxisSize.max,
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Text(
+                    displayGoalString,
+                    style: Theme.of(context).textTheme.headlineMedium?.copyWith(
+                          color: Theme.of(context).colorScheme.primary,
+                        ),
+                  ),
+                  Text(
+                    perDayLabel,
+                    style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                          color: Theme.of(
+                            context,
+                          ).colorScheme.onSurface.withValues(alpha: 0.6),
+                        ),
+                  ),
+                ],
+              ),
+            ),
+            if (breakdown != null) ...[
+              const SizedBox(height: 16.0),
+              _buildDerivation(context, breakdown!),
+            ],
           ],
           if (showLowKcalWarning) ...[
             const SizedBox(height: 24.0),
@@ -136,10 +142,12 @@ class OnboardingOverviewPageBody extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          _buildMacroRow(context, s.carbsLabel, carbsGoalString),
-          const SizedBox(height: 4.0),
-          _buildMacroRow(context, s.fatLabel, fatGoalString),
-          const SizedBox(height: 4.0),
+          if (showsEnergyAndMacros(context)) ...[
+            _buildMacroRow(context, s.carbsLabel, carbsGoalString),
+            const SizedBox(height: 4.0),
+            _buildMacroRow(context, s.fatLabel, fatGoalString),
+            const SizedBox(height: 4.0),
+          ],
           _buildMacroRow(context, s.proteinLabel, proteinGoalString),
           const SizedBox(height: 8.0),
           Text(
