@@ -64,6 +64,11 @@ The texts below already use the recommended answer.
    That decision rests on a server in the user's own network. An `https`
    address can also belong to a company. *Alternative:* declare them as health
    information, optional.
+6. **The identifier in crash reports.** The app still sends an installation
+   identifier with some Sentry messages, although #920 assumed it was gone.
+   *Recommended:* publish the accurate text in P3 now and fix the app in its own
+   PR. *Alternative:* leave the published paragraph until the fix is released.
+   It names the identifier, but not the messages sent without a crash.
 
 ---
 
@@ -113,6 +118,9 @@ privacy manifest declares both.
 
 *Linked* is Yes for the first two because they travel under the user's own
 provider key. `docs/RELEASING.md` says No there and is out of date.
+**Question for you:** *Linked: No* for the crash data assumes that no identifier
+is sent. That is not true of every report, see [P3](#p3-sentry). Fixing the app
+is the clean answer; until then, *Yes* is the cautious one.
 Press **Publish** at the end. It takes effect without a new version.
 
 ## iubenda, today
@@ -136,14 +144,14 @@ Settles #1127 and #915.
 <details><summary>English</summary>
 
 ```text
-This Application can import workouts from Health Connect (Android) or Apple Health (iOS). The feature is off until you switch it on in Settings → Health sync, and switching it on is what triggers the platform's own permission prompt.
+This Application can import workouts from Health Connect (Android) or Apple Health (iOS). The feature is off until you switch it on in Settings → Health Connect or Apple Health, and switching it on is what triggers the platform's own permission prompt.
 
 When enabled, this Application reads from the platform's health store:
 
 - workouts (exercise sessions), on both platforms, and
 - body fat percentage, on iOS only.
 
-On Android it additionally reads the total energy burned in the period it imports, and uses only the part that falls within a workout. A Health Connect workout carries no energy figure of its own, so this is what gives an imported workout its calorie value. Apple Health stores that value with the workout itself.
+On Android it additionally reads the total energy burned in and shortly around the period it imports, and uses it only to work out the energy of the workouts. A Health Connect workout carries no energy figure of its own, so this is what gives an imported workout its calorie value. Apple Health stores that value with the workout itself.
 
 Workouts are added to your diary. On iOS, the body fat reading, where one exists, is used only to personalise how much of a workout's energy this Application suggests crediting toward your daily goal. On Android that suggestion is derived from the height and weight you entered.
 
@@ -159,14 +167,14 @@ You can withdraw access at any time in Health Connect or Apple Health, or switch
 <details><summary>German</summary>
 
 ```text
-Diese Anwendung kann Trainings aus Health Connect (Android) bzw. Apple Health (iOS) importieren. Die Funktion ist deaktiviert, bis Sie sie einschalten (Einstellungen → Gesundheitsdaten-Sync); erst dann erscheint die Berechtigungsabfrage der Plattform.
+Diese Anwendung kann Trainings aus Health Connect (Android) bzw. Apple Health (iOS) importieren. Die Funktion ist deaktiviert, bis Sie sie einschalten (Einstellungen → Health Connect bzw. Apple Health); erst dann erscheint die Berechtigungsabfrage der Plattform.
 
 Ist sie aktiviert, liest diese Anwendung aus dem Gesundheitsspeicher der Plattform:
 
 - Trainings (Trainingseinheiten) auf beiden Plattformen und
 - den Körperfettanteil ausschließlich unter iOS.
 
-Unter Android wird zusätzlich der Gesamtenergieverbrauch im importierten Zeitraum gelesen; verwendet wird nur der Teil, der in ein Training fällt. Ein Training in Health Connect enthält selbst keinen Energiewert; erst dieser Zugriff gibt einem importierten Training seinen Kalorienwert. Apple Health speichert diesen Wert am Training selbst.
+Unter Android wird zusätzlich der Gesamtenergieverbrauch im importierten Zeitraum sowie kurz davor und danach gelesen; verwendet wird er nur, um die Energie der Trainings zu ermitteln. Ein Training in Health Connect enthält selbst keinen Energiewert; erst dieser Zugriff gibt einem importierten Training seinen Kalorienwert. Apple Health speichert diesen Wert am Training selbst.
 
 Trainings werden in Ihr Tagebuch übernommen. Unter iOS wird der Körperfettanteil, sofern vorhanden, ausschließlich dazu verwendet, den Vorschlag zu personalisieren, wie viel der Trainingsenergie auf Ihr Tagesziel angerechnet wird. Unter Android wird dieser Vorschlag aus der von Ihnen angegebenen Körpergröße und dem Gewicht abgeleitet.
 
@@ -209,7 +217,7 @@ If you choose OpenRouter, your request reaches OpenRouter and the vendor serving
 
 If you enter the address of a server, your request goes to that address, and whoever runs the server receives it. The Owner cannot know who that is. If you run the server yourself and it passes nothing on, no third party receives anything. If the address belongs to a company, that company receives your request under its own terms; for the address of Google's Gemini API, that company is Google. An unencrypted address (http) is accepted only within a private network, where others in the same network could read what is sent.
 
-Once you have entered such an address, this Application asks the server which models it offers. Saving the address also runs a setup check, which you can run again at any time: it sends a fixed example line and a sample photograph that come with the app, never anything of yours.
+Once you have entered such an address, this Application asks the server which models it offers. Saving the address also runs a setup check, which you can run again at any time: it sends a fixed example line and a sample photograph that come with the app, but no meal text or photo of yours. As with every request to that server, the name of the model, your app language and your key, if you entered one, are sent along. The request for the list of models carries only the key.
 
 Your API key is held in your device's own secure credential store and leaves the device only as the header that authenticates your request.
 
@@ -239,7 +247,7 @@ Wenn Sie OpenRouter wählen, erreicht Ihre Anfrage OpenRouter und den Anbieter, 
 
 Wenn Sie die Adresse eines Servers eintragen, geht Ihre Anfrage an diese Adresse, und wer den Server betreibt, erhält sie. Der Anbieter dieser Anwendung kann nicht wissen, wer das ist. Betreiben Sie den Server selbst und gibt er nichts weiter, erhält kein Dritter die Daten. Gehört die Adresse einem Unternehmen, erhält dieses Ihre Anfrage zu seinen eigenen Bedingungen; bei der Adresse der Gemini API von Google ist das Google. Eine unverschlüsselte Adresse (http) wird nur innerhalb eines privaten Netzwerks akzeptiert; andere im selben Netzwerk könnten dort mitlesen, was gesendet wird.
 
-Sobald Sie eine solche Adresse eingetragen haben, fragt diese Anwendung den Server, welche Modelle er anbietet. Beim Speichern der Adresse läuft außerdem eine Einrichtungsprüfung, die Sie jederzeit wiederholen können: Dabei werden ein fester Beispielsatz und ein Beispielfoto gesendet, die mit der App ausgeliefert werden, und nie eigene Daten von Ihnen.
+Sobald Sie eine solche Adresse eingetragen haben, fragt diese Anwendung den Server, welche Modelle er anbietet. Beim Speichern der Adresse läuft außerdem eine Einrichtungsprüfung, die Sie jederzeit wiederholen können: Dabei werden ein fester Beispielsatz und ein Beispielfoto gesendet, die mit der App ausgeliefert werden, aber kein Mahlzeitentext und kein Foto von Ihnen. Wie bei jeder Anfrage an diesen Server werden der Name des Modells, Ihre App-Sprache und, falls eingetragen, Ihr Schlüssel mitgesendet. Die Abfrage der Modellliste enthält nur den Schlüssel.
 
 Ihr API-Schlüssel wird im sicheren Anmeldedatenspeicher Ihres Geräts aufbewahrt und verlässt das Gerät nur als der Header, der Ihre Anfrage authentifiziert.
 
@@ -259,20 +267,23 @@ Ort der Verarbeitung: das Land des von Ihnen gewählten Anbieters — siehe dess
 - [ ] English
 - [ ] German
 
-Settles #920 (12).
+Settles #920 (12), with a different text than the issue.
+
+**Do not paste the draft from #920.** It says no identifier is attached. The app
+removes the identifier only from errors in its Dart code. Crashes in the native
+part, and the session messages the crash library sends by default, still carry
+it, in 2.7.0 and on `develop`. The text below says so. Once a release has
+changed that, the text can be shortened.
 
 **Where:** *Infrastructure monitoring → Sentry* / *Überwachung der
-Infrastruktur → Sentry*. Replace the second paragraph ("When it is on …" /
-"Ist sie aktiviert …") and the *Personal Data processed* line.
+Infrastruktur → Sentry*. Replace only the second paragraph ("When it is on …" /
+"Ist sie aktiviert …"). Leave the *Personal Data processed* line as it is: it
+names the installation identifier.
 
 <details><summary>English</summary>
 
 ```text
-When it is on, a crash sends a technical report — the error and its stack trace, the app version, the operating system version and the device model. No identifier for you, your installation or your device is attached: the one the crash-reporting library would otherwise add is removed before the report leaves your device. Your food diary, your weight and your profile are never sent, and the app does not attach your IP address. Sentry's servers may derive an approximate location (country, region and city) from the connection the report arrives on.
-```
-
-```text
-Personal Data processed: diagnostics; device information; device logs; approximate location; Usage Data.
+When it is on, an error or a crash sends a technical report — the error and its stack trace, the app version, the operating system version and the device model. Reports of crashes in the native part of the app also contain a randomly generated identifier for your installation. The same identifier is sent with a short session message, which reports that the app was used, its version and whether it ended normally, even if nothing went wrong. Your food diary, your weight and your profile are never sent, and the app does not attach your IP address. Sentry's servers may derive an approximate location (country, region and city) from the connection a report or message arrives on.
 ```
 
 </details>
@@ -280,11 +291,7 @@ Personal Data processed: diagnostics; device information; device logs; approxima
 <details><summary>German</summary>
 
 ```text
-Ist sie aktiviert, wird bei einem Absturz ein technischer Bericht übermittelt — der Fehler und sein Stacktrace, die App-Version, die Version des Betriebssystems und das Gerätemodell. Es wird keine Kennung für Sie, Ihre Installation oder Ihr Gerät mitgesendet: Die Kennung, die die Bibliothek für Absturzberichte sonst hinzufügen würde, wird entfernt, bevor der Bericht Ihr Gerät verlässt. Ihr Ernährungstagebuch, Ihr Gewicht und Ihr Profil werden nie übermittelt, und die App übermittelt Ihre IP-Adresse nicht. Die Server von Sentry können aus der Verbindung, über die der Bericht eingeht, einen ungefähren Standort (Land, Region und Ort) ableiten.
-```
-
-```text
-Verarbeitete personenbezogene Daten: Diagnosedaten; Geräteinformationen; Gerätelogs; ungefährer Standort; Nutzungsdaten.
+Ist sie aktiviert, wird bei einem Fehler oder Absturz ein technischer Bericht übermittelt — der Fehler und sein Stacktrace, die App-Version, die Version des Betriebssystems und das Gerätemodell. Berichte über Abstürze im nativen Teil der App enthalten außerdem eine zufällig erzeugte Kennung für Ihre Installation. Dieselbe Kennung wird mit einer kurzen Sitzungsmeldung gesendet, die angibt, dass die App verwendet wurde, in welcher Version und ob sie normal beendet wurde, auch wenn kein Fehler aufgetreten ist. Ihr Ernährungstagebuch, Ihr Gewicht und Ihr Profil werden nie übermittelt, und die App übermittelt Ihre IP-Adresse nicht. Die Server von Sentry können aus der Verbindung, über die ein Bericht oder eine Meldung eingeht, einen ungefähren Standort (Land, Region und Ort) ableiten.
 ```
 
 </details>
@@ -313,7 +320,7 @@ The Owner cannot identify you from any of it, and none of it is linked to your f
 ```
 
 ```text
-Der Anbieter kann Sie daraus nicht identifizieren, und nichts davon ist mit Ihrem Ernährungstagebuch verknüpft. Wenn Sie in der App ein Trinkgeld geben, wird dieser Verkauf gesondert gemeldet; siehe den Abschnitt über freiwillige Trinkgelder.
+Der Anbieter dieser Anwendung kann Sie daraus nicht identifizieren, und nichts davon ist mit Ihrem Ernährungstagebuch verknüpft. Wenn Sie in der App ein Trinkgeld geben, wird dieser Verkauf gesondert gemeldet; siehe den Abschnitt über freiwillige Trinkgelder.
 ```
 
 ### P5. Optional tips
@@ -383,7 +390,7 @@ Where you describe a meal in words, you can speak instead of typing. This starts
 
 This Application does not record or send any audio itself. The speech recognition of your device turns what you say into text. Depending on your device, its settings and the language, it may send the audio to the company that provides it, usually Apple or Google, under that company's own privacy policy.
 
-The text then appears in the input field and is treated like text you typed.
+When you finish speaking, the text appears in the input field and is processed at once, without another tap: it is used for the food search and, if AI meal assistance is on, sent to the provider you chose for it.
 
 Personal Data processed: voice input; the text recognised from it.
 
@@ -399,7 +406,7 @@ Wo Sie eine Mahlzeit in Worten beschreiben, können Sie auch sprechen statt tipp
 
 Diese Anwendung nimmt selbst keinen Ton auf und sendet keinen. Die Spracherkennung Ihres Geräts wandelt das Gesprochene in Text um. Je nach Gerät, dessen Einstellungen und der Sprache kann sie den Ton an das Unternehmen senden, das sie bereitstellt, meist Apple oder Google; dafür gilt dessen eigene Datenschutzerklärung.
 
-Der Text erscheint anschließend im Eingabefeld und wird wie getippter Text behandelt.
+Wenn Sie fertig gesprochen haben, erscheint der Text im Eingabefeld und wird sofort verarbeitet, ohne dass Sie noch einmal tippen: Er wird für die Lebensmittelsuche verwendet und, wenn die KI-Unterstützung eingeschaltet ist, an den dafür von Ihnen gewählten Anbieter gesendet.
 
 Verarbeitete personenbezogene Daten: Spracheingabe; der daraus erkannte Text.
 
@@ -452,7 +459,7 @@ READ_EXERCISE: OpenNutriTracker is a calorie and nutrition diary. If the user tu
 ```
 
 ```text
-READ_TOTAL_CALORIES_BURNED: An exercise session in Health Connect has no energy value of its own. The app reads total calories burned to work out the energy of an imported workout and uses only the part that falls within that workout. Read-only. The app does not transmit this data.
+READ_TOTAL_CALORIES_BURNED: An exercise session in Health Connect has no energy value of its own. The app reads total calories burned only to work out the energy of an imported workout. Read-only. The app does not transmit this data.
 ```
 
 - [ ] **Data safety: nothing to enter.** The public page was already corrected
@@ -482,11 +489,11 @@ From
 it additionally reads" / "Unter Android wird zusätzlich".
 
 ```text
-On Android you can also allow this Application to read active calories. Some fitness apps report the energy of a workout only in that form. This permission is optional, and the reading is used only for the energy of an imported workout.
+On Android you can also allow this Application to read active calories. Some fitness apps report the energy of a workout only in that form. This permission is optional, and the reading is used only for the energy of an imported workout, where it can also take the place of the total.
 ```
 
 ```text
-Unter Android können Sie dieser Anwendung zusätzlich erlauben, aktive Kalorien zu lesen. Manche Fitness-Apps geben die Energie eines Trainings nur in dieser Form an. Diese Berechtigung ist freiwillig, und der Wert wird nur für die Energie eines importierten Trainings verwendet.
+Unter Android können Sie dieser Anwendung zusätzlich erlauben, aktive Kalorien zu lesen. Manche Fitness-Apps geben die Energie eines Trainings nur in dieser Form an. Diese Berechtigung ist freiwillig, und der Wert wird nur für die Energie eines importierten Trainings verwendet, wo er auch an die Stelle des Gesamtwerts treten kann.
 ```
 
 ### R2. AI meal assistance: estimates
@@ -528,7 +535,7 @@ Both features are off until you turn them on in Settings, separately for each pr
 
 Daily totals: This Application can send the totals of a day to an address you enter. It sends the date, the time at which your diary day starts, the energy, carbohydrates, fat and protein you ate, your goals for each of them, and the water you logged. Unless you set them yourself, the goals are worked out from data such as your weight, height, age and activity level. Food names, your profile name, body data such as your weight, and identifiers are not sent. Workouts imported from Health Connect or Apple Health are left out of the goals. If you entered a secret, it is sent with every request. As with any request over a network, the server also sees your IP address.
 
-The totals are sent when you turn the feature on, when you press "Send now", and after a change to today or one of the six days before. If you have several profiles, they are also sent when the app starts and when you switch profiles. Nothing is sent while the app is closed.
+The totals are sent when you turn the feature on, when you press "Send now", and after a change to today or one of the six days before. If you have several profiles, they are also sent when the app starts and when you switch profiles. If sending fails, the app tries again, also when you leave or reopen it. Nothing is sent while the app is closed.
 
 Whoever runs the server at that address receives the totals and can keep them. The Owner of this Application does not know the address and receives nothing. An unencrypted address (http) is accepted only within a private network, where others could read the totals and the secret.
 
@@ -550,7 +557,7 @@ Beide Funktionen sind deaktiviert, bis Sie sie in den Einstellungen einschalten,
 
 Tageswerte: Diese Anwendung kann die Summen eines Tages an eine Adresse senden, die Sie eintragen. Gesendet werden das Datum, die Uhrzeit, zu der Ihr Tagebuchtag beginnt, die gegessene Energie, Kohlenhydrate, Fett und Eiweiß, Ihre Ziele dafür und das eingetragene Wasser. Sofern Sie die Ziele nicht selbst festlegen, werden sie aus Angaben wie Gewicht, Größe, Alter und Aktivitätsniveau berechnet. Namen von Lebensmitteln, Ihr Profilname, Körperdaten wie Ihr Gewicht und Kennungen werden nicht gesendet. Aus Health Connect oder Apple Health importierte Trainings sind aus den Zielen herausgerechnet. Haben Sie ein Geheimnis eingetragen, wird es mit jeder Anfrage gesendet. Wie bei jeder Anfrage über ein Netzwerk sieht der Server außerdem Ihre IP-Adresse.
 
-Die Werte werden gesendet, wenn Sie die Funktion einschalten, wenn Sie das Senden selbst auslösen und nach einer Änderung am heutigen Tag oder an einem der sechs Tage davor. Haben Sie mehrere Profile, werden sie auch beim Start der App und beim Wechsel des Profils gesendet. Solange die App geschlossen ist, wird nichts gesendet.
+Die Werte werden gesendet, wenn Sie die Funktion einschalten, wenn Sie das Senden selbst auslösen und nach einer Änderung am heutigen Tag oder an einem der sechs Tage davor. Haben Sie mehrere Profile, werden sie auch beim Start der App und beim Wechsel des Profils gesendet. Schlägt das Senden fehl, versucht die App es erneut, auch wenn Sie sie verlassen oder wieder öffnen. Solange die App geschlossen ist, wird nichts gesendet.
 
 Wer den Server unter dieser Adresse betreibt, erhält die Werte und kann sie aufbewahren. Der Anbieter dieser Anwendung kennt die Adresse nicht und erhält nichts. Eine unverschlüsselte Adresse (http) wird nur innerhalb eines privaten Netzwerks akzeptiert; andere könnten dort die Werte und das Geheimnis mitlesen.
 
@@ -579,7 +586,7 @@ but nothing in the app uses it yet. Before a release that has its switch, follow
   #990.
 
 ```text
-READ_ACTIVE_CALORIES_BURNED: Some fitness apps write the energy of a workout to Health Connect only as active calories. If the user allows it, the app reads active calories to give such a workout its energy value. The permission is optional and the value is used only for imported workouts. Read-only. The app does not transmit this data.
+READ_ACTIVE_CALORIES_BURNED: Some fitness apps write the energy of a workout to Health Connect only as active calories. If the user allows it, the app reads active calories to work out the energy of an imported workout, also in place of the total where that fits better. The permission is optional and the value is used only for imported workouts. Read-only. The app does not transmit this data.
 ```
 
 - [ ] **Full description:** correct the file first, then paste it. In
