@@ -32,10 +32,11 @@ class DeleteRecipeUseCase {
     await _deletePhoto(id, imagePath);
   });
 
-  /// Removes the recipe's own photo file, unless a diary entry or favourite
-  /// that outlives the recipe still shows it. A path that does not belong to
-  /// this recipe — a restored backup can hold any — is left alone. The recipe
-  /// is already gone, so a file that cannot be removed is only logged.
+  /// Removes the recipe's own photo file, unless something that outlives the
+  /// recipe still shows it: a diary entry, a favourite, a prepared food or
+  /// another recipe's ingredient. A path that does not belong to this recipe —
+  /// a restored backup can hold any — is left alone. The recipe is already
+  /// gone, so a file that cannot be removed is only logged.
   Future<void> _deletePhoto(String id, String? imagePath) async {
     if (imagePath !=
         UserImageStorage.relativePathFor(UserImageKind.recipe, id)) {
