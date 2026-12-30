@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:opennutritracker/core/domain/entity/body_weight_unit_entity.dart';
 import 'package:opennutritracker/core/domain/entity/weight_log_entity.dart';
+import 'package:opennutritracker/core/presentation/widgets/nearest_day_line_chart.dart';
 import 'package:opennutritracker/core/utils/calc/calendar_day_calc.dart';
 import 'package:opennutritracker/core/utils/calc/unit_calc.dart';
 import 'package:opennutritracker/core/utils/calc/weight_moving_average.dart';
@@ -28,6 +29,11 @@ class WeightTrendChart extends StatelessWidget {
   /// trend too far (#1119).
   final int? movingAverageWindowDays;
 
+  /// Switches the screen to its "All" range. When readings exist but the
+  /// window holds too few of them to draw, the empty state offers this as a
+  /// button (#1749). Null hides it, for a screen already showing everything.
+  final VoidCallback? onShowAll;
+
   /// The clock "today" is read from. The window's DST behaviour depends on
   /// which dates it spans, so a test that reads the real clock only proves
   /// something for a few weeks a year; tests pin this and restore it.
@@ -50,6 +56,7 @@ class WeightTrendChart extends StatelessWidget {
     this.windowDays = 30,
     this.chartHeight = 220,
     this.movingAverageWindowDays = 7,
+    this.onShowAll,
   });
 
   /// Converts a stored kg value to the chart's y-axis unit.
@@ -99,18 +106,40 @@ class WeightTrendChart extends StatelessWidget {
           ..sort((a, b) => a.date.compareTo(b.date));
 
     if (inWindow.length < 2) {
+      // Readings exist but the window is too short to show them: asking for
+      // more would read as if the history had been lost (#1749).
+      final hasTrendOutsideWindow =
+          entries.where((e) => !e.date.isAfter(today)).length >= 2;
       return Padding(
         key: const Key('weightHistoryChartEmptyState'),
         padding: const EdgeInsets.fromLTRB(24, 24, 24, 16),
-        child: SizedBox(
-          height: chartHeight,
+        // At least the chart's height, so the card keeps its size, but taller
+        // when a long translation or large text needs it.
+        child: ConstrainedBox(
+          constraints: BoxConstraints(minHeight: chartHeight),
           child: Center(
-            child: Text(
-              S.of(context).weightHistoryChartEmptyState,
-              textAlign: TextAlign.center,
-              style: theme.textTheme.bodyMedium?.copyWith(
-                color: theme.colorScheme.onSurfaceVariant,
-              ),
+            heightFactor: 1,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  hasTrendOutsideWindow
+                      ? S.of(context).weightHistoryChartRangeEmptyState
+                      : S.of(context).weightHistoryChartEmptyState,
+                  textAlign: TextAlign.center,
+                  style: theme.textTheme.bodyMedium?.copyWith(
+                    color: theme.colorScheme.onSurfaceVariant,
+                  ),
+                ),
+                if (hasTrendOutsideWindow && onShowAll != null)
+                  Semantics(
+                    identifier: 'weight-chart-show-all',
+                    child: TextButton(
+                      onPressed: onShowAll,
+                      child: Text(S.of(context).allItemsLabel),
+                    ),
+                  ),
+              ],
             ),
           ),
         ),
@@ -193,7 +222,7 @@ class WeightTrendChart extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(16, 16, 24, 16),
       child: SizedBox(
         height: chartHeight,
-        child: LineChart(
+        child: NearestDayLineChart(
           LineChartData(
             minX: 0,
             maxX: (windowDays - 1).toDouble(),

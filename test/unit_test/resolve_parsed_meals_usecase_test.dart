@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:opennutritracker/features/add_meal/domain/entity/meal_entity.dart';
 import 'package:opennutritracker/features/add_meal/domain/entity/meal_nutriments_entity.dart';
@@ -49,11 +51,17 @@ class _FakeSearch implements SearchProductsUseCase {
   final Set<String> throwOff;
   final Set<String> throwSupabase;
 
+  /// How `SearchProductsUseCase` reports being offline: no throw, no foods.
+  final bool remoteFailed;
+
   /// The full Open Food Facts record behind a thin hit, by code; a code in
   /// [throwFullRecord] fails the lookup instead.
   final Map<String, MealEntity> fullRecords;
   final Set<String> throwFullRecord;
   final List<String> fullRecordLookups = [];
+
+  /// Codes whose full-record lookup never answers, as on a stalled network.
+  final Set<String> hangFullRecord = {};
   final List<String> started = [];
   final List<String> finished = [];
   int maxConcurrent = 0;
@@ -66,6 +74,7 @@ class _FakeSearch implements SearchProductsUseCase {
     Set<String>? throwSupabase,
     Map<String, MealEntity>? fullRecords,
     Set<String>? throwFullRecord,
+    this.remoteFailed = false,
   }) : off = off ?? {},
        supabase = supabase ?? {},
        throwOff = throwOff ?? {},
@@ -88,6 +97,7 @@ class _FakeSearch implements SearchProductsUseCase {
     return SearchProductsResult(
       meals: from[query] ?? const [],
       remoteSourceEmpty: false,
+      remoteSourceFailed: remoteFailed,
     );
   }
 
@@ -121,6 +131,7 @@ class _FakeSearch implements SearchProductsUseCase {
     final code = meal.code!;
     fullRecordLookups.add(code);
     if (throwFullRecord.contains(code)) throw StateError('OFF is down');
+    if (hangFullRecord.contains(code)) return Completer<MealEntity?>().future;
     return fullRecords[code];
   }
 
@@ -173,6 +184,55 @@ void main() {
     expect(resolved[1].parsed.query, 'unicorn steak');
   });
 
+  group('a miss is a food every source answered for (#1640)', () {
+    Future<ResolvedMealItem> resolve(_FakeSearch search) async =>
+        (await ResolveParsedMealsUseCase(
+          search,
+        ).resolve([item('stew')])).single;
+
+    test('no source has it', () async {
+      final resolved = await resolve(_FakeSearch());
+      expect(resolved.isMiss, isTrue);
+      expect(resolved.searchFailed, isFalse);
+    });
+
+    test('a source that could not answer leaves it open', () async {
+      for (final search in [
+        _FakeSearch(throwOff: {'stew'}),
+        _FakeSearch(throwSupabase: {'stew'}),
+        _FakeSearch(remoteFailed: true),
+      ]) {
+        final resolved = await resolve(search);
+        expect(resolved.isResolved, isFalse);
+        expect(resolved.isMiss, isFalse);
+      }
+    });
+
+    test('a weak match is a match', () async {
+      final resolved = await resolve(
+        _FakeSearch(
+          off: {
+            'stew': [meal('Stewed Rhubarb Dessert Family Value Pack')],
+          },
+        ),
+      );
+      expect(resolved.isLowConfidence, isTrue);
+      expect(resolved.isMiss, isFalse);
+    });
+
+    test('a match beside a failed source is a match', () async {
+      final resolved = await resolve(
+        _FakeSearch(
+          off: {
+            'stew': [meal('Stew')],
+          },
+          throwSupabase: {'stew'},
+        ),
+      );
+      expect(resolved.isMiss, isFalse);
+    });
+  });
+
   test('results from both sources are merged and ranked together', () async {
     final search = _FakeSearch(
       off: {
@@ -210,6 +270,26 @@ void main() {
     ).resolve([item('eggs')]);
 
     expect(resolved.single.selected!.source, MealSourceEntity.custom);
+  });
+
+  test('own content that only holds the words of the query is not selected, '
+      'for the user does not pick the first candidate (#1752)', () async {
+    for (final source in [MealSourceEntity.custom, MealSourceEntity.recipe]) {
+      final search = _FakeSearch(
+        off: {
+          'milk chocolate': [
+            meal('Chocolate cake with milk', source: source),
+            meal('Milk chocolate'),
+          ],
+        },
+      );
+
+      final resolved = await ResolveParsedMealsUseCase(
+        search,
+      ).resolve([item('milk chocolate')]);
+
+      expect(resolved.single.candidates.map((m) => m.name), ['Milk chocolate']);
+    }
   });
 
   test('one source throwing still yields results from the other', () async {
@@ -601,6 +681,28 @@ void main() {
       },
     );
 
+    testWidgets('a lookup that does not answer gives up after 5 s and '
+        'keeps the search hit', (tester) async {
+      final fake = search()..hangFullRecord.addAll({'lidl', 'aldi'});
+      List<ResolvedMealItem>? resolved;
+      unawaited(
+        ResolveParsedMealsUseCase(
+          fake,
+        ).resolve([eggs]).then((rows) => resolved = rows),
+      );
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 4));
+      expect(resolved, isNull);
+
+      await tester.pump(const Duration(seconds: 2));
+      expect(resolved, isNotNull);
+      final offCandidates = resolved!.single.candidates.where(
+        (meal) => meal.source == MealSourceEntity.off,
+      );
+      expect(offCandidates.map((meal) => meal.brands), ['lidl', 'aldi']);
+      expect(offCandidates.map((meal) => meal.detailed), everyElement(false));
+    });
+
     test('the bound counts what a hit gains once detailed', () async {
       // A cached, detailed "Apple" with no serving sorts at 0.85 under the
       // count; thin "Apples" scores 0.833 but 0.863 once detailed, and its
@@ -640,6 +742,76 @@ void main() {
       await ResolveParsedMealsUseCase(fake).resolve([eggs]);
 
       expect(fake.fullRecordLookups, hasLength(5));
+    });
+  });
+
+  group('a portionless exact title gives way (#1231)', () {
+    final backend = [
+      meal(
+        'Salmon, sockeye, canned, total can contents',
+        source: MealSourceEntity.fdc,
+      ),
+      meal('Fish, salmon, NFS', source: MealSourceEntity.fdc, portions: 3),
+    ];
+
+    test('salmon auto-selects the plain fish, unflagged', () async {
+      for (final quantity in [null, 2.0]) {
+        final resolved = (await ResolveParsedMealsUseCase(
+          _FakeSearch(supabase: {'salmon': backend}),
+        ).resolve([item('salmon', quantity: quantity)])).single;
+
+        expect(resolved.selected!.name, 'Fish, salmon, NFS');
+        expect(resolved.candidates, hasLength(2));
+        expect(resolved.confidence, closeTo(2 / 3, 1e-9));
+        expect(resolved.isLowConfidence, isFalse);
+      }
+    });
+
+    test('a product that cannot win is still not looked up', () async {
+      // "Salmon Fillet" is 0.697 once detailed: over the selected record's
+      // 0.667, under the 0.85 of the can that the sort still puts first.
+      final fake = _FakeSearch(
+        off: {
+          'salmon': [meal('Salmon Fillet', code: 'fillet')],
+        },
+        supabase: {'salmon': backend},
+        fullRecords: {
+          'fillet': meal(
+            'Salmon Fillet',
+            code: 'fillet',
+            servingQuantity: 125,
+            detailed: true,
+          ),
+        },
+      );
+      final resolved = await ResolveParsedMealsUseCase(
+        fake,
+      ).resolve([item('salmon', quantity: 2)]);
+
+      expect(fake.fullRecordLookups, isEmpty);
+      expect(resolved.single.selected!.name, 'Fish, salmon, NFS');
+    });
+
+    test('a product that declares a serving still wins a count', () async {
+      final fake = _FakeSearch(
+        off: {
+          'salmon': [meal('Salmon', code: 'pack')],
+        },
+        supabase: {'salmon': backend},
+        fullRecords: {
+          'pack': meal(
+            'Salmon',
+            code: 'pack',
+            servingQuantity: 125,
+            detailed: true,
+          ),
+        },
+      );
+      final resolved = await ResolveParsedMealsUseCase(
+        fake,
+      ).resolve([item('salmon', quantity: 2)]);
+
+      expect(resolved.single.selected!.code, 'pack');
     });
   });
 }
