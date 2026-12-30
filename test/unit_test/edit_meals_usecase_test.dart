@@ -14,6 +14,7 @@ import 'package:opennutritracker/core/data/repository/config_repository.dart';
 import 'package:opennutritracker/core/data/repository/intake_repository.dart';
 import 'package:opennutritracker/core/data/repository/kept_barcode_repository.dart';
 import 'package:opennutritracker/core/domain/entity/intake_type_entity.dart';
+import 'package:opennutritracker/core/domain/entity/meal_list_draft.dart';
 import 'package:opennutritracker/core/domain/usecase/edit_meals_usecase.dart';
 import 'package:opennutritracker/core/utils/tracked_day_lock.dart';
 
@@ -51,6 +52,26 @@ class _FailingConfig extends ConfigDataSource {
     List<IntakeTypeEntity> meals, {
     Map<String, String> renames = const {},
   }) async => throw StateError('disk full');
+}
+
+/// A box whose next write fails, as on a full disk.
+class _FailingOnce extends Fake implements Box<ConfigDBO> {
+  final Box<ConfigDBO> _box;
+  var _broken = true;
+
+  _FailingOnce(this._box);
+
+  @override
+  ConfigDBO? get(dynamic key, {ConfigDBO? defaultValue}) => _box.get(key);
+
+  @override
+  Future<void> put(dynamic key, ConfigDBO value) async {
+    if (_broken) {
+      _broken = false;
+      throw StateError('disk full');
+    }
+    await _box.put(key, value);
+  }
 }
 
 /// #1562: renaming and moving extra meals, down to the boxes.
@@ -216,6 +237,66 @@ void main() {
       expect(barcodes.values.single.extraMeal, 'Supper');
     }
     expect((await config.getConfig()).extraMeals, ['Supper']);
+  });
+
+  // The settings are in two boxes, and either write can be the one that fails.
+  for (final broken in ['app', 'profile']) {
+    test('when only the $broken box cannot be saved, the list, the entries and '
+        'the sort order are as before', () async {
+      await config.setConfigMeals(mealsWith(['Supper']));
+      await config.setDiarySortPreference(_extra('Supper').key, 2);
+      await intakes.add(_Intake('1', extraMeal: 'Supper'));
+      final failing = ConfigDataSource(
+        FakeHiveDBProvider(
+          intakeBox: intakes,
+          keptBarcodeBox: barcodes,
+          appConfigBox: broken == 'app' ? _FailingOnce(appConfig) : appConfig,
+          configBox: broken == 'profile'
+              ? _FailingOnce(profileConfig)
+              : profileConfig,
+        ),
+      );
+
+      await expectLater(
+        usecase(failing: failing).save(
+          [_extra('Night'), ...IntakeTypeEntity.values],
+          renames: {'supper': 'Night'},
+        ),
+        throwsStateError,
+      );
+
+      expect(mealById(), {'1': 'Supper'});
+      final stored = await config.getConfig();
+      expect(stored.extraMeals, ['Supper']);
+      expect(stored.mealOrder, isNull);
+      expect(stored.diarySortPreferences, {'extra:supper': 2});
+    });
+  }
+
+  test(
+    'a meal without a sort order does not get the one its new name had',
+    () async {
+      await config.setConfigMeals(mealsWith(['A', 'B']));
+      await config.setDiarySortPreference(_extra('B').key, 2);
+
+      await usecase().save(
+        mealsWith(['B', 'A']),
+        renames: {'a': 'B', 'b': 'A'},
+      );
+
+      expect((await config.getConfig()).diarySortPreferences, {'extra:a': 2});
+    },
+  );
+
+  test('a removed meal of which only a kept barcode is left still has its '
+      'name', () async {
+    await config.setConfigMeals(mealsWith(['Supper']));
+    await barcodes.add(barcode('Tea'));
+
+    expect(
+      (await usecase().load()).rename(_extra('Supper'), 'tea', const []),
+      ExtraMealNameProblem.inDiary,
+    );
   });
 
   test('when an entry cannot be saved, none is renamed', () async {

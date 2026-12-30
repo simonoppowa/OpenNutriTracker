@@ -18,10 +18,12 @@ class EditMealsUsecase {
     this._keptBarcodeRepository,
   );
 
-  Future<MealListDraft> load() async => MealListDraft(
-    (await _configRepository.getConfig()).meals,
-    await _intakeRepository.getExtraMealNames(),
-  );
+  Future<MealListDraft> load() async =>
+      MealListDraft((await _configRepository.getConfig()).meals, [
+        ...await _intakeRepository.getExtraMealNames(),
+        for (final kept in _keptBarcodeRepository.getAll())
+          ?kept.intakeType.extraMeal,
+      ]);
 
   /// Stores [meals] in their order. Every entry in a meal of [renames], whose
   /// keys are `ExtraMealName.keyOf` the old names, moves to the new name, on

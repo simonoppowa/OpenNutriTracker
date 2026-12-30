@@ -777,7 +777,7 @@
   "trendsWaterLabel": "Water",
   "trendsChartOrderMoveUp": "Move {chart} up",
   "@trendsChartOrderMoveUp": {
-    "description": "Tooltip and screen reader label of the up arrow beside a chart in Settings, Trends chart order. {chart} is the chart's heading, such as Weight.",
+    "description": "Tooltip and screen reader label of the up arrow beside a chart in Settings, Trends chart order. {chart} is the chart's heading, such as Weight. Also used beside an extra meal in Settings, Extra meals; {chart} is then the name of the meal.",
     "placeholders": {
       "chart": {
         "type": "String"
@@ -795,7 +795,7 @@
   },
   "trendsChartOrderPosition": "{chart}, {position} of {count}",
   "@trendsChartOrderPosition": {
-    "description": "Read by a screen reader only: a chart's heading and its place in the order, such as Weight, 1 of 4.",
+    "description": "Read by a screen reader only: a chart's heading and its place in the order, such as Weight, 1 of 4. Also used for an extra meal and its place among the meals.",
     "placeholders": {
       "chart": {
         "type": "String"
@@ -1797,16 +1797,6 @@
     "placeholders": {"name": {"type": "String"}}
   },
   "settingsExtraMealsRenameHint": "The foods already logged in this meal stay in it, on all days.",
-  "settingsExtraMealsMoveUpLabel": "Move {name} up",
-  "@settingsExtraMealsMoveUpLabel": {
-    "description": "Tooltip and screen reader label of the button that moves an extra meal one place up in the list of meals.",
-    "placeholders": {"name": {"type": "String"}}
-  },
-  "settingsExtraMealsMoveDownLabel": "Move {name} down",
-  "@settingsExtraMealsMoveDownLabel": {
-    "description": "Tooltip and screen reader label of the button that moves an extra meal one place down in the list of meals.",
-    "placeholders": {"name": {"type": "String"}}
-  },
   "settingsExtraMealsInDiaryError": "Your diary has foods in a meal with this name that you removed. Choose another name.",
   "@settingsExtraMealsInDiaryError": {
     "description": "Shown when an extra meal is renamed to a name that foods of a removed extra meal still have. Renaming would mix the foods of both meals."

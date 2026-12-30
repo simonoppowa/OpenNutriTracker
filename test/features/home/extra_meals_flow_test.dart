@@ -362,7 +362,10 @@ void main() {
     await log('Toast', supper, grams: '150');
 
     final state = await loadHome();
-    expect(state.extraMeals.map((m) => m.name), ['Second breakfast', 'Supper']);
+    expect(state.extraMeals.map((m) => m.type.extraMeal), [
+      'Second breakfast',
+      'Supper',
+    ]);
     expect(state.extraMeals.first.intakes, isEmpty);
     expect(state.extraMeals.last.intakes.single.meal.name, 'Toast');
     expect(state.snackIntakeList.map((i) => i.meal.name), ['Apple']);
@@ -402,7 +405,7 @@ void main() {
     await config.setConfigMeals(mealsWith([]));
 
     var state = await loadHome();
-    expect(state.extraMeals.single.name, 'Supper');
+    expect(state.extraMeals.single.type.extraMeal, 'Supper');
     expect(state.totalKcalSupplied, 200);
 
     await home.deleteIntakeItem(state.extraMeals.single.intakes.single);

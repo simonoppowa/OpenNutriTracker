@@ -283,6 +283,20 @@ void main() {
     expect(find.byType(ExtraMealsDialog), findsNothing);
   });
 
+  testWidgets('a screen reader is told where a moved meal is now', (
+    tester,
+  ) async {
+    final semantics = tester.ensureSemantics();
+    await pump(tester, stored: ['Supper']);
+    expect(find.bySemanticsLabel('Supper, 5 of 5'), findsOneWidget);
+
+    await tapId(tester, 'extra-meals-move-up-1');
+
+    expect(tester.takeAnnouncements().single.message, 'Supper, 4 of 5');
+    expect(find.bySemanticsLabel('Supper, 4 of 5'), findsOneWidget);
+    semantics.dispose();
+  });
+
   testWidgets('long names fit a narrow screen with a large font', (
     tester,
   ) async {

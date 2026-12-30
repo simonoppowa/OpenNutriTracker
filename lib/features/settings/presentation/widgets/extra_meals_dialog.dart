@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/semantics.dart';
 import 'package:logging/logging.dart';
 import 'package:opennutritracker/core/domain/entity/intake_type_entity.dart';
 import 'package:opennutritracker/core/domain/entity/meal_list_draft.dart';
@@ -93,6 +94,27 @@ class _ExtraMealsDialogState extends State<ExtraMealsDialog> {
     _problem = null;
   });
 
+  void _move(IntakeTypeEntity meal, {required bool up}) {
+    _edit((draft) => draft.move(meal, up: up));
+    // The row moves away under the finger; say where it went.
+    SemanticsService.sendAnnouncement(
+      View.of(context),
+      _positionLabel(meal),
+      Directionality.of(context),
+    );
+  }
+
+  String _positionLabel(IntakeTypeEntity meal) {
+    final meals = _draft!.meals;
+    return S
+        .of(context)
+        .trendsChartOrderPosition(
+          meal.extraMeal!,
+          meals.indexOf(meal) + 1,
+          meals.length,
+        );
+  }
+
   Future<void> _save() async {
     // A name typed but not added yet is meant to be saved too.
     if (!_addTypedName()) return;
@@ -152,11 +174,12 @@ class _ExtraMealsDialogState extends State<ExtraMealsDialog> {
                     key: ValueKey(meal),
                     number: extraMeals.indexOf(meal) + 1,
                     name: meal.extraMeal!,
+                    positionLabel: _positionLabel(meal),
                     onMoveUp: ready && draft.canMove(meal, up: true)
-                        ? () => _edit((draft) => draft.move(meal, up: true))
+                        ? () => _move(meal, up: true)
                         : null,
                     onMoveDown: ready && draft.canMove(meal, up: false)
-                        ? () => _edit((draft) => draft.move(meal, up: false))
+                        ? () => _move(meal, up: false)
                         : null,
                     onRename: () => _rename(meal),
                     onRemove: () => _edit((draft) => draft.remove(meal)),
@@ -246,6 +269,9 @@ class _ExtraMealRow extends StatelessWidget {
   /// Counts the extra meals from 1, for the identifiers.
   final int number;
   final String name;
+
+  /// The name and the place in the list, for a screen reader.
+  final String positionLabel;
   final VoidCallback? onMoveUp;
   final VoidCallback? onMoveDown;
   final VoidCallback onRename;
@@ -256,6 +282,7 @@ class _ExtraMealRow extends StatelessWidget {
     super.key,
     required this.number,
     required this.name,
+    required this.positionLabel,
     required this.onMoveUp,
     required this.onMoveDown,
     required this.onRename,
@@ -271,7 +298,10 @@ class _ExtraMealRow extends StatelessWidget {
         Expanded(
           child: Text(
             name,
+            semanticsLabel: positionLabel,
             // Two lines: the buttons leave a narrow phone little room.
+            // AutoSizeText cannot shrink it, an AlertDialog has no place for
+            // the LayoutBuilder inside.
             maxLines: 2,
             overflow: TextOverflow.ellipsis,
             style: Theme.of(context).textTheme.titleMedium,
@@ -280,7 +310,7 @@ class _ExtraMealRow extends StatelessWidget {
         Semantics(
           identifier: 'extra-meals-move-up-$number',
           child: IconButton(
-            tooltip: s.settingsExtraMealsMoveUpLabel(name),
+            tooltip: s.trendsChartOrderMoveUp(name),
             visualDensity: VisualDensity.compact,
             icon: const Icon(Icons.arrow_upward_rounded),
             onPressed: onMoveUp,
@@ -289,7 +319,7 @@ class _ExtraMealRow extends StatelessWidget {
         Semantics(
           identifier: 'extra-meals-move-down-$number',
           child: IconButton(
-            tooltip: s.settingsExtraMealsMoveDownLabel(name),
+            tooltip: s.trendsChartOrderMoveDown(name),
             visualDensity: VisualDensity.compact,
             icon: const Icon(Icons.arrow_downward_rounded),
             onPressed: onMoveDown,

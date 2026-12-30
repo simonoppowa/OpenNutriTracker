@@ -20,8 +20,8 @@ import 'package:opennutritracker/core/utils/hive_db_provider.dart';
 ///   kcal shares, weekday calorie targets and the daily water goal), the extra
 ///   meals and the order of all meals (#1562), plus the health-import
 ///   settings (opt-in flag, calorie-credit multiplier, import watermark),
-///   which differ from one profile to the next. The health settings belong here because the activity
-///   box they write into is itself per-profile
+///   which differ from one profile to the next. The health settings belong
+///   here because the activity box they write into is itself per-profile
 ///   ([HiveDBProvider.perProfileBoxNames]): each profile opts in for itself,
 ///   imports its own copy of a workout, and tracks its own watermark.
 ///   The boundary the profile's tracked-day rows are keyed by is here for
@@ -460,21 +460,43 @@ class ConfigDataSource {
   /// A meal of [renames] (old key to new name) keeps its sort order in the
   /// Diary. The old name keeps it too: these preferences are shared by all
   /// profiles, and another one can have a meal of that name.
+  ///
+  /// The config is stored in two boxes. When only one of the writes fails,
+  /// the other is undone, so the list never has a name the entries do not.
   Future<void> setConfigMeals(
     List<IntakeTypeEntity> meals, {
     Map<String, String> renames = const {},
   }) async {
-    await _update((c) {
-      _putMeals(c, meals);
-      final sorts = c.diarySortPreferences;
-      if (sorts == null) return;
-      c.diarySortPreferences = {
-        ...sorts,
-        for (final MapEntry(:key, :value) in renames.entries)
-          IntakeTypeEntity.extra(value).key:
-              ?sorts[IntakeTypeEntity.extra(key).key],
-      };
-    });
+    final before = _readMerged();
+    try {
+      await _update((c) {
+        _putMeals(c, meals);
+        final sorts = c.diarySortPreferences;
+        if (sorts == null) return;
+        final newKeys = {
+          for (final name in renames.values) IntakeTypeEntity.extra(name).key,
+        };
+        c.diarySortPreferences = {
+          for (final MapEntry(:key, :value) in sorts.entries)
+            if (!newKeys.contains(key)) key: value,
+          for (final MapEntry(:key, :value) in renames.entries)
+            IntakeTypeEntity.extra(value).key:
+                ?sorts[IntakeTypeEntity.extra(key).key],
+        };
+      });
+    } catch (_) {
+      try {
+        await _update(
+          (c) => c
+            ..extraMeals = before.extraMeals
+            ..mealOrder = before.mealOrder
+            ..diarySortPreferences = before.diarySortPreferences,
+        );
+      } catch (e, stackTrace) {
+        _log.severe('Putting the meals back failed', e, stackTrace);
+      }
+      rethrow;
+    }
   }
 
   /// Adds the [meals] of a restored backup that are not there yet, see

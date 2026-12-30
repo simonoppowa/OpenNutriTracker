@@ -25,7 +25,8 @@ class MealListDraft {
   final Map<String, String> _namesBefore;
   final Set<String> _inDiary;
 
-  /// [namesInDiary] are the extra meals with entries on any day.
+  /// [namesInDiary] are the extra meals with entries on any day, or with a
+  /// barcode kept to log later.
   MealListDraft(List<IntakeTypeEntity> meals, Iterable<String> namesInDiary)
     : this._(
         meals,

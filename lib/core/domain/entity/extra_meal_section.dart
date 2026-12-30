@@ -11,8 +11,6 @@ class ExtraMealSection extends Equatable {
 
   const ExtraMealSection(this.type, this.intakes);
 
-  String get name => type.extraMeal!;
-
   /// A section for every meal in [configured], in that order, empty or not,
   /// then one for each other extra meal [dayIntakes] has entries in.
   ///
@@ -44,5 +42,5 @@ class ExtraMealSection extends Equatable {
   ) => {...meals, for (final section in sections) section.type}.toList();
 
   @override
-  List<Object?> get props => [type, name, intakes];
+  List<Object?> get props => [type, intakes];
 }

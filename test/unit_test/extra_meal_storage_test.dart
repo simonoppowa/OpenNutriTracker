@@ -536,7 +536,11 @@ void main() {
         dayIntakes: [logged('1', 'Removed'), logged('2', 'supper')],
       );
 
-      expect(sections.map((s) => s.name), ['Brunch', 'Supper', 'Removed']);
+      expect(sections.map((s) => s.type.extraMeal), [
+        'Brunch',
+        'Supper',
+        'Removed',
+      ]);
       expect(sections.map((s) => [for (final i in s.intakes) i.id]), [
         <String>[],
         ['2'],
