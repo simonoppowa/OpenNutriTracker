@@ -24,12 +24,14 @@ import 'package:opennutritracker/features/home/presentation/bloc/home_bloc.dart'
 import 'package:opennutritracker/features/profile/presentation/bloc/profile_bloc.dart';
 import 'package:opennutritracker/features/profile/presentation/widgets/bmi_overview.dart';
 import 'package:opennutritracker/features/profile/profile_page.dart';
+import 'package:opennutritracker/features/settings/domain/daily_totals_service.dart';
 import 'package:opennutritracker/features/settings/presentation/bloc/settings_bloc.dart';
 import 'package:opennutritracker/features/settings/settings_screen.dart';
 import 'package:opennutritracker/features/trends/presentation/bloc/trends_bloc.dart';
 import 'package:opennutritracker/generated/l10n.dart';
 
 import '../../../fixture/user_entity_fixtures.dart';
+import '../../../helpers/fake_daily_totals_service.dart';
 import '../../../helpers/test_l10n.dart';
 
 /// What both blocs read. The switch writes it, as the config box would.
@@ -150,6 +152,7 @@ Future<void> _pump(WidgetTester tester, _Config config) async {
   locator.registerSingleton<GetProfilesUsecase>(_FakeGetProfilesUsecase());
   locator.registerSingleton<SettingsBloc>(_FakeSettingsBloc(config));
   locator.registerSingleton<HomeBloc>(_FakeHomeBloc());
+  locator.registerSingleton<DailyTotalsService>(FakeDailyTotalsService());
   locator.registerSingleton<DiaryBloc>(_FakeDiaryBloc());
   locator.registerSingleton<CalendarDayBloc>(_FakeCalendarDayBloc());
   locator.registerSingleton<TrendsBloc>(_FakeTrendsBloc());

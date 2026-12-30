@@ -39,6 +39,8 @@ import 'package:opennutritracker/features/settings/presentation/bloc/settings_bl
 import 'package:opennutritracker/features/trends/presentation/bloc/trends_bloc.dart';
 import 'package:opennutritracker/features/settings/domain/auto_export_service.dart';
 import 'package:opennutritracker/features/settings/presentation/widgets/auto_export_screen.dart';
+import 'package:opennutritracker/features/settings/domain/daily_totals_service.dart';
+import 'package:opennutritracker/features/settings/presentation/widgets/daily_totals_screen.dart';
 import 'package:opennutritracker/features/settings/presentation/widgets/export_import_dialog.dart';
 import 'package:opennutritracker/features/settings/presentation/widgets/import_custom_food_data_dialog.dart';
 import 'package:opennutritracker/features/settings/presentation/widgets/food_sources_screen.dart';
@@ -755,6 +757,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       service: locator<AutoExportService>(),
                       palette: palette,
                     ),
+                  DailyTotalsTile(
+                    service: locator<DailyTotalsService>(),
+                    palette: palette,
+                  ),
                   SettingsTile(
                     identifier: 'settings-diary-import',
                     palette: palette,

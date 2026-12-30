@@ -305,6 +305,18 @@ class ConfigDBO extends HiveObject {
   // it. Per-profile and not in the backup, like the folder.
   @HiveField(72)
   Map<String, String>? autoExportState;
+  // #1674, #1293: whether this profile sends the totals of a day to an
+  // address the user entered. Null means off, which is every profile that
+  // predates the field. Per-profile, so one profile's totals never go where
+  // another profile sends its own. The address and the secret are not here:
+  // they are in the platform keystore (`DailyTotalsTargetStorage`), so no
+  // export of this config can carry them.
+  @HiveField(74)
+  bool? dailyTotalsEnabled;
+  // How that is going (last success, last error, days still to send), as
+  // `DailyTotalsStatusEntity` reads and writes it. Per-profile like the switch.
+  @HiveField(75)
+  Map<String, String>? dailyTotalsState;
   // #1753: whether the You tab shows the BMI card. Device-wide like the other
   // display switches. Null means the user never touched it, which shows it.
   @HiveField(61)
@@ -393,6 +405,8 @@ class ConfigDBO extends HiveObject {
     this.customTrackersEnabled,
     this.autoExportFolder,
     this.autoExportState,
+    this.dailyTotalsEnabled,
+    this.dailyTotalsState,
   });
 
   factory ConfigDBO.empty() =>

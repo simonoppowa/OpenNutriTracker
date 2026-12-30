@@ -252,7 +252,7 @@
   "dailyKjAdjustmentLabel": "Napi kJ beállítás:",
   "deleteAllLabel": "Összes törlése",
   "settingsDeleteAllDataLabel": "Profiladatok visszaállítása",
-  "settingsDeleteAllDataSubtitle": "Profil, étkezések, tevékenységek, súlyváltozás és böjtölési időszakok",
+  "settingsDeleteAllDataSubtitle": "Profil, étkezések, tevékenységek, testsúly, testzsír- és derékbőség-adatok, éhgyomri időszakok és egyéni nyomonkövetők",
   "settingsDeleteAllDataConfirmTitle": "Visszaállítja a profiladatokat?",
   "settingsDeleteAllDataConfirmAction": "Profil visszaállítása",
   "lowKcalWarningTitle": "Ez a napi célérték kissé alacsony",
@@ -1246,7 +1246,7 @@
   "scannerLockOrientationTooltip": "Álló formátumra rögzítés",
   "scannerUnlockOrientationTooltip": "Elforgatás engedélyezése",
   "dataCollectionLabel": "Küldj összeomlási jelentéseket, hogy segítsd a hibákat. Nincs élelmiszer-napló vagy súlyadat.",
-  "settingsDeleteAllDataConfirmContent": "Ez kizárólag az aktuális profilhoz tartozó adatokat – a profilt, az étkezéseket, a tevékenységeket, a súlyelőzményeket és a böjtölési alkalmakat – törli. Eltávolítja továbbá az AI-szolgáltató kulcsát és a szervercímet is, amelyek az eszközön található összes profil esetében közösek. A megosztott tartalmakat (egyedi étkezések, receptek, tevékenységsablonok), valamint az Open Food Facts és az USDA Food Data Central katalógusait ez nem érinti. A művelet nem vonható vissza.",
+  "settingsDeleteAllDataConfirmContent": "Ezzel kizárólag az aktuális profilhoz tartozó profiladatokat, étkezéseket, tevékenységeket, testsúly-, testzsír- és derékbőség-adatokat, éhezési időszakokat, valamint az egyéni nyomkövetőket törli. Ezenkívül törli az eszközön található összes profil által megosztott AI-szolgáltatói kulcsokat és szervercímeket is. A megosztott tartalmak (egyéni étkezések, receptek, tevékenységsablonok), valamint az Open Food Facts és az USDA Food Data Central katalógusok nem érintettek. A művelet visszafordíthatatlan.",
   "policyChangeNoticeTitle": "Frissítettük az adatvédelmi irányelveket",
   "policyChangeNoticeBody": "Az alkalmazás működése nem változott; csupán az változott, hogy ebből mennyit osztunk meg Önnel.\n\nMostantól megnevezzük azokat a szolgáltatásokat, amelyek eddig is megkapták a keresési adatait. Új rész foglalkozik az egészségügyi adatokkal – ide tartozik például az edzésadatok importálásának lehetősége is. Emellett tájékoztatjuk arról, hogy az ételkereső háttérrendszerünk a kérésekkel együtt rögzíti, majd 24 órán át megőrzi a hozzávetőleges tartózkodási helyét.\n\nA naplója továbbra is kizárólag az eszközén marad, ahogyan eddig is.",
   "policyChangeNoticeReadAction": "Szabályzat elolvasása",
@@ -1382,7 +1382,6 @@
   "aiConsentChangeProviderNote": "Később szolgáltatót válthat. Az egyes szolgáltatók feltételei a Beállításokban láthatók, és semmi sem kerül továbbításra a beírt vagy lefényképezett adatok közül, amíg nem használja a funkciót.",
   "aiConsentOwnServerCheckNote": "A szervercím elmentésekor a rendszer lekérdezi a kínált modelleket, és elvégez egyetlen ellenőrző tesztet: ehhez egy rögzített példamondatot és egy saját mintafényképünket használja – az Ön anyagait soha sem.",
   "aiConsentAgreeLabel": "ÉRTEM",
-  "aiAssistDisclosureCommon": "A naplója és a profilja soha nem kerül elküldésre. A tápértékadatok mindig az élelmiszer-adatbázisokból származnak, soha nem a modellből. A kulcs kizárólag ezen az eszközön van tárolva: az OpenNutriTracker soha nem látja, és nem fizet a használatáért.",
   "aiAssistDisclosureAnthropic": "A kulcs mentése után a többelemes hozzáadási képernyőn beírt szöveg – valamint az ott beolvasni kívánt fotók – továbbításra kerülnek az Anthropicnak. A fotók kizárólag az adott kéréshez kerülnek elküldésre, és soha nem kerülnek mentésre.",
   "aiAssistDisclosureOpenRouter": "A kulcs elmentése után a többelemű hozzáadási képernyőn beírt szöveg – valamint az ott beolvasni kívánt fotók – az OpenRouterhez kerülnek, amely továbbítja azokat a választott modellt kiszolgáló szolgáltatónak. Az OpenRouter minden kérésnél továbbít egy fiók szintű azonosítót is az adott szolgáltatónak, és ezt nem lehet kikapcsolni. A rendszer a kérés továbbításán túl nem tárolja a tartalmadat, kivéve, ha ez visszaélések felderítéséhez, biztonsági okokból, számlázáshoz vagy jogi előírások betartásához szükséges. Az Ön modelljét kiszolgáló szolgáltató a saját irányelvei szerint kezeli a kapott adatokat.",
   "aiAssistDisclosureOpenAI": "Ha a jelszót elmentette, a többelemű hozzáadási képernyőn beírt szöveg – valamint az ott beolvasásra kiválasztott fotók – továbbításra kerülnek az OpenAI-nak. Az OpenAI az elküldött adatokat legfeljebb 30 napig tárolja a visszaélések felderítése céljából, illetve ennél hosszabb ideig, ha ezt a törvény előírja, vagy ha ez ésszerűen szükséges a szolgáltatásai vagy harmadik felek védelme érdekében.",
@@ -1866,5 +1865,69 @@
   "removeIngredientLabel": "Hozzávaló eltávolítása",
   "@removeIngredientLabel": {
     "description": "Tooltip and screen reader label of the delete button on a recipe ingredient row."
-  }
+  },
+  "addFoodLabel": "{food} hozzáadása",
+  "@addFoodLabel": {
+    "description": "Screen reader label of the plus on a food search result, e.g. 'Add Banana'.",
+    "placeholders": {
+      "food": {
+        "type": "String"
+      }
+    }
+  },
+  "baseQuantityRescaleHelper": "Az alábbi értékek erre a mennyiségre vonatkoznak, így annak módosítása újraszámítja őket.",
+  "calculationsTDEEMifflinLabel": "Mifflin–St Jeor-egyenlet (199",
+  "@calculationsTDEEMifflinLabel": {
+    "description": "Name of the alternative to calculationsTDEEIOM2006Label in Settings. Mifflin-St Jeor is a proper name."
+  },
+  "energyEquationDialogIntro": "A kalóriacélod alapja az a becslés, hogy mennyi energiát használsz fel egy nap alatt. A változás a mai naptól lép életbe; a korábbi napok célkitűzései változatlanok maradnak.",
+  "energyEquationIomDescription": "Közvetlenül megbecsüli a napi energiaigényt. 19 éves és annál idősebbek számára készült.",
+  "energyEquationMifflinDescription": "Becslést ad a nyugalmi energiafelhasználásról, majd ezt megszorozza az aktivitási szinttel. A számítás alapjául a 19 és 78 év közötti felnőttek adatai szolgálnak.",
+  "energyEquationSaveFailedLabel": "A mentés nem sikerült. Próbálja meg újra frissíteni a mai célt.",
+  "calorieWidgetAddFoodLabel": "Étel hozzáadása",
+  "@calorieWidgetAddFoodLabel": {
+    "description": "Spoken by TalkBack for a button on the Android home-screen widget that opens the add-food screen."
+  },
+  "streakWidgetAccessibilityLabel": "Kalóriacél-sorozat: {count, plural, one{1 nap} other{{count} days}}",
+  "@streakWidgetAccessibilityLabel": {
+    "description": "Spoken by TalkBack for the Android streak widget: the number of days in a row on track with the calorie goal.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "customMealServingWeightHelper": "Hagyja üresen, ha nem tudja. Ebben az esetben az étel csak adagokban rögzíthető.",
+  "customMealServingWeightInvalid": "Adjon meg 0-nál nagyobb tömeget egy adaghoz, vagy hagyja üresen.",
+  "customMealServingWeightLabel": "Egy adag tömege ({unit}, opcionális)",
+  "@customMealServingWeightLabel": {
+    "placeholders": {
+      "unit": {
+        "type": "String"
+      }
+    }
+  },
+  "customMealsChangeFailedSnackbar": "Ezt a módosítást nem sikerült végrehajtani. Előfordulhat, hogy egyes bejegyzések időközben már megváltoztak. Kérjük, próbálja újra.",
+  "customMealsDeleteConfirmEveryProfileContent": "Minden profilból eltávolításra kerülnek azok a naplóbejegyzések is, amelyek ezt az étkezést tartalmazzák.",
+  "deleteSelectedCustomMealsConfirmContent": "Minden profilból el lesznek távolítva. A hozzájuk kapcsolódó korábbi naplóbejegyzések megmaradnak. Ez a művelet nem vonható vissza.",
+  "deleteSelectedCustomMealsConfirmTitle": "{count, plural, one{Töröljünk 1 egyéni étkezést?} other{Töröljünk {count} egyéni étkezést?}}",
+  "@deleteSelectedCustomMealsConfirmTitle": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "customMealsPartlyDeletedSnackbar": "{selected, plural, one{{selected} egyedi étkezésből {deleted} törölve. A megmaradt elemek továbbra is ki vannak jelölve. Kérjük, próbálja újra.} other{{selected} egyedi étkezésből {deleted} törölve. A megmaradt elemek továbbra is ki vannak jelölve. Kérjük, próbálja újra.}}",
+  "@customMealsPartlyDeletedSnackbar": {
+    "placeholders": {
+      "deleted": {
+        "type": "int"
+      },
+      "selected": {
+        "type": "int"
+      }
+    }
+  },
+  "diarySelectEntriesLabel": "Kijelölés a törléshez"
 }
