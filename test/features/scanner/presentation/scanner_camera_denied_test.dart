@@ -155,6 +155,32 @@ void main() {
     expect(opened, 2);
   });
 
+  testWidgets('a prompt closed while the camera starts asks nothing more', (
+    tester,
+  ) async {
+    await openScanner(tester);
+    await tester.tap(settingsButton());
+    await tester.pumpAndSettle();
+    camera.holdStart = true;
+    await leaveAndComeBack(tester);
+    expect(camera.calls, ['start back', 'start back']);
+
+    // The system prompt only takes the focus: inactive, then resumed.
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+    await tester.pump();
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await tester.pump();
+    camera.finishStart();
+    await tester.pumpAndSettle();
+
+    expect(camera.calls, ['start back', 'start back']);
+    expect(tester.takeException(), isNull);
+    expect(find.byType(CameraDeniedView), findsOneWidget);
+    await tester.tap(settingsButton());
+    await tester.pumpAndSettle();
+    expect(opened, 2);
+  });
+
   testWidgets('says so when the settings do not open', (tester) async {
     openSettings = () async => false;
     await openScanner(tester);
