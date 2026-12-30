@@ -218,6 +218,9 @@ class MealieClient {
       throw const MealieException(MealieError.malformed);
     } on Exception {
       throw const MealieException(MealieError.unreachable);
+    } on ArgumentError {
+      // From dart:io, for a port above 65535.
+      throw const MealieException(MealieError.unreachable);
     } finally {
       client.close();
     }

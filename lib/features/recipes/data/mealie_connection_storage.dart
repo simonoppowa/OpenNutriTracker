@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
@@ -17,8 +18,9 @@ class MealieConnection {
   /// [typed] as the address of a server, or null. Held to the same rules as
   /// the address of the daily totals.
   ///
-  /// Copied from a browser it names a page, `https://host/g/home/r/bread`,
-  /// and only the part before that is the server's.
+  /// Copied from a browser it names a page, `https://host/g/home/r/bread` or
+  /// `https://host/user/profile/api-tokens`. Only the part before that is the
+  /// server's.
   static Uri? parseUrl(String typed) {
     final url = DailyTotalsTarget.parseUrl(typed);
     if (url == null) return null;
@@ -26,9 +28,14 @@ class MealieConnection {
       scheme: url.scheme,
       host: url.host,
       port: url.hasPort ? url.port : null,
-      path: url.path.replaceFirst(RegExp(r'(?:/g/.*|/login|/api)?/*$'), ''),
+      path: url.path.replaceFirst(_page, ''),
     );
   }
+
+  /// From the first folder of Mealie's own on, or only slashes at the end.
+  static final _page = RegExp(
+    r'(?:/(?:g|login|api|user|admin|household|group)(?:/.*)?|/+)$',
+  );
 
   /// Names neither the address nor the token, so that neither reaches a log
   /// or a crash report through an interpolated string.
@@ -40,9 +47,13 @@ class MealieConnection {
 /// Hive, so nothing that exports or copies a config can carry it.
 class MealieConnectionStorage {
   final FlutterSecureStorage _storage;
+  final _changes = StreamController<String>.broadcast();
 
   MealieConnectionStorage([FlutterSecureStorage? storage])
     : _storage = storage ?? SecureAppStorageProvider.secureAppStorage;
+
+  /// The profile whose connection was just stored or removed.
+  Stream<String> get changes => _changes.stream;
 
   static String _tag(String profileId) => 'MealieConnectionTag.$profileId';
 
@@ -63,15 +74,19 @@ class MealieConnectionStorage {
   }
 
   /// One value, so an address is never paired with another one's token.
-  Future<void> write(String profileId, MealieConnection connection) =>
-      _storage.write(
-        key: _tag(profileId),
-        value: jsonEncode({
-          'url': connection.url.toString(),
-          'token': connection.token,
-        }),
-      );
+  Future<void> write(String profileId, MealieConnection connection) async {
+    await _storage.write(
+      key: _tag(profileId),
+      value: jsonEncode({
+        'url': connection.url.toString(),
+        'token': connection.token,
+      }),
+    );
+    _changes.add(profileId);
+  }
 
-  Future<void> delete(String profileId) =>
-      _storage.delete(key: _tag(profileId));
+  Future<void> delete(String profileId) async {
+    await _storage.delete(key: _tag(profileId));
+    _changes.add(profileId);
+  }
 }

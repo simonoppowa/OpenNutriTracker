@@ -344,6 +344,10 @@ void main() {
         offline.readVersion(Uri.parse('http://mealie.lan')),
         failsWith(MealieError.unreachable),
       );
+      await expectLater(
+        client.readVersion(Uri.parse('http://127.0.0.1:99999')),
+        failsWith(MealieError.unreachable),
+      );
     });
 
     test('that breaks off halfway is unreachable', () async {

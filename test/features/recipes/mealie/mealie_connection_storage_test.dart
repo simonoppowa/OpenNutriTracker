@@ -29,6 +29,18 @@ void main() {
         ),
         ('https://mealie.example/login', 'https://mealie.example'),
         ('https://mealie.example/api/', 'https://mealie.example'),
+        ('https://mealie.example/api/recipes', 'https://mealie.example'),
+        // Where the token is made.
+        (
+          'https://mealie.example/user/profile/api-tokens',
+          'https://mealie.example',
+        ),
+        (
+          'https://mealie.example/admin/site-settings',
+          'https://mealie.example',
+        ),
+        ('https://mealie.example/household/mealplan', 'https://mealie.example'),
+        ('https://home.example/group-3/user', 'https://home.example/group-3'),
         ('https://home.example/mealie/', 'https://home.example/mealie'),
         ('https://home.example/mealie/g/home', 'https://home.example/mealie'),
         ('https://home.example/blog', 'https://home.example/blog'),

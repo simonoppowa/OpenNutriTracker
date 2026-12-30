@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:opennutritracker/core/domain/usecase/compute_recipe_nutrition_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_all_recipes_usecase.dart';
@@ -26,15 +27,49 @@ import '../../../helpers/test_l10n.dart';
 import '../../settings/daily_totals/daily_totals_harness.dart';
 import 'fake_mealie_client.dart';
 
+/// Holds a change back until [gate] completes.
+class SlowKeystore extends MemoryKeystore {
+  Completer<void>? gate;
+
+  @override
+  Future<void> write({
+    required String key,
+    required String? value,
+    AppleOptions? iOptions,
+    AndroidOptions? aOptions,
+    LinuxOptions? lOptions,
+    WebOptions? webOptions,
+    AppleOptions? mOptions,
+    WindowsOptions? wOptions,
+  }) async {
+    await gate?.future;
+    await super.write(key: key, value: value);
+  }
+
+  @override
+  Future<void> delete({
+    required String key,
+    AppleOptions? iOptions,
+    AndroidOptions? aOptions,
+    LinuxOptions? lOptions,
+    WebOptions? webOptions,
+    AppleOptions? mOptions,
+    WindowsOptions? wOptions,
+  }) async {
+    await gate?.future;
+    await super.delete(key: key);
+  }
+}
+
 void main() {
-  late MemoryKeystore keystore;
+  late SlowKeystore keystore;
   late MealieConnectionStorage storage;
   late FakeMealieClient client;
   late FakeRecipeRepository repository;
   late FakeResolver resolver;
 
   setUp(() {
-    keystore = MemoryKeystore();
+    keystore = SlowKeystore();
     storage = MealieConnectionStorage(keystore);
     client = FakeMealieClient()..names.addAll(['Bread', 'Cake', 'Soup']);
     repository = FakeRecipeRepository();
@@ -127,6 +162,8 @@ void main() {
   }) async {
     if (url != null) await tester.enterText(address, url);
     if (newToken != null) await tester.enterText(token, newToken);
+    // The page scrolls to the field first.
+    await tester.pumpAndSettle();
     await tapText(tester, l10nEn.mealieSubmitLabel);
   }
 
@@ -156,7 +193,7 @@ void main() {
       expect(find.text(l10nEn.aiAssistEndpointInvalidLabel), findsOneWidget);
       expect(find.text(l10nEn.mealieTokenRequired), findsOneWidget);
       await submit(tester, url: 'https://a:b@m.example', newToken: 'a b');
-      expect(find.text(l10nEn.dailyTotalsAddressPasswordLabel), findsOneWidget);
+      expect(find.text(l10nEn.mealieAddressPassword), findsOneWidget);
       expect(find.text(l10nEn.dailyTotalsSecretInvalidLabel), findsOneWidget);
       expect(client.probed, isEmpty);
     });
@@ -172,7 +209,7 @@ void main() {
           MealieError.insecureDestination,
           l10nEn.aiAssistEndpointPublicPlaintextLabel,
         ),
-        (MealieError.redirected, l10nEn.dailyTotalsErrorRedirected),
+        (MealieError.redirected, l10nEn.mealieErrorRedirected),
         (MealieError.notMealie, l10nEn.mealieErrorNotMealie),
         (MealieError.unsupportedVersion, l10nEn.mealieErrorUnsupportedVersion),
         (MealieError.serverError, l10nEn.dailyTotalsErrorServer),
@@ -249,13 +286,50 @@ void main() {
       client.tokens.clear();
       for (final other in ['https://other.example', 'http://m.example']) {
         await submit(tester, url: other);
-        expect(find.text(l10nEn.mealieTokenRequired), findsOneWidget);
+        expect(find.text(l10nEn.mealieTokenRequiredAgain), findsOneWidget);
       }
       expect(client.tokens, isEmpty);
 
       await submit(tester, url: 'https://m.example/');
       expect(client.tokens, everyElement('saved-token'));
       expect((await storage.read('p'))!.token, 'saved-token');
+    });
+
+    testWidgets('and leaving while it is stored still shows the list', (
+      tester,
+    ) async {
+      await pump(tester);
+      await tapText(tester, l10nEn.mealieConnectAction);
+      keystore.gate = Completer();
+      await tester.enterText(address, 'https://m.example');
+      await tester.enterText(token, 't0ken');
+      await tester.ensureVisible(find.text(l10nEn.mealieSubmitLabel));
+      await tester.tap(find.text(l10nEn.mealieSubmitLabel));
+      await tester.pump();
+      tester.state<NavigatorState>(find.byType(Navigator)).pop();
+      await tester.pump(const Duration(seconds: 1));
+      keystore.gate!.complete();
+      await tester.pumpAndSettle();
+      expect(find.text('Bread'), findsOneWidget);
+    });
+
+    testWidgets('undone and left at once uses the token no more', (
+      tester,
+    ) async {
+      await connected();
+      await pump(tester);
+      await openConnection(tester);
+      client.tokens.clear();
+      keystore.gate = Completer();
+      await tester.ensureVisible(find.text(l10nEn.mealieRemoveLabel));
+      await tester.tap(find.text(l10nEn.mealieRemoveLabel));
+      await tester.pump();
+      tester.state<NavigatorState>(find.byType(Navigator)).pop();
+      await tester.pump(const Duration(seconds: 1));
+      keystore.gate!.complete();
+      await tester.pumpAndSettle();
+      expect(find.text(l10nEn.mealieIntro), findsOneWidget);
+      expect(client.tokens, isEmpty);
     });
 
     testWidgets('can be undone', (tester) async {
@@ -384,23 +458,61 @@ void main() {
       expect(find.text(l10nEn.recipeFileImportReviewTitle), findsNothing);
     });
 
-    testWidgets('tapped twice opens once, and not after leaving', (
-      tester,
-    ) async {
+    /// Taps [name] and leaves the answer to [FakeMealieClient.recipeGate].
+    Future<void> tapRecipe(WidgetTester tester, String name) async {
+      await tester.tap(find.text(name));
+      await tester.pump();
+    }
+
+    testWidgets('is opened one at a time', (tester) async {
       client.content = SchemaOrgRecipeParser.parse(bread);
       client.recipeGate = Completer();
       await connected();
       await pump(tester);
-      await tester.tap(find.text('Bread'));
-      await tester.pump();
-      await tester.tap(find.text('Cake'));
-      await tester.pump();
+      await tapRecipe(tester, 'Bread');
+      await tapRecipe(tester, 'Cake');
+      await tapRecipe(tester, 'Bread');
+      expect(client.opened, ['bread']);
       client.recipeGate!.complete();
       await tester.pumpAndSettle();
       expect(find.text(l10nEn.recipeFileImportReviewTitle), findsOneWidget);
       await tester.pageBack();
       await tester.pumpAndSettle();
-      expect(find.text('Bread'), findsOneWidget);
+      expect(find.text(l10nEn.mealieLabel), findsOneWidget);
+    });
+
+    testWidgets('that lands on another page does not cover it', (tester) async {
+      client.content = SchemaOrgRecipeParser.parse(bread);
+      client.recipeGate = Completer();
+      await connected();
+      await pump(tester);
+      await tapRecipe(tester, 'Bread');
+      await tester.tap(find.byTooltip(l10nEn.mealieConnectionLabel));
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+      client.recipeGate!.complete();
+      await tester.pumpAndSettle();
+      expect(find.text(l10nEn.recipeFileImportReviewTitle), findsNothing);
+      expect(find.text(l10nEn.mealieConnectionDescription), findsOneWidget);
+    });
+
+    testWidgets('of a removed connection does not open', (tester) async {
+      client.content = SchemaOrgRecipeParser.parse(bread);
+      client.recipeGate = Completer();
+      await connected();
+      await pump(tester);
+      await tapRecipe(tester, 'Bread');
+      await tester.tap(find.byTooltip(l10nEn.mealieConnectionLabel));
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+      await tester.ensureVisible(find.text(l10nEn.mealieRemoveLabel));
+      await tester.tap(find.text(l10nEn.mealieRemoveLabel));
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+      client.recipeGate!.complete();
+      await tester.pumpAndSettle();
+      expect(find.text(l10nEn.recipeFileImportReviewTitle), findsNothing);
+      expect(find.text(l10nEn.mealieIntro), findsOneWidget);
     });
   });
 

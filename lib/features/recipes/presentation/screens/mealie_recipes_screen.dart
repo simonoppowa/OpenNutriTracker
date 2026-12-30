@@ -58,12 +58,8 @@ class _MealieRecipesScreenState extends State<MealieRecipesScreen> {
     unawaited(_cubit.search(text));
   }
 
-  Future<void> _openConnection() async {
-    final changed = await Navigator.of(
-      context,
-    ).pushNamed(NavigationOptions.mealieConnectionRoute);
-    if (changed == true && mounted) await _cubit.connect();
-  }
+  void _openConnection() =>
+      Navigator.of(context).pushNamed(NavigationOptions.mealieConnectionRoute);
 
   Future<void> _open(MealieRecipeSummary summary) async {
     if (_openingSlug != null) return;
@@ -73,8 +69,8 @@ class _MealieRecipesScreenState extends State<MealieRecipesScreen> {
     SchemaOrgRecipe? recipe;
     try {
       final content = await _cubit.open(summary);
-      recipe = content.recipes.firstOrNull;
-      if (recipe == null) {
+      recipe = content?.recipes.firstOrNull;
+      if (content != null && recipe == null) {
         failure = _problemText(s, summary, content.problems.firstOrNull);
       }
     } on MealieException catch (e) {
@@ -84,12 +80,12 @@ class _MealieRecipesScreenState extends State<MealieRecipesScreen> {
     setState(() => _openingSlug = null);
     // The user went on to another page while this one was fetched.
     if (ModalRoute.of(context)?.isCurrent != true) return;
-    if (recipe == null) {
+    if (failure != null) {
       ScaffoldMessenger.of(context)
         ..hideCurrentSnackBar()
-        ..showSnackBar(SnackBar(content: Text(failure!)));
-      return;
+        ..showSnackBar(SnackBar(content: Text(failure)));
     }
+    if (recipe == null) return;
     await Navigator.of(context).pushNamed(
       NavigationOptions.recipeImportReviewRoute,
       arguments: RecipeImportReviewArguments(recipe),

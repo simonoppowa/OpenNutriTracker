@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:equatable/equatable.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:opennutritracker/core/utils/schema_org_recipe_parser.dart';
@@ -67,6 +69,7 @@ class MealieRecipesCubit extends Cubit<MealieRecipesState> {
   final MealieConnectionStorage _storage;
   final MealieClient _client;
   final String _profileId;
+  late final StreamSubscription<String> _changes;
 
   MealieConnection? _connection;
 
@@ -74,13 +77,24 @@ class MealieRecipesCubit extends Cubit<MealieRecipesState> {
   /// one is dropped.
   int _list = 0;
 
+  /// Follows the stored connection, however the page that changes it was left.
   MealieRecipesCubit(this._storage, this._client, this._profileId)
-    : super(const MealieRecipesState());
+    : super(const MealieRecipesState()) {
+    _changes = _storage.changes
+        .where((profileId) => profileId == _profileId)
+        .listen((_) => connect());
+  }
 
-  /// Reads the stored connection, also after the user changed it, and loads
-  /// the list.
+  @override
+  Future<void> close() async {
+    await _changes.cancel();
+    return super.close();
+  }
+
+  /// Reads the stored connection and loads the list.
   Future<void> connect() async {
     final list = ++_list;
+    _connection = null;
     emit(MealieRecipesState(query: state.query));
     MealieConnection? connection;
     try {
@@ -112,7 +126,9 @@ class MealieRecipesCubit extends Cubit<MealieRecipesState> {
     final list = ++_list;
     final connection = _connection;
     if (connection == null) {
-      emit(const MealieRecipesState(status: MealieListStatus.notConnected));
+      emit(
+        MealieRecipesState(status: MealieListStatus.notConnected, query: query),
+      );
       return;
     }
     emit(MealieRecipesState(query: query));
@@ -169,7 +185,17 @@ class MealieRecipesCubit extends Cubit<MealieRecipesState> {
     if (!isClosed && list == _list) emit(next);
   }
 
-  /// Throws a [MealieException].
-  Future<RecipeFileContent> open(MealieRecipeSummary recipe) =>
-      _client.recipe(_connection!, recipe.slug);
+  /// Null when the connection was changed or removed meanwhile. Throws a
+  /// [MealieException].
+  Future<RecipeFileContent?> open(MealieRecipeSummary recipe) async {
+    final connection = _connection;
+    if (connection == null) return null;
+    try {
+      final content = await _client.recipe(connection, recipe.slug);
+      return identical(connection, _connection) ? content : null;
+    } on MealieException {
+      if (identical(connection, _connection)) rethrow;
+      return null;
+    }
+  }
 }

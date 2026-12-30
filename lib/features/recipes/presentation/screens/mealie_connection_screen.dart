@@ -10,8 +10,7 @@ import 'package:opennutritracker/features/settings/data/daily_totals_target_stor
 import 'package:opennutritracker/generated/l10n.dart';
 
 /// The address and API token of the user's Mealie server (#503). They are
-/// stored only after the server accepted them. Pops with true when the stored
-/// connection changed.
+/// stored only after the server accepted them.
 class MealieConnectionScreen extends StatefulWidget {
   final MealieConnectionStorage storage;
   final MealieClient client;
@@ -95,9 +94,11 @@ class _MealieConnectionScreenState extends State<MealieConnectionScreen> {
           ? null
           : (Uri.tryParse(typed.trim())?.userInfo ?? '').isEmpty
           ? s.aiAssistEndpointInvalidLabel
-          : s.dailyTotalsAddressPasswordLabel;
+          : s.mealieAddressPassword;
       _tokenError = token == null
-          ? s.mealieTokenRequired
+          ? (_saved == null || url == null
+                ? s.mealieTokenRequired
+                : s.mealieTokenRequiredAgain)
           : DailyTotalsTarget.isValidSecret(token)
           ? null
           : s.dailyTotalsSecretInvalidLabel;
@@ -124,7 +125,7 @@ class _MealieConnectionScreenState extends State<MealieConnectionScreen> {
       messenger.showSnackBar(
         SnackBar(content: Text(s.mealieConnectedLabel(version))),
       );
-      if (_isOpen) navigator.pop(true);
+      if (_isOpen) navigator.pop();
     } on MealieException catch (e) {
       if (!mounted) return;
       final text = mealieErrorText(s, e.error);
@@ -175,7 +176,7 @@ class _MealieConnectionScreenState extends State<MealieConnectionScreen> {
     setState(() => _busy = true);
     try {
       await widget.storage.delete(widget.profileId);
-      if (_isOpen) navigator.pop(true);
+      if (_isOpen) navigator.pop();
     } catch (_) {
       if (mounted) _say(s.dailyTotalsTurnOffFailed);
     } finally {

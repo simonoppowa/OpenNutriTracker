@@ -10,6 +10,7 @@ class FakeMealieClient implements MealieClient {
   final searches = <(String, int)>[];
   final tokens = <String>[];
   final probed = <Uri>[];
+  final opened = <String>[];
   int pageSize = 2;
 
   /// Thrown by the next calls until reset.
@@ -64,6 +65,7 @@ class FakeMealieClient implements MealieClient {
     MealieConnection connection,
     String slug,
   ) async {
+    opened.add(slug);
     await recipeGate?.future;
     _throwIf(recipeError);
     return content!;

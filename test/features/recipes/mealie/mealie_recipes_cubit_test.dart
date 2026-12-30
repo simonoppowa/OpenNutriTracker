@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:opennutritracker/core/utils/schema_org_recipe_parser.dart';
 import 'package:opennutritracker/features/recipes/data/mealie_client.dart';
 import 'package:opennutritracker/features/recipes/data/mealie_connection_storage.dart';
 import 'package:opennutritracker/features/recipes/presentation/bloc/mealie_recipes_cubit.dart';
@@ -18,11 +19,11 @@ void main() {
     keystore = MemoryKeystore();
     storage = MealieConnectionStorage(keystore);
     client = FakeMealieClient()..names.addAll(['A', 'B', 'BB', 'C', 'D']);
-    cubit = MealieRecipesCubit(storage, client, 'p');
     await storage.write(
       'p',
       MealieConnection(url: Uri.parse('https://m.example'), token: 't0ken'),
     );
+    cubit = MealieRecipesCubit(storage, client, 'p');
   });
   tearDown(() => cubit.close());
 
@@ -30,6 +31,7 @@ void main() {
 
   test('without a connection it asks for one and contacts nobody', () async {
     await storage.delete('p');
+    await pumpEventQueue();
     await cubit.connect();
     expect(cubit.state.status, MealieListStatus.notConnected);
     expect(client.searches, isEmpty);
@@ -150,19 +152,73 @@ void main() {
     expect(cubit.state.isLoadingMore, isFalse);
   });
 
-  test('a new connection is read again and drops the old list', () async {
+  test('a stored or removed connection replaces the old one at once', () async {
     await cubit.connect();
-    await storage.write(
-      'p',
-      MealieConnection(url: Uri.parse('https://n.example'), token: 'new'),
+    final other = MealieConnection(
+      url: Uri.parse('https://n.example'),
+      token: 'new',
     );
-    await cubit.connect();
+    await storage.write('q', other);
+    await pumpEventQueue();
+    expect(client.tokens, ['t0ken']);
+
+    await storage.write('p', other);
+    await pumpEventQueue();
     expect(client.tokens, ['t0ken', 'new']);
 
     await storage.delete('p');
-    await cubit.connect();
+    await pumpEventQueue();
     expect(cubit.state.status, MealieListStatus.notConnected);
     expect(names(), isEmpty);
+    await cubit.search('B');
+    expect(client.tokens, ['t0ken', 'new']);
+  });
+
+  test('a search does not bring a removed connection back', () async {
+    await cubit.connect();
+    await storage.delete('p');
+    final reading = cubit.connect();
+    await cubit.search('B');
+    await reading;
+    await pumpEventQueue();
+    expect(cubit.state.status, MealieListStatus.notConnected);
+    expect(client.searches, [('', 1)]);
+  });
+
+  test('the search outlives a removed connection', () async {
+    await cubit.connect();
+    await cubit.search('B');
+    final connection = (await storage.read('p'))!;
+    await storage.delete('p');
+    await pumpEventQueue();
+    await storage.write('p', connection);
+    await pumpEventQueue();
+    expect(cubit.state.query, 'B');
+    expect(names(), ['B', 'BB']);
+  });
+
+  test('a recipe of a removed connection is dropped', () async {
+    await cubit.connect();
+    client
+      ..recipeGate = Completer()
+      ..content = const RecipeFileContent(recipes: [], problems: []);
+    final good = cubit.open(cubit.state.recipes.first);
+    await storage.delete('p');
+    await pumpEventQueue();
+    client.recipeGate!.complete();
+    expect(await good, isNull);
+  });
+
+  test('so is the failure to read one', () async {
+    await cubit.connect();
+    client
+      ..recipeGate = Completer()
+      ..recipeError = MealieError.unauthorized;
+    final bad = cubit.open(cubit.state.recipes.first);
+    await storage.delete('p');
+    await pumpEventQueue();
+    client.recipeGate!.complete();
+    expect(await bad, isNull);
   });
 
   test('closing while a request runs is fine', () async {
