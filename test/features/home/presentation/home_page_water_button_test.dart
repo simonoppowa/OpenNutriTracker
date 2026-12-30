@@ -7,22 +7,26 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:opennutritracker/core/data/repository/kept_barcode_repository.dart';
 import 'package:opennutritracker/core/domain/entity/body_weight_unit_entity.dart';
+import 'package:opennutritracker/core/domain/entity/intake_entity.dart';
+import 'package:opennutritracker/core/domain/entity/intake_type_entity.dart';
 import 'package:opennutritracker/core/domain/entity/user_gender_entity.dart';
 import 'package:opennutritracker/core/domain/usecase/import_workouts_usecase.dart';
 import 'package:opennutritracker/core/presentation/widgets/activity_vertial_list.dart';
 import 'package:opennutritracker/core/presentation/widgets/disclaimer_dialog.dart';
-import 'package:opennutritracker/core/presentation/widgets/empty_hint.dart';
 import 'package:opennutritracker/core/styles/app_palette.dart';
 import 'package:opennutritracker/core/styles/app_theme.dart';
 import 'package:opennutritracker/core/styles/dimens.dart';
 import 'package:opennutritracker/core/utils/energy_unit_provider.dart';
 import 'package:opennutritracker/core/utils/locator.dart';
+import 'package:opennutritracker/features/add_meal/domain/entity/meal_entity.dart';
+import 'package:opennutritracker/features/add_meal/domain/entity/meal_nutriments_entity.dart';
 import 'package:opennutritracker/features/fasting/domain/entity/fasting_session_entity.dart';
 import 'package:opennutritracker/features/fasting/presentation/bloc/fasting_bloc.dart';
 import 'package:opennutritracker/features/home/home_page.dart';
 import 'package:opennutritracker/features/home/presentation/bloc/home_bloc.dart';
 import 'package:opennutritracker/features/home/presentation/widgets/dashboard_widget.dart';
 import 'package:opennutritracker/features/home/presentation/widgets/fasting_home_chip.dart';
+import 'package:opennutritracker/features/home/presentation/widgets/first_log_hint.dart';
 import 'package:opennutritracker/features/home/presentation/widgets/log_water_dialog.dart';
 import 'package:opennutritracker/features/home/presentation/widgets/quick_water_widget.dart';
 import 'package:opennutritracker/features/home/presentation/widgets/quick_weight_widget.dart';
@@ -101,6 +105,7 @@ HomeLoadedState _state({
   double macroIntake = 0,
   bool showDisclaimerDialog = false,
   BodyWeightUnit bodyWeightUnit = BodyWeightUnit.kg,
+  List<IntakeEntity> breakfastIntakeList = const [],
 }) => HomeLoadedState(
   showDisclaimerDialog: showDisclaimerDialog,
   totalKcalDaily: 2000,
@@ -114,7 +119,7 @@ HomeLoadedState _state({
   totalFatsGoal: 70,
   totalProteinsGoal: 90,
   userActivityList: const [],
-  breakfastIntakeList: const [],
+  breakfastIntakeList: breakfastIntakeList,
   lunchIntakeList: const [],
   dinnerIntakeList: const [],
   snackIntakeList: const [],
@@ -134,6 +139,26 @@ HomeLoadedState _state({
   waterMlToday: waterMlToday,
   waterGoalMl: waterGoalMl,
   waterIntakes: const [],
+);
+
+final _porridge = IntakeEntity(
+  id: 'porridge',
+  unit: 'g',
+  amount: 150,
+  type: IntakeTypeEntity.breakfast,
+  dateTime: DateTime(2026, 1, 1, 8),
+  meal: MealEntity(
+    code: 'porridge',
+    name: 'Porridge',
+    url: null,
+    mealQuantity: null,
+    mealUnit: 'g',
+    servingQuantity: null,
+    servingUnit: 'g',
+    servingSize: null,
+    nutriments: MealNutrimentsEntity.empty(),
+    source: MealSourceEntity.custom,
+  ),
 );
 
 final _fast = FastingActive(
@@ -157,6 +182,7 @@ const _androidButtons = (top: 24.0, bottom: 48.0);
 
 final _addButton = find.byType(FloatingActionButton);
 final _dashboard = find.byType(DashboardWidget);
+final _hint = find.byType(FirstLogHint);
 final _waterButton = find.byWidgetPredicate(
   (w) => w is Semantics && w.properties.identifier == 'home-water-chip',
 );
@@ -330,7 +356,7 @@ void main() {
 
     expect(find.text(l10nEn.waterChipLabel(0, 1900)), findsOneWidget);
     final dashboard = tester.getRect(find.byType(DashboardWidget));
-    final below = tester.getRect(find.byType(EmptyHint));
+    final below = tester.getRect(_hint);
     expect(dashboard.top, 56, reason: 'the old chip row above it is gone');
     expect(below.top - dashboard.bottom, lessThanOrEqualTo(64));
   });
@@ -383,7 +409,11 @@ void main() {
   testWidgets('keeps its old place at the top, before the dashboard', (
     tester,
   ) async {
-    await pumpHome(tester, fasting: _fast);
+    await pumpHome(
+      tester,
+      fasting: _fast,
+      state: _state(breakfastIntakeList: [_porridge]),
+    );
 
     final row = tester.getRect(_waterButton);
     final chip = tester.getRect(find.byType(FastingHomeChip));
@@ -391,6 +421,134 @@ void main() {
     expect(row.top, 56 + Dimens.spacing16);
     expect(chip.top, row.bottom + Dimens.spacing4);
     expect(dashboard.top, chip.bottom + Dimens.spacing8);
+  });
+
+  for (final (name, size, bars) in [
+    ('402x874', const Size(402, 874), (top: 62.0, bottom: 34.0)),
+    ('393x852', const Size(393, 852), _notchIphone),
+    ('412x915', const Size(412, 915), _androidGestures),
+    ('375x667', const Size(375, 667), _homeButtonIphone),
+    ('360x800', const Size(360, 800), _androidButtons),
+  ]) {
+    testWidgets('the first-log hint shows without scrolling at $name', (
+      tester,
+    ) async {
+      await pumpHome(tester, size: size, bars: bars);
+
+      final hint = tester.getRect(_hint);
+      expect(
+        hint.top,
+        greaterThanOrEqualTo(tester.getRect(find.byType(AppBar)).bottom),
+      );
+      expect(
+        hint.bottom,
+        lessThanOrEqualTo(tester.getRect(find.byType(BottomAppBar)).top),
+      );
+      expect(hint.overlaps(tester.getRect(_addButton)), isFalse);
+      expectInReach(tester);
+    });
+  }
+
+  testWidgets('logging the first food does not move the water row', (
+    tester,
+  ) async {
+    for (final (size, bars) in [
+      (const Size(393, 852), _notchIphone),
+      (const Size(360, 640), _androidButtons),
+    ]) {
+      await pumpHome(tester, size: size, bars: bars);
+      final before = tester.getRect(_waterButton);
+      expect(_hint, findsOneWidget);
+
+      homeBloc.show(_state(breakfastIntakeList: [_porridge]));
+      await tester.pumpAndSettle();
+      expect(_hint, findsNothing);
+      expect(tester.getRect(_waterButton), before, reason: '$size');
+    }
+  });
+
+  testWidgets('the first-log hint leaves no gap once food is logged', (
+    tester,
+  ) async {
+    await pumpHome(
+      tester,
+      size: const Size(393, 852),
+      bars: _notchIphone,
+      state: _state(breakfastIntakeList: [_porridge]),
+    );
+
+    expect(
+      tester.getRect(find.byType(ActivityVerticalList)).top,
+      tester.getRect(_waterButton).bottom + Dimens.spacing4,
+    );
+  });
+
+  testWidgets('the first-log hint is one row right under the water row', (
+    tester,
+  ) async {
+    for (final size in [const Size(393, 852), const Size(360, 640)]) {
+      await pumpHome(tester, size: size);
+
+      final hint = tester.getRect(_hint);
+      expect(hint.top, tester.getRect(_waterButton).bottom + Dimens.spacing4);
+      expect(hint.height, 48);
+      expect(hint.width, size.width);
+    }
+  });
+
+  for (final size in [const Size(393, 852), const Size(320, 568)]) {
+    testWidgets('the first-log hint grows with 2x text at $size', (
+      tester,
+    ) async {
+      await pumpHome(tester, size: size, textScale: 2);
+      expect(tester.takeException(), isNull);
+
+      final text = tester.getRect(find.text(l10nEn.homeFirstMealHint));
+      final hint = tester.getRect(_hint);
+      expect(hint.height, greaterThan(48));
+      expect(hint.expandToInclude(text), hint);
+      expect(tester.getRect(_dashboard).top, greaterThan(hint.bottom));
+      expectInReach(tester);
+    });
+  }
+
+  testWidgets('the first-log hint starts at the right in a right-to-left '
+      'language', (tester) async {
+    await tester.pumpWidget(
+      const MaterialApp(
+        localizationsDelegates: S.localizationsDelegates,
+        supportedLocales: S.supportedLocales,
+        home: Directionality(
+          textDirection: TextDirection.rtl,
+          child: Scaffold(body: FirstLogHint()),
+        ),
+      ),
+    );
+
+    final hint = tester.getRect(_hint);
+    final icon = tester.getRect(find.byIcon(Icons.add_circle_outline_rounded));
+    final text = tester.getRect(find.text(l10nEn.homeFirstMealHint));
+    expect(icon.right, hint.right - Dimens.spacing16);
+    expect(text.right, lessThan(icon.left));
+    expect(text.left, greaterThanOrEqualTo(hint.left + Dimens.spacing16));
+  });
+
+  testWidgets('the first-log hint is read once, right after the water button', (
+    tester,
+  ) async {
+    final semantics = tester.ensureSemantics();
+    for (final size in [const Size(393, 852), const Size(360, 640)]) {
+      await pumpHome(tester, size: size, fasting: _fast);
+
+      final nodes = tester.semantics.simulatedAccessibilityTraversal().toList();
+      final water = nodes.indexWhere((n) => n.identifier == 'home-water-chip');
+      expect(nodes[water + 1].label, l10nEn.homeFirstMealHint);
+      expect(
+        nodes.where((n) => n.label.contains(l10nEn.homeFirstMealHint)),
+        hasLength(1),
+      );
+    }
+    semantics.dispose();
   });
 
   group('the limit', () {

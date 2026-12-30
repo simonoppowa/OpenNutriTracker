@@ -7,7 +7,6 @@ import 'package:opennutritracker/core/domain/entity/calories_profile_entity.dart
 import 'package:opennutritracker/core/domain/entity/extra_meal_section.dart';
 import 'package:opennutritracker/core/domain/entity/intake_entity.dart';
 import 'package:opennutritracker/core/domain/entity/user_gender_entity.dart';
-import 'package:opennutritracker/core/presentation/widgets/empty_hint.dart';
 import 'package:opennutritracker/core/presentation/widgets/low_kcal_warning_card.dart';
 import 'package:opennutritracker/core/presentation/widgets/page_load_error.dart';
 import 'package:opennutritracker/core/styles/dimens.dart';
@@ -29,6 +28,7 @@ import 'package:opennutritracker/features/diary/presentation/bloc/calendar_day_b
 import 'package:opennutritracker/features/diary/presentation/bloc/diary_bloc.dart';
 import 'package:opennutritracker/features/home/presentation/bloc/home_bloc.dart';
 import 'package:opennutritracker/features/home/presentation/widgets/dashboard_widget.dart';
+import 'package:opennutritracker/features/home/presentation/widgets/first_log_hint.dart';
 import 'package:opennutritracker/features/home/presentation/widgets/home_overview_layout.dart';
 import 'package:opennutritracker/features/home/presentation/widgets/intake_vertical_list.dart';
 import 'package:opennutritracker/features/home/presentation/widgets/fasting_home_chip.dart';
@@ -240,20 +240,19 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                   ],
                 ),
               ),
+              // Day-one / empty-day guidance: when nothing is logged yet, point
+              // the way to the centre + rather than leaving a silent dashboard.
+              hint:
+                  breakfastIntakeList.isEmpty &&
+                      lunchIntakeList.isEmpty &&
+                      dinnerIntakeList.isEmpty &&
+                      snackIntakeList.isEmpty &&
+                      extraMeals.every((meal) => meal.intakes.isEmpty) &&
+                      userActivities.isEmpty
+                  ? const FirstLogHint()
+                  : const SizedBox.shrink(),
             ),
             const KeptBarcodesHomeTile(),
-            // Day-one / empty-day guidance: when nothing is logged yet, point
-            // the way to the centre + rather than leaving a silent dashboard.
-            if (breakfastIntakeList.isEmpty &&
-                lunchIntakeList.isEmpty &&
-                dinnerIntakeList.isEmpty &&
-                snackIntakeList.isEmpty &&
-                extraMeals.every((meal) => meal.intakes.isEmpty) &&
-                userActivities.isEmpty)
-              EmptyHint(
-                icon: Icons.add_circle_outline_rounded,
-                title: S.of(context).homeFirstMealHint,
-              ),
             if (CalorieGoalCalc.isBelowRecommendedDailyKcalFloor(
               goalKcal: totalKcalDaily,
               gender: userGender,

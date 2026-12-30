@@ -5,9 +5,9 @@ import 'package:opennutritracker/core/domain/entity/intake_type_entity.dart';
 import 'package:opennutritracker/core/presentation/widgets/activity_card.dart';
 import 'package:opennutritracker/core/presentation/widgets/activity_vertial_list.dart';
 import 'package:opennutritracker/core/presentation/widgets/app_card.dart';
-import 'package:opennutritracker/core/presentation/widgets/empty_hint.dart';
 import 'package:opennutritracker/core/presentation/widgets/intake_card.dart';
 import 'package:opennutritracker/core/presentation/widgets/placeholder_card.dart';
+import 'package:opennutritracker/features/home/presentation/widgets/first_log_hint.dart';
 import 'package:opennutritracker/features/home/presentation/widgets/intake_vertical_list.dart';
 
 import '../../../helpers/day_screens.dart';
@@ -603,7 +603,7 @@ void main() {
         expect(tester.takeException(), isNull);
         expect(find.byType(IntakeCard), findsNothing);
         if (screen == DayScreen.home) {
-          await tester.scrollUntilVisible(find.byType(EmptyHint), 100);
+          await tester.scrollUntilVisible(find.byType(FirstLogHint), 100);
         }
       });
 

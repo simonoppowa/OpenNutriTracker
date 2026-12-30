@@ -1,0 +1,43 @@
+import 'package:flutter/material.dart';
+import 'package:opennutritracker/core/styles/dimens.dart';
+import 'package:opennutritracker/generated/l10n.dart';
+
+/// Points to the + button while nothing is logged. One row, so that Home shows
+/// it without scrolling.
+class FirstLogHint extends StatelessWidget {
+  const FirstLogHint({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    // Its own node. Otherwise the text joins the one around all of Home's top
+    // and is read before the dashboard.
+    return Semantics(
+      container: true,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: 48),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: Dimens.spacing16),
+          child: Row(
+            children: [
+              Icon(
+                Icons.add_circle_outline_rounded,
+                size: 24,
+                color: theme.colorScheme.primary,
+              ),
+              const SizedBox(width: Dimens.spacing12),
+              Expanded(
+                child: Text(
+                  S.of(context).homeFirstMealHint,
+                  style: theme.textTheme.bodyMedium,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
