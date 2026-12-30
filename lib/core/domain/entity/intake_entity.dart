@@ -26,9 +26,12 @@ class IntakeEntity extends Equatable {
       id: intakeDBO.id,
       unit: intakeDBO.unit,
       amount: intakeDBO.amount,
-      type: IntakeTypeEntity.fromIntakeTypeDBO(intakeDBO.type),
+      type: IntakeTypeEntity.fromStored(
+        intakeDBO.type,
+        extraMeal: intakeDBO.extraMeal,
+      ),
       meal: MealEntity.fromMealDBO(intakeDBO.meal),
-      dateTime: intakeDBO.dateTime,
+      dateTime: intakeDBO.loggedDateTime,
     );
   }
 
