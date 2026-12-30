@@ -2,8 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:opennutritracker/core/styles/dimens.dart';
 import 'package:opennutritracker/generated/l10n.dart';
 
-/// Points to the + button while nothing is logged. One row, so that Home shows
-/// it without scrolling.
+/// Points to the + button while nothing is logged. Low, so that Home shows it
+/// without scrolling; its text wraps in full at a large text size.
 class FirstLogHint extends StatelessWidget {
   const FirstLogHint({super.key});
 
@@ -17,7 +17,10 @@ class FirstLogHint extends StatelessWidget {
       child: ConstrainedBox(
         constraints: const BoxConstraints(minHeight: 48),
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: Dimens.spacing16),
+          padding: const EdgeInsets.symmetric(
+            horizontal: Dimens.spacing16,
+            vertical: Dimens.spacing4,
+          ),
           child: Row(
             children: [
               Icon(
@@ -30,8 +33,6 @@ class FirstLogHint extends StatelessWidget {
                 child: Text(
                   S.of(context).homeFirstMealHint,
                   style: theme.textTheme.bodyMedium,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
                 ),
               ),
             ],

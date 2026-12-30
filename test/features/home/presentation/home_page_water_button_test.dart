@@ -512,6 +512,44 @@ void main() {
     });
   }
 
+  testWidgets('the first-log hint shows its whole text at 2x in German', (
+    tester,
+  ) async {
+    // On the tall screen the hint is under the dashboard, before the meals.
+    for (final (size, under) in [
+      (const Size(360, 800), false),
+      (const Size(360, 2000), true),
+    ]) {
+      await pumpHome(
+        tester,
+        size: size,
+        textScale: 2,
+        locale: const Locale('de'),
+      );
+      expect(tester.takeException(), isNull);
+      expect(isUnderDashboard(tester), under);
+
+      final text = find.descendant(of: _hint, matching: find.byType(Text));
+      final paragraph = tester.renderObject<RenderParagraph>(
+        find.descendant(of: text, matching: find.byType(RichText)),
+      );
+      final whole = TextPainter(
+        text: paragraph.text,
+        textDirection: TextDirection.ltr,
+        textScaler: paragraph.textScaler,
+      )..layout(maxWidth: paragraph.size.width);
+      addTearDown(whole.dispose);
+      expect(whole.computeLineMetrics().length, greaterThanOrEqualTo(3));
+      expect(paragraph.didExceedMaxLines, isFalse);
+      expect(paragraph.size.height, greaterThanOrEqualTo(whole.height));
+
+      final hint = tester.getRect(_hint);
+      final lines = tester.getRect(text);
+      expect(lines.top - hint.top, greaterThanOrEqualTo(Dimens.spacing4));
+      expect(hint.bottom - lines.bottom, greaterThanOrEqualTo(Dimens.spacing4));
+    }
+  });
+
   testWidgets('the first-log hint starts at the right in a right-to-left '
       'language', (tester) async {
     await tester.pumpWidget(
