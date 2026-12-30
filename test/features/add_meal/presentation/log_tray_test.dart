@@ -13,11 +13,14 @@ import 'package:opennutritracker/core/domain/entity/app_theme_entity.dart';
 import 'package:opennutritracker/core/domain/entity/config_entity.dart';
 import 'package:opennutritracker/core/domain/entity/intake_entity.dart';
 import 'package:opennutritracker/core/domain/entity/intake_type_entity.dart';
+import 'package:opennutritracker/core/domain/entity/tracked_day_entity.dart';
 import 'package:opennutritracker/core/domain/usecase/add_intake_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/add_tracked_day_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_config_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_intake_usecase.dart';
+import 'package:opennutritracker/core/domain/usecase/get_tracked_day_usecase.dart';
 import 'package:opennutritracker/core/utils/navigation_options.dart';
+import 'package:opennutritracker/core/utils/quick_action/quick_action_base_route.dart';
 import 'package:opennutritracker/core/utils/tracked_day_lock.dart';
 import 'package:opennutritracker/features/add_meal/domain/entity/meal_entity.dart';
 import 'package:opennutritracker/features/add_meal/domain/entity/meal_nutriments_entity.dart';
@@ -55,11 +58,12 @@ MealEntity _meal(
   bool complete = true,
   MealSourceEntity source = MealSourceEntity.custom,
   bool detailed = false,
+  String? mealQuantity,
 }) => MealEntity(
   code: name,
   name: name,
   url: null,
-  mealQuantity: null,
+  mealQuantity: mealQuantity,
   mealUnit: mealUnit,
   servingQuantity: servingQuantity,
   servingUnit: 'g',
@@ -264,6 +268,12 @@ class _ExistingDayAddTrackedDayUsecase extends Fake
     double? fatTracked,
     double? proteinTracked,
   }) async {}
+}
+
+/// Quick add reads the totals only to put them back after a failed write.
+class _NoTotals extends Fake implements GetTrackedDayUsecase {
+  @override
+  Future<TrackedDayEntity?> getTrackedDay(DateTime day) async => null;
 }
 
 final getIt = GetIt.instance;
@@ -617,6 +627,47 @@ void main() {
       expect(item.selectedUnit, 'oz');
     });
 
+    group('a small package without a serving size (#1755)', () {
+      MealEntity bar({double? servingQuantity, String package = '42'}) => _meal(
+        'Bar',
+        source: MealSourceEntity.off,
+        mealQuantity: package,
+        servingQuantity: servingQuantity,
+      );
+
+      testWidgets('goes on as one package, stored as its weight', (
+        tester,
+      ) async {
+        for (final imperial in [false, true]) {
+          final item = await resolve(tester, bar(), imperial: imperial);
+          expect(item!.unit, 'g');
+          expect(item.amount, 42);
+          expect(item.amountLabel, '1 package');
+          // What the detail screen reopens with when the row is tapped.
+          expect(item.quantity, 1);
+          expect(item.selectedUnit, 'g#package');
+        }
+      });
+
+      testWidgets('but not with raw units, a serving or a large package', (
+        tester,
+      ) async {
+        final raw = await resolve(tester, bar(), raw: true);
+        expect(raw!.amount, 100);
+        final serving = await resolve(tester, bar(servingQuantity: 21));
+        expect(serving!.unit, 'serving');
+        expect(serving.amount, 21);
+        final large = await resolve(tester, bar(package: '500'));
+        expect(large!.amount, 100);
+        final zero = await resolve(
+          tester,
+          bar(package: '500', servingQuantity: 0),
+        );
+        expect(zero!.unit, 'g');
+        expect(zero.amount, 100);
+      });
+    });
+
     testWidgets('a database food missing a macro has no default', (
       tester,
     ) async {
@@ -966,7 +1017,8 @@ void main() {
         ..registerSingleton<AddIntakeUsecase>(addIntake)
         ..registerSingleton<AddTrackedDayUsecase>(
           _ExistingDayAddTrackedDayUsecase(),
-        );
+        )
+        ..registerSingleton<GetTrackedDayUsecase>(_NoTotals());
       await _openAddMeal(tester, []);
 
       await fillQuickAdd(tester);
@@ -977,6 +1029,40 @@ void main() {
       expect(addIntake.stored.single.meal.name, 'Cake');
       expect(find.byKey(const Key('main')), findsOneWidget);
       expect(_mealDetailBloc.writes, isEmpty);
+    });
+
+    testWidgets('opened from the widget over a form, Quick add\'s Add returns '
+        'to that form (#832)', (tester) async {
+      await _register([]);
+      getIt
+        ..registerSingleton<AddIntakeUsecase>(_RecordingAddIntakeUsecase())
+        ..registerSingleton<AddTrackedDayUsecase>(
+          _ExistingDayAddTrackedDayUsecase(),
+        )
+        ..registerSingleton<GetTrackedDayUsecase>(_NoTotals());
+      tester.view.physicalSize = const Size(412, 915);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(_app([]));
+      final navigator = tester.state<NavigatorState>(find.byType(Navigator));
+      navigator.push(
+        MaterialPageRoute<void>(
+          builder: (_) => const Scaffold(body: TextField()),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextField), 'half a soup');
+      navigator.push(QuickActionBaseRoute());
+      navigator.pushNamed(NavigationOptions.addMealRoute);
+      await tester.pumpAndSettle();
+
+      await fillQuickAdd(tester);
+      await tester.tap(find.bySemanticsIdentifier('quick-add-submit'));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(AddMealScreen), findsNothing);
+      expect(find.text('half a soup'), findsOneWidget);
+      expect(QuickActionBaseRoute.isOpen, isFalse);
     });
 
     testWidgets('once the list has items, Quick add\'s Add joins it', (
@@ -1007,7 +1093,8 @@ void main() {
           ..registerSingleton<AddIntakeUsecase>(addIntake)
           ..registerSingleton<AddTrackedDayUsecase>(
             _ExistingDayAddTrackedDayUsecase(),
-          );
+          )
+          ..registerSingleton<GetTrackedDayUsecase>(_NoTotals());
         _products.full = _meal(
           'Granola',
           source: MealSourceEntity.off,
@@ -1098,6 +1185,38 @@ void main() {
       await tester.tap(_logButton());
       await tester.pumpAndSettle();
       expect(_mealDetailBloc.writes.single.name, 'Oats');
+    });
+
+    testWidgets('"Search all" below recent matches scrolls clear of the log '
+        'button above the keyboard', (tester) async {
+      await _register([_meal('Oats'), _meal('Oat milk')]);
+      await _openAddMeal(tester, []);
+      await _tapPlus(tester, 'Oats');
+      await tester.pumpAndSettle();
+      tester.view.viewInsets = const FakeViewPadding(bottom: 336);
+      await tester.enterText(
+        find.descendant(
+          of: find.byType(MealSearchBar),
+          matching: find.byType(TextField),
+        ),
+        'oat',
+      );
+      await tester.pumpAndSettle();
+
+      await tester.drag(
+        find.bySemanticsIdentifier('add-meal-recent-list'),
+        const Offset(0, -900),
+      );
+      await tester.pumpAndSettle();
+
+      expect(
+        tester
+            .getBottomLeft(
+              find.bySemanticsIdentifier('add-meal-recent-search-all'),
+            )
+            .dy,
+        lessThanOrEqualTo(tester.getTopLeft(_logButton()).dy),
+      );
     });
 
     testWidgets('+ on a thin search hit uses the full record\'s serving', (

@@ -3,11 +3,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:intl/intl.dart';
 import 'package:opennutritracker/core/domain/entity/recipe_entity.dart';
-import 'package:opennutritracker/core/presentation/widgets/user_image.dart';
+import 'package:opennutritracker/core/domain/entity/recipe_ingredient_entity.dart';
 import 'package:opennutritracker/core/presentation/widgets/user_image_picker_tile.dart';
 import 'package:opennutritracker/core/styles/app_palette.dart';
 import 'package:opennutritracker/core/styles/dimens.dart';
+import 'package:opennutritracker/core/utils/custom_text_input_formatter.dart';
 import 'package:opennutritracker/core/utils/locator.dart';
 import 'package:opennutritracker/core/utils/navigation_options.dart';
 import 'package:opennutritracker/core/utils/user_image_storage.dart';
@@ -17,12 +19,18 @@ import 'package:opennutritracker/features/recipes/presentation/widgets/food_sear
 import 'package:opennutritracker/features/recipes/presentation/widgets/ingredient_list_item.dart';
 import 'package:opennutritracker/features/recipes/presentation/widgets/ingredient_quantity_dialog.dart';
 import 'package:opennutritracker/features/recipes/presentation/widgets/recipe_nutrition_summary.dart';
+import 'package:opennutritracker/features/recipes/util/missing_recipe_values.dart';
 import 'package:opennutritracker/features/scanner/scanner_screen.dart';
 import 'package:opennutritracker/generated/l10n.dart';
 
 class RecipeBuilderArguments {
   final RecipeEntity? existing;
-  const RecipeBuilderArguments({this.existing});
+
+  /// What a new recipe starts with (#843).
+  final List<RecipeIngredientEntity> ingredients;
+  const RecipeBuilderArguments({this.existing}) : ingredients = const [];
+  const RecipeBuilderArguments.withIngredients(this.ingredients)
+      : existing = null;
 }
 
 class RecipeBuilderScreen extends StatefulWidget {
@@ -39,6 +47,7 @@ class _RecipeBuilderScreenState extends State<RecipeBuilderScreen> {
   late TextEditingController _servingsController;
   late TextEditingController _totalWeightController;
   late TextEditingController _tagsController;
+  final _totalWeightFocus = FocusNode();
 
   bool _initialized = false;
 
@@ -51,6 +60,7 @@ class _RecipeBuilderScreenState extends State<RecipeBuilderScreen> {
     _servingsController = TextEditingController();
     _totalWeightController = TextEditingController();
     _tagsController = TextEditingController();
+    _totalWeightFocus.addListener(() => _showIngredientTotal(_bloc.state));
   }
 
   @override
@@ -60,13 +70,18 @@ class _RecipeBuilderScreenState extends State<RecipeBuilderScreen> {
       _initialized = true;
       final args = ModalRoute.of(context)?.settings.arguments
           as RecipeBuilderArguments?;
-      _bloc.add(InitializeBuilderEvent(existing: args?.existing));
+      final ingredients = args?.ingredients ?? const [];
+      _bloc.add(
+        ingredients.isNotEmpty
+            ? InitializeBuilderEvent.withIngredients(ingredients)
+            : InitializeBuilderEvent(existing: args?.existing),
+      );
       if (args?.existing != null) {
         final r = args!.existing!;
         _nameController.text = r.name;
         _descriptionController.text = r.description ?? '';
         _servingsController.text = r.servingsCount?.toString() ?? '';
-        _totalWeightController.text = r.totalWeightG.toStringAsFixed(0);
+        _totalWeightController.text = _weightText(r.totalWeightG);
         _tagsController.text = r.tags.join(', ');
       }
     }
@@ -74,12 +89,32 @@ class _RecipeBuilderScreenState extends State<RecipeBuilderScreen> {
 
   @override
   void dispose() {
+    _bloc.image?.close();
     _nameController.dispose();
     _descriptionController.dispose();
     _servingsController.dispose();
     _totalWeightController.dispose();
+    _totalWeightFocus.dispose();
     _tagsController.dispose();
     super.dispose();
+  }
+
+  /// A weight as its field shows it, with the two decimals the field takes.
+  String _weightText(double grams) =>
+      NumberFormat('0.##', S.of(context).localeName).format(grams);
+
+  /// Writes the auto-computed total weight into its field, so the user sees the
+  /// running sum until they manually override it. A field they just emptied
+  /// stays empty until they leave it, so that another weight can be typed.
+  void _showIngredientTotal(RecipeBuilderState state) {
+    if (state.totalWeightOverridden) return;
+    if (_totalWeightFocus.hasFocus && _totalWeightController.text.isEmpty) {
+      return;
+    }
+    final newText = _weightText(state.totalWeightG);
+    if (_totalWeightController.text != newText) {
+      _totalWeightController.text = newText;
+    }
   }
 
   InputBorder _fieldBorder(AppPalette palette) {
@@ -109,14 +144,7 @@ class _RecipeBuilderScreenState extends State<RecipeBuilderScreen> {
             ..pop();
           return;
         }
-        // Sync the auto-computed total weight into the controller so the
-        // user sees the running sum until they manually override it.
-        if (!state.totalWeightOverridden) {
-          final newText = state.totalWeightG.toStringAsFixed(0);
-          if (_totalWeightController.text != newText) {
-            _totalWeightController.text = newText;
-          }
-        }
+        _showIngredientTotal(state);
         if (state.saveError != null) {
           _showSaveError(context, state.saveError!);
         }
@@ -281,11 +309,7 @@ class _RecipeBuilderScreenState extends State<RecipeBuilderScreen> {
                 keyboardType: const TextInputType.numberWithOptions(
                   decimal: true,
                 ),
-                inputFormatters: [
-                  FilteringTextInputFormatter.allow(
-                    RegExp(r'^\d+([.,]\d{0,2})?$'),
-                  ),
-                ],
+                inputFormatters: CustomTextInputFormatter.doubleAsTyped(),
                 decoration: InputDecoration(
                   labelText: S.of(context).recipeTotalWeightLabel,
                   // Says which of the two the number is, since nothing else
@@ -297,15 +321,21 @@ class _RecipeBuilderScreenState extends State<RecipeBuilderScreen> {
                       ? S.of(context).recipeTotalWeightUnknownHelper
                       : S.of(context).recipeTotalWeightCalculatedHelper,
                   helperMaxLines: 3,
+                  // What an emptied field counts as.
+                  hintText: _weightText(state.totalWeightG),
                   border: fieldBorder,
                   enabledBorder: fieldBorder,
                 ),
+                focusNode: _totalWeightFocus,
                 onChanged: (v) {
-                  final raw = v.replaceAll(',', '.');
-                  final parsed = double.tryParse(raw);
-                  if (parsed != null && parsed > 0) {
-                    _bloc.add(UpdateTotalWeightEvent(parsed));
+                  if (v.isEmpty) {
+                    _bloc.add(const ResetTotalWeightEvent());
+                    return;
                   }
+                  // Save refuses a 0. Skipping it here would save the weight
+                  // from before, which the field no longer shows.
+                  final parsed = double.tryParse(v.replaceAll(',', '.'));
+                  _bloc.add(UpdateTotalWeightEvent(parsed ?? 0));
                 },
               ),
               // The way back from a typed weight. Without it the only route
@@ -330,6 +360,7 @@ class _RecipeBuilderScreenState extends State<RecipeBuilderScreen> {
                 nutrimentsPer100: state.aggregatedNutrimentsPer100,
                 totalWeightG: state.totalWeightG,
                 weightUnknown: state.isWeightUnknown,
+                missing: missingRecipeValues(state.ingredients),
               ),
               const SizedBox(height: Dimens.spacing32),
             ],
@@ -344,12 +375,12 @@ class _RecipeBuilderScreenState extends State<RecipeBuilderScreen> {
     if (state.didSave || state.isSaving) return false;
     // An opened recipe is never empty, so the checks below would always
     // ask. Compare what Save would write with what was loaded instead
-    // (#1443).
-    if (state.isExistingRecipe) {
-      final loaded = _bloc.loadedState;
-      return loaded == null ||
-          !const DeepCollectionEquality()
-              .equals(state.savedContent, loaded.savedContent);
+    // (#1443). The same goes for a copy of a recipe and for one filled in
+    // from a meal (#843).
+    final loaded = _bloc.loadedState;
+    if (loaded != null) {
+      return !const DeepCollectionEquality()
+          .equals(state.savedContent, loaded.savedContent);
     }
     return state.name.trim().isNotEmpty ||
         (state.description?.trim().isNotEmpty ?? false) ||
@@ -388,6 +419,7 @@ class _RecipeBuilderScreenState extends State<RecipeBuilderScreen> {
             title: Text(S.of(context).recipeAddIngredientLabel),
           ),
           body: FoodSearchTabView(
+            excludedRecipeId: _bloc.state.id,
             onMealSelected: (meal) => Navigator.of(searchContext).pop(meal),
             onBarcodePressed: () async {
               // Push the scanner in pick-mode — it pops a MealEntity back to
@@ -425,11 +457,16 @@ class _RecipeBuilderScreenState extends State<RecipeBuilderScreen> {
 
   Future<void> _onEditIngredient(BuildContext context, int index) async {
     final ingredient = _bloc.state.ingredients[index];
+    // Stored in servings that nothing gives a weight for: asked anew, like a
+    // new ingredient. In servings, every amount of it would stay 0 g.
+    final isWeightless = ingredient.unit == 'serving' &&
+        ingredient.convertedAmountG <= 0 &&
+        !ingredientOffersServing(ingredient.snapshotMeal);
     final selection = await showIngredientQuantityDialog(
       context,
       meal: ingredient.snapshotMeal,
-      initialAmount: ingredient.amount,
-      initialUnit: ingredient.unit,
+      initialAmount: isWeightless ? null : ingredient.amount,
+      initialUnit: isWeightless ? null : ingredient.unit,
     );
     if (selection == null) return;
     _bloc.add(
@@ -445,8 +482,8 @@ class _RecipeBuilderScreenState extends State<RecipeBuilderScreen> {
     BuildContext context, {
     required ImageSource source,
   }) async {
-    final recipeId = _bloc.state.id;
-    if (recipeId == null) return;
+    final image = _bloc.image;
+    if (image == null) return;
     try {
       final picker = ImagePicker();
       // Pick at full resolution — `UserImageStorage.importFrom` re-encodes
@@ -455,14 +492,9 @@ class _RecipeBuilderScreenState extends State<RecipeBuilderScreen> {
       // place keeps the on-disk footprint consistent regardless of which
       // source (camera / gallery) the photo came from.
       final picked = await picker.pickImage(source: source);
-      if (picked == null) return;
-      final relative = await UserImageStorage.importFrom(
-        kind: UserImageKind.recipe,
-        ownerId: recipeId,
-        sourcePath: picked.path,
-      );
-      await UserImage.photoChanged(relative);
-      _bloc.add(UpdateImagePathEvent(relative));
+      if (picked == null || !mounted) return;
+      await image.pick(picked.path);
+      _bloc.add(UpdateImagePathEvent(image.shown));
     } catch (_) {
       if (!context.mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
@@ -472,10 +504,7 @@ class _RecipeBuilderScreenState extends State<RecipeBuilderScreen> {
   }
 
   Future<void> _onRemoveImage(BuildContext context) async {
-    final current = _bloc.state.imagePath;
-    if (current == null) return;
-    await UserImageStorage.delete(current);
-    await UserImage.photoChanged(current);
+    _bloc.image?.remove();
     _bloc.add(const UpdateImagePathEvent(null));
   }
 
@@ -487,9 +516,10 @@ class _RecipeBuilderScreenState extends State<RecipeBuilderScreen> {
       SaveError.invalidTotalWeight => s.recipeInvalidTotalWeightLabel,
       SaveError.unknown => s.recipeSaveErrorLabel,
     };
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(message)),
-    );
+    // Replaces the last one: repeated taps on Save would line them up.
+    ScaffoldMessenger.of(context)
+      ..removeCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(message)));
   }
 
 }

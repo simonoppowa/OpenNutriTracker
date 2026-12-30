@@ -3,6 +3,8 @@ enum VerticalListPopupMenuSelections {
   onCopyToMeal,
   onDelete,
   onShare,
+  onCreateRecipe,
   onImport,
   onImportCode,
+  onSelect,
 }

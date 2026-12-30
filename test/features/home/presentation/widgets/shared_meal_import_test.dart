@@ -16,6 +16,7 @@ import 'package:opennutritracker/core/domain/usecase/save_recipe_usecase.dart';
 import 'package:opennutritracker/core/utils/energy_unit_provider.dart';
 import 'package:opennutritracker/core/utils/locator.dart';
 import 'package:opennutritracker/core/utils/tracked_day_lock.dart';
+import 'package:opennutritracker/core/utils/vertical_list_popup_menu_selections.dart';
 import 'package:opennutritracker/features/add_meal/domain/entity/meal_entity.dart';
 import 'package:opennutritracker/features/add_meal/domain/entity/meal_nutriments_entity.dart';
 import 'package:opennutritracker/features/add_meal/presentation/add_meal_type.dart';
@@ -23,6 +24,7 @@ import 'package:opennutritracker/features/diary/presentation/bloc/calendar_day_b
 import 'package:opennutritracker/features/diary/presentation/bloc/diary_bloc.dart';
 import 'package:opennutritracker/features/home/domain/entity/shared_meal_payload.dart';
 import 'package:opennutritracker/features/home/presentation/bloc/home_bloc.dart';
+import 'package:opennutritracker/features/home/presentation/widgets/intake_vertical_list.dart';
 import 'package:opennutritracker/features/home/presentation/widgets/shared_meal_import_dialogs.dart';
 import 'package:opennutritracker/features/home/presentation/widgets/shared_meal_importer.dart';
 import 'package:opennutritracker/features/meal_detail/presentation/bloc/meal_detail_bloc.dart';
@@ -134,6 +136,7 @@ class _Intakes extends Fake implements MealDetailBloc {
   final meals = <MealEntity>[];
   final amounts = <String>[];
   final units = <String>[];
+  final days = <DateTime>[];
   Completer<void>? firstWrite;
   int? failAt;
   @override
@@ -145,6 +148,7 @@ class _Intakes extends Fake implements MealDetailBloc {
       meals.add(meal);
       amounts.add(amountText);
       units.add(unit);
+      days.add(day);
       if (meals.length == 1 && firstWrite != null) await firstWrite!.future;
       return true;
     });
@@ -158,6 +162,11 @@ class _Config extends Fake implements GetConfigUsecase {
   Future<ConfigEntity> getConfig() async =>
       ConfigEntity(true, true, false, AppThemeEntity.system,
           usesImperialFoodUnits: imperial);
+}
+
+class _UnreadableConfig extends Fake implements GetConfigUsecase {
+  @override
+  Future<ConfigEntity> getConfig() async => throw StateError('box closed');
 }
 
 class _Recipes extends Fake implements SaveRecipeUseCase {
@@ -381,6 +390,22 @@ void main() {
     expect(find.text('4 oz'), findsOneWidget);
   });
 
+  testWidgets('Unreadable settings do not stop an import; it reads in metric',
+      (tester) async {
+    locator.unregister<GetConfigUsecase>();
+    locator.registerSingleton<GetConfigUsecase>(_UnreadableConfig());
+    await start(
+        tester,
+        payload(refs: [
+          const SharedMealOffRef(barcode: 'ok', amount: 113.398, unit: 'oz')
+        ]));
+    expect(find.text('113.4 g'), findsOneWidget);
+    await tester.tap(find.text(l10nEn.importAction));
+    await tester.pumpAndSettle();
+    expect(intakes.amounts, ['90.0', '90.0', '113.4']);
+    expect(imported, true);
+  });
+
   for (final imperial in [false, true]) {
     testWidgets(
         'Pasted custom items keep their base unit (imperial=$imperial)',
@@ -414,6 +439,40 @@ void main() {
       expect(meals.saved.map((m) => m.mealUnit), ['g', 'ml']);
     });
   }
+
+  testWidgets('A code pasted into a Home section is logged with the time of '
+      'the paste, not of the last build (#1218)', (tester) async {
+    await tester.pumpWidget(
+      app(
+        IntakeVerticalList(
+          day: DateTime(2026, 1, 1, 8),
+          title: 'Dinner',
+          listIcon: Icons.dinner_dining_outlined,
+          addMealType: AddMealType.dinnerType,
+          intakeList: const [],
+          usesImperialUnits: false,
+          onDeleteIntakeCallback: (_, _) {},
+        ),
+      ),
+    );
+    await tester.tap(
+      find.byType(PopupMenuButton<VerticalListPopupMenuSelections>),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(l10nEn.pasteCodeLabel));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), payload().toJsonString());
+    final before = DateTime.now();
+    await tester.tap(find.text(l10nEn.sharedMealParseLabel));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(l10nEn.importAction));
+    await tester.pumpAndSettle();
+
+    expect(intakes.days, hasLength(2));
+    for (final day in intakes.days) {
+      expect(day.isBefore(before), isFalse, reason: '$day');
+    }
+  });
 
   testWidgets('Cancelling preview saves no meals, recipes or intakes',
       (tester) async {

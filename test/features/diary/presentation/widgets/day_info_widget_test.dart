@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get_it/get_it.dart';
+import 'package:opennutritracker/core/domain/entity/extra_meal_section.dart';
 import 'package:opennutritracker/core/domain/entity/intake_entity.dart';
 import 'package:opennutritracker/core/domain/entity/intake_type_entity.dart';
 import 'package:opennutritracker/core/domain/entity/profile_entity.dart';
@@ -10,6 +11,7 @@ import 'package:opennutritracker/core/domain/usecase/get_profiles_usecase.dart';
 import 'package:opennutritracker/core/utils/energy_unit_provider.dart';
 import 'package:opennutritracker/features/add_meal/domain/entity/meal_entity.dart';
 import 'package:opennutritracker/features/add_meal/domain/entity/meal_nutriments_entity.dart';
+import 'package:opennutritracker/features/add_meal/presentation/add_meal_type.dart';
 import 'package:opennutritracker/features/diary/presentation/widgets/day_info_widget.dart';
 import 'package:opennutritracker/features/home/presentation/bloc/home_bloc.dart';
 import 'package:opennutritracker/features/meal_detail/presentation/bloc/meal_detail_bloc.dart';
@@ -77,6 +79,8 @@ Future<void> _pumpOmadDay(
   required List<IntakeEntity> breakfastIntake,
   void Function(IntakeEntity intake, DateTime day)? onDeleteIntake,
   void Function(IntakeEntity intake)? onCopyIntake,
+  void Function(IntakeEntity intake, AddMealType? meal)? onCopyIntakeTo,
+  List<ExtraMealSection> extraMeals = const [],
   // A past day unless a test says otherwise.
   DateTime? currentDay,
   TrackedDayEntity? trackedDay,
@@ -108,9 +112,18 @@ Future<void> _pumpOmadDay(
             usesImperialUnits: false,
             showActivityTracking: false,
             onDeleteIntake: onDeleteIntake ?? (_, _) {},
+            onDeleteIntakes: (_, _, _) {},
             onDeleteActivity: (_, _) {},
-            onCopyIntake: (intake, _, _) => onCopyIntake?.call(intake),
-            onCopyIntakes: (_, _, _) {},
+            onCopyIntake: (intake, _, meal) {
+              onCopyIntake?.call(intake);
+              onCopyIntakeTo?.call(intake, meal);
+            },
+            onCopyIntakes: (intakes, meal, _) {
+              for (final intake in intakes) {
+                onCopyIntakeTo?.call(intake, meal);
+              }
+            },
+            extraMeals: extraMeals,
             onCopyActivity: (_, _) {},
             onCopyActivities: (_) {},
             breakfastSharePct: 0,
@@ -176,6 +189,34 @@ void main() {
     expect(find.text(l10nEn.dinnerLabel), findsOneWidget);
     expect(find.text(l10nEn.lunchLabel), findsNothing);
     expect(find.text(l10nEn.snackLabel), findsNothing);
+  });
+
+  // #1641: a day imported from another app has no goal: it is neither
+  // compared with one nor coloured as if it had missed it.
+  testWidgets('a day without a goal shows what was eaten, unrated',
+      (WidgetTester tester) async {
+    await _pumpOmadDay(
+      tester,
+      breakfastIntake: const [],
+      trackedDay: TrackedDayEntity(
+        day: DateTime(2026, 6, 15),
+        calorieGoal: 0,
+        caloriesTracked: 200,
+        carbsTracked: 20,
+        fatTracked: 10,
+        proteinTracked: 5,
+      ),
+    );
+    await tester.pump(const Duration(seconds: 2));
+
+    final kcal = tester.widget<Text>(find.text('200 kcal').first);
+    final context = tester.element(find.text('200 kcal').first);
+    final colors = Theme.of(context).colorScheme;
+    expect(kcal.style!.color, isNot(colors.onErrorContainer));
+    expect(kcal.style!.color, isNot(colors.onSecondaryContainer));
+    expect(find.text(l10nEn.diaryNoGoalForDayLabel), findsOneWidget);
+    expect(find.text('20 g'), findsOneWidget);
+    expect(find.textContaining('/0'), findsNothing);
   });
 
   // #1305: showing the entry is half the fix; it must also be deletable
@@ -301,5 +342,119 @@ void main() {
 
     await openOn(DateTime(2026, 6, 15));
     expect(find.text(l10nEn.dayRatingDayOpen), findsOneWidget);
+  });
+
+  group('extra meals (#1562)', () {
+    ExtraMealSection section(String name, [List<IntakeEntity>? intakes]) =>
+        ExtraMealSection(
+          IntakeTypeEntity.extra(name),
+          intakes ?? const [],
+        );
+
+    Finder menuOf(String title) => find.descendant(
+      of: find.ancestor(of: find.text(title), matching: find.byType(Row)),
+      matching: find.bySemanticsIdentifier('intake-section-menu'),
+    );
+
+    void tallScreen(WidgetTester tester) {
+      tester.view.physicalSize = const Size(800, 3000);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+    }
+
+    testWidgets('a section is shown with its entries, and an entry in it can '
+        'be deleted', (tester) async {
+      tallScreen(tester);
+      final toast = _intake(IntakeTypeEntity.extra('Supper'), 'Toast');
+      final deleted = <IntakeEntity>[];
+      await _pumpOmadDay(
+        tester,
+        breakfastIntake: const [],
+        extraMeals: [
+          section('Supper', [toast]),
+        ],
+        onDeleteIntake: (intake, _) => deleted.add(intake),
+      );
+      expect(find.text('Supper'), findsOneWidget);
+
+      await tester.longPress(find.text('Toast'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(l10nEn.dialogDeleteLabel.toUpperCase()));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(l10nEn.dialogOKLabel));
+      await tester.pumpAndSettle();
+
+      expect(deleted, [toast]);
+    });
+
+    testWidgets('a long name fits the section header on a narrow screen', (
+      tester,
+    ) async {
+      tester.view.physicalSize = const Size(320, 3000);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      final long = 'W' * 80;
+      await _pumpOmadDay(
+        tester,
+        breakfastIntake: const [],
+        extraMeals: [
+          section(long, [_intake(IntakeTypeEntity.extra(long), 'Toast')]),
+        ],
+      );
+
+      expect(find.text(long), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('a meal can be copied into an extra meal', (tester) async {
+      tallScreen(tester);
+      final copied = <(IntakeEntity, AddMealType?)>[];
+      await _pumpOmadDay(
+        tester,
+        breakfastIntake: const [],
+        extraMeals: [section('Supper')],
+        onCopyIntakeTo: (intake, meal) => copied.add((intake, meal)),
+      );
+
+      await tester.tap(menuOf(l10nEn.dinnerLabel).first);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(l10nEn.dialogCopyLabel));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byType(DropdownButton<AddMealType>));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Supper').last);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(l10nEn.dialogOKLabel));
+      await tester.pumpAndSettle();
+
+      expect(copied, [
+        (_dinner, AddMealType(IntakeTypeEntity.extra('Supper'))),
+      ]);
+    });
+
+    testWidgets('an entry in a meal that is off the list can be copied, to '
+        'that meal by default', (tester) async {
+      tallScreen(tester);
+      final removed = IntakeTypeEntity.extra('Removed');
+      final toast = _intake(removed, 'Toast');
+      final copied = <(IntakeEntity, AddMealType?)>[];
+      await _pumpOmadDay(
+        tester,
+        breakfastIntake: const [],
+        extraMeals: [
+          section('Removed', [toast]),
+        ],
+        onCopyIntakeTo: (intake, meal) => copied.add((intake, meal)),
+      );
+
+      await tester.longPress(find.text('Toast'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(l10nEn.dialogCopyLabel.toUpperCase()));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(l10nEn.dialogOKLabel));
+      await tester.pumpAndSettle();
+
+      expect(copied, [(toast, AddMealType(removed))]);
+    });
   });
 }

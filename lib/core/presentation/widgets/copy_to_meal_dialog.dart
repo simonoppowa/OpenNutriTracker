@@ -2,17 +2,24 @@ import 'package:flutter/material.dart';
 import 'package:opennutritracker/features/add_meal/presentation/add_meal_type.dart';
 import 'package:opennutritracker/generated/l10n.dart';
 
-/// Picks the meal "Copy to other meal" copies into (#842): every meal type
-/// but [source], the one being copied. Pops the chosen [AddMealType], or
+/// Picks the meal "Copy to other meal" copies into (#842): every meal but
+/// [source], the one being copied. Pops the chosen [AddMealType], or
 /// null on Cancel.
 class CopyToMealDialog extends StatelessWidget {
   final AddMealType source;
 
-  const CopyToMealDialog({super.key, required this.source});
+  /// The extra meals (#1562) offered below the four usual ones.
+  final List<AddMealType> extraMealTypes;
+
+  const CopyToMealDialog({
+    super.key,
+    required this.source,
+    this.extraMealTypes = const [],
+  });
 
   /// The Semantics identifier of the option for [type].
   static String semanticsIdFor(AddMealType type) =>
-      'copy-to-meal-${type.getIntakeType().name}';
+      'copy-to-meal-${type.getIntakeType().key}';
 
   @override
   Widget build(BuildContext context) {
@@ -25,7 +32,7 @@ class CopyToMealDialog extends StatelessWidget {
       content: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          for (final type in AddMealType.values)
+          for (final type in [...AddMealType.values, ...extraMealTypes])
             if (type != source)
               Semantics(
                 identifier: semanticsIdFor(type),

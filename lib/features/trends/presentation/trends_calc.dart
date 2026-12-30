@@ -7,8 +7,11 @@ import 'package:opennutritracker/core/utils/calc/calendar_day_calc.dart';
 /// Current and longest run of on-track days within [windowStart]..[today]
 /// (both date-only, inclusive). A day not present in [onTrackDays] — whether
 /// off-track or simply untracked — breaks the run. [current] counts the run
-/// ending at [today]; if today isn't on track it's 0.
-({int current, int longest}) streakStats(
+/// ending at [today]; while today isn't on track, which it can still become,
+/// the run ending the day before (#549). That run may start on the day before
+/// [windowStart], so a run as long as the window doesn't lose a day overnight.
+/// [todayOpen] says that [current] is such a run, which today can still join.
+({int current, int longest, bool todayOpen}) streakStats(
   Set<DateTime> onTrackDays,
   DateTime windowStart,
   DateTime today,
@@ -16,7 +19,7 @@ import 'package:opennutritracker/core/utils/calc/calendar_day_calc.dart';
   // Calendar days, not a 24-hour span: across a spring-forward the span is an
   // hour short and `.inDays` would drop today from the window (#1224).
   final total = CalendarDayCalc.daysBetween(windowStart, today);
-  if (total < 0) return (current: 0, longest: 0);
+  if (total < 0) return (current: 0, longest: 0, todayOpen: false);
 
   var longest = 0;
   var run = 0;
@@ -31,7 +34,8 @@ import 'package:opennutritracker/core/utils/calc/calendar_day_calc.dart';
   }
 
   var current = 0;
-  for (var i = 0; i <= total; i++) {
+  final end = onTrackDays.contains(today) ? 0 : 1;
+  for (var i = end; i <= total + end; i++) {
     final day = DateTime(today.year, today.month, today.day - i);
     if (onTrackDays.contains(day)) {
       current++;
@@ -40,7 +44,13 @@ import 'package:opennutritracker/core/utils/calc/calendar_day_calc.dart';
     }
   }
 
-  return (current: current, longest: longest);
+  if (current > longest) longest = current;
+
+  return (
+    current: current,
+    longest: longest,
+    todayOpen: end > 0 && current > 0,
+  );
 }
 
 /// Linear trend through weight [points] (sorted ascending by date), returning

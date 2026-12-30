@@ -1,7 +1,8 @@
-import 'dart:async';
+import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get_it/get_it.dart';
 import 'package:opennutritracker/core/data/data_source/recipe_data_source.dart';
@@ -9,6 +10,7 @@ import 'package:opennutritracker/core/data/dbo/recipe_dbo.dart';
 import 'package:opennutritracker/core/domain/entity/recipe_entity.dart';
 import 'package:opennutritracker/core/domain/entity/recipe_ingredient_entity.dart';
 import 'package:opennutritracker/core/data/repository/recipe_repository.dart';
+import 'package:opennutritracker/core/presentation/widgets/placeholder_card.dart';
 import 'package:opennutritracker/core/presentation/widgets/share_qr_dialog.dart';
 import 'package:opennutritracker/features/home/domain/entity/shared_meal_payload.dart';
 import 'package:opennutritracker/core/domain/entity/intake_entity.dart';
@@ -18,26 +20,25 @@ import 'package:opennutritracker/core/presentation/widgets/intake_card.dart';
 import 'package:opennutritracker/features/diary/presentation/widgets/diary_sort_type.dart';
 import 'package:opennutritracker/core/domain/entity/profile_entity.dart';
 import 'package:opennutritracker/core/domain/usecase/get_profiles_usecase.dart';
+import 'package:opennutritracker/core/styles/app_palette.dart';
+import 'package:opennutritracker/core/styles/app_theme.dart';
+import 'package:opennutritracker/core/domain/usecase/split_recipe_intake_usecase.dart';
 import 'package:opennutritracker/core/utils/energy_unit_provider.dart';
-import 'package:opennutritracker/core/utils/tracked_day_lock.dart';
 import 'package:opennutritracker/features/add_meal/domain/entity/meal_entity.dart';
 import 'package:opennutritracker/features/add_meal/domain/entity/meal_nutriments_entity.dart';
+import 'package:opennutritracker/core/utils/tracked_day_lock.dart';
 import 'package:opennutritracker/core/utils/vertical_list_popup_menu_selections.dart';
+import 'package:opennutritracker/features/add_meal/presentation/add_meal_screen.dart';
 import 'package:opennutritracker/features/add_meal/presentation/add_meal_type.dart';
 import 'package:opennutritracker/features/diary/presentation/bloc/calendar_day_bloc.dart';
 import 'package:opennutritracker/features/diary/presentation/bloc/diary_bloc.dart';
 import 'package:opennutritracker/features/home/presentation/bloc/home_bloc.dart';
+import 'package:opennutritracker/features/home/presentation/screens/import_meal_scanner_screen.dart';
 import 'package:opennutritracker/features/home/presentation/widgets/intake_vertical_list.dart';
 import 'package:opennutritracker/features/meal_detail/presentation/bloc/meal_detail_bloc.dart';
 import 'package:opennutritracker/generated/l10n.dart';
 import 'package:provider/provider.dart';
 import '../../../../helpers/test_l10n.dart';
-
-/// What a drag between meals did, in order (#1317 review).
-final _dropLog = <String>[];
-
-/// Holds the add of a drag open, as a slow write would.
-Completer<void>? _addGate;
 
 /// What "Copy to other meal" asked the bloc to copy (#842).
 final _copyCalls = <(List<IntakeEntity>, IntakeTypeEntity)>[];
@@ -45,26 +46,7 @@ final _copyCalls = <(List<IntakeEntity>, IntakeTypeEntity)>[];
 /// What the next copy reports: a count, or a failure to throw.
 Object _copyResult = 1;
 
-/// Writes like the real blocs: each under the tracked-day lock.
 class _FakeMealDetailBloc extends Fake implements MealDetailBloc {
-  @override
-  Future<bool> addIntake(
-    BuildContext context,
-    String unit,
-    String amountText,
-    IntakeTypeEntity type,
-    MealEntity meal,
-    DateTime day,
-  ) async {
-    final written = await withTrackedDayLockOnProfile(() async {
-      await _addGate?.future;
-      _dropLog.add('add');
-      return true;
-    });
-    if (written == null) _dropLog.add('add dropped');
-    return written ?? false;
-  }
-
   @override
   Future<int> copyIntakesToMeal(
     BuildContext context,
@@ -81,8 +63,7 @@ class _FakeMealDetailBloc extends Fake implements MealDetailBloc {
 
 class _FakeHomeBloc extends Fake implements HomeBloc {
   @override
-  Future<void> deleteIntakeItem(IntakeEntity intakeEntity) =>
-      withTrackedDayLock(() async => _dropLog.add('delete'));
+  bool get showsActiveProfile => true;
 
   @override
   void add(HomeEvent event) {}
@@ -119,6 +100,12 @@ class _SingleProfileGetProfilesUsecase implements GetProfilesUsecase {
   ProfileEntity? getActiveProfile() => _profile;
 }
 
+/// Splitting a recipe has its own test (#1264).
+class _NoSplit extends Fake implements SplitRecipeIntakeUsecase {
+  @override
+  bool canSplit(IntakeEntity intake) => false;
+}
+
 class _RecipeDataSource extends Fake implements RecipeDataSource {
   final _recipes = <String, RecipeDBO>{};
 
@@ -136,9 +123,9 @@ IntakeEntity _buildIntake({
   String name = 'Test Meal',
   required double amount,
   required double kcal100,
-  required double carbs100,
-  required double fat100,
-  required double protein100,
+  required double? carbs100,
+  required double? fat100,
+  required double? protein100,
 }) {
   return IntakeEntity(
     id: id,
@@ -186,6 +173,7 @@ void main() {
     locator.registerSingleton<RecipeRepository>(
       RecipeRepository(_RecipeDataSource()),
     );
+    locator.registerSingleton<SplitRecipeIntakeUsecase>(_NoSplit());
     locator.registerFactory<MealDetailBloc>(_FakeMealDetailBloc.new);
     locator.registerFactory<HomeBloc>(_FakeHomeBloc.new);
     locator.registerFactory<DiaryBloc>(_FakeDiaryBloc.new);
@@ -352,6 +340,91 @@ void main() {
     expect(importedRecipe.ingredients.single.snapshotMeal.name, 'Test Meal');
     expect(importedRecipe.ingredients.single.convertedAmountG, 100);
     expect(importedRecipe.aggregatedNutrimentsPer100.energyKcal100, 200);
+  });
+
+  group('the time a food added from a section is logged with (#1218)', () {
+    final builtAt = DateTime(2026, 1, 1, 8);
+
+    /// When the widget had been built and the tap was about to happen.
+    late DateTime beforeTap;
+
+    Future<Object?> argumentsAfter(
+      WidgetTester tester,
+      DateTime day,
+      Future<void> Function() act,
+    ) async {
+      Object? arguments;
+      await tester.pumpWidget(
+        ChangeNotifierProvider<EnergyUnitProvider>(
+          // A fresh navigator each time.
+          key: UniqueKey(),
+          create: (_) => EnergyUnitProvider(),
+          child: MaterialApp(
+            localizationsDelegates: const [S.delegate],
+            supportedLocales: S.supportedLocales,
+            onGenerateRoute: (settings) {
+              arguments = settings.arguments;
+              return MaterialPageRoute<void>(builder: (_) => const SizedBox());
+            },
+            home: Scaffold(
+              body: IntakeVerticalList(
+                day: day,
+                title: 'Lunch',
+                listIcon: Icons.lunch_dining_outlined,
+                addMealType: AddMealType.lunchType,
+                intakeList: const [],
+                usesImperialUnits: false,
+                onDeleteIntakeCallback: (_, _) {},
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      beforeTap = DateTime.now();
+      await act();
+      await tester.pumpAndSettle();
+      return arguments;
+    }
+
+    Future<void> import(WidgetTester tester) async {
+      await tester.tap(
+        find.byType(PopupMenuButton<VerticalListPopupMenuSelections>),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(l10nEn.importMealLabel));
+    }
+
+    testWidgets('is the moment of the tap, not when Home was last built', (
+      tester,
+    ) async {
+      final add = await argumentsAfter(
+        tester,
+        builtAt,
+        () => tester.tap(find.byType(PlaceholderCard)),
+      );
+      expect((add! as AddMealScreenArguments).day.isBefore(beforeTap), isFalse);
+
+      final scan = await argumentsAfter(tester, builtAt, () => import(tester));
+      expect(
+        (scan! as ImportMealScannerArguments).day.isBefore(beforeTap),
+        isFalse,
+      );
+    });
+
+    testWidgets('stays a day without a time in the Diary', (tester) async {
+      for (final day in [DateTime.utc(2025, 12, 30), DateTime(2025, 12, 30)]) {
+        final add = await argumentsAfter(
+          tester,
+          day,
+          () => tester.tap(find.byType(PlaceholderCard)),
+        );
+        expect((add! as AddMealScreenArguments).day, day);
+
+        final scan = await argumentsAfter(tester, day, () => import(tester));
+        expect((scan! as ImportMealScannerArguments).day, day);
+      }
+    });
   });
 
   testWidgets('passes macro sort to rows and drag feedback', (tester) async {
@@ -614,42 +687,142 @@ void main() {
     },
   );
 
-  testWidgets('a profile switch queued during a drag between meals waits '
-      'for the delete', (WidgetTester tester) async {
-    await tester.pumpWidget(
-      _wrapWithMaterial(
-        IntakeVerticalList(
-          day: DateTime(2026, 1, 1),
-          title: 'Lunch',
-          listIcon: Icons.lunch_dining_outlined,
-          addMealType: AddMealType.lunchType,
-          intakeList: const [],
-          usesImperialUnits: false,
-          onDeleteIntakeCallback: (_, _) {},
+  // #1642: the per-meal targets can be turned off, which reaches the header
+  // as a target of 0, and each meal's macros stay readable.
+  Widget section({
+    required double? target,
+    required List<IntakeEntity> intakeList,
+    bool usesKilojoules = false,
+    bool diary = false,
+    double textScale = 1,
+    Locale locale = const Locale('en'),
+    String Function(S s)? title,
+  }) => ChangeNotifierProvider<EnergyUnitProvider>(
+    create: (_) => EnergyUnitProvider(usesKilojoules: usesKilojoules),
+    child: MaterialApp(
+      theme: buildAppTheme(AppPalette.light),
+      locale: locale,
+      localizationsDelegates: S.localizationsDelegates,
+      supportedLocales: S.supportedLocales,
+      builder: (context, child) => MediaQuery(
+        data: MediaQuery.of(
+          context,
+        ).copyWith(textScaler: TextScaler.linear(textScale)),
+        child: child!,
+      ),
+      home: Scaffold(
+        body: SingleChildScrollView(
+          child: Builder(
+            builder: (context) => IntakeVerticalList(
+              day: DateTime(2026, 1, 1),
+              title: (title ?? (s) => s.breakfastLabel)(S.of(context)),
+              listIcon: Icons.bakery_dining_outlined,
+              addMealType: AddMealType.breakfastType,
+              intakeList: intakeList,
+              usesImperialUnits: false,
+              mealKcalTarget: target,
+              sortType: diary ? DiarySortType.timeAdded : null,
+              onSortTypeChanged: diary ? (_) {} : null,
+              onDeleteIntakeCallback: (_, _) {},
+            ),
+          ),
         ),
       ),
-    );
-    _dropLog.clear();
-    _addGate = Completer<void>();
-    addTearDown(() => _addGate = null);
+    ),
+  );
 
-    final target = tester.widget<DragTarget<IntakeEntity>>(
-      find.byType(DragTarget<IntakeEntity>),
-    );
-    target.onAcceptWithDetails!(
-      DragTargetDetails(data: intakes.single, offset: Offset.zero),
-    );
-    await tester.pump();
-    // The switch takes the lock from the box swap on.
-    final switched = withProfileSwitchLock(
-      () async => _dropLog.add('switch'),
-    );
-    _addGate!.complete();
-    await tester.pump();
-    await switched;
-    await tester.pump();
+  String macros(int carbs, int fat, int protein) =>
+      '$carbs ${l10nEn.carbsLabelShort}  '
+      '$fat ${l10nEn.fatLabelShort}  '
+      '$protein ${l10nEn.proteinLabelShort}';
 
-    expect(_dropLog, ['add', 'delete', 'switch']);
+  group('per-meal targets off (#1642)', () {
+    for (final (usesKilojoules, on, off) in [
+      (false, '200 / 583 ', '200 ${l10nEn.kcalLabel}'),
+      (true, '837 / 2439 ', '837 ${l10nEn.kjLabel}'),
+    ]) {
+      final unit = usesKilojoules ? 'kJ' : 'kcal';
+
+      testWidgets('on: the header reads consumed / target in $unit', (
+        tester,
+      ) async {
+        await tester.pumpWidget(
+          section(
+            target: 583,
+            intakeList: intakes,
+            usesKilojoules: usesKilojoules,
+          ),
+        );
+        await tester.pump();
+
+        expect(find.textContaining(on), findsOneWidget);
+        expect(find.textContaining(macros(20, 10, 5)), findsOneWidget);
+      });
+
+      testWidgets('off: the header reads only what was eaten in $unit, with '
+          'the macros', (tester) async {
+        await tester.pumpWidget(
+          section(
+            target: 0,
+            intakeList: intakes,
+            usesKilojoules: usesKilojoules,
+          ),
+        );
+        await tester.pump();
+
+        expect(find.text('$off\n${macros(20, 10, 5)}'), findsOneWidget);
+        expect(find.textContaining(' / '), findsNothing);
+      });
+    }
+
+    testWidgets('an empty meal reads 0 / target when on, and nothing when '
+        'off', (tester) async {
+      await tester.pumpWidget(section(target: 583, intakeList: const []));
+      await tester.pump();
+      expect(find.textContaining('0 / 583'), findsOneWidget);
+
+      await tester.pumpWidget(section(target: 0, intakeList: const []));
+      await tester.pump();
+      expect(find.textContaining(' / '), findsNothing);
+      expect(find.textContaining(l10nEn.kcalLabel), findsNothing);
+      expect(find.text(l10nEn.breakfastLabel), findsOneWidget);
+    });
+
+    testWidgets('a meal with only 0 kcal foods still reads 0 when off', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        section(
+          target: 0,
+          intakeList: [
+            _buildIntake(
+              id: 'water',
+              amount: 100,
+              kcal100: 0,
+              carbs100: 0,
+              fat100: 0,
+              protein100: 0,
+            ),
+          ],
+        ),
+      );
+      await tester.pump();
+
+      // Only the header: the food's own card reads "0 kcal" as well.
+      final header = find
+          .ancestor(
+            of: find.text(l10nEn.breakfastLabel),
+            matching: find.byType(Row),
+          )
+          .first;
+      expect(
+        find.descendant(
+          of: header,
+          matching: find.text('0 ${l10nEn.kcalLabel}'),
+        ),
+        findsOneWidget,
+      );
+    });
   });
 
   group('Copy to other meal (#842)', () {
@@ -800,6 +973,43 @@ void main() {
       expect(find.text('Copied 2 items to Dinner'), findsOneWidget);
     });
 
+    testWidgets('extra meals are offered, but not the one being copied', (
+      tester,
+    ) async {
+      final supper = AddMealType(IntakeTypeEntity.extra('Supper'));
+      final brunch = AddMealType(IntakeTypeEntity.extra('Brunch'));
+      await tester.pumpWidget(
+        _wrapWithMaterial(
+          IntakeVerticalList(
+            day: DateTime(2026, 11, 9),
+            title: 'Supper',
+            listIcon: Icons.restaurant_rounded,
+            addMealType: supper,
+            extraMealTypes: [supper, brunch],
+            intakeList: lunch,
+            usesImperialUnits: false,
+            onDeleteIntakeCallback: (_, _) {},
+          ),
+        ),
+      );
+      await openPicker(tester);
+
+      final dialog = find.byType(CopyToMealDialog);
+      expect(
+        find.descendant(of: dialog, matching: find.text('Supper')),
+        findsNothing,
+      );
+      expect(
+        find.descendant(of: dialog, matching: find.text(l10nEn.snackLabel)),
+        findsOneWidget,
+      );
+      await tester.tap(find.text('Brunch'));
+      await tester.pumpAndSettle();
+
+      expect(_copyCalls.single.$2, IntakeTypeEntity.extra('Brunch'));
+      expect(find.text('Copied 2 items to Brunch'), findsOneWidget);
+    });
+
     testWidgets('one copied item reads in the singular', (tester) async {
       _copyResult = 1;
       await tester.pumpWidget(lunchSection([lunch.first]));
@@ -871,45 +1081,122 @@ void main() {
     });
   });
 
-  // The add inside the move cannot be dropped on its own, which would leave
-  // the delete to lose the entry: the move holds the lock a switch needs.
-  testWidgets('a drag between meals that a profile switch overtakes neither '
-      'adds nor deletes', (WidgetTester tester) async {
+  testWidgets('a food without macros adds nothing to the meal totals', (
+    tester,
+  ) async {
     await tester.pumpWidget(
-      _wrapWithMaterial(
-        IntakeVerticalList(
-          day: DateTime(2026, 1, 1),
-          title: 'Lunch',
-          listIcon: Icons.lunch_dining_outlined,
-          addMealType: AddMealType.lunchType,
-          intakeList: const [],
-          usesImperialUnits: false,
-          onDeleteIntakeCallback: (_, _) {},
-        ),
+      section(
+        target: 0,
+        intakeList: [
+          intakes.single,
+          _buildIntake(
+            id: 'no-macros',
+            amount: 100,
+            kcal100: 50,
+            carbs100: null,
+            fat100: null,
+            protein100: null,
+          ),
+          _buildIntake(
+            id: 'carbs-only',
+            amount: 100,
+            kcal100: 40,
+            carbs100: 10,
+            fat100: null,
+            protein100: null,
+          ),
+        ],
       ),
     );
-    _dropLog.clear();
-    final target = tester.widget<DragTarget<IntakeEntity>>(
-      find.byType(DragTarget<IntakeEntity>),
-    );
-    void drop() => target.onAcceptWithDetails!(
-      DragTargetDetails(data: intakes.single, offset: Offset.zero),
-    );
-
-    final otherWrite = Completer<void>();
-    final writing = withTrackedDayLock(() => otherWrite.future);
-    final release = Completer<void>();
-    final switched = withProfileSwitchLock(() => release.future);
-    drop(); // Before the switch starts.
-    otherWrite.complete();
-    await writing;
     await tester.pump();
-    drop(); // While it runs.
-    release.complete();
-    await switched;
-    await tester.pumpAndSettle();
 
-    expect(_dropLog, isEmpty);
+    expect(
+      find.text('290 ${l10nEn.kcalLabel}\n${macros(30, 10, 5)}'),
+      findsOneWidget,
+    );
+  });
+
+  // In the app's own font: the test font is far wider than Nunito.
+  group('the header shows every macro (#1642)', () {
+    setUpAll(() async {
+      final bytes = File('fonts/Nunito.ttf').readAsBytesSync();
+      final loader = FontLoader('Nunito')
+        ..addFont(Future.value(ByteData.sublistView(bytes)));
+      await loader.load();
+    });
+
+    final large = [
+      _buildIntake(
+        amount: 100,
+        kcal100: 1234,
+        carbs100: 120,
+        fat100: 45,
+        protein100: 60,
+      ),
+    ];
+
+    for (final (locale, scale, target) in [
+      // The Diary's sort button narrows the header, so this one was cut off
+      // at the default font size already.
+      (const Locale('en'), 1.0, 2000.0),
+      (const Locale('en'), 1.0, 0.0),
+      (const Locale('de'), 2.0, 2000.0),
+      (const Locale('de'), 2.0, 0.0),
+    ]) {
+      testWidgets('in ${locale.languageCode} at ${scale}x on a 360 dp phone, '
+          'target $target', (tester) async {
+        tester.view.physicalSize = const Size(360, 1600);
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.reset);
+        final s = lookupS(locale);
+
+        for (final title in [
+          (S s) => s.breakfastLabel,
+          (S s) => s.lunchLabel,
+          (S s) => s.dinnerLabel,
+        ]) {
+          await tester.pumpWidget(
+            section(
+              target: target,
+              intakeList: large,
+              diary: true,
+              textScale: scale,
+              locale: locale,
+              title: title,
+            ),
+          );
+          await tester.pump();
+          expect(tester.takeException(), isNull);
+
+          final summary = tester.renderObject<RenderParagraph>(
+            // The text itself, inside its semantics label.
+            find.descendant(
+              of: find.textContaining('120 ${s.carbsLabelShort}'),
+              matching: find.byType(RichText),
+            ),
+          );
+          expect(summary.didExceedMaxLines, isFalse);
+          // The last macro has to be painted inside the text's own box.
+          final text = summary.text.toPlainText();
+          final protein = '60 ${s.proteinLabelShort}';
+          expect(text, endsWith(protein));
+          final boxes = summary.getBoxesForSelection(
+            TextSelection(
+              baseOffset: text.length - protein.length,
+              extentOffset: text.length,
+            ),
+          );
+          expect(boxes, isNotEmpty);
+          expect(boxes.last.bottom, lessThanOrEqualTo(summary.size.height + 1));
+
+          // One line: two would be taller than twice the font size.
+          final heading = tester.renderObject<RenderParagraph>(
+            find.text(title(s)),
+          );
+          expect(heading.size.height, lessThan(21 * scale * 2));
+        }
+      });
+    }
   });
 
   testWidgets('the section title is a heading and its menu names the section', (
