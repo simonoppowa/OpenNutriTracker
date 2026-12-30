@@ -12,6 +12,7 @@ import 'package:opennutritracker/core/l10n/shipped_locales.dart';
 import 'package:opennutritracker/core/styles/accent_colors.dart';
 import 'package:opennutritracker/core/utils/ai_credential_storage.dart';
 import 'package:opennutritracker/core/utils/compact_layout_provider.dart';
+import 'package:opennutritracker/core/utils/energy_macros_visibility.dart';
 import 'package:opennutritracker/core/utils/locator.dart';
 import 'package:opennutritracker/core/utils/navigation_options.dart';
 import 'package:opennutritracker/features/add_meal/domain/usecase/probe_ai_endpoint_usecase.dart';
@@ -81,6 +82,15 @@ class _FakeSettingsBloc extends Fake implements SettingsBloc {
   @override
   Future<void> setShowMealMacros(bool showMealMacros) =>
       (mealMacrosSaved = Completer<void>()).future;
+
+  Completer<void>? energyAndMacrosSaved;
+  bool? energyAndMacros;
+
+  @override
+  Future<void> setShowEnergyAndMacros(bool showEnergyAndMacros) {
+    energyAndMacros = showEnergyAndMacros;
+    return (energyAndMacrosSaved = Completer<void>()).future;
+  }
 
   final savedCustomTrackers = <bool>[];
   Completer<void>? customTrackersSaved;
@@ -660,6 +670,42 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(diaryBloc.added, contains(isA<LoadDiaryYearEvent>()));
+  });
+
+  testWidgets('Show calories and macros hides them once stored, and reloads '
+      'Home, which writes the widget (#1312)', (tester) async {
+    final visibility = EnergyMacrosVisibilityProvider(shown: true);
+    addTearDown(visibility.dispose);
+    await tester.pumpWidget(
+      ChangeNotifierProvider.value(value: visibility, child: _app()),
+    );
+    await tester.pumpAndSettle();
+
+    final tile = find.text(l10nEn.settingsShowEnergyAndMacrosLabel);
+    await tester.scrollUntilVisible(
+      tile,
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    expect(
+      find.text(l10nEn.settingsShowEnergyAndMacrosSubtitle),
+      findsOneWidget,
+    );
+    await tester.tap(tile);
+    await tester.pumpAndSettle();
+
+    // Not before it is stored, or Home writes the figures to the widget.
+    final homeBloc = locator<HomeBloc>() as _FakeHomeBloc;
+    final settingsBloc = locator<SettingsBloc>() as _FakeSettingsBloc;
+    expect(settingsBloc.energyAndMacros, isFalse);
+    expect(visibility.shown, isTrue);
+    expect(homeBloc.added, isEmpty);
+
+    settingsBloc.energyAndMacrosSaved!.complete();
+    await tester.pumpAndSettle();
+
+    expect(visibility.shown, isFalse);
+    expect(homeBloc.added, contains(isA<LoadItemsEvent>()));
   });
 
   testWidgets('switching the custom trackers on reloads the Diary once it is '

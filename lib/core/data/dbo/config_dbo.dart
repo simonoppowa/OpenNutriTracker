@@ -305,6 +305,13 @@ class ConfigDBO extends HiveObject {
   // it. Per-profile and not in the backup, like the folder.
   @HiveField(72)
   Map<String, String>? autoExportState;
+  // #1312: whether calories, carbs and fat are shown. Null means shown, as
+  // before the field existed. Device-wide like the other view toggles, so it
+  // is absent from the personal-field overlay in
+  // `ConfigDataSource._readMerged` and from the backup's
+  // `goal_settings.json`. Field 64 because open changes claim 43 to 63.
+  @HiveField(64)
+  bool? showEnergyAndMacros;
   // #1674, #1293: whether this profile sends the totals of a day to an
   // address the user entered. Null means off, which is every profile that
   // predates the field. Per-profile, so one profile's totals never go where
@@ -405,6 +412,7 @@ class ConfigDBO extends HiveObject {
     this.customTrackersEnabled,
     this.autoExportFolder,
     this.autoExportState,
+    this.showEnergyAndMacros,
     this.dailyTotalsEnabled,
     this.dailyTotalsState,
   });

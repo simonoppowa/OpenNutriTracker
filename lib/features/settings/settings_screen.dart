@@ -22,6 +22,7 @@ import 'package:opennutritracker/core/data/repository/config_repository.dart';
 import 'package:opennutritracker/core/utils/app_locale_sync.dart';
 import 'package:opennutritracker/core/utils/navigation_options.dart';
 import 'package:opennutritracker/core/utils/compact_layout_provider.dart';
+import 'package:opennutritracker/core/utils/energy_macros_visibility.dart';
 import 'package:opennutritracker/core/utils/energy_unit_provider.dart';
 import 'package:opennutritracker/core/utils/locator.dart';
 import 'package:opennutritracker/core/utils/daily_reminder_scheduler.dart';
@@ -427,6 +428,23 @@ class _SettingsScreenState extends State<SettingsScreen> {
               SettingsGroup(
                 palette: palette,
                 tiles: [
+                  _SettingsSwitchTile(
+                    identifier: 'settings-show-energy-and-macros',
+                    palette: palette,
+                    icon: Icons.visibility_rounded,
+                    title: S.of(context).settingsShowEnergyAndMacrosLabel,
+                    subtitle: S.of(context).settingsShowEnergyAndMacrosSubtitle,
+                    value: state.showEnergyAndMacros,
+                    onChanged: (bool value) async {
+                      final visibility =
+                          context.read<EnergyMacrosVisibilityProvider>();
+                      // Stored first: Home reads it back for the widget.
+                      await _settingsBloc.setShowEnergyAndMacros(value);
+                      visibility.update(value);
+                      _settingsBloc.add(LoadSettingsEvent());
+                      _homeBloc.add(LoadItemsEvent());
+                    },
+                  ),
                   _SettingsSwitchTile(
                     palette: palette,
                     icon: Icons.directions_run_rounded,
@@ -1739,7 +1757,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                               },
                       ),
                       if (locked) ...[
-                        const SizedBox(height: 8),
+                        const SizedBox(height: Dimens.spacing8),
                         Text(
                           S.of(context).settingsDemoPrivacyNote,
                           style: Theme.of(context).textTheme.bodySmall,
@@ -1808,7 +1826,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
             child: Row(
               children: [
                 const Icon(Icons.code_outlined),
-                const SizedBox(width: 8.0),
+                const SizedBox(width: Dimens.spacing8),
                 Text(S.of(context).settingsSourceCodeLabel),
               ],
             ),
@@ -1820,7 +1838,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
             child: Row(
               children: [
                 const Icon(Icons.policy_outlined),
-                const SizedBox(width: 8.0),
+                const SizedBox(width: Dimens.spacing8),
                 Text(S.of(context).privacyPolicyLabel),
               ],
             ),

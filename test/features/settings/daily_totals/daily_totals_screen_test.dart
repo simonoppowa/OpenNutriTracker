@@ -13,6 +13,7 @@ import 'package:opennutritracker/features/settings/presentation/widgets/daily_to
 import 'package:opennutritracker/generated/l10n.dart';
 
 import '../../../helpers/fake_hive_db_provider.dart';
+import '../../../helpers/shown_text.dart';
 import 'daily_totals_harness.dart';
 
 /// Only what the page reads and calls; the work behind it is covered by
@@ -33,6 +34,7 @@ class _FakeService extends DailyTotalsService {
   bool allowed = true;
   bool broken = false;
   int sends = 0;
+  String payload = '{\n  "energy_kcal": 1840\n}';
 
   @override
   DailyTotalsStatusEntity get state => current;
@@ -43,7 +45,7 @@ class _FakeService extends DailyTotalsService {
   }
 
   @override
-  Future<String> example() async => '{\n  "energy_kcal": 1840\n}';
+  Future<String> example() async => payload;
 
   @override
   Future<bool> isAllowed(Uri url) async => allowed;
@@ -128,6 +130,63 @@ void main() {
     expect(find.text(s.dailyTotalsNeverSentLabel), findsOneWidget);
     // Not shown again, not even hidden behind dots.
     expect(tester.widget<TextField>(secret).controller!.text, isEmpty);
+  });
+
+  group('with calories and macros hidden (#1312)', () {
+    // Every field of the real payload, see daily_totals_payload.dart.
+    String payload({required bool hidden}) {
+      String figure(Object value) => hidden ? '…' : '$value';
+      return '{\n'
+          '  "version": 1,\n'
+          '  "date": "2026-12-30",\n'
+          '  "day_starts_at": "00:00",\n'
+          '  "energy_kcal": ${figure(777)},\n'
+          '  "energy_goal_kcal": ${figure('null')},\n'
+          '  "carbs_g": ${figure(88.5)},\n'
+          '  "carbs_goal_g": ${figure(176.0)},\n'
+          '  "fat_g": ${figure(44.0)},\n'
+          '  "fat_goal_g": ${figure(66.0)},\n'
+          '  "protein_g": 11.0,\n'
+          '  "protein_goal_g": 99.0,\n'
+          '  "water_ml": 250\n'
+          '}';
+    }
+
+    Future<S> pumpWith(WidgetTester tester, {required bool shown}) async {
+      service.payload = payload(hidden: false);
+      tester.view.physicalSize = const Size(500, 2400);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(
+        appShowingEnergyAndMacros(
+          DailyTotalsScreen(service: service),
+          shown: shown,
+        ),
+      );
+      await tester.pumpAndSettle();
+      return S.of(tester.element(find.byType(DailyTotalsScreen)));
+    }
+
+    testWidgets('names the fields without their figures and says they are '
+        'sent', (tester) async {
+      final s = await pumpWith(tester, shown: false);
+      expect(find.text(payload(hidden: true)), findsOneWidget);
+      expect(find.text(s.dailyTotalsHiddenFiguresNote), findsOneWidget);
+
+      await submit(tester, 'https://dash.example/hook/abc');
+      expect(find.text(payload(hidden: true)), findsNWidgets(2));
+      expect(find.text(s.dailyTotalsHiddenFiguresNote), findsNWidgets(2));
+      expect(
+        shownStrings(tester).where(RegExp('777|88|44|176|66').hasMatch),
+        isEmpty,
+      );
+    });
+
+    testWidgets('shows them all when they are not hidden', (tester) async {
+      final s = await pumpWith(tester, shown: true);
+      expect(find.text(payload(hidden: false)), findsOneWidget);
+      expect(find.text(s.dailyTotalsHiddenFiguresNote), findsNothing);
+    });
   });
 
   testWidgets('says that http is not encrypted', (tester) async {

@@ -3,13 +3,12 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
-import 'package:opennutritracker/core/domain/entity/app_theme_entity.dart';
-import 'package:opennutritracker/core/domain/entity/config_entity.dart';
-import 'package:opennutritracker/core/domain/usecase/get_config_usecase.dart';
 import 'package:opennutritracker/features/add_meal/domain/entity/meal_entity.dart';
 import 'package:opennutritracker/features/scanner/data/product_not_found_exception.dart';
 import 'package:opennutritracker/features/scanner/domain/usecase/search_product_by_barcode_usecase.dart';
 import 'package:opennutritracker/features/scanner/presentation/scanner_bloc.dart';
+
+import '../../../helpers/fake_scanner_usecases.dart';
 
 /// Only ever reached if the bloc stops emitting altogether. Every fake here
 /// settles on the next microtask, so this is slack against a hung stream
@@ -26,8 +25,8 @@ void main() {
     /// Builds the bloc under test around a search that always fails with
     /// [error], and returns the failure state one scan settles on.
     Future<ScannerFailedState> scanFailingWith(Object error) {
-      final searchUseCase = _FakeSearchUseCase(error);
-      final subject = ScannerBloc(searchUseCase, _FakeGetConfigUsecase());
+      final searchUseCase = FailingBarcodeSearchUseCase(error);
+      final subject = ScannerBloc(searchUseCase, FakeGetConfigUsecase());
       blocs.add(subject);
       return _failureFor(subject, searchUseCase, '03299289');
     }
@@ -83,6 +82,19 @@ void main() {
         expect(state.type, ScannerFailedStateType.error);
       });
     }
+
+    test('a config failure still reports productNotFound, in metric', () async {
+      final searchUseCase = FailingBarcodeSearchUseCase(
+        ProductNotFoundException(),
+      );
+      final subject = ScannerBloc(searchUseCase, ThrowingGetConfigUsecase());
+      blocs.add(subject);
+
+      final state = await _failureFor(subject, searchUseCase, '03299289');
+
+      expect(state.type, ScannerFailedStateType.productNotFound);
+      expect(state.usesImperialUnits, isFalse);
+    });
   });
 
   // `emit` silently drops a state that compares equal to the current one, so
@@ -126,7 +138,7 @@ void main() {
   // ever does.
   test('a second failure of a different kind reaches the screen', () async {
     final searchUseCase = _SwitchableSearchUseCase(ProductNotFoundException());
-    final bloc = ScannerBloc(searchUseCase, _FakeGetConfigUsecase());
+    final bloc = ScannerBloc(searchUseCase, FakeGetConfigUsecase());
     addTearDown(bloc.close);
 
     final seen = <ScannerState>[];
@@ -185,7 +197,7 @@ class _SwitchableSearchUseCase implements SearchProductByBarcodeUseCase {
 /// cannot masquerade as the classification under test.
 Future<ScannerFailedState> _failureFor(
   ScannerBloc bloc,
-  _FakeSearchUseCase searchUseCase,
+  FailingBarcodeSearchUseCase searchUseCase,
   String barcode,
 ) async {
   final settled = bloc.stream
@@ -198,39 +210,4 @@ Future<ScannerFailedState> _failureFor(
       reason: 'the barcode should have reached the search use case');
   expect(state, isA<ScannerFailedState>());
   return state as ScannerFailedState;
-}
-
-class _FakeSearchUseCase implements SearchProductByBarcodeUseCase {
-  _FakeSearchUseCase(this.error);
-
-  final Object error;
-  final List<String> calls = [];
-
-  @override
-  Future<MealEntity> searchProductByBarcode(String barcode) async {
-    calls.add(barcode);
-    throw error;
-  }
-
-  @override
-  dynamic noSuchMethod(Invocation invocation) =>
-      throw UnimplementedError('Unexpected call: ${invocation.memberName}');
-}
-
-/// Succeeds so the bloc's success path stays reachable — see [_failureFor].
-/// The values are placeholders: these tests never reach that path, and the
-/// only field the bloc reads there is `usesImperialFoodUnits`, left at its
-/// default.
-class _FakeGetConfigUsecase implements GetConfigUsecase {
-  @override
-  Future<ConfigEntity> getConfig() async => const ConfigEntity(
-        true,
-        true,
-        false,
-        AppThemeEntity.system,
-      );
-
-  @override
-  dynamic noSuchMethod(Invocation invocation) =>
-      throw UnimplementedError('Unexpected call: ${invocation.memberName}');
 }

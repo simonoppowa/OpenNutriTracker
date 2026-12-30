@@ -14,6 +14,13 @@ enum DiarySortType {
   carbs,
   fat;
 
+  /// Whether this order gives away which foods hold the most energy, carbs or
+  /// fat. Not offered or applied while those are hidden (#1312).
+  bool get ranksEnergyOrMacros => switch (this) {
+    kcal || carbs || fat => true,
+    timeAdded || protein => false,
+  };
+
   /// Returns a sorted copy of [intakes] according to this sort type.
   /// Never mutates the source list.
   List<IntakeEntity> apply(List<IntakeEntity> intakes) {

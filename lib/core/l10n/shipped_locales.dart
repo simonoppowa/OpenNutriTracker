@@ -35,5 +35,6 @@ const shippedLocales = <String, String>{
   'hu': 'Magyar',
   'es': 'Español',
   'ru': 'Русский',
+  'pt': 'Português',
   'fr': 'Français',
 };

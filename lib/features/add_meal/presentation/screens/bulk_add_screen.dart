@@ -15,6 +15,7 @@ import 'package:opennutritracker/features/add_meal/domain/usecase/run_ai_endpoin
 import 'package:opennutritracker/core/utils/ai_model_catalogue.dart';
 import 'package:opennutritracker/core/utils/custom_text_input_formatter.dart';
 import 'package:opennutritracker/core/utils/energy_display.dart';
+import 'package:opennutritracker/core/utils/energy_macros_visibility.dart';
 import 'package:opennutritracker/core/utils/extensions.dart';
 import 'package:opennutritracker/core/utils/locator.dart';
 import 'package:opennutritracker/core/utils/navigation_options.dart';
@@ -1301,14 +1302,19 @@ class _BulkAddScreenState extends State<BulkAddScreen> {
           const SizedBox(height: 8),
           const AiEstimateLabel(),
           Text(
-            '${_estimatedAmountLabel(context, row)} · '
-            '${EnergyDisplay.formatWithUnit(context, estimate.kcal)}',
+            [
+              _estimatedAmountLabel(context, row),
+              if (showsEnergyAndMacros(context))
+                EnergyDisplay.formatWithUnit(context, estimate.kcal),
+            ].join(' · '),
           ),
           Text(
             [
               macro(s.proteinLabelShort, estimate.protein),
-              macro(s.carbsLabelShort, estimate.carbs),
-              macro(s.fatLabelShort, estimate.fat),
+              if (showsEnergyAndMacros(context)) ...[
+                macro(s.carbsLabelShort, estimate.carbs),
+                macro(s.fatLabelShort, estimate.fat),
+              ],
             ].join(' · '),
             style: style,
           ),
@@ -1612,8 +1618,10 @@ class _BulkAddScreenState extends State<BulkAddScreen> {
   static const _dropdownArrowWidth = 24.0;
   static const _unitPillPadding = 24.0;
 
-  /// Empty when the amount is not yet usable or the food has no energy value.
+  /// Empty when the amount is not yet usable, the food has no energy value or
+  /// energy is hidden.
   String _energyLabel(BuildContext context, BulkAddRow row) {
+    if (!showsEnergyAndMacros(context)) return '';
     final meal = row.meal;
     if (meal == null) return '';
     final quantity = double.tryParse(row.amountText.replaceAll(',', '.'));
@@ -1642,8 +1650,10 @@ class _BulkAddScreenState extends State<BulkAddScreen> {
         : '${label.toUpperCase()} ${_oneDecimal(per100 * base / 100)}';
     return [
       part(s.proteinLabelShort, n.proteins100),
-      part(s.carbsLabelShort, n.carbohydrates100),
-      part(s.fatLabelShort, n.fat100),
+      if (showsEnergyAndMacros(context)) ...[
+        part(s.carbsLabelShort, n.carbohydrates100),
+        part(s.fatLabelShort, n.fat100),
+      ],
     ].where((p) => p.isNotEmpty).join(' · ');
   }
 
@@ -1745,7 +1755,7 @@ class _BulkAddScreenState extends State<BulkAddScreen> {
                 final label = _args.logTray == null
                     ? S.of(context).bulkAddSubmitLabel(count)
                     : S.of(context).bulkAddToListLabel(count);
-                final kcal = count > 0
+                final kcal = count > 0 && showsEnergyAndMacros(context)
                     ? EnergyDisplay.formatSumWithUnit(context, rowKcals)
                     : null;
                 final style = Theme.of(context).textTheme.labelLarge;
@@ -1839,6 +1849,7 @@ class _BulkAddScreenState extends State<BulkAddScreen> {
               child: Text(
                 '$disclosure '
                 '${S.of(sheetContext).bulkAddPhotoDisclosureCommon} '
+                '${_textController.text.trim().isEmpty ? '' : '${S.of(sheetContext).bulkAddPhotoDisclosureNote} '}'
                 // The photo prompt lists the user's recipe names, which are
                 // theirs too, so the sheet says so before the photo goes.
                 '${S.of(sheetContext).bulkAddPhotoDisclosureRecipeNames}\n\n'
@@ -1909,6 +1920,9 @@ class _BulkAddScreenState extends State<BulkAddScreen> {
         photo: photo,
         usesImperialUnits: _args.usesImperialUnits,
         localeCode: Localizations.localeOf(context).languageCode,
+        note: _textController.text.trim().isEmpty
+            ? null
+            : _textController.text.trim(),
       ),
     );
   }
