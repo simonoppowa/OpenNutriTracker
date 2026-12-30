@@ -56,9 +56,12 @@ void main() {
   // A food language the app does not ship would never be asked for: names
   // are requested in the language the app is read in.
   test('every food language is a language of the app', () {
-    expect(shippedLocales.keys, containsAll([
-      for (final language in SupportedLanguage.values) language.name,
-    ]));
+    expect(
+      shippedLocales.keys,
+      containsAll([
+        for (final language in SupportedLanguage.values) language.name,
+      ]),
+    );
   });
 
   group('the Open Food Facts word search', () {
