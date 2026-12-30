@@ -25,6 +25,7 @@ import 'package:opennutritracker/features/diary/presentation/bloc/calendar_day_b
 import 'package:opennutritracker/features/diary/presentation/bloc/diary_bloc.dart';
 import 'package:opennutritracker/features/home/presentation/bloc/home_bloc.dart';
 import 'package:opennutritracker/features/profile/presentation/bloc/profile_bloc.dart';
+import 'package:opennutritracker/features/settings/domain/daily_totals_service.dart';
 import 'package:opennutritracker/features/settings/presentation/bloc/settings_bloc.dart';
 import 'package:opennutritracker/features/settings/presentation/widgets/accent_colour_screen.dart';
 import 'package:opennutritracker/features/settings/settings_screen.dart';
@@ -32,6 +33,8 @@ import 'package:opennutritracker/features/trends/presentation/bloc/trends_bloc.d
 import 'package:opennutritracker/generated/l10n.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:provider/provider.dart';
+
+import '../../helpers/fake_daily_totals_service.dart';
 
 // When the settings could not be read, the screen, its copy in the You tab
 // and the accent colour page kept their progress circle for good. The real
@@ -227,6 +230,7 @@ void main() {
       ..registerSingleton<DiaryBloc>(_FakeDiaryBloc())
       ..registerSingleton<CalendarDayBloc>(_FakeCalendarDayBloc())
       ..registerSingleton<TrendsBloc>(_FakeTrendsBloc())
+      ..registerSingleton<DailyTotalsService>(FakeDailyTotalsService())
       ..registerSingleton<AiCredentialStorage>(credentials)
       ..registerSingleton<AiEndpointProbeRunner>(
         AiEndpointProbeRunner(credentials, _FakeProber()),

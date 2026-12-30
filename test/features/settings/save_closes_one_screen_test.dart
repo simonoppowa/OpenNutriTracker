@@ -19,6 +19,7 @@ import 'package:opennutritracker/features/diary/presentation/bloc/diary_bloc.dar
 import 'package:opennutritracker/features/home/presentation/bloc/home_bloc.dart';
 import 'package:opennutritracker/features/profile/presentation/bloc/profile_bloc.dart';
 import 'package:opennutritracker/features/profile/presentation/screens/profile_editor_screen.dart';
+import 'package:opennutritracker/features/settings/domain/daily_totals_service.dart';
 import 'package:opennutritracker/features/settings/presentation/bloc/settings_bloc.dart';
 import 'package:opennutritracker/features/settings/presentation/widgets/diary_day_boundary_dialog.dart';
 import 'package:opennutritracker/features/settings/presentation/widgets/kcal_adjustment_dialog.dart';
@@ -30,6 +31,7 @@ import 'package:opennutritracker/generated/l10n.dart';
 import 'package:provider/provider.dart';
 
 import '../../fixture/user_entity_fixtures.dart';
+import '../../helpers/fake_daily_totals_service.dart';
 import '../../helpers/fake_reload_blocs.dart';
 import '../../helpers/test_l10n.dart';
 
@@ -213,7 +215,8 @@ void main() {
         _SlowUpdateProfileUsecase(saves),
       )
       ..registerSingleton<AiCredentialStorage>(credentials)
-      ..registerSingleton<AiEndpointProbeRunner>(_FakeProbeRunner());
+      ..registerSingleton<AiEndpointProbeRunner>(_FakeProbeRunner())
+      ..registerSingleton<DailyTotalsService>(FakeDailyTotalsService());
   });
 
   tearDown(() async => locator.reset());

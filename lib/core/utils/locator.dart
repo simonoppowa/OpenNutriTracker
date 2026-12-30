@@ -125,6 +125,7 @@ import 'package:opennutritracker/features/add_meal/data/meal_items_api_factory.d
 import 'package:opennutritracker/features/add_meal/data/model_meal_photo_interpreter.dart';
 import 'package:opennutritracker/features/add_meal/data/model_meal_text_interpreter.dart';
 import 'package:opennutritracker/features/add_meal/domain/usecase/probe_ai_endpoint_usecase.dart';
+import 'package:opennutritracker/features/add_meal/domain/usecase/estimate_missed_meals_usecase.dart';
 import 'package:opennutritracker/features/add_meal/domain/usecase/read_meal_photo_usecase.dart';
 import 'package:opennutritracker/features/add_meal/domain/usecase/read_meal_text_usecase.dart';
 import 'package:opennutritracker/features/add_meal/domain/usecase/run_ai_endpoint_probe_usecase.dart';
@@ -201,9 +202,12 @@ import 'package:opennutritracker/features/settings/presentation/bloc/custom_meal
 import 'package:opennutritracker/features/settings/presentation/bloc/export_import_bloc.dart';
 import 'package:opennutritracker/features/settings/presentation/bloc/settings_bloc.dart';
 import 'package:opennutritracker/features/settings/data/auto_export_folder.dart';
+import 'package:opennutritracker/features/settings/data/daily_totals_sender.dart';
+import 'package:opennutritracker/features/settings/data/daily_totals_target_storage.dart';
 import 'package:opennutritracker/features/settings/data/in_app_purchase_tip_store.dart';
 import 'package:opennutritracker/features/settings/data/tip_store.dart';
 import 'package:opennutritracker/features/settings/domain/auto_export_service.dart';
+import 'package:opennutritracker/features/settings/domain/daily_totals_service.dart';
 import 'package:opennutritracker/features/settings/presentation/bloc/tip_jar_cubit.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -242,6 +246,12 @@ Future<void> initLocator({
           ModelMealTextInterpreter(mealItemsApiFor(locator(), selection)),
     ),
   );
+  locator.registerLazySingleton<EstimateMissedMealsUseCase>(
+    () => EstimateMissedMealsUseCase(
+      locator<AiCredentialStorage>(),
+      (selection) => mealItemsApiFor(locator(), selection),
+    ),
+  );
   locator.registerLazySingleton<ReadMealPhotoUseCase>(
     () => ReadMealPhotoUseCase(
       locator<AiCredentialStorage>(),
@@ -273,6 +283,7 @@ Future<void> initLocator({
       calorieWidgetStore: locator<CalorieWidgetStore>(),
       forgetTipRecord: () => locator<TipJarCubit>().forgetTip(),
       stopAutoExport: () => locator<AutoExportService>().forgetActiveProfile(),
+      forgetDailyTotals: () => locator<DailyTotalsService>().turnOff(),
     ),
   );
 
@@ -510,7 +521,12 @@ Future<void> initLocator({
   );
   locator.registerFactory<AddMealBloc>(() => AddMealBloc(locator()));
   locator.registerFactory<BulkAddBloc>(
-    () => BulkAddBloc(locator(), locator(), locator()),
+    () => BulkAddBloc(
+      locator(),
+      locator(),
+      locator(),
+      estimateMissedMeals: locator<EstimateMissedMealsUseCase>(),
+    ),
   );
   locator.registerFactory<ProductsBloc>(
     () => ProductsBloc(
@@ -616,7 +632,10 @@ Future<void> initLocator({
         locator(),
         locator(),
       ),
-      beforeSwitch: () => locator<AutoExportService>().beforeProfileSwitch(),
+      beforeSwitch: () => Future.wait([
+        locator<AutoExportService>().beforeProfileSwitch(),
+        locator<DailyTotalsService>().beforeProfileSwitch(),
+      ]),
     ),
   );
   locator.registerLazySingleton<UpdateProfileUsecase>(
@@ -630,6 +649,8 @@ Future<void> initLocator({
       calorieWidgetStore: locator<CalorieWidgetStore>(),
       notificationService: locator(),
       stopAutoExport: locator<AutoExportService>().forgetProfile,
+      forgetDailyTotals: (profile) =>
+          locator<DailyTotalsService>().forgetProfile(profile),
     ),
   );
   locator.registerLazySingleton<SendIntakeToProfilesUsecase>(
@@ -835,6 +856,17 @@ Future<void> initLocator({
     () => GetKcalGoalBreakdownUsecase(locator(), locator(), locator()),
   );
   locator.registerLazySingleton(() => GetMacroGoalUsecase(locator()));
+  // #1674: off until the user enters an address of their own.
+  locator.registerLazySingleton<DailyTotalsService>(
+    () => DailyTotalsService(
+      locator(),
+      locator(),
+      locator(),
+      DailyTotalsTargetStorage(),
+      DailyTotalsSender(),
+      _todaysGoals,
+    ),
+  );
   locator.registerLazySingleton<GetPeriodSummaryUsecase>(
     () => GetPeriodSummaryUsecase(locator(), locator(), locator()),
   );
@@ -1153,10 +1185,20 @@ Future<void> prepareActiveProfile() async {
 /// `LogUserActivityUsecase` creates a row with. Only asked for when a
 /// profile lists entries without a single row (#1317). They then start every
 /// one of those days, so today's weekday target must not enter (#749).
-Future<TrackedDayGoals> _currentTrackedDayGoals() async {
+Future<TrackedDayGoals> _currentTrackedDayGoals() =>
+    _goalsBeforeActivities(applySchedule: false);
+
+/// The goals of today alone, with its weekday target, for the daily totals of
+/// a day nothing is logged on yet (#1674).
+Future<TrackedDayGoals> _todaysGoals() =>
+    _goalsBeforeActivities(applySchedule: true);
+
+Future<TrackedDayGoals> _goalsBeforeActivities({
+  required bool applySchedule,
+}) async {
   final kcal = await locator<GetKcalGoalUsecase>().getKcalGoal(
     totalKcalActivitiesParam: 0,
-    applySchedule: false,
+    applySchedule: applySchedule,
   );
   final macroGoals = locator<GetMacroGoalUsecase>();
   return (
