@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:ui' show PlatformDispatcher;
 
 import 'package:flutter/services.dart';
@@ -17,6 +18,11 @@ class SpeechToTextDictationService implements DictationService {
   static final _log = Logger('SpeechToTextDictationService');
   static const _deviceChannel = MethodChannel('com.opennutritracker/device');
 
+  /// How long a segment waits for the recognizer's locales. Android 13+ never
+  /// answers when it has no on-device recognition. Shorter than the silence
+  /// after which `DictationSession` stops, as that clock is already running.
+  static const localeLookupLimit = Duration(seconds: 1);
+
   final SpeechToText _speech;
 
   /// Whether the device has a microphone at all. The manifest declares one
@@ -35,6 +41,9 @@ class SpeechToTextDictationService implements DictationService {
   /// Bumped by [stop] and [cancel], so a segment still resolving its locale
   /// when the user stops does not switch the mic on afterwards.
   int _segmentToken = 0;
+
+  /// The latest `initialize`, answered or not.
+  Future<bool>? _initializing;
 
   SpeechToTextDictationService([
     SpeechToText? speech,
@@ -69,7 +78,7 @@ class SpeechToTextDictationService implements DictationService {
     // fields, so they are (re)assigned per segment instead of here.
     final bool ready;
     try {
-      ready = await _speech.initialize(onError: _onError, onStatus: _onStatus);
+      ready = await (_initializing = _initialize(after: _initializing));
     } catch (e, stackTrace) {
       _log.warning('Speech recognizer failed to initialise', e, stackTrace);
       throw const DictationUnavailableException(
@@ -82,6 +91,18 @@ class SpeechToTextDictationService implements DictationService {
           ? DictationUnavailable.noRecognizer
           : DictationUnavailable.permission,
     );
+  }
+
+  /// Initialises the recognizer. While an [after] is unanswered, Android's
+  /// plugin refuses another with `multipleRequests`: that says nothing about
+  /// the recognizer, so this then waits for the same answer. iOS asks again.
+  Future<bool> _initialize({Future<bool>? after}) async {
+    try {
+      return await _speech.initialize(onError: _onError, onStatus: _onStatus);
+    } on PlatformException catch (e) {
+      if (after == null || e.code != 'multipleRequests') rethrow;
+      return after;
+    }
   }
 
   @override
@@ -145,13 +166,26 @@ class SpeechToTextDictationService implements DictationService {
     end?.call();
   }
 
-  /// The recognizer locale for [language], preferring the region the device
-  /// lists for that language ("es_AR" on an Argentine phone) over a
-  /// generic one.
+  /// The recognizer locale for [language], or its fallback when the
+  /// recognizer does not answer within [localeLookupLimit]. That fallback is
+  /// not remembered, so the next segment asks again.
   Future<String> _localeIdFor(DictationLanguage language) async {
     final cached = _localeIds[language];
     if (cached != null) return cached;
+    try {
+      return _localeIds[language] = await _lookUpLocaleId(
+        language,
+      ).timeout(localeLookupLimit);
+    } on TimeoutException {
+      _log.fine('The recognizer did not answer which locales it has');
+      return language.fallbackLocaleId;
+    }
+  }
 
+  /// Asks the recognizer for its locales, preferring the region the device
+  /// lists for that language ("es_AR" on an Argentine phone) over a
+  /// generic one.
+  Future<String> _lookUpLocaleId(DictationLanguage language) async {
     var resolved = language.fallbackLocaleId;
     try {
       final available = (await _speech.locales())
@@ -189,6 +223,6 @@ class SpeechToTextDictationService implements DictationService {
     } catch (e) {
       _log.fine('Could not list recognizer locales: $e');
     }
-    return _localeIds[language] = resolved;
+    return resolved;
   }
 }

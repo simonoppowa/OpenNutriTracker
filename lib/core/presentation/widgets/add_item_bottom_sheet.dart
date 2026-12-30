@@ -1,15 +1,44 @@
+import 'package:auto_size_text/auto_size_text.dart';
 import 'package:flutter/material.dart';
 import 'package:opennutritracker/core/domain/entity/intake_entity.dart';
 import 'package:opennutritracker/core/domain/entity/intake_type_entity.dart';
 import 'package:opennutritracker/core/domain/entity/user_activity_entity.dart';
 import 'package:opennutritracker/core/domain/usecase/get_intake_usecase.dart';
+import 'package:opennutritracker/core/styles/dimens.dart';
 import 'package:opennutritracker/core/utils/locator.dart';
 import 'package:opennutritracker/core/utils/navigation_options.dart';
 import 'package:opennutritracker/features/add_activity/presentation/add_activity_screen.dart';
 import 'package:opennutritracker/features/add_meal/presentation/add_meal_screen.dart';
 import 'package:opennutritracker/features/add_meal/presentation/add_meal_type.dart';
 import 'package:opennutritracker/features/add_meal/presentation/widgets/meal_item_card.dart';
+import 'package:opennutritracker/features/recipes/presentation/screens/recipes_page.dart';
 import 'package:opennutritracker/generated/l10n.dart';
+
+/// Opens the sheet the centre "+" shows.
+///
+/// `useSafeArea` keeps a tall sheet (four recent foods, or a large font)
+/// below the status bar and the Dynamic Island (#812).
+Future<void> showAddItemBottomSheet(
+  BuildContext context, {
+  required DateTime day,
+  bool showActivityTracking = true,
+  bool usesImperialUnits = false,
+  IntakeTypeEntity? suggestedType,
+  VoidCallback? onAddWeight,
+  List<String> extraMeals = const [],
+}) => showModalBottomSheet<void>(
+  context: context,
+  isScrollControlled: true,
+  useSafeArea: true,
+  builder: (BuildContext context) => AddItemBottomSheet(
+    day: day,
+    showActivityTracking: showActivityTracking,
+    usesImperialUnits: usesImperialUnits,
+    suggestedType: suggestedType,
+    onAddWeight: onAddWeight,
+    extraMeals: extraMeals,
+  ),
+);
 
 class AddItemBottomSheet extends StatelessWidget {
   final DateTime day;
@@ -22,12 +51,21 @@ class AddItemBottomSheet extends StatelessWidget {
   /// already committed to a meal type.
   final IntakeTypeEntity? suggestedType;
 
+  /// Opens the weight entry. When set, a Weight tile leads the list; the
+  /// sheet closes before this is called. Set only on the Trends tab (#531).
+  final VoidCallback? onAddWeight;
+
+  /// The names of the meals the user added in Settings (#1562).
+  final List<String> extraMeals;
+
   const AddItemBottomSheet({
     super.key,
     required this.day,
     this.showActivityTracking = true,
     this.usesImperialUnits = false,
     this.suggestedType,
+    this.onAddWeight,
+    this.extraMeals = const [],
   });
 
   @override
@@ -38,16 +76,56 @@ class AddItemBottomSheet extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
+            // The close button is the one way out that is visible: the
+            // scrim, a drag and system back close the sheet too, but nothing
+            // on screen said so (#812).
             Padding(
-              padding: const EdgeInsets.all(16.0),
-              child: Text(
-                S.of(context).addItemLabel,
-                style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                      fontWeight: FontWeight.w600,
-                      color: Theme.of(context).colorScheme.onSurface,
+              padding: const EdgeInsets.fromLTRB(16, 6, 4, 6),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: AutoSizeText(
+                      S.of(context).addItemLabel,
+                      maxLines: 1,
+                      minFontSize: 14,
+                      overflow: TextOverflow.ellipsis,
+                      style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                            fontWeight: FontWeight.w600,
+                            color: Theme.of(context).colorScheme.onSurface,
+                          ),
                     ),
+                  ),
+                  Semantics(
+                    identifier: 'add-item-close',
+                    child: IconButton(
+                      tooltip:
+                          MaterialLocalizations.of(context).closeButtonTooltip,
+                      icon: const Icon(Icons.close_rounded),
+                      onPressed: () => Navigator.of(context).pop(),
+                    ),
+                  ),
+                ],
               ),
             ),
+            if (onAddWeight != null) ...[
+              Semantics(
+                identifier: 'add-item-weight',
+                child: ListTile(
+                  title: Text(
+                    S.of(context).weightHistoryWeightLabel,
+                    style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                          color: Theme.of(context).colorScheme.onSurface,
+                        ),
+                  ),
+                  leading: const Icon(Icons.monitor_weight_outlined),
+                  onTap: () {
+                    Navigator.of(context).pop();
+                    onAddWeight!();
+                  },
+                ),
+              ),
+              const Divider(indent: 16, endIndent: 16),
+            ],
             _buildRecentSection(context),
           if (showActivityTracking) ...[
             Semantics(
@@ -194,6 +272,23 @@ class AddItemBottomSheet extends StatelessWidget {
               },
             ),
           ),
+          for (final (index, type)
+              in extraMeals.map(IntakeTypeEntity.extra).indexed)
+            Semantics(
+              identifier: 'add-item-extra-meal-${index + 1}',
+              child: ListTile(
+                title: Text(
+                  type.extraMeal!,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                        color: Theme.of(context).colorScheme.onSurface,
+                      ),
+                ),
+                leading: Icon(type.getIconData()),
+                onTap: () => _showAddItemScreen(context, AddMealType(type)),
+              ),
+            ),
           const Divider(indent: 16, endIndent: 16),
           Semantics(
             identifier: 'add-item-recipes',
@@ -211,7 +306,10 @@ class AddItemBottomSheet extends StatelessWidget {
               ),
               onTap: () {
                 Navigator.of(context).pop();
-                Navigator.of(context).pushNamed(NavigationOptions.recipesRoute);
+                Navigator.of(context).pushNamed(
+                  NavigationOptions.recipesRoute,
+                  arguments: RecipesPageArguments(day: day),
+                );
               },
             ),
           ),
@@ -247,19 +345,37 @@ class AddItemBottomSheet extends StatelessWidget {
                     ),
               ),
             ),
+            // The same side margins as the add-food screen's lists; the
+            // card itself only pads above and below (#812).
             for (final (index, intake) in recent.indexed)
-              MealItemCard(
-                day: day,
-                mealEntity: intake.meal,
-                addMealType: AddMealExtension.fromIntakeTypeEntity(intake.type),
-                usesImperialUnits: usesImperialUnits,
-                favouriteSemanticsIdentifier:
-                    'add-item-recent-favourite-${index + 1}',
+              Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: Dimens.spacing16,
+                ),
+                child: MealItemCard(
+                  day: day,
+                  mealEntity: intake.meal,
+                  addMealType: _recentMealType(intake.type),
+                  usesImperialUnits: usesImperialUnits,
+                  favouriteSemanticsIdentifier:
+                      'add-item-recent-favourite-${index + 1}',
+                ),
               ),
             const Divider(indent: 16, endIndent: 16),
           ],
         );
       },
+    );
+  }
+
+  /// The meal a recent food is logged to: the one it was last in, except for
+  /// an extra meal that is no longer in Settings, which would come back on
+  /// today's lists.
+  AddMealType _recentMealType(IntakeTypeEntity lastType) {
+    final isGone = lastType.isExtra &&
+        !extraMeals.map(IntakeTypeEntity.extra).contains(lastType);
+    return AddMealType(
+      isGone ? suggestedType ?? IntakeTypeEntity.snack : lastType,
     );
   }
 

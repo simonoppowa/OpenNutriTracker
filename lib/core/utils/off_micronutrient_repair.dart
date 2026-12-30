@@ -107,6 +107,7 @@ class OffMicronutrientRepair {
       backendSource: meal.backendSource,
       machineTranslatedName: meal.machineTranslatedName,
       dataVersion: MealDBO.dataVersionOffMicronutrientsInAppUnits,
+      fixedTotals: meal.fixedTotals,
     );
   }
 
@@ -114,7 +115,8 @@ class OffMicronutrientRepair {
       value == null ? null : value * factor;
 
   /// The same [intake] when its meal needs nothing, otherwise a copy
-  /// carrying the repaired meal. Amount, unit, type and date are kept.
+  /// carrying the repaired food. Amount, unit, meal of the day and date are
+  /// kept.
   static IntakeDBO repairIntake(IntakeDBO intake) {
     final meal = repairMeal(intake.meal);
     if (identical(meal, intake.meal)) return intake;
@@ -126,6 +128,7 @@ class OffMicronutrientRepair {
       meal: meal,
       dateTime: intake.dateTime,
       loggedUtcOffsetMinutes: intake.loggedUtcOffsetMinutes,
+      extraMeal: intake.extraMeal,
     );
   }
 
@@ -235,8 +238,8 @@ class OffMicronutrientRepair {
 /// [MealDBO.fromMealEntity], so none of them can produce a row this pass
 /// would act on; the same goes for the saved-meals box today, which is
 /// covered for the reason given on [OffMicronutrientRepair.repairMealBox].
-/// The backup bundle carries no custom-meals file — its intakes and recipes
-/// are repaired on the way in by `ImportDataUsecase`.
+/// The intakes, recipes and saved custom meals of a backup are repaired on
+/// the way in by `ImportDataUsecase`.
 ///
 /// Called on every profile activation — startup and a profile switch —
 /// like [ensureConfigInitialized], so each profile's box is repaired before

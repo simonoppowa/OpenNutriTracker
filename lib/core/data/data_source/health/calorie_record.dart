@@ -1,5 +1,5 @@
-/// One Health Connect TOTAL_CALORIES_BURNED record, as the app's own channel
-/// reports it.
+/// One Health Connect active or total calorie record, as the app's own
+/// channel reports it.
 ///
 /// Android only. Health Connect keeps a workout's energy in separate calorie
 /// records rather than on the session, and the writers disagree about their

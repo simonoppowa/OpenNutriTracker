@@ -7,6 +7,7 @@ import 'package:opennutritracker/core/utils/locator.dart';
 import 'package:opennutritracker/core/utils/app_locale.dart';
 import 'package:opennutritracker/core/utils/retry_util.dart';
 import 'package:opennutritracker/core/utils/supported_language.dart';
+import 'package:opennutritracker/features/add_meal/data/data_sources/food_rpc_client.dart';
 import 'package:opennutritracker/features/add_meal/data/dto/sp/sp_const.dart';
 import 'package:opennutritracker/features/add_meal/domain/entity/meal_portion_entity.dart';
 import 'package:opennutritracker/features/add_meal/data/dto/sp/sp_food_dto.dart';
@@ -133,7 +134,7 @@ class SpFoodDataSource {
     List<String>? enabledSources, {
     required bool forResolution,
   }) async {
-    final supaBaseClient = locator<SupabaseClient>();
+    final supaBaseClient = _rpcClient();
     final script = QueryScript.of(searchString);
     final scriptLocales = SPConst.translationLocalesOf(script);
     final canBeEnglish =
@@ -209,7 +210,7 @@ class SpFoodDataSource {
   /// a failure here costs those and not the page. With no translated rows
   /// there is nothing to fall back on, and it is the search's failure.
   Future<List<SpFoodDTO>> _addEnglish(
-    SupabaseClient client,
+    FoodRpcClient client,
     List<SpFoodDTO> localized,
     String searchString,
     List<String>? enabledSources, {
@@ -266,7 +267,7 @@ class SpFoodDataSource {
 
     try {
       final rows = await _rpcRows(
-        locator<SupabaseClient>(),
+        _rpcClient(),
         SPConst.portionLabelsByFoodIdsFn,
         {'ids': foodIds, 'loc': locale},
       );
@@ -316,7 +317,7 @@ class SpFoodDataSource {
 
     try {
       final rows = await _rpcRows(
-        locator<SupabaseClient>(),
+        _rpcClient(),
         SPConst.portionsByFoodIdsFn,
         // English has no translations to look for, and the function treats an
         // unmatched locale as "none verified", so passing 'en' asks the same
@@ -357,33 +358,30 @@ class SpFoodDataSource {
   Future<List<String>?> _enabledSources() async {
     final toggles = await locator<ConfigDataSource>().getFoodSourceToggles();
     if (toggles == null) return null;
-    final enabled = SPConst.foodSourceDisplayNames.keys
-        .where((code) => toggles[code] ?? true)
+    final known = SPConst.foodSourceDisplayNames.keys
+        .where((code) => !SPConst.foodSourcesNotRequested.contains(code))
         .toList();
-    if (enabled.length == SPConst.foodSourceDisplayNames.length) return null;
+    final enabled = known.where((code) => toggles[code] ?? true).toList();
+    if (enabled.length == known.length) return null;
     return enabled;
   }
 
-  /// Calls [fn] and hands back its rows.
-  ///
-  /// `rpc` posts [params] as the request body and leaves the URL as a bare
-  /// `/rest/v1/rpc/<fn>` — which is the entire point of routing search this
-  /// way — but it is typed `dynamic`, where `select()` handed back a typed
-  /// list. One cast in one place rather than three.
+  /// What answers the backend's food functions: a registered
+  /// [FoodRpcClient] when there is one, the hosted Supabase project
+  /// otherwise.
+  FoodRpcClient _rpcClient() => locator.isRegistered<FoodRpcClient>()
+      ? locator<FoodRpcClient>()
+      : SupabaseFoodRpcClient(locator<SupabaseClient>());
+
+  /// Calls [fn] and hands back its rows (see [SupabaseFoodRpcClient.rpc]).
   Future<List<Map<String, dynamic>>> _rpcRows(
-    SupabaseClient client,
+    FoodRpcClient client,
     String fn,
     Map<String, dynamic> params,
-  ) async {
-    final response = await client.rpc(fn, params: params);
-    // A set-returning function with no matches answers with an empty array,
-    // never null; null would mean the function itself returned NULL, which
-    // none of these can.
-    return (response as List).cast<Map<String, dynamic>>();
-  }
+  ) => client.rpc(fn, params);
 
   Future<List<SpFoodDTO>> _searchEnglish(
-    SupabaseClient client,
+    FoodRpcClient client,
     String searchString,
     List<String>? enabledSources, {
     required bool forResolution,
@@ -422,7 +420,7 @@ class SpFoodDataSource {
   /// one, and a backend without it has no answer: the search then finds
   /// what it found before that function existed.
   Future<List<Map<String, dynamic>>> _translationRows(
-    SupabaseClient client,
+    FoodRpcClient client,
     List<String> locales,
     String searchString,
     int maxRows,
@@ -453,7 +451,7 @@ class SpFoodDataSource {
     ({List<Map<String, dynamic>> pool, List<Map<String, dynamic>> summaries})
   >
   _enabledOf(
-    SupabaseClient client,
+    FoodRpcClient client,
     List<Map<String, dynamic>> rows,
     List<String> sources,
   ) async {
@@ -487,7 +485,7 @@ class SpFoodDataSource {
   /// `cut` is whether more names of enabled foods matched than a page holds,
   /// or may have, because the backend sent as many as it was asked for.
   Future<({List<SpFoodDTO> foods, bool cut})> _searchByTranslation(
-    SupabaseClient client,
+    FoodRpcClient client,
     List<String> locales,
     String searchString,
     List<String>? enabledSources, {

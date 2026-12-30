@@ -30,9 +30,16 @@ class HealthConnectWorkoutReader {
   /// replenishes by itself, so unlike the other codes it is worth waiting out.
   static const rateLimitedCode = 'health_connect_rate_limited';
 
+  /// The [PlatformException.code] of a read whose grant has been revoked.
+  static const permissionDeniedCode = 'permission_denied';
+
   /// Whether [error] is Health Connect refusing a call for quota reasons.
   static bool isRateLimited(Object error) =>
       error is PlatformException && error.code == rateLimitedCode;
+
+  /// Whether [error] is Health Connect refusing a read for want of a grant.
+  static bool isPermissionDenied(Object error) =>
+      error is PlatformException && error.code == permissionDeniedCode;
 
   /// Whether the exercise and calorie read grants a workout import needs are
   /// both still held.
@@ -51,7 +58,7 @@ class HealthConnectWorkoutReader {
   /// Sessions starting within `[from, to)`.
   ///
   /// Throws [PlatformException] when the platform refuses — code
-  /// `permission_denied` for a revoked grant, [rateLimitedCode] when the
+  /// [permissionDeniedCode] for a revoked grant, [rateLimitedCode] when the
   /// request quota is spent, `health_connect_unavailable` for anything else.
   /// Callers treat all of them as a failed read rather than an empty one, so
   /// a refusal never advances the import watermark.
@@ -86,9 +93,31 @@ class HealthConnectWorkoutReader {
   Future<List<CalorieRecord>> readTotalCaloriesBurned({
     required DateTime from,
     required DateTime to,
+  }) => _readCalories('readTotalCaloriesBurned', from: from, to: to);
+
+  /// ACTIVE_CALORIES_BURNED records Health Connect returns for `[from, to)`.
+  ///
+  /// Empty when the user has not granted them, which is not a failure: the
+  /// permission is optional and total calories stay the fallback. Any other
+  /// refusal throws like [readExerciseSessions] does.
+  Future<List<CalorieRecord>> readActiveCaloriesBurned({
+    required DateTime from,
+    required DateTime to,
+  }) => _readCalories('readActiveCaloriesBurned', from: from, to: to);
+
+  /// Whether the optional active calories grant is held. Throws like
+  /// [readExerciseSessions].
+  Future<bool> hasActiveCaloriesPermission() async =>
+      await _methodChannel.invokeMethod<bool>('hasActiveCaloriesPermission') ??
+      false;
+
+  Future<List<CalorieRecord>> _readCalories(
+    String method, {
+    required DateTime from,
+    required DateTime to,
   }) async {
     final records = await _methodChannel
-        .invokeListMethod<dynamic>('readTotalCaloriesBurned', <String, dynamic>{
+        .invokeListMethod<dynamic>(method, <String, dynamic>{
           'fromMillis': from.millisecondsSinceEpoch,
           'toMillis': to.millisecondsSinceEpoch,
         });

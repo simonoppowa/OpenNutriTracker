@@ -18,7 +18,8 @@ enum MealTextModelFailure {
   /// `adb logcat`. Every request still made the round trip.
   auth,
 
-  /// Nothing can serve the configured model. Permanent until it changes.
+  /// Nothing can serve the configured model, or the provider will not serve it
+  /// to this user. Permanent until it changes.
   unsupported,
 
   /// The account cannot pay. Announced rather than swallowed: the parser
@@ -104,7 +105,15 @@ class ReadMealTextUseCase {
   Future<MealTextReading> read(String input, {String? localeCode}) async {
     final parsed = parseMealText(input);
 
-    final selection = await _credentials.readSelection();
+    final AiSelection? selection;
+    try {
+      selection = await _credentials.readSelection();
+    } catch (e) {
+      // The type alone: what the platform puts in the error is not ours to
+      // vouch for, and this read carries the key.
+      _log.severe('Could not read the AI settings: ${e.runtimeType}');
+      return MealTextReading(parsed, usedModel: false);
+    }
     if (selection == null) {
       return MealTextReading(parsed, usedModel: false);
     }
@@ -135,8 +144,11 @@ class ReadMealTextUseCase {
         usedModel: false,
         modelFailure: switch (e.failure) {
           MealInterpreterFailure.auth => MealTextModelFailure.auth,
-          MealInterpreterFailure.unsupported =>
-            MealTextModelFailure.unsupported,
+          // One notice for both: "the selected model couldn't be used" is
+          // true of a refusal by region or account as well (#1710), and
+          // Settings is where either is answered.
+          MealInterpreterFailure.unsupported ||
+          MealInterpreterFailure.forbidden => MealTextModelFailure.unsupported,
           MealInterpreterFailure.billing => MealTextModelFailure.billing,
           MealInterpreterFailure.timeout => MealTextModelFailure.timeout,
           MealInterpreterFailure.cutOff => MealTextModelFailure.cutOff,

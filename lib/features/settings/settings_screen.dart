@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:opennutritracker/core/domain/entity/app_theme_entity.dart';
 import 'package:opennutritracker/core/domain/entity/body_weight_unit_entity.dart';
+import 'package:opennutritracker/core/domain/entity/energy_equation_entity.dart';
 import 'package:opennutritracker/core/l10n/shipped_locales.dart';
 import 'package:opennutritracker/core/presentation/sources_screen.dart';
 import 'package:opennutritracker/core/presentation/widgets/accent_preset_tooltip.dart';
@@ -13,12 +14,14 @@ import 'package:opennutritracker/core/styles/accent_colors.dart';
 import 'package:opennutritracker/core/styles/app_palette.dart';
 import 'package:opennutritracker/core/styles/dimens.dart';
 import 'package:opennutritracker/core/presentation/widgets/disclaimer_dialog.dart';
+import 'package:opennutritracker/core/presentation/widgets/error_dialog.dart';
 import 'package:opennutritracker/core/domain/usecase/delete_all_user_data_usecase.dart';
 import 'package:opennutritracker/core/utils/app_const.dart';
 import 'package:opennutritracker/core/utils/app_locale_service.dart';
 import 'package:opennutritracker/core/data/repository/config_repository.dart';
 import 'package:opennutritracker/core/utils/app_locale_sync.dart';
 import 'package:opennutritracker/core/utils/navigation_options.dart';
+import 'package:opennutritracker/core/utils/compact_layout_provider.dart';
 import 'package:opennutritracker/core/utils/energy_unit_provider.dart';
 import 'package:opennutritracker/core/utils/locator.dart';
 import 'package:opennutritracker/core/utils/daily_reminder_scheduler.dart';
@@ -29,10 +32,15 @@ import 'package:opennutritracker/core/utils/theme_mode_provider.dart';
 import 'package:opennutritracker/core/utils/url_const.dart';
 import 'package:opennutritracker/features/diary/presentation/bloc/calendar_day_bloc.dart';
 import 'package:opennutritracker/features/diary/presentation/bloc/diary_bloc.dart';
+import 'package:opennutritracker/features/diary_import/presentation/diary_import_screen.dart';
 import 'package:opennutritracker/features/home/presentation/bloc/home_bloc.dart';
 import 'package:opennutritracker/features/profile/presentation/bloc/profile_bloc.dart';
 import 'package:opennutritracker/features/settings/presentation/bloc/settings_bloc.dart';
 import 'package:opennutritracker/features/trends/presentation/bloc/trends_bloc.dart';
+import 'package:opennutritracker/features/settings/domain/auto_export_service.dart';
+import 'package:opennutritracker/features/settings/presentation/widgets/auto_export_screen.dart';
+import 'package:opennutritracker/features/settings/domain/daily_totals_service.dart';
+import 'package:opennutritracker/features/settings/presentation/widgets/daily_totals_screen.dart';
 import 'package:opennutritracker/features/settings/presentation/widgets/export_import_dialog.dart';
 import 'package:opennutritracker/features/settings/presentation/widgets/import_custom_food_data_dialog.dart';
 import 'package:opennutritracker/features/settings/presentation/widgets/food_sources_screen.dart';
@@ -48,12 +56,17 @@ import 'package:sentry_flutter/sentry_flutter.dart';
 import 'package:opennutritracker/core/utils/safe_url_launcher.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:opennutritracker/features/settings/presentation/widgets/diary_day_boundary_dialog.dart';
+import 'package:opennutritracker/features/settings/presentation/widgets/energy_equation_dialog.dart';
 import 'package:opennutritracker/features/settings/presentation/widgets/kcal_adjustment_dialog.dart';
 import 'package:opennutritracker/features/settings/presentation/widgets/kcal_goal_info_screen.dart';
+import 'package:opennutritracker/features/settings/presentation/widgets/weekday_kcal_targets_screen.dart';
 import 'package:opennutritracker/features/settings/presentation/widgets/macro_split_dialog.dart';
+import 'package:opennutritracker/features/settings/presentation/widgets/notifications_blocked_builder.dart';
 import 'package:opennutritracker/features/settings/presentation/widgets/nutrient_goals_screen.dart';
+import 'package:opennutritracker/features/settings/presentation/widgets/extra_meals_dialog.dart';
 import 'package:opennutritracker/features/settings/presentation/widgets/per_meal_kcal_share_dialog.dart';
 import 'package:opennutritracker/features/settings/presentation/widgets/settings_rows.dart';
+import 'package:opennutritracker/features/settings/presentation/widgets/trends_chart_order_screen.dart';
 import 'package:opennutritracker/features/settings/presentation/support/support_screen.dart';
 
 /// What the settings route was opened *for*.
@@ -209,10 +222,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
       buildWhen: (previous, current) =>
           !(previous is SettingsLoadedState && current is SettingsLoadingState),
       builder: (context, state) {
-        if (state is SettingsInitial) {
-          _settingsBloc.add(LoadSettingsEvent());
-        } else if (state is SettingsLoadingState) {
+        // Initial: initState has asked for the first load already.
+        if (state is SettingsInitial || state is SettingsLoadingState) {
           return const Center(child: CircularProgressIndicator());
+        } else if (state is SettingsFailedState) {
+          return _getFailedContent(context);
         } else if (state is SettingsLoadedState) {
           final isDark = Theme.of(context).brightness == Brightness.dark;
           final palette = isDark ? AppPalette.dark : AppPalette.light;
@@ -306,8 +320,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         .of(context)
                         .settingsDefaultToRawFoodUnitsSubtitle,
                     value: state.defaultToRawFoodUnits,
-                    onChanged: (bool value) {
-                      _settingsBloc.setDefaultToRawFoodUnits(value);
+                    onChanged: (bool value) async {
+                      await _settingsBloc.setDefaultToRawFoodUnits(value);
                       _settingsBloc.add(LoadSettingsEvent());
                     },
                   ),
@@ -343,9 +357,29 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     palette: palette,
                     icon: Icons.calculate_rounded,
                     title: state.usesKilojoules
-                        ? S.of(context).settingsKjAdjustmentLabel
-                        : S.of(context).settingsKcalAdjustmentLabel,
-                    onTap: () => _showKcalAdjustmentDialog(context),
+                        ? S.of(context).settingsKjGoalLabel
+                        : S.of(context).settingsKcalGoalLabel,
+                    onTap: () => _showKcalAdjustmentDialog(
+                      context,
+                      state.energyEquation,
+                    ),
+                  ),
+                  SettingsTile(
+                    identifier: 'settings-energy-equation',
+                    palette: palette,
+                    icon: Icons.science_rounded,
+                    title: S.of(context).calculationsTDEELabel,
+                    subtitle: state.energyEquation.getName(context),
+                    onTap: () =>
+                        _showEnergyEquationDialog(context, state.energyEquation),
+                  ),
+                  SettingsTile(
+                    identifier: 'settings-weekday-kcal-targets',
+                    palette: palette,
+                    icon: Icons.calendar_view_week_rounded,
+                    title: S.of(context).settingsWeekdayKcalTargetsLabel,
+                    showChevron: true,
+                    onTap: () => _openWeekdayKcalTargetsScreen(context),
                   ),
                   SettingsTile(
                     identifier: 'settings-macro-split',
@@ -360,6 +394,13 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     icon: Icons.restaurant_menu_rounded,
                     title: S.of(context).settingsPerMealKcalShareLabel,
                     onTap: () => _showPerMealKcalShareDialog(context),
+                  ),
+                  SettingsTile(
+                    identifier: 'settings-extra-meals',
+                    palette: palette,
+                    icon: Icons.playlist_add_rounded,
+                    title: S.of(context).settingsExtraMealsLabel,
+                    onTap: () => _showExtraMealsDialog(context),
                   ),
                   SettingsTile(
                     identifier: 'settings-nutrient-goals',
@@ -391,8 +432,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     icon: Icons.directions_run_rounded,
                     title: S.of(context).settingsShowActivityTracking,
                     value: state.showActivityTracking,
-                    onChanged: (bool value) {
-                      _settingsBloc.setShowActivityTracking(value);
+                    onChanged: (bool value) async {
+                      await _settingsBloc.setShowActivityTracking(value);
                       _settingsBloc.add(LoadSettingsEvent());
                       _homeBloc.add(LoadItemsEvent());
                       // DiaryBloc is a lazy singleton so its loaded state
@@ -402,6 +443,36 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       _diaryBloc.add(const LoadDiaryYearEvent());
                     },
                   ),
+                  // #1304: off by default. Off again hides the trackers and
+                  // keeps what was logged on them.
+                  _SettingsSwitchTile(
+                    identifier: 'settings-custom-trackers',
+                    palette: palette,
+                    icon: Icons.add_task_rounded,
+                    title: S.of(context).customTrackersLabel,
+                    subtitle: S.of(context).settingsCustomTrackersSubtitle,
+                    value: state.customTrackersEnabled,
+                    onChanged: (bool value) async {
+                      // Both reloads below read the flag back.
+                      await _settingsBloc.setCustomTrackersEnabled(value);
+                      _settingsBloc.add(LoadSettingsEvent());
+                      _diaryBloc.add(const LoadDiaryYearEvent());
+                    },
+                  ),
+                  if (state.customTrackersEnabled)
+                    SettingsTile(
+                      identifier: 'settings-manage-custom-trackers',
+                      palette: palette,
+                      icon: Icons.checklist_rounded,
+                      title: S.of(context).manageCustomTrackersLabel,
+                      showChevron: true,
+                      onTap: () async {
+                        await Navigator.of(context).pushNamed(
+                          NavigationOptions.manageCustomTrackersRoute,
+                        );
+                        _calendarDayBloc.add(const RefreshCalendarDayEvent());
+                      },
+                    ),
                   _SettingsSwitchTile(
                     palette: palette,
                     icon: Icons.bar_chart_rounded,
@@ -418,14 +489,63 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       reloadDiaryAndTrends();
                     },
                   ),
+                  // #1642: off, the meal headers show only what was eaten.
+                  // The shares under Goals stay as they are.
+                  _SettingsSwitchTile(
+                    identifier: 'settings-show-meal-kcal-targets',
+                    palette: palette,
+                    icon: Icons.track_changes_rounded,
+                    title: S.of(context).settingsShowMealKcalTargetsLabel,
+                    value: state.showMealKcalTargets,
+                    onChanged: (bool value) async {
+                      // Stored first: Home and the open Diary day read it
+                      // back when they reload.
+                      await _settingsBloc.setShowMealKcalTargets(value);
+                      _settingsBloc.add(LoadSettingsEvent());
+                      _homeBloc.add(LoadItemsEvent());
+                      reloadDiaryAndTrends();
+                    },
+                  ),
+                  // #1758: Home and the Diary follow the provider, so they
+                  // change without a reload.
+                  _SettingsSwitchTile(
+                    identifier: 'settings-compact-layout',
+                    palette: palette,
+                    icon: Icons.density_small_rounded,
+                    title: S.of(context).settingsCompactLayoutLabel,
+                    subtitle: S.of(context).settingsCompactLayoutSubtitle,
+                    value: isCompactLayout(context),
+                    onChanged: (bool value) async {
+                      final layout = context.read<CompactLayoutProvider>();
+                      await _settingsBloc.setCompactLayout(value);
+                      layout.updateIsCompact(value);
+                    },
+                  ),
                   _SettingsSwitchTile(
                     palette: palette,
                     icon: Icons.science_rounded,
                     title: S.of(context).settingsShowMicronutrientsLabel,
                     value: state.showMicronutrients,
-                    onChanged: (bool value) {
-                      _settingsBloc.setShowMicronutrients(value);
+                    onChanged: (bool value) async {
+                      await _settingsBloc.setShowMicronutrients(value);
                       _settingsBloc.add(LoadSettingsEvent());
+                      // The Trends nutrient chart offers more with it (#1507).
+                      _trendsBloc.add(const RefreshTrendsEvent());
+                    },
+                  ),
+                  _SettingsSwitchTile(
+                    identifier: 'settings-show-bmi-card',
+                    palette: palette,
+                    icon: Icons.speed_rounded,
+                    title: S.of(context).settingsShowBmiCardLabel,
+                    subtitle: S.of(context).settingsShowBmiCardSubtitle,
+                    value: state.showBmiCard,
+                    onChanged: (bool value) async {
+                      // Both reloads read the flag back, so it must be
+                      // stored first.
+                      await _settingsBloc.setShowBmiCard(value);
+                      _settingsBloc.add(LoadSettingsEvent());
+                      _profileBloc.add(LoadProfileEvent());
                     },
                   ),
                   // #1518: one switch for every AI surface — the Snap meal tile,
@@ -456,6 +576,14 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     title: S.of(context).settingsNutrientsLabel,
                     subtitle: S.of(context).settingsNutrientsSubtitle,
                     onTap: () => _openNutrientVisibilityScreen(context),
+                  ),
+                  SettingsTile(
+                    identifier: 'settings-trends-chart-order',
+                    palette: palette,
+                    icon: Icons.swap_vert_rounded,
+                    title: S.of(context).settingsTrendsChartOrderLabel,
+                    subtitle: S.of(context).settingsTrendsChartOrderSubtitle,
+                    onTap: () => _openTrendsChartOrderScreen(context),
                   ),
                 ],
               ),
@@ -511,23 +639,30 @@ class _SettingsScreenState extends State<SettingsScreen> {
               SettingsGroup(
                 palette: palette,
                 tiles: [
-                  _SettingsSwitchTile(
-                    palette: palette,
-                    icon: Icons.notifications_rounded,
-                    title: S.of(context).settingsNotificationsLabel,
-                    subtitle: state.notificationsEnabled
-                        ? S
-                              .of(context)
-                              .settingsNotificationsTimeLabel(
-                                _formatNotificationTime(
-                                  state.notificationHour,
-                                  state.notificationMinute,
-                                ),
-                              )
-                        : null,
-                    value: state.notificationsEnabled,
-                    onChanged: (bool value) =>
-                        _onNotificationToggled(context, value, state),
+                  // The saved setting stays on while the phone blocks the
+                  // reminder; the row below still shows its time.
+                  NotificationsBlockedBuilder(
+                    enabled: state.notificationsEnabled,
+                    builder: (context, blocked) => _SettingsSwitchTile(
+                      palette: palette,
+                      icon: Icons.notifications_rounded,
+                      title: S.of(context).settingsNotificationsLabel,
+                      subtitle: blocked
+                          ? S.of(context).notificationsPermissionDeniedSnack
+                          : state.notificationsEnabled
+                          ? S
+                                .of(context)
+                                .settingsNotificationsTimeLabel(
+                                  _formatNotificationTime(
+                                    state.notificationHour,
+                                    state.notificationMinute,
+                                  ),
+                                )
+                          : null,
+                      value: state.notificationsEnabled,
+                      onChanged: (bool value) =>
+                          _onNotificationToggled(context, value, state),
+                    ),
                   ),
                   if (state.notificationsEnabled)
                     SettingsTile(
@@ -548,6 +683,19 @@ class _SettingsScreenState extends State<SettingsScreen> {
                           minute: state.notificationMinute,
                         ),
                       ),
+                    ),
+                  if (state.notificationsEnabled)
+                    _SettingsSwitchTile(
+                      identifier: 'settings-reminder-skip-logged',
+                      palette: palette,
+                      icon: Icons.notifications_paused_rounded,
+                      title: S.of(context).settingsReminderSkipsLoggedDaysLabel,
+                      subtitle: S
+                          .of(context)
+                          .settingsReminderSkipsLoggedDaysSubtitle,
+                      value: state.reminderSkipsLoggedDays,
+                      onChanged: (value) =>
+                          _onReminderSkipToggled(context, value),
                     ),
                 ],
               ),
@@ -603,6 +751,23 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     icon: Icons.import_export_rounded,
                     title: S.of(context).exportImportAppDataLabel,
                     onTap: () => _showExportImportDialog(context),
+                  ),
+                  if (AutoExportService.isSupported)
+                    AutoExportTile(
+                      service: locator<AutoExportService>(),
+                      palette: palette,
+                    ),
+                  DailyTotalsTile(
+                    service: locator<DailyTotalsService>(),
+                    palette: palette,
+                  ),
+                  SettingsTile(
+                    identifier: 'settings-diary-import',
+                    palette: palette,
+                    icon: Icons.history_rounded,
+                    title: S.of(context).diaryImportTitle,
+                    showChevron: true,
+                    onTap: () => _openDiaryImportScreen(context),
                   ),
                   SettingsTile(
                     palette: palette,
@@ -713,6 +878,21 @@ class _SettingsScreenState extends State<SettingsScreen> {
     );
   }
 
+  Widget _getFailedContent(BuildContext context) {
+    final error = Padding(
+      padding: const EdgeInsets.all(Dimens.spacing16),
+      child: Center(
+        child: ErrorDialog(
+          errorText: S.of(context).errorLoadingData,
+          onRefreshPressed: () => _settingsBloc.add(LoadSettingsEvent()),
+          retryIdentifier: 'settings-retry',
+        ),
+      ),
+    );
+    // The You tab scrolls the embedded form.
+    return widget.embedded ? error : SingleChildScrollView(child: error);
+  }
+
   String _formatNotificationTime(int hour, int minute) {
     final h = hour.toString().padLeft(2, '0');
     final m = minute.toString().padLeft(2, '0');
@@ -748,6 +928,18 @@ class _SettingsScreenState extends State<SettingsScreen> {
     _settingsBloc.add(LoadSettingsEvent());
   }
 
+  Future<void> _onReminderSkipToggled(BuildContext context, bool skips) async {
+    try {
+      await locator<DailyReminderScheduler>().setSkipsLoggedDays(
+        skips,
+        locale: Localizations.localeOf(context),
+      );
+    } finally {
+      // Also after a failure: the switch shows what is saved.
+      _settingsBloc.add(LoadSettingsEvent());
+    }
+  }
+
   Future<void> _pickNotificationTime(
     BuildContext context,
     TimeOfDay current,
@@ -761,6 +953,19 @@ class _SettingsScreenState extends State<SettingsScreen> {
       locale: locale,
     );
     _settingsBloc.add(LoadSettingsEvent());
+  }
+
+  /// Waits for a choice made in a dialog to be stored, then reloads.
+  ///
+  /// Also when it could not be stored: the closing dialog has already set
+  /// off a reload ([_reloadOnReturn]), which reads the new value while it is
+  /// still being written and would leave it on the screen.
+  Future<void> _storeAndReload(Future<void> write) async {
+    try {
+      await write;
+    } finally {
+      _settingsBloc.add(LoadSettingsEvent());
+    }
   }
 
   void _showFoodUnitsDialog(
@@ -817,8 +1022,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
       },
     );
     if (shouldUpdate == true) {
-      _settingsBloc.setUsesImperialFoodUnits(selectedUsesImperial);
-      _settingsBloc.add(LoadSettingsEvent());
+      await _storeAndReload(
+        _settingsBloc.setUsesImperialFoodUnits(selectedUsesImperial),
+      );
       _homeBloc.add(LoadItemsEvent());
       // Profile's water goal and the Trends water card follow the food
       // unit too, and both keep their loaded state (#1306).
@@ -883,8 +1089,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
       },
     );
     if (shouldUpdate == true) {
-      _settingsBloc.setUsesImperialHeightUnits(selectedUsesImperial);
-      _settingsBloc.add(LoadSettingsEvent());
+      await _storeAndReload(
+        _settingsBloc.setUsesImperialHeightUnits(selectedUsesImperial),
+      );
       _profileBloc.add(LoadProfileEvent());
     }
   }
@@ -947,8 +1154,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
       },
     );
     if (shouldUpdate == true) {
-      _settingsBloc.setBodyWeightUnit(selectedUnit);
-      _settingsBloc.add(LoadSettingsEvent());
+      await _storeAndReload(
+        _settingsBloc.setBodyWeightUnit(selectedUnit),
+      );
       // Body weight shows on the profile card, the home weight chip, and the
       // Trends weight chart, so all three need to re-read the new unit. Keep
       // the Trends range the user had picked rather than snapping back to the
@@ -971,6 +1179,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
     BuildContext context,
     bool currentUsesKilojoules,
   ) async {
+    // Looked up now: Settings may be gone once the choice is stored, and the
+    // rest of the app still has to follow it.
+    final energyUnitProvider = Provider.of<EnergyUnitProvider>(
+      context,
+      listen: false,
+    );
     bool selectedUsesKilojoules = currentUsesKilojoules;
     final shouldUpdate = await showDialog<bool?>(
       context: context,
@@ -1021,24 +1235,51 @@ class _SettingsScreenState extends State<SettingsScreen> {
       },
     );
     if (shouldUpdate == true) {
-      _settingsBloc.setUsesKilojoules(selectedUsesKilojoules);
-      _settingsBloc.add(LoadSettingsEvent());
-      if (context.mounted) {
-        Provider.of<EnergyUnitProvider>(
-          context,
-          listen: false,
-        ).updateUsesKilojoules(selectedUsesKilojoules);
-      }
+      await _storeAndReload(
+        _settingsBloc.setUsesKilojoules(selectedUsesKilojoules),
+      );
+      energyUnitProvider.updateUsesKilojoules(selectedUsesKilojoules);
     }
   }
 
-  void _showKcalAdjustmentDialog(BuildContext context) {
+  void _showEnergyEquationDialog(
+    BuildContext context,
+    EnergyEquationEntity equation,
+  ) {
+    showDialog(
+      context: context,
+      builder: (context) => EnergyEquationDialog(
+        initialEquation: equation,
+        settingsBloc: _settingsBloc,
+        profileBloc: _profileBloc,
+        homeBloc: _homeBloc,
+      ),
+    );
+  }
+
+  void _showKcalAdjustmentDialog(
+    BuildContext context,
+    EnergyEquationEntity equation,
+  ) {
     showDialog(
       context: context,
       builder: (context) => KcalAdjustmentDialog(
         settingsBloc: _settingsBloc,
         profileBloc: _profileBloc,
         homeBloc: _homeBloc,
+        energyEquation: equation,
+      ),
+    );
+  }
+
+  void _openWeekdayKcalTargetsScreen(BuildContext context) {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => WeekdayKcalTargetsScreen(
+          settingsBloc: _settingsBloc,
+          profileBloc: _profileBloc,
+          homeBloc: _homeBloc,
+        ),
       ),
     );
   }
@@ -1055,6 +1296,17 @@ class _SettingsScreenState extends State<SettingsScreen> {
     showDialog(
       context: context,
       builder: (context) => PerMealKcalShareDialog(
+        settingsBloc: _settingsBloc,
+        homeBloc: _homeBloc,
+        calendarDayBloc: _calendarDayBloc,
+      ),
+    );
+  }
+
+  void _showExtraMealsDialog(BuildContext context) {
+    showDialog(
+      context: context,
+      builder: (context) => ExtraMealsDialog(
         settingsBloc: _settingsBloc,
         homeBloc: _homeBloc,
         calendarDayBloc: _calendarDayBloc,
@@ -1105,6 +1357,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
     );
   }
 
+  void _openTrendsChartOrderScreen(BuildContext context) {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(builder: (_) => const TrendsChartOrderScreen()),
+    );
+  }
+
   Future<void> _refreshAiAssistState() async {
     final summary = await _aiCredentials.readSummary();
     final hidden = await _aiCredentials.isHidden();
@@ -1148,6 +1406,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
     Navigator.of(
       context,
     ).push(MaterialPageRoute<void>(builder: (_) => const FoodSourcesScreen()));
+  }
+
+  void _openDiaryImportScreen(BuildContext context) {
+    Navigator.of(
+      context,
+    ).push(MaterialPageRoute<void>(builder: (_) => const DiaryImportScreen()));
   }
 
   void _openHealthSyncScreen(BuildContext context) {
@@ -1272,16 +1536,13 @@ class _SettingsScreenState extends State<SettingsScreen> {
             ),
             TextButton(
               onPressed: () async {
-                _settingsBloc.setAppTheme(selectedTheme);
-                _settingsBloc.add(LoadSettingsEvent());
-                setState(() {
-                  // Update Theme
-                  Provider.of<ThemeModeProvider>(
-                    context,
-                    listen: false,
-                  ).updateTheme(selectedTheme);
-                });
+                final themeModeProvider = Provider.of<ThemeModeProvider>(
+                  context,
+                  listen: false,
+                );
                 Navigator.of(context).pop();
+                await _storeAndReload(_settingsBloc.setAppTheme(selectedTheme));
+                themeModeProvider.updateTheme(selectedTheme);
               },
               child: Text(S.of(context).dialogOKLabel),
             ),
@@ -1447,6 +1708,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
     // lock the control only while it is off, so it can still be turned off.
     final locked = isDemoData && !hasAcceptedAnonymousData;
     bool switchActive = hasAcceptedAnonymousData;
+    // Set while a save runs, so a second tap on OK does nothing. A save that
+    // fails lets the user try again.
+    bool saving = false;
     showDialog(
       context: context,
       builder: (context) {
@@ -1494,10 +1758,22 @@ class _SettingsScreenState extends State<SettingsScreen> {
             ),
             TextButton(
               onPressed: () async {
-                await _settingsBloc.setHasAcceptedAnonymousData(switchActive);
+                if (saving) return;
+                saving = true;
+                try {
+                  await _settingsBloc.setHasAcceptedAnonymousData(switchActive);
+                } finally {
+                  saving = false;
+                }
                 if (!switchActive) Sentry.close();
                 _settingsBloc.add(LoadSettingsEvent());
-                if (!context.mounted) return;
+                // Back, Cancel or a tap outside during the save has closed
+                // the dialog already, and it stays mounted while it fades
+                // out: another pop would close Settings below it.
+                if (!context.mounted ||
+                    ModalRoute.of(context)?.isCurrent == false) {
+                  return;
+                }
                 Navigator.of(context).pop();
               },
               child: Text(S.of(context).dialogOKLabel),

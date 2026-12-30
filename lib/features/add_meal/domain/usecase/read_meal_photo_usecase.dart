@@ -46,6 +46,11 @@ enum MealPhotoFailure {
   /// useful advice is "try another photo", not "try again".
   rejectedImage,
 
+  /// The provider refused to serve the request, and did not say the image is
+  /// why: the region, the account or the key can be. Another photo would be
+  /// refused the same way (#1710).
+  forbidden,
+
   /// Nothing on the other end can read an image for this configuration —
   /// the chosen model has no vision, or no provider of it will honour a
   /// forced tool call. Kept apart from [transient] because retrying is
@@ -100,7 +105,16 @@ class ReadMealPhotoUseCase {
     MealPhoto photo, {
     String? localeCode,
   }) async {
-    final selection = await _credentials.readSelection();
+    final AiSelection? selection;
+    try {
+      selection = await _credentials.readSelection();
+    } catch (e) {
+      // Not `unavailable`: that says no provider is set up, which is not
+      // known here. The type alone is logged, because what the platform puts
+      // in the error is not ours to vouch for and this read carries the key.
+      _log.severe('Could not read the AI settings: ${e.runtimeType}');
+      return const MealPhotoFailed(MealPhotoFailure.transient);
+    }
     if (selection == null) {
       return const MealPhotoUnavailable();
     }
@@ -118,6 +132,7 @@ class ReadMealPhotoUseCase {
       return MealPhotoFailed(switch (e.failure) {
         MealInterpreterFailure.auth => MealPhotoFailure.auth,
         MealInterpreterFailure.rejected => MealPhotoFailure.rejectedImage,
+        MealInterpreterFailure.forbidden => MealPhotoFailure.forbidden,
         MealInterpreterFailure.unsupported => MealPhotoFailure.unsupported,
         MealInterpreterFailure.billing => MealPhotoFailure.billing,
         MealInterpreterFailure.cutOff => MealPhotoFailure.cutOff,

@@ -2,10 +2,13 @@ import 'package:equatable/equatable.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:logging/logging.dart';
 import 'package:opennutritracker/features/add_meal/domain/entity/meal_entity.dart';
+import 'package:opennutritracker/features/add_meal/domain/meal_estimate.dart';
 import 'package:opennutritracker/features/add_meal/domain/meal_photo_interpreter.dart';
+import 'package:opennutritracker/features/add_meal/domain/usecase/estimate_missed_meals_usecase.dart';
 import 'package:opennutritracker/features/add_meal/domain/usecase/read_meal_photo_usecase.dart';
 import 'package:opennutritracker/features/add_meal/domain/usecase/read_meal_text_usecase.dart';
 import 'package:opennutritracker/features/add_meal/domain/usecase/resolve_parsed_meals_usecase.dart';
+import 'package:opennutritracker/features/add_meal/util/estimated_meal.dart';
 import 'package:opennutritracker/features/add_meal/util/meal_text_parser.dart';
 import 'package:opennutritracker/features/add_meal/util/portion_match.dart';
 import 'package:opennutritracker/features/add_meal/util/portion_unit.dart';
@@ -22,9 +25,10 @@ part 'bulk_add_state.dart';
 /// manual entry does.
 ///
 /// Kept here rather than on the screen because three things have to agree
-/// about it and only one of them is a widget: the field's input formatter,
-/// [BulkAddBloc._amountText] — which rounds every prefilled amount to satisfy
-/// it — and [BulkAddRow.quantityError], which reports what fails it.
+/// about it and only one of them is a widget: the field's input formatter
+/// (`CustomTextInputFormatter.doubleAsTyped`), [BulkAddBloc._amountText] —
+/// which rounds every prefilled amount to satisfy it — and
+/// [BulkAddRow.quantityError], which reports what fails it.
 final bulkAddQuantityPattern = RegExp(r'^\d+([.,]\d{0,2})?$');
 
 /// Matches the manual-entry upper bound.
@@ -94,6 +98,30 @@ class BulkAddRow extends Equatable {
   /// [isPristine], which keeps what they typed across that change.
   final bool servingSettled;
 
+  /// The food [unit] belongs to when the row's own food does not have that
+  /// unit, null otherwise.
+  ///
+  /// "3 large" typed on one food says nothing about another that has no
+  /// "large", so the row is held back ([amountNeedsCheck]) until the user
+  /// picks a unit, or a food that has it.
+  final MealEntity? unitFood;
+
+  /// What the model estimated for a row no database matched, for the amount
+  /// in `resolved.parsed`. An offer until the user takes it, which is when
+  /// [meal] becomes a food made from it; kept afterwards so it can still be
+  /// edited.
+  final MealEstimate? estimate;
+
+  /// True while the model is being asked for [estimate].
+  final bool estimatePending;
+
+  /// The row as it was before the user put a searched food in it, so that a
+  /// wrong pick can be taken back. Null on every other row.
+  final BulkAddRow? beforeReplace;
+
+  /// True once the row's food is an estimate the user accepted.
+  bool get usesEstimate => meal?.isAiEstimate ?? false;
+
   /// True while the amount and unit are still what the bloc derived, so
   /// re-deriving them against a newly picked candidate cannot overwrite
   /// anything the user typed or chose.
@@ -109,6 +137,10 @@ class BulkAddRow extends Equatable {
     this.amountEditedByUser = false,
     this.fromPhoto = false,
     this.servingSettled = false,
+    this.unitFood,
+    this.estimate,
+    this.estimatePending = false,
+    this.beforeReplace,
   });
 
   bool get isResolved => resolved.isResolved;
@@ -123,8 +155,17 @@ class BulkAddRow extends Equatable {
   MealEntity? get meal =>
       isResolved ? resolved.candidates[selectedIndex] : null;
 
+  /// The values the matched food needs to be logged and does not have.
+  /// Logged anyway, each would count as 0.
+  List<RequiredNutrient> get missingNutrients =>
+      meal?.missingRequiredNutrients ?? const [];
+
   /// The row's amount cannot be trusted to mean what the user typed, for
-  /// any of three reasons.
+  /// any of five reasons.
+  ///
+  /// **The number is a weight or volume the typed line does not confirm**
+  /// ([ParsedMealItem.unitUnconfirmed]), whatever the food can count: `two
+  /// kg potatoes` is not 2 servings (#1759).
   ///
   /// **No unit was stated** and the matched food has no scalable serving, so
   /// there is nothing for the "2" in `2 eggs` to count (#622).
@@ -141,6 +182,8 @@ class BulkAddRow extends Equatable {
   /// and the bare-count rule logs `1 nut` = 1.2 g as a settled row. The
   /// user's word was discarded and a default took its place looking
   /// settled. Text path only; a photo miss stays quiet (#1159).
+  ///
+  /// **The amount was given in a unit of another food** ([unitFood]).
   ///
   /// Any way the row is **held back from the batch** until the user
   /// settles it, and marked so the eye lands on the one row needing a
@@ -164,7 +207,9 @@ class BulkAddRow extends Equatable {
   /// also true for a record carrying only unparseable `servingSize` text
   /// ("1 egg"), which `convertQuantityToBaseUnit` cannot scale. Only
   /// `servingQuantity` makes a count convertible.
-  bool get amountNeedsCheck =>
+  bool get amountNeedsCheck => unitFood != null || _parsedAmountNeedsCheck;
+
+  bool get _parsedAmountNeedsCheck =>
       !unitChosenByUser &&
       // An unresolved row has no food to count, and already says so. A
       // second complaint about its amount is noise on a row that cannot be
@@ -175,7 +220,8 @@ class BulkAddRow extends Equatable {
           // Nothing stated, and nothing for the number to count — or a
           // portion named that the food's own rows do not hold, so the
           // count fell to the default row instead.
-          ? meal?.servingQuantity == null ||
+          ? resolved.parsed.unitUnconfirmed ||
+                meal?.servingQuantity == null ||
                 portionKeyMissed ||
                 // More servings than a recipe's batch makes. A count the
                 // user typed is the one to check: correcting it is how the
@@ -250,8 +296,9 @@ class BulkAddRow extends Equatable {
   ///
   /// Quiet where the count has an answer: a food with [MealEntity.portions]
   /// (where the model named one, a miss is [portionKeyMissed]), a serving
-  /// the user asked for by that name, and the user's own foods and recipes,
-  /// whose serving they set themselves. Quiet too when the portions could
+  /// the user asked for by that name, the user's own foods and recipes,
+  /// whose serving they set themselves, and an accepted estimate, whose
+  /// serving is one of what was counted. Quiet too when the portions could
   /// not be looked up, for the reason [portionKeyMissed] gives, and about
   /// the size word on a photo row (#1159) — though not about a photo's count.
   ///
@@ -265,14 +312,19 @@ class BulkAddRow extends Equatable {
     if (!isPortionUnit(effectiveUnit)) return false;
     if (food.portions.isNotEmpty || food.portionsUnavailable) return false;
     if (food.source == MealSourceEntity.custom ||
-        food.source == MealSourceEntity.recipe) {
+        food.source == MealSourceEntity.recipe ||
+        food.isAiEstimate) {
       return false;
     }
     final parsed = resolved.parsed;
     final key = fromPhoto ? null : parsed.portion;
     final stated = parsed.unit;
     if (key == null && stated != null && isPortionUnit(stated)) return false;
-    return !servingNamesOne(food.servingSize, key: key, query: parsed.query);
+    // A label is in the language of the shop, so either name may be on it.
+    return ![
+      parsed.query,
+      ?parsed.userQuery,
+    ].any((name) => servingNamesOne(food.servingSize, key: key, query: name));
   }
 
   /// True when the amount on this row is the app's flat fallback — neither
@@ -325,6 +377,11 @@ class BulkAddRow extends Equatable {
     // relabels the row, clears the warning and logs the same wrong number.
     else if (meal?.servingQuantity != null)
       UnitDropdownItem.serving.toString(),
+    // A food counted in servings has no weight, so nothing else (#1751).
+    if (!(meal?.isCountedInServings ?? false)) ..._weightUnits,
+  ];
+
+  List<String> get _weightUnits => [
     if (meal?.isSolid ?? false) ...[
       UnitDropdownItem.g.toString(),
       UnitDropdownItem.oz.toString(),
@@ -342,8 +399,11 @@ class BulkAddRow extends Equatable {
     UnitDropdownItem.gml.toString(),
   ];
 
-  String get effectiveUnit =>
-      allowedUnits.contains(unit) ? unit : UnitDropdownItem.gml.toString();
+  String get effectiveUnit => unitFood == null && allowedUnits.contains(unit)
+      ? unit
+      : (meal?.isCountedInServings ?? false)
+      ? UnitDropdownItem.serving.toString()
+      : UnitDropdownItem.gml.toString();
 
   /// True when the row's number would reach the diary meaning something
   /// other than what was asked for.
@@ -363,15 +423,20 @@ class BulkAddRow extends Equatable {
   ///   is a count about to be read as a weight — `2 Eier` as two grams. Or
   ///   a portion was named that the food's rows do not hold
   ///   ([portionKeyMissed]), so the count landed on the default row instead
-  ///   of the one that was asked for.
+  ///   of the one that was asked for. Or the number was never a count
+  ///   ([ParsedMealItem.unitUnconfirmed]).
   /// * **A serving the food cannot scale.** `3 serving` against a record
   ///   with no scalable serving converts to a bare `3`, and so does
   ///   `3 g/ml` — numerically identical, both meaningless, so comparing the
   ///   two conversions cannot see it. Caught by asking what the unit *is*.
   /// * **The conversion moves the number**, `4oz` against a record that
   ///   cannot honour ounces being the plain case.
+  ///
+  /// A unit of another food ([unitFood]) always does: it is only kept there
+  /// when this food has nothing equal.
   bool get amountWouldBeWrong {
     if (!amountNeedsCheck) return false;
+    if (unitFood != null) return true;
     // Nothing to compare against: the count has no unit and no serving to
     // land on.
     if (resolved.parsed.unit == null) return true;
@@ -390,7 +455,10 @@ class BulkAddRow extends Equatable {
   /// a corrected amount settles; every other needs a unit.
   bool get countIsPastRecipe =>
       amountWouldBeWrong &&
+      unitFood == null &&
       resolved.parsed.unit == null &&
+      // No count at all, so no other amount settles it.
+      !resolved.parsed.unitUnconfirmed &&
       countExceedsRecipe(meal, _servingsCount);
 
   /// Rows that will actually be written when the user confirms.
@@ -400,7 +468,11 @@ class BulkAddRow extends Equatable {
   /// the user's behalf. Picking a unit clears it and the row rejoins the
   /// batch, so the way out is one tap on the control the warning already
   /// points at. #973.
-  bool get willBeLogged => isResolved && !skipped && !amountWouldBeWrong;
+  ///
+  /// A food with [missingNutrients] is left out too, as everywhere else in
+  /// the app.
+  bool get willBeLogged =>
+      isResolved && !skipped && !amountWouldBeWrong && missingNutrients.isEmpty;
 
   /// What is wrong with [amountText], or null when the row can be written.
   ///
@@ -426,6 +498,24 @@ class BulkAddRow extends Equatable {
     return null;
   }
 
+  /// Same row, different food. [estimate] is taken as given: null drops it.
+  BulkAddRow withFood(
+    ResolvedMealItem resolved, {
+    MealEstimate? estimate,
+    BulkAddRow? beforeReplace,
+  }) => BulkAddRow(
+    resolved: resolved,
+    selectedIndex: resolved.selectedIndex,
+    amountText: amountText,
+    unit: unit,
+    skipped: skipped,
+    unitChosenByUser: unitChosenByUser,
+    amountEditedByUser: amountEditedByUser,
+    fromPhoto: fromPhoto,
+    estimate: estimate,
+    beforeReplace: beforeReplace,
+  );
+
   BulkAddRow copyWith({
     int? selectedIndex,
     String? amountText,
@@ -434,6 +524,10 @@ class BulkAddRow extends Equatable {
     bool? unitChosenByUser,
     bool? amountEditedByUser,
     bool? servingSettled,
+    // A function, so that null can be set.
+    MealEntity? Function()? unitFood,
+    MealEstimate? estimate,
+    bool? estimatePending,
   }) => BulkAddRow(
     resolved: resolved,
     selectedIndex: selectedIndex ?? this.selectedIndex,
@@ -444,6 +538,10 @@ class BulkAddRow extends Equatable {
     amountEditedByUser: amountEditedByUser ?? this.amountEditedByUser,
     fromPhoto: fromPhoto,
     servingSettled: servingSettled ?? this.servingSettled,
+    unitFood: unitFood == null ? this.unitFood : unitFood(),
+    estimate: estimate ?? this.estimate,
+    estimatePending: estimatePending ?? this.estimatePending,
+    beforeReplace: beforeReplace,
   );
 
   @override
@@ -457,6 +555,14 @@ class BulkAddRow extends Equatable {
     amountEditedByUser,
     fromPhoto,
     servingSettled,
+    unitFood,
+    // The food, because replacing it can leave every field above as it was.
+    meal,
+    // A thin search hit and its full record are equal as meals.
+    meal?.detailed,
+    estimate,
+    estimatePending,
+    beforeReplace,
   ];
 }
 
@@ -466,6 +572,9 @@ class BulkAddBloc extends Bloc<BulkAddEvent, BulkAddState> {
   final ResolveParsedMealsUseCase _resolveParsedMealsUseCase;
   final ReadMealTextUseCase _readMealTextUseCase;
   final ReadMealPhotoUseCase _readMealPhotoUseCase;
+
+  /// Null leaves every miss as it is, with no estimate asked for.
+  final EstimateMissedMealsUseCase? _estimateMissedMeals;
 
   /// Which read is current. Bumped by every parse, photo read and cancel, and
   /// compared after every await, so a result that lands for an earlier
@@ -479,8 +588,10 @@ class BulkAddBloc extends Bloc<BulkAddEvent, BulkAddState> {
   BulkAddBloc(
     this._resolveParsedMealsUseCase,
     this._readMealTextUseCase,
-    this._readMealPhotoUseCase,
-  ) : super(const BulkAddInitial()) {
+    this._readMealPhotoUseCase, {
+    EstimateMissedMealsUseCase? estimateMissedMeals,
+  }) : _estimateMissedMeals = estimateMissedMeals,
+       super(const BulkAddInitial()) {
     on<ParseBulkTextEvent>(_onParse);
     on<ReadMealPhotoEvent>(_onReadPhoto);
     on<ReadMealPhotoFailedEvent>(
@@ -491,6 +602,13 @@ class BulkAddBloc extends Bloc<BulkAddEvent, BulkAddState> {
     on<ChangeRowAmountEvent>(_onChangeAmount);
     on<ChangeRowUnitEvent>(_onChangeUnit);
     on<ToggleRowSkippedEvent>(_onToggleSkipped);
+    on<UseRowEstimateEvent>(_onUseEstimate);
+    on<ReplaceRowFoodEvent>(_onReplaceFood);
+    on<UndoReplaceRowFoodEvent>(
+      (event, emit) =>
+          _updateRow(event.rowIndex, emit, (row) => row.beforeReplace ?? row),
+    );
+    on<RemoveLoggedRowsEvent>(_onRemoveLogged);
   }
 
   Future<void> _onParse(
@@ -548,6 +666,7 @@ class BulkAddBloc extends Bloc<BulkAddEvent, BulkAddState> {
             // The provider will refuse this picture every time, so it lands
             // on "try another photo" rather than on "try again".
             MealPhotoFailure.rejectedImage => BulkAddPhotoError.unreadable,
+            MealPhotoFailure.forbidden => BulkAddPhotoError.forbidden,
             MealPhotoFailure.unsupported => BulkAddPhotoError.unsupported,
             MealPhotoFailure.insecureDestination =>
               BulkAddPhotoError.insecureDestination,
@@ -613,14 +732,16 @@ class BulkAddBloc extends Bloc<BulkAddEvent, BulkAddState> {
       return;
     }
 
+    final Map<int, ParsedMealItem> misses;
     try {
       final resolved = await _resolveParsedMealsUseCase.resolve(parsed.items);
       if (emit.isDone || _superseded(attempt)) return;
+      misses = _missesToEstimate(resolved, source);
 
       emit(
         BulkAddLoadedState(
           rows: [
-            for (final item in resolved)
+            for (final (index, item) in resolved.indexed)
               BulkAddRow(
                 resolved: item,
                 selectedIndex: item.selectedIndex,
@@ -635,6 +756,7 @@ class BulkAddBloc extends Bloc<BulkAddEvent, BulkAddState> {
                   usesImperialUnits,
                 ),
                 fromPhoto: source == BulkAddReadSource.photo,
+                estimatePending: misses.containsKey(index),
               ),
           ],
           parseErrors: parsed.errors,
@@ -647,7 +769,60 @@ class BulkAddBloc extends Bloc<BulkAddEvent, BulkAddState> {
       log.severe('Bulk resolution failed', e, stackTrace);
       if (emit.isDone || _superseded(attempt)) return;
       emit(const BulkAddErrorState());
+      return;
     }
+    // After the rows are on screen, so nobody waits for an estimate to log
+    // the foods that did match.
+    if (misses.isNotEmpty) await _estimate(misses, emit, attempt);
+  }
+
+  /// The rows a model may be asked about, keyed by row index.
+  ///
+  /// Only where a model did the reading. Rows from the parser mean the
+  /// feature is off or the model just failed, and neither is a reason to
+  /// send something now.
+  ///
+  /// Not a row whose weight or volume the typed line does not confirm
+  /// (#1759): without its unit the number would be estimated, and logged, as
+  /// a count.
+  Map<int, ParsedMealItem> _missesToEstimate(
+    List<ResolvedMealItem> resolved,
+    BulkAddReadSource source,
+  ) {
+    if (_estimateMissedMeals == null || source == BulkAddReadSource.parser) {
+      return const {};
+    }
+    return Map.fromEntries(
+      resolved.indexed
+          .where((row) => row.$2.isMiss && !row.$2.parsed.unitUnconfirmed)
+          .take(maxEstimatedFoods)
+          .map((row) => MapEntry(row.$1, row.$2.parsed)),
+    );
+  }
+
+  Future<void> _estimate(
+    Map<int, ParsedMealItem> misses,
+    Emitter<BulkAddState> emit,
+    int attempt,
+  ) async {
+    final estimates = await _estimateMissedMeals!.estimate(
+      misses.values.toList(),
+    );
+    if (emit.isDone || _superseded(attempt)) return;
+    final current = state;
+    if (current is! BulkAddLoadedState) return;
+
+    final rows = [...current.rows];
+    for (final (position, index) in misses.keys.indexed) {
+      // Read as it is now: the user may have put a food here meanwhile, and
+      // that settles the row.
+      if (!rows[index].estimatePending) continue;
+      rows[index] = rows[index].copyWith(
+        estimate: estimates[position],
+        estimatePending: false,
+      );
+    }
+    emit(current.copyWith(rows: rows));
   }
 
   /// The parser leaves quantity null when the user stated none. Fall back to
@@ -660,12 +835,24 @@ class BulkAddBloc extends Bloc<BulkAddEvent, BulkAddState> {
   ) {
     final parsedQuantity = parsed.quantity;
     if (parsedQuantity != null) return _amountText(parsedQuantity);
+    if (meal != null && meal.isCountedInServings) return '1';
 
-    if (meal != null && meal.hasServingValues) {
-      final serving = meal.servingQuantity;
-      if (serving != null) return _amountText(serving);
-    }
+    // The same gate as in [_initialUnit], so the number and its unit are both
+    // the serving's or both the flat default's.
+    final serving = meal?.servingQuantity;
+    if (serving != null) return _amountText(serving);
     return usesImperialUnits ? '1' : '100';
+  }
+
+  /// The unit of the flat default, 100 g/ml or 1 oz.
+  ///
+  /// Always one the food offers ([BulkAddRow.allowedUnits]): an `oz` on a
+  /// drink falls back to g/ml, and the ounce is logged as one millilitre.
+  String _flatUnit(MealEntity? meal, bool usesImperialUnits) {
+    if (!usesImperialUnits) return UnitDropdownItem.gml.toString();
+    return (meal?.isLiquid ?? false)
+        ? UnitDropdownItem.flOz.toString()
+        : UnitDropdownItem.oz.toString();
   }
 
   String _initialUnit(
@@ -676,10 +863,10 @@ class BulkAddBloc extends Bloc<BulkAddEvent, BulkAddState> {
     final parsedUnit = parsed.unit;
     if (parsedUnit != null) return parsedUnit;
 
-    final fallback = usesImperialUnits
-        ? UnitDropdownItem.oz.toString()
-        : UnitDropdownItem.gml.toString();
+    final fallback = _flatUnit(meal, usesImperialUnits);
     if (meal == null) return fallback;
+    // A weight that lost its unit counts neither portions nor servings.
+    if (parsed.unitUnconfirmed) return fallback;
 
     // The user named a portion, so their word decides which — "3 slices of
     // bread" is slices, not the cup that happens to sort first. Above the
@@ -716,21 +903,30 @@ class BulkAddBloc extends Bloc<BulkAddEvent, BulkAddState> {
       return UnitDropdownItem.serving.toString();
     }
 
-    if (meal.hasServingValues) {
+    // Not `hasServingValues` here either: serving text without a number,
+    // `''` included, gives [_initialAmount] nothing, so the row holds the flat
+    // "1" that means an ounce.
+    if (meal.servingQuantity != null) {
       return meal.servingUnit ?? UnitDropdownItem.gml.toString();
+    }
+    // The flat 100 may still be named in the g or ml of the serving text. Any
+    // other unit there would make it something else, such as 100 oz.
+    final own = meal.hasServingValues ? meal.servingUnit : null;
+    if (!usesImperialUnits &&
+        (own == UnitDropdownItem.g.toString() ||
+            own == UnitDropdownItem.ml.toString())) {
+      return own!;
     }
     return fallback;
   }
 
   /// Formats a quantity for the amount field, which accepts at most two
-  /// decimals — [bulkAddQuantityPattern] is both the submit check and the
-  /// field's input formatter. A converted imperial quantity has
+  /// decimals, as does the submit check. A converted imperial quantity has
   /// many more: `1 lb` is 453.59237 g. Prefilling that verbatim produced a row
   /// the submit check refused, with a message naming only the field, and
   /// because that check aborts the batch, one such row blocked every correct
-  /// row beside it. The pattern is anchored, so the formatter then rejected
-  /// every edit too and the field blanked on the first keystroke. Rounding
-  /// here is what keeps the prefill and the check in step.
+  /// row beside it. Rounding here is what keeps the prefill and the check in
+  /// step.
   ///
   /// The floor is the same concern from the other end: a positive quantity
   /// below 0.005 would round to zero, which the check rejects for being
@@ -761,13 +957,76 @@ class BulkAddBloc extends Bloc<BulkAddEvent, BulkAddState> {
       // record after an uncountable one cleared the "check the unit"
       // warning while the amount stayed a weight, which is the #622
       // failure again with the warning switched off. Only for a pristine
-      // row: anything the user typed or chose outranks a default.
-      if (!moved.isPristine) return moved;
+      // row: anything the user typed or chose outranks a default, as long as
+      // the new food has the unit.
+      final sameUnit = moved.isPristine ? null : _unitOnNewFood(row, moved);
+      if (sameUnit != null) {
+        return moved.copyWith(unit: sameUnit, unitFood: () => null);
+      }
+      // An amount typed next to our `oz` stays an ounce on a drink, and the
+      // other way round. Left alone, 8 oz would be logged as 8 g/ml. An ounce
+      // that only the text stated is held back below instead.
+      final lostOunce =
+          !moved.isPristine &&
+          !(moved.meal?.isCountedInServings ?? false) &&
+          moved.effectiveUnit != moved.unit &&
+          (moved.unit == UnitDropdownItem.oz.toString() ||
+              moved.unit == UnitDropdownItem.flOz.toString());
+      if (lostOunce &&
+          (moved.unitChosenByUser || row.resolved.parsed.unit == null)) {
+        return moved.copyWith(
+          unit: _flatUnit(moved.meal, true),
+          unitFood: () => null,
+        );
+      }
+      // An amount typed for a unit the new food lacks is neither dropped nor
+      // read in another unit; the row asks. Except on a food that only has
+      // servings (#1751), where there is no unit to ask for.
+      if (moved.amountEditedByUser &&
+          !(moved.meal?.isCountedInServings ?? false)) {
+        return moved.copyWith(unitFood: () => row.unitFood ?? row.meal);
+      }
       return moved.copyWith(
         amountText: _initialAmount(row.resolved.parsed, moved.meal, imperial),
         unit: _initialUnit(row.resolved.parsed, moved.meal, imperial),
+        unitChosenByUser: false,
+        amountEditedByUser: false,
+        unitFood: () => null,
       );
     });
+  }
+
+  /// The unit of [row] as the food of [moved] offers it, or null when that
+  /// food does not have it.
+  ///
+  /// A portion is found by its label: `serving#1` only says where it stands
+  /// in the list of the food it was picked on.
+  static String? _unitOnNewFood(BulkAddRow row, BulkAddRow moved) {
+    final unit = row.unit;
+    final food = moved.meal;
+    if (food == null) return null;
+
+    if (!isPortionUnit(unit)) {
+      if (moved.allowedUnits.contains(unit)) return unit;
+      // A food without g or ml takes the same number as g/ml.
+      final sameNumber =
+          unit == UnitDropdownItem.g.toString() ||
+          unit == UnitDropdownItem.ml.toString();
+      return sameNumber && !food.isCountedInServings ? unit : null;
+    }
+
+    final before = (row.unitFood ?? row.meal)?.portions ?? const [];
+    // The one serving on a label, on both foods. What it holds on the new
+    // one is for `servingIsAssumed` to question.
+    if (before.isEmpty && food.portions.isEmpty) {
+      return moved.allowedUnits.contains(unit) ? unit : null;
+    }
+    final index = effectivePortionIndex(unit);
+    if (index >= before.length) return null;
+    final same = food.portions.indexWhere(
+      (portion) => isSamePortion(portion, before[index]),
+    );
+    return same < 0 ? null : portionUnit(same);
   }
 
   void _onChangeAmount(ChangeRowAmountEvent event, Emitter<BulkAddState> emit) {
@@ -792,7 +1051,88 @@ class BulkAddBloc extends Bloc<BulkAddEvent, BulkAddState> {
         unit: event.unit,
         unitChosenByUser: true,
         servingSettled: true,
+        unitFood: () => null,
       ),
+    );
+  }
+
+  void _onUseEstimate(UseRowEstimateEvent event, Emitter<BulkAddState> emit) {
+    _updateRow(event.rowIndex, emit, (row) {
+      // Only a miss, or a row already on an estimate: a database food is
+      // never overwritten by one.
+      if (row.isResolved && !row.usesEstimate) return row;
+      final parsed = row.resolved.parsed;
+      final estimated = row.withFood(
+        ResolvedMealItem(
+          parsed: parsed,
+          candidates: [estimatedMeal(parsed, event.estimate)],
+          selectedIndex: 0,
+          confidence: 1,
+        ),
+        estimate: event.estimate,
+      );
+      // An edit after accepting keeps the amount the row has by now.
+      if (row.usesEstimate) return estimated;
+      return estimated.copyWith(
+        amountText: _amountText(parsed.quantity ?? 1),
+        unit: statedBaseAmount(parsed) == null
+            ? UnitDropdownItem.serving.toString()
+            : parsed.unit,
+      );
+    });
+  }
+
+  Future<void> _onReplaceFood(
+    ReplaceRowFoodEvent event,
+    Emitter<BulkAddState> emit,
+  ) async {
+    final attempt = _attempt;
+    final current = state;
+    final imperial = current is BulkAddLoadedState && current.usesImperialUnits;
+    BulkAddRow? before;
+    BulkAddRow? replaced;
+    _updateRow(event.rowIndex, emit, (row) {
+      before = row;
+      return replaced = _rowWithFood(row, event.meal, imperial);
+    });
+    if (replaced == null) return;
+
+    // A search hit from Open Food Facts carries no serving, so "2 X" would be
+    // held back on a product that has one. The row shows the hit at once and
+    // takes the full record when it arrives, as meal detail does.
+    final full = await _resolveParsedMealsUseCase.fullOffRecord(event.meal);
+    if (full == null || emit.isDone || _superseded(attempt)) return;
+    _updateRow(event.rowIndex, emit, (row) {
+      if (!identical(row.meal, event.meal)) return row;
+      // Untouched since, it starts again from what the user had before, so
+      // "3 servings" survives when the full record has servings after all.
+      final from = row == replaced ? before! : row;
+      return _rowWithFood(from, full, imperial);
+    });
+  }
+
+  BulkAddRow _rowWithFood(BulkAddRow row, MealEntity meal, bool imperial) {
+    final parsed = row.resolved.parsed;
+    final replaced = row.withFood(
+      ResolvedMealItem(
+        parsed: parsed,
+        candidates: [meal],
+        selectedIndex: 0,
+        confidence: 1,
+      ),
+      // Settled, or an undo would wait for an answer that has come and gone.
+      beforeReplace: row.beforeReplace ?? row.copyWith(estimatePending: false),
+    );
+    // What the user typed stays, unless it was in a unit the new food does
+    // not have: "2 servings" must not turn into 2 g.
+    if (!row.isPristine && replaced.effectiveUnit == row.unit) {
+      return replaced;
+    }
+    return replaced.copyWith(
+      amountText: _initialAmount(parsed, meal, imperial),
+      unit: _initialUnit(parsed, meal, imperial),
+      unitChosenByUser: false,
+      amountEditedByUser: false,
     );
   }
 
@@ -804,6 +1144,25 @@ class BulkAddBloc extends Bloc<BulkAddEvent, BulkAddState> {
       event.rowIndex,
       emit,
       (row) => row.copyWith(skipped: !row.skipped),
+    );
+  }
+
+  void _onRemoveLogged(
+    RemoveLoggedRowsEvent event,
+    Emitter<BulkAddState> emit,
+  ) {
+    final current = state;
+    if (current is! BulkAddLoadedState) return;
+    emit(
+      current.copyWith(
+        rows: [
+          for (final row in current.rows)
+            if (!event.logged.any(
+              (gone) => identical(gone.resolved, row.resolved),
+            ))
+              row,
+        ],
+      ),
     );
   }
 
