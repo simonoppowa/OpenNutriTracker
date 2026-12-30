@@ -64,17 +64,26 @@ class KeptBarcodesBloc extends Bloc<KeptBarcodesEvent, KeptBarcodesState> {
 
   /// Re-reads the rows and what the device has stored for them. That goes
   /// for a found food too: it can have been corrected since.
-  void _refresh(Emitter<KeptBarcodesState> emit) {
-    final barcodes = _repository.getAll();
-    final lookUps = {
-      for (final barcode in barcodes) barcode.barcode: state.lookUpOf(barcode),
-    };
-    for (final code in lookUps.keys.toList()) {
-      final stored = _search.findStored(code);
-      if (stored != null) {
-        lookUps[code] = KeptLookUp(KeptLookUpStatus.found, stored);
+  Future<void> _refresh(Emitter<KeptBarcodesState> emit) async {
+    final stored = <String, MealEntity>{};
+    for (final code in {for (final b in _repository.getAll()) b.barcode}) {
+      try {
+        final meal = await _search.findStored(code);
+        if (meal != null) stored[code] = meal;
+      } catch (error, stackTrace) {
+        _log.warning('Could not read what is stored', error, stackTrace);
       }
     }
+    if (emit.isDone) return;
+    // Read after the wait: rows and look-ups can have changed meanwhile.
+    final barcodes = _repository.getAll();
+    final lookUps = {
+      for (final barcode in barcodes)
+        barcode.barcode: switch (stored[barcode.barcode]) {
+          null => state.lookUpOf(barcode),
+          final meal => KeptLookUp(KeptLookUpStatus.found, meal),
+        },
+    };
     emit(state.copyWith(isLoaded: true, barcodes: barcodes, lookUps: lookUps));
   }
 
@@ -88,7 +97,8 @@ class KeptBarcodesBloc extends Bloc<KeptBarcodesEvent, KeptBarcodesState> {
       emit(state.copyWith(problem: () => null));
       await _loadSettings(emit);
       if (emit.isDone) return;
-      _refresh(emit);
+      await _refresh(emit);
+      if (emit.isDone) return;
       if (event.retry) {
         emit(
           state.copyWith(

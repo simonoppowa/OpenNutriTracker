@@ -32,6 +32,18 @@ void main() {
     expect(appLocales(S.supportedLocales), contains(const Locale('pt')));
   });
 
+  test('French ships (#596), and the app resolves against it', () {
+    expect(shippedLocales['fr'], 'Français');
+    expect(appLocales(S.supportedLocales), contains(const Locale('fr')));
+  });
+
+  test('a present but unshipped ARB stays out of the resolved list', () {
+    // gen-l10n compiles every intl_*.arb; Dutch is one Weblate is filling.
+    expect(S.supportedLocales, contains(const Locale('nl')));
+    expect(shippedLocales, isNot(contains('nl')));
+    expect(appLocales(S.supportedLocales), isNot(contains(const Locale('nl'))));
+  });
+
   test('every shipped language survives the narrowing', () {
     final generated = shippedLocales.keys.map(Locale.new);
     expect(

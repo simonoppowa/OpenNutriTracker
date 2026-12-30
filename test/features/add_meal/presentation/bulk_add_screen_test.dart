@@ -1454,6 +1454,11 @@ void main() {
       find.textContaining(l10nEn.bulkAddPhotoDisclosureCommon),
       findsOneWidget,
     );
+    // The photo prompt carries the saved recipe names, so the sheet says so.
+    expect(
+      find.textContaining(l10nEn.bulkAddPhotoDisclosureRecipeNames),
+      findsOneWidget,
+    );
   });
 
   testWidgets('a photo with no food says so, not "nothing to log yet"', (
@@ -3650,7 +3655,12 @@ void main() {
           find.bySemanticsIdentifier('quick-add-add-to-list'),
           findsNothing,
         );
-        await tester.tap(find.bySemanticsIdentifier('quick-add-submit'));
+        // The form, with its weight field and extra section, is taller than
+        // the test screen.
+        final submit = find.bySemanticsIdentifier('quick-add-submit');
+        await tester.ensureVisible(submit);
+        await tester.pumpAndSettle();
+        await tester.tap(submit);
         await tester.pumpAndSettle();
 
         expect(tray.items.map((i) => i.meal.name), ['Stew']);

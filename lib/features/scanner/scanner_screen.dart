@@ -190,6 +190,8 @@ class _ScannerScreenState extends State<ScannerScreen>
                       errorText: switch (state.type) {
                         ScannerFailedStateType.productNotFound =>
                           S.of(context).errorProductNotFound,
+                        ScannerFailedStateType.offDisabled =>
+                          S.of(context).errorProductNotFoundOffDisabled,
                         ScannerFailedStateType.offline =>
                           S.of(context).scannerOfflineLabel,
                         ScannerFailedStateType.error =>
@@ -442,6 +444,8 @@ class _ScannerScreenState extends State<ScannerScreen>
       ScannerFailedStateType.productNotFound =>
         S.of(context).keepForLaterNotFoundHint,
       ScannerFailedStateType.offline => S.of(context).keepForLaterOfflineHint,
+      // Later would not find it either while the source is switched off.
+      ScannerFailedStateType.offDisabled ||
       ScannerFailedStateType.error => null,
     };
   }
