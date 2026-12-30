@@ -4,6 +4,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hive_ce/hive.dart';
 import 'package:opennutritracker/core/data/data_source/config_data_source.dart';
+import 'package:opennutritracker/core/data/data_source/hidden_recent_data_source.dart';
 import 'package:opennutritracker/core/data/data_source/intake_data_source.dart';
 import 'package:opennutritracker/core/data/data_source/recipe_data_source.dart';
 import 'package:opennutritracker/core/data/data_source/tracked_day_data_source.dart';
@@ -89,6 +90,7 @@ void main() {
 
   late Box<TrackedDayDBO> trackedDayBox;
   late CalendarDayBloc bloc;
+  late ConfigDataSource configs;
   late IntakeEntity toast;
 
   // What the Diary selected when opened at 02:30 on the 5th.
@@ -120,7 +122,7 @@ void main() {
       trackedDayBox: trackedDayBox,
       userActivityBox: activityBox,
     );
-    final configDataSource = ConfigDataSource(db);
+    final configDataSource = configs = ConfigDataSource(db);
     await configDataSource.initializeConfig();
     await configDataSource.setConfigDayStartOffset(4, 0);
 
@@ -153,7 +155,11 @@ void main() {
     final getConfig = GetConfigUsecase(configRepository);
     bloc = CalendarDayBloc(
       GetUserActivityUsecase(activityRepository),
-      GetIntakeUsecase(intakeRepository, RecipeRepository(RecipeDataSource(db))),
+      GetIntakeUsecase(
+        intakeRepository,
+        RecipeRepository(RecipeDataSource(db)),
+        HiddenRecentDataSource(db),
+      ),
       DeleteIntakeUsecase(intakeRepository),
       DeleteUserActivityUsecase(activityRepository, configRepository),
       GetTrackedDayUsecase(trackedDayRepository),
@@ -177,6 +183,48 @@ void main() {
     expect(loaded.trackedDayEntity!.day.day, 5);
     expect(loaded.trackedDayEntity!.caloriesTracked, 200);
     expect(loaded.trackedDayEntity!.calorieGoal, 2000);
+  });
+
+  test('turning the per-meal targets off clears them on the open day and '
+      'keeps the shares (#1642)', () async {
+    Future<CalendarDayLoaded> next(CalendarDayEvent event) async {
+      bloc.add(event);
+      return await bloc.stream.firstWhere((s) => s is CalendarDayLoaded)
+          as CalendarDayLoaded;
+    }
+
+    final on = await next(LoadCalendarDayEvent(DateTime(2026, 10, 5)));
+    expect(
+      [
+        on.breakfastKcalTarget,
+        on.lunchKcalTarget,
+        on.dinnerKcalTarget,
+        on.snackKcalTarget,
+      ],
+      [600, 800, 400, 200],
+    );
+
+    await configs.setConfigShowMealKcalTargets(false);
+    final off = await next(const RefreshCalendarDayEvent());
+    expect(
+      [
+        off.breakfastKcalTarget,
+        off.lunchKcalTarget,
+        off.dinnerKcalTarget,
+        off.snackKcalTarget,
+      ],
+      [0, 0, 0, 0],
+    );
+    // The shares decide which empty sections show (#1305), so they stay.
+    expect(
+      [
+        off.breakfastSharePct,
+        off.lunchSharePct,
+        off.dinnerSharePct,
+        off.snackSharePct,
+      ],
+      [30, 40, 20, 10],
+    );
   });
 
   test('deleting a listed entry debits that day\'s row', () async {
