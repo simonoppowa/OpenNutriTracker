@@ -453,12 +453,15 @@ void main() {
     await settle(tester);
   }
 
+  /// Of the form on top, when there are several.
   String fieldText(WidgetTester tester, String identifier) => tester
       .widget<TextField>(
-        find.descendant(
-          of: find.bySemanticsIdentifier(identifier),
-          matching: find.byType(TextField),
-        ),
+        find
+            .descendant(
+              of: find.bySemanticsIdentifier(identifier),
+              matching: find.byType(TextField),
+            )
+            .last,
       )
       .controller!
       .text;
@@ -474,8 +477,156 @@ void main() {
     expect(fieldText(tester, 'quick-add-energy'), '350');
     expect(fieldText(tester, 'quick-add-carbs'), '48.25');
     expect(fieldText(tester, 'quick-add-fat'), '');
-    expect(find.text(l10nEn.shortcutValuesUnusedNotice), findsNothing);
+    expect(find.textContaining("Couldn't use"), findsNothing);
+    expect(find.textContaining('add up to'), findsNothing);
     expect(addIntake.stored, isEmpty);
+  });
+
+  testWidgets('a Quick Add form with typed text is still there after it', (
+    tester,
+  ) async {
+    final navigator = await pumpApp(tester);
+    unawaited(
+      showQuickAddBottomSheet(
+        navigator.context,
+        intakeType: IntakeTypeEntity.dinner,
+        day: DateTime.now(),
+      ),
+    );
+    await settle(tester);
+    await tester.enterText(
+      find.bySemanticsIdentifier('quick-add-title'),
+      'Half typed',
+    );
+    await tester.enterText(
+      find.bySemanticsIdentifier('quick-add-energy'),
+      '120',
+    );
+    await run(tester, [_bagel]);
+    expect(fieldText(tester, 'quick-add-title'), 'Bagel');
+
+    await tester.tap(find.bySemanticsIdentifier('quick-add-submit').last);
+    await settle(tester);
+
+    expect(addIntake.stored.single.meal.name, 'Bagel');
+    expect(find.byType(QuickAddBottomSheet), findsOneWidget);
+    expect(fieldText(tester, 'quick-add-title'), 'Half typed');
+    expect(fieldText(tester, 'quick-add-energy'), '120');
+  });
+
+  testWidgets('two runs in a row open one form each, the last on top', (
+    tester,
+  ) async {
+    await pumpApp(tester);
+    await run(tester, [_bagel]);
+    await run(tester, [
+      {'action': 'quickAdd', 'name': 'Milk', 'energyKcal': 90},
+    ]);
+    expect(find.byType(QuickAddBottomSheet), findsNWidgets(2));
+    expect(fieldText(tester, 'quick-add-title'), 'Milk');
+
+    for (var i = 0; i < 2; i++) {
+      await tester.tap(find.bySemanticsIdentifier('quick-add-submit').last);
+      await settle(tester);
+    }
+    expect(addIntake.stored.map((intake) => intake.meal.name), [
+      'Milk',
+      'Bagel',
+    ]);
+    expect(find.byType(QuickAddBottomSheet), findsNothing);
+  });
+
+  testWidgets('each value it cannot use is named', (tester) async {
+    pending = [
+      {
+        'action': 'quickAdd',
+        'name': 'a' * 201,
+        'energyKcal': 0,
+        'carbs': -1,
+        'fat': double.nan,
+        'protein': 'many',
+        'meal': 'brunch',
+      },
+    ];
+    await pumpApp(tester);
+    expect(
+      find.text(
+        "Couldn't use these values from the shortcut as given: Title, Energy, "
+        'Carbohydrates, Fat, Protein, Meal. Please check the entry.',
+      ),
+      findsOneWidget,
+    );
+    expect(fieldText(tester, 'quick-add-title'), 'a' * 200);
+  });
+
+  testWidgets('macros that do not fit the energy are pointed out', (
+    tester,
+  ) async {
+    pending = [
+      {
+        'action': 'quickAdd',
+        'name': 'Bagel',
+        'energyKcal': 100,
+        'carbs': 50,
+        'fat': 10,
+        'protein': 10,
+      },
+    ];
+    await pumpApp(tester);
+    expect(
+      find.text(l10nEn.shortcutMacrosMismatchNotice('330', 'kcal', '100')),
+      findsOneWidget,
+    );
+
+    // It follows what is typed, and never blocks the entry.
+    await tester.enterText(
+      find.bySemanticsIdentifier('quick-add-energy'),
+      '330',
+    );
+    await tester.pump();
+    expect(find.textContaining('add up to'), findsNothing);
+    await tester.enterText(
+      find.bySemanticsIdentifier('quick-add-energy'),
+      '100',
+    );
+    await tester.pump();
+    expect(find.textContaining('add up to'), findsOneWidget);
+    await tester.ensureVisible(find.bySemanticsIdentifier('quick-add-submit'));
+    await tester.tap(find.bySemanticsIdentifier('quick-add-submit'));
+    await settle(tester);
+    expect(addIntake.stored.single.totalKcal, closeTo(100, 0.001));
+  });
+
+  testWidgets('the macro notice speaks kJ to someone who uses kJ', (
+    tester,
+  ) async {
+    pending = [
+      {'action': 'quickAdd', 'name': 'Oil', 'energyKcal': 100, 'fat': 50},
+    ];
+    await pumpApp(tester, usesKilojoules: true);
+    expect(
+      find.text(l10nEn.shortcutMacrosMismatchNotice('1883', 'kJ', '418.4')),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('a form opened by hand has no macro notice', (tester) async {
+    final navigator = await pumpApp(tester);
+    unawaited(
+      showQuickAddBottomSheet(
+        navigator.context,
+        intakeType: IntakeTypeEntity.dinner,
+        day: DateTime.now(),
+      ),
+    );
+    await settle(tester);
+    await tester.enterText(
+      find.bySemanticsIdentifier('quick-add-energy'),
+      '100',
+    );
+    await tester.enterText(find.bySemanticsIdentifier('quick-add-fat'), '50');
+    await tester.pump();
+    expect(find.textContaining('add up to'), findsNothing);
   });
 
   testWidgets('confirming logs it and keeps the form that was open', (
@@ -517,6 +668,7 @@ void main() {
         'action': 'quickAdd',
         'name': 'Bagel',
         'energyKcal': -350.0,
+        'fat': 6000,
         'meal': 'brunch',
       },
     ];
@@ -524,7 +676,11 @@ void main() {
 
     expect(fieldText(tester, 'quick-add-title'), 'Bagel');
     expect(fieldText(tester, 'quick-add-energy'), '');
-    expect(find.text(l10nEn.shortcutValuesUnusedNotice), findsOneWidget);
+    expect(fieldText(tester, 'quick-add-fat'), '');
+    expect(
+      find.text(l10nEn.shortcutUnusedValuesNotice('Energy, Fat, Meal')),
+      findsOneWidget,
+    );
     await tester.tap(find.bySemanticsIdentifier('quick-add-submit'));
     await settle(tester);
     expect(addIntake.stored, isEmpty);

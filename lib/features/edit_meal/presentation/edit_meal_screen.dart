@@ -52,11 +52,6 @@ class EditMealScreen extends StatefulWidget {
 }
 
 class _EditMealScreenState extends State<EditMealScreen> {
-  /// A gap this small between the typed energy and the macros is rounding on
-  /// the label, however large it is in percent: a diet drink says 1 kcal and
-  /// 0 g of everything. Scaled down where the values are for less than 100.
-  static const double _labelRoundingKcal = 5;
-
   final log = Logger('EditMealScreen');
   late MealEntity _mealEntity;
   late DateTime _day;
@@ -1231,8 +1226,9 @@ class _EditMealScreenState extends State<EditMealScreen> {
           final expectedKcal =
               4 * enteredCarbs + 4 * enteredProtein + 9 * enteredFat;
           final delta = (enteredKcal - expectedKcal).abs();
+          // Rounding is scaled down where the values are for less than 100.
           final tolerance = math.max(
-            _labelRoundingKcal * math.min(1, baseQty / 100),
+            atwaterLabelRoundingKcal * math.min(1, baseQty / 100),
             atwaterEnergyTolerance * enteredKcal,
           );
           if (delta > tolerance) {

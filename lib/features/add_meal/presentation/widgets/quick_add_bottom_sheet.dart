@@ -1,6 +1,6 @@
 import 'package:auto_size_text/auto_size_text.dart';
 import 'package:flutter/material.dart';
-import 'package:intl/intl.dart' show toBeginningOfSentenceCase;
+import 'package:intl/intl.dart' show NumberFormat, toBeginningOfSentenceCase;
 import 'package:logging/logging.dart';
 import 'package:opennutritracker/core/utils/app_shortcut/app_shortcut_request.dart';
 import 'package:opennutritracker/core/utils/custom_text_input_formatter.dart';
@@ -178,6 +178,50 @@ class _QuickAddBottomSheetState extends State<QuickAddBottomSheet> {
   static String _fieldText(double? value) => value == null
       ? ''
       : value.toStringAsFixed(2).replaceFirst(RegExp(r'\.?0+$'), '');
+
+  /// Names what the shortcut gave but the form could not take as it was.
+  String? _unusedValuesNotice(S s) {
+    final unused = widget.prefill?.unusedValues ?? const {};
+    if (unused.isEmpty) return null;
+    final names = {
+      'name': s.quickAddTitleHint,
+      'energyKcal': s.mealEnergyLabel,
+      'carbs': s.mealCarbsLabel,
+      'fat': s.mealFatLabel,
+      'protein': s.mealProteinLabel,
+      'meal': s.shortcutMealValueLabel,
+    };
+    return s.shortcutUnusedValuesNotice(
+      [
+        for (final MapEntry(:key, value: name) in names.entries)
+          if (unused.contains(key)) name,
+      ].join(', '),
+    );
+  }
+
+  /// Says that the energy and the macros do not fit together. Only for values
+  /// from a shortcut, which nobody has read yet, and only as a hint.
+  String? _macrosMismatchNotice(BuildContext context, S s, bool usesKj) {
+    if (widget.prefill == null) return null;
+    final entered = _parsed(_energyController);
+    if (entered == null) return null;
+    final macroKcal = conflictingMacroKcal(
+      kcal: usesKj ? UnitCalc.kjToKcal(entered) : entered,
+      carbs: _parsed(_carbsController),
+      fat: _parsed(_fatController),
+      protein: _parsed(_proteinController),
+    );
+    if (macroKcal == null) return null;
+    final locale = Localizations.localeOf(context).toString();
+    return s.shortcutMacrosMismatchNotice(
+      NumberFormat(
+        '0',
+        locale,
+      ).format(usesKj ? UnitCalc.kcalToKj(macroKcal) : macroKcal),
+      usesKj ? s.kjLabel : s.kcalLabel,
+      NumberFormat('0.##', locale).format(entered),
+    );
+  }
 
   void _onFieldChanged() => setState(() {});
 
@@ -519,6 +563,8 @@ class _QuickAddBottomSheetState extends State<QuickAddBottomSheet> {
 
   Widget _form(BuildContext context, S s, bool usesKj) {
     final notAddedMessage = _notAddedMessage;
+    final unusedValuesNotice = _unusedValuesNotice(s);
+    final macrosMismatchNotice = _macrosMismatchNotice(context, s, usesKj);
     return Padding(
       padding: EdgeInsets.only(bottom: sheetBottomInset(context)),
       child: SingleChildScrollView(
@@ -538,11 +584,11 @@ class _QuickAddBottomSheetState extends State<QuickAddBottomSheet> {
                 textAlign: TextAlign.center,
               ),
             ),
-            if (widget.prefill?.hasUnusedValues ?? false)
+            if (unusedValuesNotice != null)
               Padding(
                 padding: const EdgeInsets.only(bottom: 16),
                 child: Text(
-                  s.shortcutValuesUnusedNotice,
+                  unusedValuesNotice,
                   style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                     color: Theme.of(context).colorScheme.error,
                   ),
@@ -587,6 +633,16 @@ class _QuickAddBottomSheetState extends State<QuickAddBottomSheet> {
               isRequired: false,
               numeric: true,
             ),
+            if (macrosMismatchNotice != null)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 12),
+                child: Text(
+                  macrosMismatchNotice,
+                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                    color: Theme.of(context).colorScheme.error,
+                  ),
+                ),
+              ),
             ..._moreNutrients(context, s),
             const SizedBox(height: 16),
             if (notAddedMessage != null)
