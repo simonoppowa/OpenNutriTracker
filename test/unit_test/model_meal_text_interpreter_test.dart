@@ -147,7 +147,7 @@ void main() {
     // The provenance guarantee for tier 1b is structural: the model has
     // nowhere to put a calorie. If someone adds a macro field to the tool
     // schema, this fails — which is the review question we want asked.
-    test('exposes only query, quantity, unit and portion', () async {
+    test('exposes only the two names, quantity, unit and portion', () async {
       final client = FakeClient(body: toolReply(const []));
       await interpreterWith(client).interpret('toast');
 
@@ -165,6 +165,7 @@ void main() {
       // exact is what caught this addition and has to catch the next one.
       expect(((itemProps['properties']) as Map).keys.toSet(), {
         'query',
+        'user_query',
         'quantity',
         'unit',
         'portion',

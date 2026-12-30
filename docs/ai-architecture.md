@@ -64,9 +64,10 @@ decoding that would guarantee the reply matches the schema. The app does not rel
 guarantee is re-checked in Dart against a reply that ignored the schema entirely — because a
 guarantee you cannot verify locally is a guarantee held by somebody else.
 
-The permitted fields are exactly four: `query` (the food name, in the language the food search
-reads), and optionally `quantity`, `unit` — the latter constrained to a fixed list — and
-`portion`. That list includes `l`, `kg` and `lb` for a measured reason recorded in the source:
+The permitted fields are exactly five: `query` (the food name, in the language the food search
+reads), and optionally `user_query` (the same name in your own words, where `query` is not in
+them), `quantity`, `unit` — the latter constrained to a fixed list — and `portion`. That list
+includes `l`, `kg` and `lb` for a measured reason recorded in the source:
 omitting them did not stop the model answering, it made the model map a litre onto `ml` and keep
 the number, turning 1.5 l of milk into 1.5 ml. A thousandfold undercount that nothing flagged,
 because a unit *had* been stated.
@@ -246,8 +247,11 @@ language is appended to it as a single sentence — *The user's app language is 
 the bare language code, with no region and nothing else about the device it came from. Where the
 food search has no translated names for that language (`SPConst.translationLocaleOf` returns null:
 English, Spanish, Hungarian and Russian today) a second sentence asks for `query` in English,
-because that search matches English names only and a query in Spanish finds no generic food. It is
-derived from the same code, so nothing more about you is sent.
+because that search matches English names only and a query in Spanish finds no generic food. A
+third asks for `user_query` beside it: your own meals and recipes are saved under the names you
+gave them, so they are looked up by that one as well. That lookup stays on the device, and
+`user_query` goes to no food database. Both sentences are derived from the same code, so nothing
+more about you is sent.
 
 **Nothing else is attached, and there is nowhere for it to be attached.** Not a diary entry, a
 past meal, a goal, a weight, an age or anything else from your profile; not an earlier request or
@@ -652,7 +656,7 @@ Independent checks, not a sequence. Each one is pinned by a test that fails if i
 
 | Gate | What it stops | Enforced in | Pinned by |
 |---|---|---|---|
-| Meal schema with no nutrition fields | a model supplying a calorie count for a food a database has | [`meal_items_api.dart`](../lib/features/add_meal/domain/meal_items_api.dart) | [`openrouter_meal_items_api_test.dart`](../test/unit_test/openrouter_meal_items_api_test.dart) — *the schema exposes only query, quantity, unit and portion* |
+| Meal schema with no nutrition fields | a model supplying a calorie count for a food a database has | [`meal_items_api.dart`](../lib/features/add_meal/domain/meal_items_api.dart) | [`openrouter_meal_items_api_test.dart`](../test/unit_test/openrouter_meal_items_api_test.dart) — *the schema exposes only the two names, quantity, unit and portion* |
 | Estimates only on a miss | an estimate standing in for a database value, or for a lookup that failed | [`bulk_add_bloc.dart`](../lib/features/add_meal/presentation/bloc/bulk_add_bloc.dart), [`resolve_parsed_meals_usecase.dart`](../lib/features/add_meal/domain/usecase/resolve_parsed_meals_usecase.dart) | [`bulk_add_bloc_test.dart`](../test/unit_test/bulk_add_bloc_test.dart) — *is asked for the misses alone, after the rows are shown*; *is not asked for when a food source was down* |
 | Estimate checks | missing, negative, absurd or contradictory numbers | [`meal_estimate.dart`](../lib/features/add_meal/domain/meal_estimate.dart) | [`meal_estimate_test.dart`](../test/unit_test/meal_estimate_test.dart) |
 | Acceptance before logging | an estimate reaching the diary unseen | [`bulk_add_bloc.dart`](../lib/features/add_meal/presentation/bloc/bulk_add_bloc.dart) | [`bulk_add_estimate_test.dart`](../test/features/add_meal/presentation/bulk_add_estimate_test.dart) — *an estimate is marked, and waits to be accepted* |

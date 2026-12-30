@@ -115,7 +115,12 @@ Rules:
             if (item.unit == null && _isWholeCount(item.quantity))
               item
             else
-              ParsedMealItem(query: item.query, quantity: null, unit: null),
+              ParsedMealItem(
+                query: item.query,
+                userQuery: item.userQuery,
+                quantity: null,
+                unit: null,
+              ),
         ],
         errors: result.errors,
       );
@@ -151,6 +156,7 @@ Rules:
           for (final item in result.items)
             ParsedMealItem(
               query: item.query,
+              userQuery: item.userQuery,
               quantity: item.quantity,
               unit: item.unit,
               portion: _sizeOfOne(item),
