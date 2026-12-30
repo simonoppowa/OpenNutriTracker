@@ -226,10 +226,9 @@ void main() {
 
     test('body weight is the only thing written', () {
       // Behind its own opt-in in Settings → Health sync (#1639).
-      expect(
-        declared.where((permission) => permission.startsWith('WRITE_')),
-        ['WRITE_WEIGHT'],
-      );
+      expect(declared.where((permission) => permission.startsWith('WRITE_')), [
+        'WRITE_WEIGHT',
+      ]);
     });
   });
 

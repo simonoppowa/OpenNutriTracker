@@ -795,11 +795,8 @@ Future<void> initLocator({
     () => AddWeightLogUsecase(locator(), locator(), exportToHealth: locator()),
   );
   locator.registerLazySingleton<DeleteWeightLogUsecase>(
-    () => DeleteWeightLogUsecase(
-      locator(),
-      locator(),
-      exportToHealth: locator(),
-    ),
+    () =>
+        DeleteWeightLogUsecase(locator(), locator(), exportToHealth: locator()),
   );
   locator.registerLazySingleton<ExportWeightsToHealthUsecase>(
     () => ExportWeightsToHealthUsecase(locator(), locator(), locator()),

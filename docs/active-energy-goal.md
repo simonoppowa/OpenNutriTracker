@@ -146,15 +146,13 @@ The rest changes code that open PRs change too. Connect it after them.
 
 Not needed as long as nothing calls the reader.
 
-1. **`NSHealthShareUsageDescription`**: add this before the last sentence. It
-   fits the text on `develop` and the one in #1825:
+1. **`NSHealthShareUsageDescription`**: add this before the last sentence:
 
    > If you turn it on, your active energy is read to set your daily calorie
    > goal in place of your activity level.
 
-2. **`NSHealthUpdateUsageDescription`**: on `develop` it says the app only reads
-   workouts and body fat, which would no longer be true. #1825 replaces that
-   text, and its version needs no change.
+2. **`NSHealthUpdateUsageDescription`**: needs no change. It speaks only of
+   writing the weight (#1639).
 3. **Privacy policy** (hosted, all languages; copies in `docs/privacy-policy/`):
    add active energy to the Apple Health data that is read, what it is used for,
    and that it stays on the device.
