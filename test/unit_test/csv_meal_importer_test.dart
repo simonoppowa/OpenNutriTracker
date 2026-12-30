@@ -267,5 +267,46 @@ void main() {
       expect(result.errors, isEmpty);
       expect(result.meals.single.servingQuantity, isNull);
     });
+
+    test('line breaks inside quoted fields are kept', () {
+      const csv = 'name,brands,kcal_per_100g\r\n'
+          '"Soup\nof the day","Acme, ""best""\r\nfoods",50\r\n'
+          'Apple,,52\r\n\r\n';
+
+      final result = CsvMealImporter.parse(csv);
+
+      expect(result.errors, isEmpty);
+      expect(result.meals.map((m) => m.name), ['Soup\nof the day', 'Apple']);
+      expect(result.meals.first.brands, 'Acme, "best"\r\nfoods');
+      expect(result.meals.first.nutriments.energyKcal100, 50);
+    });
+
+    test('an unclosed quote skips its row and keeps the ones after it', () {
+      const csv = 'name,brands,kcal_per_100g\n'
+          '"Soup,Acme,50\n'
+          'Apple,,52\n'
+          '"Bread, white",,250\n'
+          'Pizza 12",,266\n'
+          'Banana,,89\n';
+
+      final result = CsvMealImporter.parse(csv);
+
+      expect(result.meals.map((m) => m.name), [
+        'Apple',
+        'Bread, white',
+        'Banana',
+      ]);
+      expect(result.errors, [
+        allOf(startsWith('Row 2:'), contains('double quote')),
+        allOf(startsWith('Row 5:'), contains('double quote')),
+      ]);
+    });
+
+    test('an unclosed quote in the header is reported', () {
+      final result = CsvMealImporter.parse('"name,kcal_per_100g\nApple,52\n');
+
+      expect(result.meals, isEmpty);
+      expect(result.errors.single, contains('missing required column'));
+    });
   });
 }

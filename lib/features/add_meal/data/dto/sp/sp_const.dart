@@ -114,6 +114,7 @@ class SPConst {
     'mvt': 'Matvaretabellen (Mattilsynet)',
     'slv': 'Livsmedelsdatabasen (Livsmedelsverket)',
     'tfda': 'Taiwan Food Nutrient Composition Dataset (TFDA)',
+    'taco': 'Tabela Brasileira de Composição de Alimentos (TACO)',
   };
 
   /// Compact source labels for chips on list items, where the full
@@ -132,6 +133,7 @@ class SPConst {
     'mvt': 'Matvaretabellen',
     'slv': 'Livsmedelsverket',
     'tfda': 'TFDA',
+    'taco': 'TACO',
   };
 
   /// Sources offered in Settings → Food databases. INDB and TBCA exist in
@@ -166,6 +168,7 @@ class SPConst {
     'mvt': 'https://www.matvaretabellen.no',
     'slv': 'https://soknaringsinnehall.livsmedelsverket.se',
     'tfda': 'https://data.gov.tw/dataset/8543',
+    'taco': 'https://www.nepa.unicamp.br/publicacoes/tabela-taco-pdf/',
   };
 
   /// Sources the app can name but leaves out of the list a search sends
@@ -173,7 +176,7 @@ class SPConst {
   /// [foodSourceDisplayNames] would add the source to those searches. A
   /// search without a list still gets every source the backend holds. Remove
   /// a code when it joins [settingsSelectableFoodSources].
-  static const foodSourcesNotRequested = {'tfda'};
+  static const foodSourcesNotRequested = {'tfda', 'taco'};
 
   /// Statements a source's licence asks to be shown with its foods, keyed by
   /// food_source.code. Legal text: shown as-is in every app language.
@@ -182,6 +185,10 @@ class SPConst {
   /// (https://data.gov.tw/license, section 3.2). The year and the version
   /// date are those of the imported release, so keep them equal to
   /// food_source.license_note in the backend.
+  ///
+  /// TACO may be reproduced provided the source is cited (pages ii and iii of
+  /// the printed table). Same citation as food_source.license_note in the
+  /// backend.
   static const foodSourceAttributions = <String, String>{
     'tfda':
         'Taiwan Food and Drug Administration, Ministry of Health and Welfare '
@@ -191,6 +198,9 @@ class SPConst {
         'public under the Open Government Data License, User can make use of '
         'it when complying to the condition and obligation of its terms. '
         'Open Government Data License: https://data.gov.tw/license',
+    'taco':
+        'Tabela Brasileira de Composição de Alimentos – TACO. 4ª edição '
+        'revisada e ampliada. Campinas: NEPA/UNICAMP, 2011.',
   };
 
   /// BCP 47 locale used in food_translation for [language], or null when

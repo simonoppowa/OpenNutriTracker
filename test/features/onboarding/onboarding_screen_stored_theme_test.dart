@@ -15,6 +15,7 @@ import 'package:opennutritracker/core/utils/daily_reminder_scheduler.dart';
 import 'package:opennutritracker/core/utils/locator.dart';
 import 'package:opennutritracker/core/utils/theme_mode_provider.dart';
 import 'package:opennutritracker/features/add_meal/domain/usecase/run_ai_endpoint_probe_usecase.dart';
+import 'package:opennutritracker/features/onboarding/domain/usecase/restore_backup_usecase.dart';
 import 'package:opennutritracker/features/onboarding/onboarding_screen.dart';
 import 'package:opennutritracker/features/onboarding/presentation/bloc/onboarding_bloc.dart';
 import 'package:opennutritracker/generated/l10n.dart';
@@ -40,6 +41,12 @@ class _FakeAddUser extends Fake implements AddUserUsecase {}
 class _FakeReminderScheduler extends Fake implements DailyReminderScheduler {}
 
 class _FakeProbeRunner extends Fake implements AiEndpointProbeRunner {}
+
+/// No backup was restored before this onboarding opened.
+class _NoRestore extends Fake implements RestoreBackupUsecase {
+  @override
+  Future<bool> hasUnfinishedRestore() async => false;
+}
 
 /// The options page shows the theme that finishing onboarding will save, so it
 /// has to open on the stored one when a profile is added.
@@ -76,7 +83,8 @@ void main() {
         dispose: (bloc) => bloc.close(),
       )
       ..registerSingleton(AiCredentialStorage(const FlutterSecureStorage()))
-      ..registerSingleton<AiEndpointProbeRunner>(_FakeProbeRunner());
+      ..registerSingleton<AiEndpointProbeRunner>(_FakeProbeRunner())
+      ..registerSingleton<RestoreBackupUsecase>(_NoRestore());
 
     await tester.pumpWidget(
       ChangeNotifierProvider(

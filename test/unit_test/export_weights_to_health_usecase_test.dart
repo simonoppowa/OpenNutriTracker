@@ -320,6 +320,26 @@ void main() {
       expect(pending(), 0);
     });
 
+    test('a change that fails later is undone here too', () async {
+      await save(daysAgo(1), 80);
+
+      for (final day in [daysAgo(1), daysAgo(2)]) {
+        await expectLater(
+          add.putBackOnFailure(day, () async {
+            await save(day, 90);
+            throw StateError('the profile could not be saved');
+          }),
+          throwsStateError,
+        );
+      }
+      await export.writePending();
+
+      expect((await log.getEntry(daysAgo(1)))?.weightKg, 80);
+      expect(await log.getEntry(daysAgo(2)), isNull);
+      expect(health.weights, [80]);
+      expect(pending(), 0);
+    });
+
     test('a weight for a past day is written on that day, at noon', () async {
       await save(daysAgo(5), 79);
 

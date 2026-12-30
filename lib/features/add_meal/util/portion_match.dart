@@ -73,6 +73,12 @@ bool _matches(String token, String term) {
 String _englishLabelOf(MealPortionEntity portion) =>
     portion.englishLabel ?? portion.label;
 
+/// True when [a] and [b], portions of two foods, are called the same: "1
+/// large" on both, whatever each weighs.
+bool isSamePortion(MealPortionEntity a, MealPortionEntity b) =>
+    _englishLabelOf(a).trim().toLowerCase() ==
+    _englishLabelOf(b).trim().toLowerCase();
+
 /// Which portion the words the user typed name, or null when they name none.
 ///
 /// Matched against [MealPortionEntity.label], the string the reader sees:
