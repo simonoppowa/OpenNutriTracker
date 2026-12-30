@@ -27,11 +27,11 @@ import 'package:opennutritracker/core/utils/hive_db_provider.dart';
 ///   trackers and the switch that shows them. So is `isDemoData`:
 ///   it says whether *this* profile holds sample data, and onboarding a
 ///   second profile must not take the demo-mode banner off the first. So
-  ///   is the automatic export, whose folder belongs to one profile (#1356),
-  ///   and whether the profile sends its daily totals to an address of its
-  ///   own (#1674). The choice to share recent foods is here too, which each
-  ///   profile makes for itself (#1250), and so is whether its streak uses
-  ///   rest days (#533).
+///   is the automatic export, whose folder belongs to one profile (#1356),
+///   and whether the profile sends its daily totals to an address of its
+///   own (#1674). The choice to share recent foods is here too, which each
+///   profile makes for itself (#1250), and so is whether its streak uses
+///   rest days (#533).
 ///
 /// Reads merge the two — shared fields from the app box, personal fields
 /// from the active profile's box. Writes store a detached copy of the merged
