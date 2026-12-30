@@ -4,6 +4,7 @@ import 'dart:typed_data';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hive_ce/hive.dart';
 import 'package:opennutritracker/core/data/data_source/config_data_source.dart';
+import 'package:opennutritracker/core/data/data_source/hidden_recent_data_source.dart';
 import 'package:opennutritracker/core/data/data_source/intake_data_source.dart';
 import 'package:opennutritracker/core/data/data_source/recipe_data_source.dart';
 import 'package:opennutritracker/core/data/data_source/remote_search_cache_data_source.dart';
@@ -311,8 +312,8 @@ void main() {
       await start(app);
 
       expectSame(app.row(_today), credited);
-      // The default 60/15/25 split of the 300 kcal, not the user's.
-      expect(credited.carbs, closeTo(before.carbs + 45, 1e-9));
+      // The user's 50 % of the 300 kcal, as Home shows it.
+      expect(credited.carbs, closeTo(before.carbs + 37.5, 1e-9));
     });
 
     test('a row from an older build gets the weight goal, and keeps the '
@@ -468,7 +469,11 @@ class _App {
       HomeBloc(
         getConfig,
         addConfig,
-        GetIntakeUsecase(intakes, RecipeRepository(RecipeDataSource(db))),
+        GetIntakeUsecase(
+          intakes,
+          RecipeRepository(RecipeDataSource(db)),
+          HiddenRecentDataSource(db),
+        ),
         _UnusedDeleteIntake(),
         _UnusedUpdateIntake(),
         GetUserActivityUsecase(activities),

@@ -2,15 +2,21 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:hive_ce/hive.dart';
 import 'package:opennutritracker/core/data/data_source/custom_activity_template_dbo.dart';
 import 'package:opennutritracker/core/data/data_source/user_activity_dbo.dart';
+import 'package:opennutritracker/core/data/dbo/body_fat_log_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/config_dbo.dart';
+import 'package:opennutritracker/core/data/dbo/custom_tracker_dbo.dart';
+import 'package:opennutritracker/core/data/dbo/custom_tracker_event_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/favourite_meal_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/fasting_session_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/intake_dbo.dart';
+import 'package:opennutritracker/core/data/dbo/kept_barcode_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/meal_dbo.dart';
+import 'package:opennutritracker/core/data/dbo/prepared_food_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/profile_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/recipe_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/tracked_day_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/user_dbo.dart';
+import 'package:opennutritracker/core/data/dbo/waist_log_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/water_intake_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/weight_log_dbo.dart';
 import 'package:opennutritracker/core/utils/hive_db_provider.dart';
@@ -32,9 +38,16 @@ class FakeHiveDBProvider extends HiveDBProvider {
   final Box<RecipeDBO>? _recipeBox;
   final Box<CustomActivityTemplateDBO>? _customActivityTemplateBox;
   final Box<WeightLogDBO>? _weightLogBox;
+  final Box<WaistLogDBO>? _waistLogBox;
+  final Box<BodyFatLogDBO>? _bodyFatLogBox;
   final Box<WaterIntakeDBO>? _waterIntakeBox;
   final Box<FastingSessionDBO>? _fastingBox;
   final Box<FavouriteMealDBO>? _favouriteMealBox;
+  final Box<DateTime>? _hiddenRecentBox;
+  final Box<PreparedFoodDBO>? _preparedFoodBox;
+  final Box<KeptBarcodeDBO>? _keptBarcodeBox;
+  final Box<CustomTrackerDBO>? _customTrackerBox;
+  final Box<CustomTrackerEventDBO>? _customTrackerEventBox;
   final Box<ProfileDBO>? _profileBox;
 
   /// The profile the injected boxes belong to.
@@ -59,9 +72,16 @@ class FakeHiveDBProvider extends HiveDBProvider {
     Box<RecipeDBO>? recipeBox,
     Box<CustomActivityTemplateDBO>? customActivityTemplateBox,
     Box<WeightLogDBO>? weightLogBox,
+    Box<WaistLogDBO>? waistLogBox,
+    Box<BodyFatLogDBO>? bodyFatLogBox,
     Box<WaterIntakeDBO>? waterIntakeBox,
     Box<FastingSessionDBO>? fastingBox,
     Box<FavouriteMealDBO>? favouriteMealBox,
+    Box<DateTime>? hiddenRecentBox,
+    Box<PreparedFoodDBO>? preparedFoodBox,
+    Box<KeptBarcodeDBO>? keptBarcodeBox,
+    Box<CustomTrackerDBO>? customTrackerBox,
+    Box<CustomTrackerEventDBO>? customTrackerEventBox,
     Box<ProfileDBO>? profileBox,
   })  : _configBox = configBox,
         _appConfigBox = appConfigBox ?? configBox,
@@ -74,9 +94,16 @@ class FakeHiveDBProvider extends HiveDBProvider {
         _recipeBox = recipeBox,
         _customActivityTemplateBox = customActivityTemplateBox,
         _weightLogBox = weightLogBox,
+        _waistLogBox = waistLogBox,
+        _bodyFatLogBox = bodyFatLogBox,
         _waterIntakeBox = waterIntakeBox,
         _fastingBox = fastingBox,
         _favouriteMealBox = favouriteMealBox,
+        _hiddenRecentBox = hiddenRecentBox,
+        _preparedFoodBox = preparedFoodBox,
+        _keptBarcodeBox = keptBarcodeBox,
+        _customTrackerBox = customTrackerBox,
+        _customTrackerEventBox = customTrackerEventBox,
         _profileBox = profileBox;
 
   T _require<T>(T? box) {
@@ -110,11 +137,27 @@ class FakeHiveDBProvider extends HiveDBProvider {
   @override
   Box<WeightLogDBO> get weightLogBox => _require(_weightLogBox);
   @override
+  Box<WaistLogDBO> get waistLogBox => _require(_waistLogBox);
+  @override
+  Box<BodyFatLogDBO> get bodyFatLogBox => _require(_bodyFatLogBox);
+  @override
   Box<WaterIntakeDBO> get waterIntakeBox => _require(_waterIntakeBox);
   @override
   Box<FastingSessionDBO> get fastingBox => _require(_fastingBox);
   @override
   Box<FavouriteMealDBO> get favouriteMealBox => _require(_favouriteMealBox);
+  @override
+  Box<DateTime> get hiddenRecentBox => _require(_hiddenRecentBox);
+  @override
+  Box<PreparedFoodDBO> get preparedFoodBox => _require(_preparedFoodBox);
+
+  @override
+  Box<KeptBarcodeDBO> get keptBarcodeBox => _require(_keptBarcodeBox);
+  @override
+  Box<CustomTrackerDBO> get customTrackerBox => _require(_customTrackerBox);
+  @override
+  Box<CustomTrackerEventDBO> get customTrackerEventBox =>
+      _require(_customTrackerEventBox);
   @override
   Box<ProfileDBO> get profileBox => _require(_profileBox);
 }

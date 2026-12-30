@@ -1,12 +1,17 @@
+import 'package:auto_size_text/auto_size_text.dart';
 import 'package:flutter/material.dart';
+import 'package:intl/intl.dart' show toBeginningOfSentenceCase;
 import 'package:logging/logging.dart';
+import 'package:opennutritracker/core/utils/app_shortcut/app_shortcut_request.dart';
 import 'package:opennutritracker/core/utils/custom_text_input_formatter.dart';
 import 'package:opennutritracker/core/domain/entity/intake_entity.dart';
 import 'package:opennutritracker/core/domain/entity/intake_type_entity.dart';
+import 'package:opennutritracker/core/domain/entity/tracked_day_entity.dart';
 import 'package:opennutritracker/core/domain/usecase/add_intake_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/add_tracked_day_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_kcal_goal_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_macro_goal_usecase.dart';
+import 'package:opennutritracker/core/domain/usecase/get_tracked_day_usecase.dart';
 import 'package:opennutritracker/core/utils/calc/unit_calc.dart';
 import 'package:opennutritracker/core/utils/energy_unit_provider.dart';
 import 'package:opennutritracker/core/utils/id_generator.dart';
@@ -16,9 +21,11 @@ import 'package:opennutritracker/core/utils/navigation_predicates.dart';
 import 'package:opennutritracker/core/utils/reload_diary_and_trends.dart';
 import 'package:opennutritracker/core/utils/sheet_bottom_inset.dart';
 import 'package:opennutritracker/core/utils/tracked_day_lock.dart';
+import 'package:opennutritracker/features/add_meal/presentation/add_meal_type.dart';
 import 'package:opennutritracker/features/add_meal/presentation/log_tray.dart';
 import 'package:opennutritracker/features/add_meal/domain/entity/meal_entity.dart';
 import 'package:opennutritracker/features/add_meal/domain/entity/meal_nutriments_entity.dart';
+import 'package:opennutritracker/features/edit_meal/util/extra_nutrient.dart';
 import 'package:opennutritracker/features/home/presentation/bloc/home_bloc.dart';
 import 'package:opennutritracker/generated/l10n.dart';
 import 'package:provider/provider.dart';
@@ -31,6 +38,8 @@ Future<void> showQuickAddBottomSheet(
   required DateTime day,
   LogTray? logTray,
   bool addsToListOnly = false,
+  bool returnsToCaller = false,
+  QuickAddShortcutRequest? prefill,
 }) => showModalBottomSheet<void>(
   context: context,
   isScrollControlled: true,
@@ -42,6 +51,8 @@ Future<void> showQuickAddBottomSheet(
     day: day,
     logTray: logTray,
     addsToListOnly: addsToListOnly,
+    returnsToCaller: returnsToCaller,
+    prefill: prefill,
   ),
 );
 
@@ -57,11 +68,18 @@ class QuickAddBottomSheet extends StatefulWidget {
   /// way onto the list counts as an item (see [LogTray.collects]).
   final LogTray? logTray;
 
-  /// Always put the entry on [logTray], never log it on its own. For a
+  /// With a [logTray], always put the entry on it, never log it alone. For a
   /// caller with unsaved foods of its own that are not on the list yet —
   /// the review screen, whose batch joins the list only when confirmed —
   /// which logging on its own would leave and lose.
   final bool addsToListOnly;
+
+  /// Close only this sheet after logging, instead of leaving for home.
+  final bool returnsToCaller;
+
+  /// What a shortcut filled in (#1414). The title then names the meal too,
+  /// which no screen before this one has.
+  final QuickAddShortcutRequest? prefill;
 
   const QuickAddBottomSheet({
     super.key,
@@ -69,6 +87,8 @@ class QuickAddBottomSheet extends StatefulWidget {
     required this.day,
     this.logTray,
     this.addsToListOnly = false,
+    this.returnsToCaller = false,
+    this.prefill,
   });
 
   @override
@@ -84,6 +104,14 @@ class _QuickAddBottomSheetState extends State<QuickAddBottomSheet> {
   final _fatController = TextEditingController();
   final _proteinController = TextEditingController();
 
+  /// The optional fields under "More nutrients" (#818). Held here and not in
+  /// the section, so closing it keeps what was typed.
+  final _extraControllers = {
+    for (final nutrient in ExtraNutrient.values)
+      nutrient: TextEditingController(),
+  };
+  bool _showsExtras = false;
+
   /// Every field of the form. What is typed in any of them is worth asking
   /// about before the sheet closes (#1673).
   late final _controllers = [
@@ -92,9 +120,13 @@ class _QuickAddBottomSheetState extends State<QuickAddBottomSheet> {
     _carbsController,
     _fatController,
     _proteinController,
+    ..._extraControllers.values,
   ];
 
   bool _saving = false;
+
+  /// Why the last attempt stored nothing, shown above the button.
+  String? _notAddedMessage;
 
   /// The release speed from which Material's own sheet closes, in logical
   /// pixels per second.
@@ -111,6 +143,8 @@ class _QuickAddBottomSheetState extends State<QuickAddBottomSheet> {
   @override
   void initState() {
     super.initState();
+    final prefill = widget.prefill;
+    if (prefill != null) _fillIn(prefill);
     for (final controller in _controllers) {
       controller.addListener(_onFieldChanged);
     }
@@ -127,6 +161,23 @@ class _QuickAddBottomSheetState extends State<QuickAddBottomSheet> {
     }
     super.dispose();
   }
+
+  void _fillIn(QuickAddShortcutRequest prefill) {
+    final usesKj = context.read<EnergyUnitProvider>().usesKilojoules;
+    final kcal = prefill.energyKcal;
+    _titleController.text = prefill.name;
+    _energyController.text = _fieldText(
+      kcal != null && usesKj ? UnitCalc.kcalToKj(kcal) : kcal,
+    );
+    _carbsController.text = _fieldText(prefill.carbs);
+    _fatController.text = _fieldText(prefill.fat);
+    _proteinController.text = _fieldText(prefill.protein);
+  }
+
+  /// With at most the two decimals the fields accept, and no trailing zeros.
+  static String _fieldText(double? value) => value == null
+      ? ''
+      : value.toStringAsFixed(2).replaceFirst(RegExp(r'\.?0+$'), '');
 
   void _onFieldChanged() => setState(() {});
 
@@ -181,6 +232,13 @@ class _QuickAddBottomSheetState extends State<QuickAddBottomSheet> {
     return value;
   }
 
+  /// The total typed for [nutrient], or null when it is not known: left empty,
+  /// negative or not a finite number. Never 0 unless 0 was typed.
+  double? _extra(ExtraNutrient nutrient) {
+    final value = _parsed(_extraControllers[nutrient]!);
+    return value != null && value.isFinite ? value : null;
+  }
+
   bool get _canSubmit {
     final energy = _parsed(_energyController);
     final hasTitle = _titleController.text.trim().isNotEmpty;
@@ -195,7 +253,14 @@ class _QuickAddBottomSheetState extends State<QuickAddBottomSheet> {
 
   Future<void> _onSubmit({bool toList = false}) async {
     if (!_canSubmit) return;
-    setState(() => _saving = true);
+    setState(() {
+      _saving = true;
+      _notAddedMessage = null;
+    });
+    // Resolved now: the sheet can be closed while the save runs.
+    final messenger = ScaffoldMessenger.of(context);
+    final s = S.of(context);
+    final mealTypeLabel = AddMealType(widget.intakeType).getTypeName(context);
 
     final usesKj = context.read<EnergyUnitProvider>().usesKilojoules;
     final enteredEnergy = _parsed(_energyController)!;
@@ -205,6 +270,7 @@ class _QuickAddBottomSheetState extends State<QuickAddBottomSheet> {
     final protein = _parsed(_proteinController);
     final title = _titleController.text.trim();
 
+    final bool? saved;
     try {
       final intake = _buildIntake(
         kcal: kcal,
@@ -230,43 +296,60 @@ class _QuickAddBottomSheetState extends State<QuickAddBottomSheet> {
       }
       // The entry and its row together, so no reconciliation counts the
       // entry before the row has it (#1317).
-      final saved = await withTrackedDayLockOnProfile(() async {
-        await locator<AddIntakeUsecase>().addIntake(intake);
-        await _updateTrackedDay(intake);
+      saved = await withTrackedDayLockOnProfile(() async {
+        await _storeIntake(intake);
         return true;
       });
-      if (saved != true) {
-        if (mounted) setState(() => _saving = false);
-        return;
-      }
-
-      locator<HomeBloc>().add(const LoadItemsEvent());
-      reloadDiaryAndTrends();
-
-      if (!mounted) return;
-      final mealTypeLabel = _intakeTypeLabel(context, widget.intakeType);
-      final scaffoldMessenger = ScaffoldMessenger.of(context);
-      // Resolve the localized message before navigating: the unwind below
-      // removes this sheet's route, so reading from context afterwards
-      // would be looking up a deactivated widget.
-      final addedMessage = S.of(context).quickAddAddedSnack(mealTypeLabel);
-      // Back to the main screen that is there, not a new one: the Diary page
-      // on it holds the day the user picked.
-      Navigator.of(
-        context,
-        rootNavigator: true,
-      ).popUntil(namedRouteOrFirst(NavigationOptions.mainRoute));
-      scaffoldMessenger.showSnackBar(
-        SnackBar(
-          content: Text(addedMessage),
-        ),
-      );
     } catch (e, st) {
       _log.severe('Quick Add save failed', e, st);
       Sentry.captureException(e, stackTrace: st);
-      if (!mounted) return;
-      setState(() => _saving = false);
+      _showNotAdded(messenger, s.infoIntakeNotSavedLabel);
+      return;
     }
+    if (saved != true) {
+      _showNotAdded(messenger, s.infoIntakeProfileChangedLabel);
+      return;
+    }
+
+    // Outside the try: the food is stored, so an error from here on must not
+    // read as "Not added".
+    if (mounted && _isOpen) {
+      if (widget.returnsToCaller) {
+        closeOwnRoute(context);
+      } else {
+        // Back to the main screen that is there, not a new one: the Diary
+        // page on it holds the day the user picked.
+        Navigator.of(
+          context,
+          rootNavigator: true,
+        ).popUntil(namedRouteOrFirst(NavigationOptions.mainRoute));
+      }
+    }
+    messenger.showSnackBar(
+      SnackBar(content: Text(s.quickAddAddedSnack(mealTypeLabel))),
+    );
+    // Last: if it fails, the sheet must not stay open over a stored food.
+    locator<HomeBloc>().add(const LoadItemsEvent());
+    reloadDiaryAndTrends();
+  }
+
+  /// False once the sheet was closed, also while it still slides out.
+  bool get _isOpen => mounted && ModalRoute.of(context)?.isActive != false;
+
+  /// Says in the sheet that nothing was added, so the user can try again. A
+  /// snackbar would lie behind the sheet and the keyboard; it is for a sheet
+  /// that was closed while the save was running.
+  void _showNotAdded(ScaffoldMessengerState messenger, String message) {
+    if (_isOpen) {
+      setState(() {
+        _saving = false;
+        _notAddedMessage = message;
+      });
+      return;
+    }
+    messenger
+      ..removeCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(message)));
   }
 
   IntakeEntity _buildIntake({
@@ -283,9 +366,16 @@ class _QuickAddBottomSheetState extends State<QuickAddBottomSheet> {
       carbohydrates100: carbs,
       fat100: fat,
       proteins100: protein,
-      sugars100: null,
-      saturatedFat100: null,
-      fiber100: null,
+      sugars100: _extra(ExtraNutrient.sugars),
+      saturatedFat100: _extra(ExtraNutrient.saturatedFat),
+      fiber100: _extra(ExtraNutrient.fiber),
+      sodium100: _extra(ExtraNutrient.sodium),
+      calcium100: _extra(ExtraNutrient.calcium),
+      iron100: _extra(ExtraNutrient.iron),
+      potassium100: _extra(ExtraNutrient.potassium),
+      magnesium100: _extra(ExtraNutrient.magnesium),
+      vitaminD100: _extra(ExtraNutrient.vitaminD),
+      vitaminB12100: _extra(ExtraNutrient.vitaminB12),
     );
     final meal = MealEntity(
       code: IdGenerator.getUniqueID(),
@@ -316,6 +406,7 @@ class _QuickAddBottomSheetState extends State<QuickAddBottomSheet> {
       // A day with no row has no activity: logging one creates the row.
       final kcalGoal = await locator<GetKcalGoalUsecase>().getKcalGoal(
         totalKcalActivitiesParam: 0,
+        day: widget.day,
       );
       final macroGoal = locator<GetMacroGoalUsecase>();
       await addTrackedDay.addNewTrackedDayIfAbsent(
@@ -335,16 +426,38 @@ class _QuickAddBottomSheetState extends State<QuickAddBottomSheet> {
     );
   }
 
-  String _intakeTypeLabel(BuildContext context, IntakeTypeEntity type) {
-    switch (type) {
-      case IntakeTypeEntity.breakfast:
-        return S.of(context).breakfastLabel;
-      case IntakeTypeEntity.lunch:
-        return S.of(context).lunchLabel;
-      case IntakeTypeEntity.dinner:
-        return S.of(context).dinnerLabel;
-      case IntakeTypeEntity.snack:
-        return S.of(context).snackLabel;
+  /// Adds [intake] to its day's totals and stores it. When this throws, the
+  /// food is not stored and the totals are back where they were, so a retry
+  /// does not count it twice.
+  Future<void> _storeIntake(IntakeEntity intake) async {
+    // Null for a day without a row, which starts from zero.
+    final before = await locator<GetTrackedDayUsecase>().getTrackedDay(
+      widget.day,
+    );
+    try {
+      await _updateTrackedDay(intake);
+      // Last, so that a failure never leaves a food to take back out.
+      await locator<AddIntakeUsecase>().addIntake(intake);
+    } catch (_) {
+      await _restoreTotals(before);
+      rethrow;
+    }
+  }
+
+  /// Written back whole, not subtracted: a write that failed can still have
+  /// changed the row in memory.
+  Future<void> _restoreTotals(TrackedDayEntity? before) async {
+    try {
+      await locator<AddTrackedDayUsecase>().reconcileDayTracked(
+        widget.day,
+        before?.caloriesTracked ?? 0,
+        before?.carbsTracked ?? 0,
+        before?.fatTracked ?? 0,
+        before?.proteinTracked ?? 0,
+      );
+    } catch (e, st) {
+      // Not thrown on: it would hide the failure that led here.
+      _log.severe('Restoring the totals of a failed save failed', e, st);
     }
   }
 
@@ -405,10 +518,9 @@ class _QuickAddBottomSheetState extends State<QuickAddBottomSheet> {
   }
 
   Widget _form(BuildContext context, S s, bool usesKj) {
+    final notAddedMessage = _notAddedMessage;
     return Padding(
-      padding: EdgeInsets.only(
-        bottom: sheetBottomInset(context),
-      ),
+      padding: EdgeInsets.only(bottom: sheetBottomInset(context)),
       child: SingleChildScrollView(
         padding: const EdgeInsets.fromLTRB(24, 8, 24, 24),
         child: Column(
@@ -418,23 +530,39 @@ class _QuickAddBottomSheetState extends State<QuickAddBottomSheet> {
             Padding(
               padding: const EdgeInsets.only(bottom: 16),
               child: Text(
-                s.quickAddBottomSheetTitle,
+                widget.prefill == null
+                    ? s.quickAddBottomSheetTitle
+                    : '${AddMealType(widget.intakeType).getTypeName(context)} · '
+                          '${s.quickAddBottomSheetTitle}',
                 style: Theme.of(context).textTheme.titleLarge,
                 textAlign: TextAlign.center,
               ),
             ),
+            if (widget.prefill?.hasUnusedValues ?? false)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 16),
+                child: Text(
+                  s.shortcutValuesUnusedNotice,
+                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                    color: Theme.of(context).colorScheme.error,
+                  ),
+                ),
+              ),
             _field(
               controller: _titleController,
               identifier: 'quick-add-title',
               label: s.quickAddTitleHint,
               isRequired: true,
               numeric: false,
-              autofocus: true,
+              // Filled in, there is something to read before typing.
+              autofocus: widget.prefill == null,
             ),
             _field(
               controller: _energyController,
               identifier: 'quick-add-energy',
-              label: usesKj ? s.quickAddEnergyLabelKj : s.quickAddEnergyLabelKcal,
+              label: usesKj
+                  ? s.quickAddEnergyLabelKj
+                  : s.quickAddEnergyLabelKcal,
               isRequired: true,
               numeric: true,
             ),
@@ -459,7 +587,21 @@ class _QuickAddBottomSheetState extends State<QuickAddBottomSheet> {
               isRequired: false,
               numeric: true,
             ),
+            ..._moreNutrients(context, s),
             const SizedBox(height: 16),
+            if (notAddedMessage != null)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 16),
+                child: Semantics(
+                  liveRegion: true,
+                  child: Text(
+                    notAddedMessage,
+                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                      color: Theme.of(context).colorScheme.error,
+                    ),
+                  ),
+                ),
+              ),
             Semantics(
               identifier: 'quick-add-submit',
               child: FilledButton(
@@ -493,6 +635,49 @@ class _QuickAddBottomSheetState extends State<QuickAddBottomSheet> {
     );
   }
 
+  /// Closed until asked for, so the sheet stays the short form it was.
+  ///
+  /// The fields follow the tile instead of being its children, so that the
+  /// identifier covers only the header. On the tile's title it would split
+  /// the label from the control a screen reader opens.
+  List<Widget> _moreNutrients(BuildContext context, S s) {
+    final locale = Localizations.localeOf(context).toString();
+    return [
+      Semantics(
+        identifier: 'quick-add-more-nutrients',
+        child: ExpansionTile(
+          shape: const Border(),
+          collapsedShape: const Border(),
+          tilePadding: EdgeInsets.zero,
+          onExpansionChanged: (open) => setState(() => _showsExtras = open),
+          title: AutoSizeText(
+            s.quickAddMoreNutrientsLabel,
+            maxLines: 1,
+            minFontSize: 12,
+            overflow: TextOverflow.ellipsis,
+            style: Theme.of(context).textTheme.bodyLarge,
+          ),
+        ),
+      ),
+      if (_showsExtras) ...[
+        const SizedBox(height: 8),
+        for (final MapEntry(key: nutrient, value: controller)
+            in _extraControllers.entries)
+          _field(
+            controller: controller,
+            identifier: 'quick-add-${nutrient.identifier}',
+            // The names are lowercase in most languages; the sheet's other
+            // labels start with a capital.
+            label:
+                '${toBeginningOfSentenceCase(nutrient.label(s), locale)} '
+                '(${nutrient.unit(s)})',
+            isRequired: false,
+            numeric: true,
+          ),
+      ],
+    ];
+  }
+
   Widget _field({
     required TextEditingController controller,
     required String identifier,
@@ -511,7 +696,9 @@ class _QuickAddBottomSheetState extends State<QuickAddBottomSheet> {
           keyboardType: numeric
               ? const TextInputType.numberWithOptions(decimal: true)
               : TextInputType.text,
-          inputFormatters: numeric ? CustomTextInputFormatter.doubleOnly() : null,
+          inputFormatters: numeric
+              ? CustomTextInputFormatter.doubleOnly()
+              : null,
           decoration: InputDecoration(
             labelText: isRequired ? '$label *' : label,
             border: const OutlineInputBorder(),

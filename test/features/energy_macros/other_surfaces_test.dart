@@ -16,10 +16,17 @@ import 'package:opennutritracker/core/domain/entity/user_entity.dart';
 import 'package:opennutritracker/core/domain/entity/user_gender_entity.dart';
 import 'package:opennutritracker/core/domain/entity/user_pal_entity.dart';
 import 'package:opennutritracker/core/domain/entity/user_weight_goal_entity.dart';
+import 'package:opennutritracker/core/domain/usecase/split_recipe_intake_usecase.dart';
+import 'package:opennutritracker/core/presentation/widgets/activity_vertial_list.dart';
 import 'package:opennutritracker/core/presentation/widgets/edit_activity_dialog.dart';
+import 'package:opennutritracker/core/presentation/widgets/edit_dialog.dart';
 import 'package:opennutritracker/core/presentation/widgets/intake_card.dart';
 import 'package:opennutritracker/core/presentation/widgets/logged_food_nutrients_sheet.dart';
+import 'package:opennutritracker/core/presentation/widgets/split_recipe_dialog.dart';
 import 'package:opennutritracker/core/styles/app_palette.dart';
+import 'package:opennutritracker/features/add_activity/presentation/bloc/describe_activity_bloc.dart';
+import 'package:opennutritracker/features/add_activity/presentation/widgets/described_activity_card.dart';
+import 'package:opennutritracker/features/add_activity/util/activity_matcher.dart';
 import 'package:opennutritracker/features/add_meal/domain/entity/meal_entity.dart';
 import 'package:opennutritracker/features/add_meal/domain/entity/meal_nutriments_entity.dart';
 import 'package:opennutritracker/features/add_meal/presentation/log_tray.dart';
@@ -186,6 +193,39 @@ void main() {
         user: user,
         totalKcalActivities: 0,
       ),
+    ),
+    'the amount dialog of a logged food': () => EditDialog(
+      intakeEntity: _intakeCard(DiarySortType.timeAdded).intake,
+      usesImperialUnits: false,
+    ),
+    'the activities of a day': () => ActivityVerticalList(
+      day: DateTime(2026),
+      title: 'Activity',
+      userActivityList: [
+        _activity(PhysicalActivityFixtures.moderateBicycling),
+      ],
+      onItemLongPressedCallback: (_, _) {},
+    ),
+    'the question before a recipe is split': () => SplitRecipeDialog(
+      split: RecipeSplit(
+        original: _intakeCard(DiarySortType.timeAdded).intake,
+        entries: const [],
+        keepsNutrition: false,
+      ),
+    ),
+    'a described activity': () => DescribedActivityCard(
+      row: DescribedActivityRow(
+        id: 'row',
+        source: 'cycling 30 min',
+        activity: PhysicalActivityFixtures.moderateBicycling,
+        match: ActivityMatchKind.exact,
+        minutesText: '30',
+      ),
+      burnedKcal: 321,
+      enabled: true,
+      onChooseActivity: () {},
+      onMinutesChanged: (_) {},
+      onRemove: () {},
     ),
     'a search result': () => MealMacrosLine(meal: _food),
     'the nutrients of a logged food': () => SizedBox(

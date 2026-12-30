@@ -40,6 +40,9 @@ class CalorieWidgetLabels {
   /// the language labels, which a wipe of the figures leaves in place, so a
   /// later language change still knows it.
   final bool figuresHidden;
+  /// What a screen reader says for the buttons of the Android widget (#832),
+  /// by their key in `QuickAction.kt`.
+  final Map<String, String> actions;
 
   const CalorieWidgetLabels({
     required this.title,
@@ -53,6 +56,7 @@ class CalorieWidgetLabels {
     this.fat = '',
     this.gram = '',
     this.figuresHidden = false,
+    this.actions = const {},
   });
 
   /// The labels for [snapshot] in the language of [s]. The goal and the
@@ -91,6 +95,12 @@ class CalorieWidgetLabels {
       fat: s.fatLabel,
       gram: s.gramUnit,
       figuresHidden: figuresHidden,
+      actions: {
+        'actionScan': s.noResultsScanBarcode,
+        'actionFood': s.calorieWidgetAddFoodLabel,
+        'actionWater': s.logWaterDialogTitle,
+        'actionWeight': s.weightHistoryWeightLabel,
+      },
     );
   }
 
@@ -123,6 +133,7 @@ class CalorieWidgetLabels {
     'fat': fat,
     'gram': gram,
     if (figuresHidden) 'figuresHidden': true,
+    ...actions,
   };
 
   Map<String, String> figureJson() => {

@@ -66,5 +66,6 @@ Future<void> main() async {
     config.useMaterialYou,
     config.accentColor,
     showEnergyAndMacros: config.showEnergyAndMacros,
+    compactLayout: config.compactLayout,
   );
 }

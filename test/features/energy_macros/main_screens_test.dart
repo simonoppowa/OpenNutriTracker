@@ -3,6 +3,7 @@ import 'package:flutter_cache_manager/flutter_cache_manager.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get_it/get_it.dart';
 import 'package:opennutritracker/core/data/data_source/remote_search_cache_data_source.dart';
+import 'package:opennutritracker/core/data/repository/kept_barcode_repository.dart';
 import 'package:opennutritracker/core/domain/entity/app_theme_entity.dart';
 import 'package:opennutritracker/core/domain/entity/body_weight_unit_entity.dart';
 import 'package:opennutritracker/core/domain/entity/config_entity.dart';
@@ -44,12 +45,14 @@ import 'package:opennutritracker/features/home/home_page.dart';
 import 'package:opennutritracker/features/home/presentation/bloc/home_bloc.dart';
 import 'package:opennutritracker/features/meal_detail/meal_detail_screen.dart';
 import 'package:opennutritracker/features/meal_detail/presentation/bloc/meal_detail_bloc.dart';
+import 'package:opennutritracker/features/trends/domain/entity/trends_nutrient.dart';
 import 'package:opennutritracker/features/trends/presentation/bloc/trends_bloc.dart';
 import 'package:opennutritracker/features/trends/presentation/trends_page.dart';
 
 import '../../fixture/physical_activity_entity_fixtures.dart';
 import '../../fixture/user_entity_fixtures.dart';
 import '../../helpers/fake_favourites.dart';
+import '../../helpers/fake_kept_barcodes.dart';
 import '../../helpers/shown_text.dart';
 import '../../helpers/test_l10n.dart';
 
@@ -83,7 +86,7 @@ final _now = DateTime.now();
 final _today = DateTime(_now.year, _now.month, _now.day);
 
 IntakeEntity _intake(IntakeTypeEntity type) => IntakeEntity(
-  id: type.name,
+  id: type.key,
   unit: 'g',
   amount: 100,
   type: type,
@@ -148,6 +151,8 @@ final _homeState = HomeLoadedState(
 );
 
 class _HomeBloc extends Fake implements HomeBloc {
+  @override
+  DateTime currentDay = _today;
   @override
   HomeState get state => _homeState;
   @override
@@ -310,6 +315,11 @@ class _TrendsBloc extends TrendsBloc {
         targetWeightKg: null,
         waterByDay: {_today: 750},
         waterGoalMl: 2000,
+        nutrients: const [
+          TrendsNutrient.carbs,
+          TrendsNutrient.fat,
+          TrendsNutrient.fiber,
+        ],
         // Shows the balance card, which sums calories, carbs and fat.
         loggedDays: {
           _today.toParsedDay(): const LoggedDayEntity(
@@ -335,6 +345,7 @@ void main() {
     final favourites = FakeFavourites();
     getIt
       ..registerSingleton<HomeBloc>(_HomeBloc())
+      ..registerSingleton<KeptBarcodeRepository>(FakeKeptBarcodeRepository())
       ..registerSingleton<DiaryBloc>(_DiaryBloc())
       ..registerSingleton<CalendarDayBloc>(_CalendarDayBloc())
       ..registerSingleton<ActivityDetailBloc>(_ActivityDetailBloc())
@@ -472,6 +483,19 @@ void main() {
       await settle(tester);
       expect(shownStrings(tester), before);
     });
+  });
+
+  testWidgets('the Trends nutrient menu offers what is left, no carbs or fat', (
+    tester,
+  ) async {
+    await pump(tester, const Scaffold(body: TrendsPage()), shown: false);
+
+    final menu = tester.widget<DropdownButton<TrendsNutrient>>(
+      find.byType(DropdownButton<TrendsNutrient>),
+    );
+    expect([for (final item in menu.items!) item.value], [
+      TrendsNutrient.fiber,
+    ]);
   });
 
   testWidgets('Home keeps protein, water, minutes and the safety card', (

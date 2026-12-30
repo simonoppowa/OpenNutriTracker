@@ -1,4 +1,5 @@
 import 'package:opennutritracker/core/data/repository/tracked_day_repository.dart';
+import 'package:opennutritracker/core/domain/entity/tracked_day_entity.dart';
 
 class AddTrackedDayUsecase {
   final TrackedDayRepository _trackedDayRepository;
@@ -16,6 +17,22 @@ class AddTrackedDayUsecase {
   Future<void> reduceDayCalorieGoal(DateTime day, double amount) async {
     await _trackedDayRepository.reduceDayCalorieGoal(day, amount);
   }
+
+  /// Runs [change], which writes the food [intakeId] or the activity
+  /// [activityId] and its share of [day], as one step: when any of it fails,
+  /// both are put back as they were. Run it under the tracked-day lock, or it
+  /// can take another write back too.
+  Future<T> changeEntryOnDay<T>(
+    DateTime day,
+    Future<T> Function() change, {
+    String? intakeId,
+    String? activityId,
+  }) => _trackedDayRepository.changeEntryOnDay(
+    day,
+    change,
+    intakeId: intakeId,
+    activityId: activityId,
+  );
 
   Future<bool> hasTrackedDay(DateTime day) async {
     return await _trackedDayRepository.hasTrackedDay(day);
@@ -71,6 +88,23 @@ class AddTrackedDayUsecase {
     await _trackedDayRepository.removeDayTrackedCalories(day, caloriesTracked);
   }
 
+  /// Replaces the calorie goal and the macro goals of [day] in one write.
+  Future<void> updateDayGoals(
+    DateTime day, {
+    required double calorieGoal,
+    required double carbsGoal,
+    required double fatGoal,
+    required double proteinGoal,
+  }) async {
+    await _trackedDayRepository.updateDayMacroGoal(
+      day,
+      calorieGoal: calorieGoal,
+      carbGoal: carbsGoal,
+      fatGoal: fatGoal,
+      proteinGoal: proteinGoal,
+    );
+  }
+
   Future<void> updateDayMacroGoals(
     DateTime day, {
     double? carbsGoal,
@@ -85,32 +119,29 @@ class AddTrackedDayUsecase {
     );
   }
 
-  Future<void> increaseDayMacroGoals(
+  /// Puts the macro goals of [day] back after a write that failed, unset
+  /// goals and the mode they were set in included.
+  Future<void> restoreDayMacroGoals(
     DateTime day, {
-    double? carbsAmount,
-    double? fatAmount,
-    double? proteinAmount,
+    required double? carbsGoal,
+    required double? fatGoal,
+    required double? proteinGoal,
+    required bool? inGrams,
   }) async {
-    await _trackedDayRepository.increaseDayMacroGoal(
+    await _trackedDayRepository.restoreDayMacroGoals(
       day,
-      carbGoal: carbsAmount,
-      fatGoal: fatAmount,
-      proteinGoal: proteinAmount,
+      carbsGoal: carbsGoal,
+      fatGoal: fatGoal,
+      proteinGoal: proteinGoal,
+      inGrams: inGrams,
     );
   }
 
-  Future<void> reduceDayMacroGoals(
-    DateTime day, {
-    double? carbsAmount,
-    double? fatAmount,
-    double? proteinAmount,
-  }) async {
-    await _trackedDayRepository.reduceDayMacroGoal(
-      day,
-      carbGoal: carbsAmount,
-      fatGoal: fatAmount,
-      proteinGoal: proteinAmount,
-    );
+  /// Raises the macro goals of [day] by an activity's [burnedKcal], or
+  /// lowers them when it is negative. A day whose macro goals were set in
+  /// grams keeps them (#642).
+  Future<void> addDayActivityMacroGoals(DateTime day, double burnedKcal) async {
+    await _trackedDayRepository.addDayActivityMacroGoals(day, burnedKcal);
   }
 
   Future<void> addDayMacrosTracked(
@@ -182,4 +213,16 @@ class AddTrackedDayUsecase {
       double calories, double carbs, double fat, double protein) async {
     await _trackedDayRepository.reconcileDayTracked(day, calories, carbs, fat, protein);
   }
+
+  /// Puts the totals of [day] back to what they were in [before], after a
+  /// write that failed half-way. Written back whole rather than subtracted: a
+  /// save that throws can leave its change in the cached row.
+  Future<void> restoreDayTracked(DateTime day, TrackedDayEntity before) =>
+      reconcileDayTracked(
+        day,
+        before.caloriesTracked,
+        before.carbsTracked ?? 0,
+        before.fatTracked ?? 0,
+        before.proteinTracked ?? 0,
+      );
 }

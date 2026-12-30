@@ -1,15 +1,18 @@
 import 'package:hive_ce/hive.dart';
 import 'package:opennutritracker/core/data/data_source/config_data_source.dart';
 import 'package:opennutritracker/core/data/data_source/intake_data_source.dart';
+import 'package:opennutritracker/core/data/data_source/prepared_food_data_source.dart';
 import 'package:opennutritracker/core/data/data_source/tracked_day_data_source.dart';
 import 'package:opennutritracker/core/data/data_source/user_activity_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/config_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/favourite_meal_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/intake_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/meal_dbo.dart';
+import 'package:opennutritracker/core/data/dbo/prepared_food_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/tracked_day_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/user_dbo.dart';
 import 'package:opennutritracker/core/data/repository/intake_repository.dart';
+import 'package:opennutritracker/core/data/repository/prepared_food_repository.dart';
 import 'package:opennutritracker/core/data/repository/tracked_day_repository.dart';
 import 'package:opennutritracker/core/domain/usecase/add_tracked_day_usecase.dart';
 import 'package:opennutritracker/core/utils/hive_db_provider.dart';
@@ -32,8 +35,8 @@ class OtherProfileDiariesUsecase {
   OtherProfileDiariesUsecase(this._db);
 
   /// Runs [onActive], which changes the active profile, then calls [action]
-  /// with the intake repository and tracked-day usecase of every other
-  /// profile that logged the custom meal known as [mealKey]
+  /// with the intake repository, tracked-day usecase and prepared food (#745)
+  /// of every other profile that logged the custom meal known as [mealKey]
   /// (`meal.code ?? meal.name`), or that has a day with a wrong total, as an
   /// earlier try can leave behind.
   ///
@@ -56,6 +59,7 @@ class OtherProfileDiariesUsecase {
     Future<void> Function(
       IntakeRepository intakeRepository,
       AddTrackedDayUsecase addTrackedDayUsecase,
+      PreparedFoodRepository preparedFoodRepository,
     )
     action, {
     required Future<void> Function() onActive,
@@ -78,6 +82,10 @@ class OtherProfileDiariesUsecase {
           IntakeRepository(IntakeDataSource(diary)),
           AddTrackedDayUsecase(
             TrackedDayRepository(TrackedDayDataSource(diary)),
+          ),
+          PreparedFoodRepository(
+            PreparedFoodDataSource(diary),
+            IntakeDataSource(diary),
           ),
         );
       }
@@ -128,6 +136,9 @@ class OtherProfileDiariesUsecase {
       configBox: await open<ConfigDBO>(HiveDBProvider.configBoxName),
       userActivityBox: await open<UserActivityDBO>(
         HiveDBProvider.userActivityBoxName,
+      ),
+      preparedFoodBox: await open<PreparedFoodDBO>(
+        HiveDBProvider.preparedFoodBoxName,
       ),
       // App config is shared, so the real global box passes through.
       appConfigBox: _db.appConfigBox,

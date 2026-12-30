@@ -5,10 +5,12 @@ import 'package:flutter/services.dart';
 import 'package:home_widget/home_widget.dart';
 import 'package:opennutritracker/core/utils/widget/calorie_widget_labels.dart';
 import 'package:opennutritracker/core/utils/widget/calorie_widget_snapshot.dart';
+import 'package:opennutritracker/core/utils/widget/streak_widget_snapshot.dart';
+import 'package:opennutritracker/core/utils/widget/water_widget_snapshot.dart';
 import 'package:opennutritracker/generated/l10n.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 
-/// Writes a [CalorieWidgetSnapshot] where the widget extension can read it.
+/// Writes what the home-screen widgets show to where they can read it.
 abstract class CalorieWidgetStore {
   /// Bumped by every [clear]. A caller that read its figures before a
   /// clear passes the generation it saw to [write], which then drops them,
@@ -21,6 +23,14 @@ abstract class CalorieWidgetStore {
     CalorieWidgetLabels labels, {
     int? generation,
   });
+
+  /// Writes the streak for the Android streak widget, with its texts in
+  /// [s]'s language. Follows [generation] like [write].
+  Future<void> writeStreak(StreakWidgetSnapshot streak, S s, {int? generation});
+
+  /// Writes today's water for the Android water widget, with its texts in
+  /// [s]'s language. Follows [generation] like [write].
+  Future<void> writeWater(WaterWidgetSnapshot water, S s, {int? generation});
 
   /// Removes the profile's figures and reloads the widget, so it stops
   /// showing a profile whose data was just deleted. The language-only
@@ -78,14 +88,61 @@ class HomeWidgetCalorieStore implements CalorieWidgetStore {
   @override
   Future<void> clear() {
     _generation++;
-    return _serially(() => _save({CalorieWidgetSnapshot.storageKey: null}));
+    return _serially(() async {
+      try {
+        await _save({CalorieWidgetSnapshot.storageKey: null});
+      } finally {
+        try {
+          await _saveStreak({StreakWidgetSnapshot.storageKey: null});
+        } finally {
+          await _saveWater({WaterWidgetSnapshot.storageKey: null});
+        }
+      }
+    });
   }
+
+  @override
+  Future<void> writeStreak(
+    StreakWidgetSnapshot streak,
+    S s, {
+    int? generation,
+  }) => _serially(() async {
+    if (generation != null && generation != _generation) return;
+    await _saveStreak({
+      StreakWidgetSnapshot.labelsStorageKey: StreakWidgetSnapshot.encodeLabels(
+        s,
+        hidden: streak.hidden,
+      ),
+      StreakWidgetSnapshot.storageKey: streak.hidden ? null : streak.encode(s),
+    });
+  });
+
+  @override
+  Future<void> writeWater(WaterWidgetSnapshot water, S s, {int? generation}) =>
+      _serially(() async {
+        if (generation != null && generation != _generation) return;
+        await _saveWater({
+          WaterWidgetSnapshot.labelsStorageKey:
+              WaterWidgetSnapshot.encodeLabels(s),
+          WaterWidgetSnapshot.storageKey: water.encode(s),
+        });
+      });
 
   /// Without a stored snapshot (before the first Home load, or after a
   /// wipe) only the language-only labels are written; the figure labels
   /// would describe numbers the widget does not have.
   @override
-  Future<void> relabel(S s) => _serially(() => _relabel(s));
+  Future<void> relabel(S s) => _serially(() async {
+    try {
+      await _relabel(s);
+    } finally {
+      try {
+        await _relabelStreak(s);
+      } finally {
+        await _relabelWater(s);
+      }
+    }
+  });
 
   Future<void> _relabel(S s) async {
     final group = await _enterAppGroup();
@@ -150,6 +207,72 @@ class HomeWidgetCalorieStore implements CalorieWidgetStore {
     } on PlatformException {
       // The iOS extension is absent until its target is embedded; the
       // Android provider until its manifest entry ships.
+    }
+  }
+
+  Future<void> _relabelStreak(S s) async {
+    if (!_hasStreakWidget) return;
+    final stored = StreakWidgetSnapshot.decode(
+      await HomeWidget.getWidgetData<String>(StreakWidgetSnapshot.storageKey),
+    );
+    final labels = await HomeWidget.getWidgetData<String>(
+      StreakWidgetSnapshot.labelsStorageKey,
+    );
+    await _saveStreak({
+      StreakWidgetSnapshot.labelsStorageKey: StreakWidgetSnapshot.encodeLabels(
+        s,
+        hidden: StreakWidgetSnapshot.labelsAreHidden(labels),
+      ),
+      if (stored != null) StreakWidgetSnapshot.storageKey: stored.encode(s),
+    });
+  }
+
+  /// Only Android has a widget that reads the streak, so nothing is stored
+  /// elsewhere. Android has no App Group either.
+  static bool get _hasStreakWidget =>
+      defaultTargetPlatform == TargetPlatform.android;
+
+  Future<void> _saveStreak(Map<String, String?> values) async {
+    if (!_hasStreakWidget) return;
+    for (final entry in values.entries) {
+      await HomeWidget.saveWidgetData<String>(entry.key, entry.value);
+    }
+    try {
+      await HomeWidget.updateWidget(
+        qualifiedAndroidName: StreakWidgetSnapshot.androidWidgetQualifiedName,
+      );
+    } on MissingPluginException {
+      // Tests and platforms without the plugin skip the reload.
+    }
+  }
+
+  Future<void> _relabelWater(S s) async {
+    if (!_hasWaterWidget) return;
+    final stored = WaterWidgetSnapshot.decode(
+      await HomeWidget.getWidgetData<String>(WaterWidgetSnapshot.storageKey),
+    );
+    await _saveWater({
+      WaterWidgetSnapshot.labelsStorageKey: WaterWidgetSnapshot.encodeLabels(s),
+      if (stored != null) WaterWidgetSnapshot.storageKey: stored.encode(s),
+    });
+  }
+
+  /// Only Android has a widget that reads the water, so nothing is stored
+  /// elsewhere. Android has no App Group either.
+  static bool get _hasWaterWidget =>
+      defaultTargetPlatform == TargetPlatform.android;
+
+  Future<void> _saveWater(Map<String, String?> values) async {
+    if (!_hasWaterWidget) return;
+    for (final entry in values.entries) {
+      await HomeWidget.saveWidgetData<String>(entry.key, entry.value);
+    }
+    try {
+      await HomeWidget.updateWidget(
+        qualifiedAndroidName: WaterWidgetSnapshot.androidWidgetQualifiedName,
+      );
+    } on MissingPluginException {
+      // Tests and platforms without the plugin skip the reload.
     }
   }
 }

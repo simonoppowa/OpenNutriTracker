@@ -26,7 +26,7 @@ class _FakeRecipeRepository implements RecipeRepository {
       throw UnimplementedError('Unexpected call: ${invocation.memberName}');
 }
 
-MealEntity _meal(String code, {double kcal = 100}) {
+MealEntity _meal(String code, {double kcal = 100, double? sodium}) {
   return MealEntity(
     code: code,
     name: code,
@@ -44,6 +44,7 @@ MealEntity _meal(String code, {double kcal = 100}) {
       sugars100: null,
       saturatedFat100: null,
       fiber100: null,
+      sodium100: sodium,
     ),
     source: MealSourceEntity.off,
   );
@@ -85,6 +86,24 @@ void main() {
       expect(bloc.state.totalWeightG, 100);
       expect(
           bloc.state.aggregatedNutrimentsPer100.energyKcal100, closeTo(340, 0.01));
+    });
+
+    // With the total weight typed in, salt changes none of the four values
+    // the comparison used to look at, so the new totals were dropped.
+    test('salt added under a typed total weight reaches the totals', () async {
+      bloc.add(
+        AddIngredientEvent(meal: _meal('stock'), amount: 500, unit: 'g'),
+      );
+      bloc.add(const UpdateTotalWeightEvent(500));
+      bloc.add(
+        AddIngredientEvent(
+          meal: _meal('salt', kcal: 0, sodium: 39000),
+          amount: 5,
+          unit: 'g',
+        ),
+      );
+      await pumpEventQueue();
+      expect(bloc.state.aggregatedNutrimentsPer100.sodium100, 390);
     });
 
     test('save with empty name emits nameRequired error', () async {
@@ -141,7 +160,6 @@ void main() {
     });
 
     // Two taps on Save in one frame: the button only goes away with the next.
-    // A duplicate has no id before the save, so each save would make one.
     test('a second save of a duplicated recipe adds no second one', () async {
       bloc.add(InitializeBuilderEvent(
         existing: RecipeEntity(
@@ -227,8 +245,47 @@ void main() {
       await Future<void>.delayed(Duration.zero);
 
       expect(bloc.state.isExistingRecipe, isFalse);
-      expect(bloc.state.id, isNull);
+      expect(bloc.state.id, isNotEmpty);
       expect(bloc.state.name, 'Cake (copy)');
+      expect(bloc.loadedState!.savedContent, bloc.state.savedContent);
+    });
+
+    test('two copies get different ids, and each keeps its own', () async {
+      final duplicate = RecipeEntity(
+        id: '',
+        name: 'Cake (copy)',
+        description: null,
+        ingredients: [
+          RecipeIngredientEntity(
+            snapshotMeal: _meal('flour', kcal: 340),
+            amount: 100,
+            unit: 'g',
+            convertedAmountG: 100,
+          ),
+        ],
+        totalWeightG: 100,
+        aggregatedNutrimentsPer100: MealNutrimentsEntity.empty(),
+        createdAt: DateTime.utc(2024, 1, 1),
+        updatedAt: DateTime.utc(2024, 1, 1),
+        servingsCount: null,
+      );
+      final other = RecipeBuilderBloc(compute, save);
+      addTearDown(other.close);
+      bloc.add(InitializeBuilderEvent(existing: duplicate));
+      other.add(InitializeBuilderEvent(existing: duplicate));
+      await Future<void>.delayed(Duration.zero);
+      final id = bloc.state.id;
+      expect(other.state.id, isNot(id));
+
+      repo.failsOnce = true;
+      bloc.add(const SaveRecipeEvent());
+      await Future<void>.delayed(Duration.zero);
+      expect(bloc.state.saveError, SaveError.unknown);
+      expect(bloc.state.id, id);
+
+      bloc.add(const SaveRecipeEvent());
+      await Future<void>.delayed(Duration.zero);
+      expect(repo.saved.single.id, id);
     });
 
     // #1277: reopening a recipe whose total weight was entered by hand reset

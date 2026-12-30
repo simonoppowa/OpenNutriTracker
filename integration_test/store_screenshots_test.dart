@@ -186,6 +186,7 @@ void main() {
         false, // Material You off — see _brandAccentIndex
         _brandAccentArgb,
         showEnergyAndMacros: true,
+        compactLayout: false,
       );
       // "Give boot up to 30 seconds, then settle" belongs in pumpAndSettle's
       // *third* argument. The first is the interval between pumps, and under
