@@ -20,9 +20,10 @@ pays no provider.
 5. [Choosing a provider](#choosing-a-provider)
 6. [A server you run: the probe](#a-server-you-run-the-probe)
 7. [A food no database has](#a-food-no-database-has)
-8. [The guardrails](#the-guardrails)
-9. [What it deliberately does not do](#what-it-deliberately-does-not-do)
-10. [Code map](#code-map)
+8. [Activities you describe](#activities-you-describe)
+9. [The guardrails](#the-guardrails)
+10. [What it deliberately does not do](#what-it-deliberately-does-not-do)
+11. [Code map](#code-map)
 
 ---
 
@@ -641,6 +642,37 @@ estimate never does: it is not offered as a match the next time you search, and 
 from Recents as a recipe ingredient, because a recipe adds its ingredients up into one food that
 could not say part of it was estimated.
 
+## Activities you describe
+
+The Describe field for activities ([#1757](https://github.com/simonoppowa/OpenNutriTracker/issues/1757))
+is read by a parser on the device. A model is an extra step on the review page, and only a tap on
+**Read with AI** starts it.
+
+1. **Offered** only while `readSelection()` returns a provider: AI features shown and on, a
+   credential stored, the agreement for meals given.
+2. **Agreed to separately.** The first tap opens a page about activities. The yes is stored beside
+   the other AI agreements, for one destination: another provider, or another server address, asks
+   again. Removing the credential removes it. `ReadActivityTextUseCase` checks it again right
+   before sending.
+3. **Sent:** the words of the open rows, or of all rows if none is open, up to 1000 characters,
+   with the app's own list of activities. The app language, the weight and everything else in the
+   profile stay on the device.
+4. **Answered** through a tool of its own, `log_activities`. It has no field for calories. The model
+   has to quote the user's words for the activity, the time, the distance and the intensity.
+5. **Checked in Dart** by `checkInterpretedActivities`, whatever the reply claims:
+   - an entry whose words are not in the text is dropped;
+   - an activity counts only if its code is in the app's list, otherwise the row stays open;
+   - a time the parser can read itself wins over the model's number. The model's number counts only
+     if its quoted words are in the text and are not a distance, and the row says so;
+   - distance and intensity are shown and change no number.
+6. **Reviewed.** The rows replace the ones they were read from, marked for checking. Rows the model
+   left out stay, minutes the user typed stay, and Undo puts everything back. The calories come from
+   the activity's MET value and the user's weight, as for every other activity.
+
+Every failure leaves the rows as they were and says why. A sentence the model quotes only in part
+can lose an activity, which the app cannot detect: the page shows the text that was read above the
+rows for that reason.
+
 ## The guardrails
 
 Independent checks, not a sequence. Each one is pinned by a test that fails if it stops holding.
@@ -712,6 +744,10 @@ address**. An IPv4-only check would never have seen where the connection actuall
 | [`meal_estimate.dart`](../lib/features/add_meal/domain/meal_estimate.dart) | The second tool, its prompt, and the checks an estimate has to pass |
 | [`estimate_missed_meals_usecase.dart`](../lib/features/add_meal/domain/usecase/estimate_missed_meals_usecase.dart) | Asking for estimates, and treating every failure as none |
 | [`estimated_meal.dart`](../lib/features/add_meal/util/estimated_meal.dart) | Turning an accepted estimate into a marked food |
+| [`activity_tool.dart`](../lib/features/add_activity/domain/activity_tool.dart) | The tool for described activities, its prompt, and reading its reply back |
+| [`read_activity_text_usecase.dart`](../lib/features/add_activity/domain/usecase/read_activity_text_usecase.dart) | The last check before activities are sent, and why a reading gave nothing |
+| [`interpreted_activity_check.dart`](../lib/features/add_activity/util/interpreted_activity_check.dart) | Comparing the reply with the typed text |
+| [`activity_ai_consent_screen.dart`](../lib/features/add_activity/presentation/activity_ai_consent_screen.dart) | The agreement for activities |
 | [`meal_text_interpreter.dart`](../lib/features/add_meal/domain/meal_text_interpreter.dart) | What "read this text" means, independent of provider |
 | [`meal_photo_interpreter.dart`](../lib/features/add_meal/domain/meal_photo_interpreter.dart) | The same for a photograph |
 | [`meal_interpreter_exception.dart`](../lib/features/add_meal/domain/meal_interpreter_exception.dart) | The failure kinds every client classifies into |

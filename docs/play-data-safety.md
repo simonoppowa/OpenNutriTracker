@@ -77,6 +77,16 @@ activity entry does not cover it.
 A meal description is not Health and fitness data — that category is medical
 records, symptoms and exercise, not what someone ate.
 
+### Described activities are fitness info (from the release with #1757's AI step)
+
+*Read with AI* on the activity review page sends the activities the user
+described to the same providers. It needs its own agreement. Play lists
+exercise under Health and fitness → Fitness info, which is not declared today.
+
+> **Set, before that release:** Health and fitness → Fitness info →
+> Collected = **Yes**, Shared = **Yes**, Processed ephemerally = No,
+> **Optional**, Purpose = App functionality.
+
 ## "Data can't be deleted": leave it alone unless something changes
 
 An earlier version of this file said this answer contradicted the app, because
@@ -98,7 +108,7 @@ Nothing in the app can delete what has already gone off-device:
 | Recipient | What reached it | Deletable from the app? |
 |---|---|---|
 | Sentry | crash reports, kept 30 days per the policy | no |
-| AI provider (OpenAI / Anthropic / OpenRouter / Google Gemini entered as own server / own server) | meal photo, meal text | no |
+| AI provider (OpenAI / Anthropic / OpenRouter / Google Gemini entered as own server / own server) | meal photo, meal text, described activities | no |
 | Open Food Facts | search terms, scanned barcodes | no |
 | Supabase food backend | search terms | no |
 
@@ -108,11 +118,12 @@ that reaches those recipients, or a data path that stops sending to them —
 not the local wipe. If that route is ever built, revisit this and #1050
 together.
 
-## Health and fitness: unchanged, and deliberately
+## Health Connect: unchanged, and deliberately
 
 Health Connect data is read and kept on the device — it is never transmitted —
 so under Play's definition ("collect" means transmitting off the device) it is
-not collected and stays undeclared. That reasoning was settled in
+not collected and stays undeclared. (Described activities are a different case,
+see above: they do leave the device.) That reasoning was settled in
 [#937](https://github.com/simonoppowa/OpenNutriTracker/issues/937); this file
 records it so it is not reopened every release.
 
