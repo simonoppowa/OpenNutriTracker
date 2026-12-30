@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:opennutritracker/core/domain/entity/recipe_entity.dart';
+import 'package:opennutritracker/core/presentation/widgets/ai_estimate_label.dart';
 import 'package:opennutritracker/core/presentation/widgets/meal_value_unit_text.dart';
 import 'package:opennutritracker/core/styles/dimens.dart';
 import 'package:opennutritracker/core/utils/energy_display.dart';
@@ -100,11 +101,15 @@ class SharedMealPreviewDialog extends StatelessWidget {
   final String mealType;
   final bool usesImperialUnits;
 
+  /// Why [items] are offered again: the last try did not store them.
+  final String? notice;
+
   const SharedMealPreviewDialog({
     super.key,
     required this.items,
     required this.mealType,
     this.usesImperialUnits = false,
+    this.notice,
   });
 
   @override
@@ -127,6 +132,13 @@ class SharedMealPreviewDialog extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             mainAxisSize: MainAxisSize.min,
             children: [
+              if (notice != null) ...[
+                Text(
+                  notice!,
+                  style: TextStyle(color: Theme.of(context).colorScheme.error),
+                ),
+                const SizedBox(height: Dimens.spacing8),
+              ],
               Text(S.of(context).importMealConfirmContent(mealType)),
               const SizedBox(height: Dimens.spacing16),
               Text(mealType, style: Theme.of(context).textTheme.titleMedium),
@@ -162,6 +174,8 @@ class SharedMealPreviewDialog extends StatelessWidget {
                                   context, item.energyKcal!)),
                         ],
                       ),
+                      if (item.meal?.isAiEstimate ?? false)
+                        const AiEstimateLabel(),
                       if (item.meal == null)
                         Text(S.of(context).sharedMealUnavailableLabel),
                     ],

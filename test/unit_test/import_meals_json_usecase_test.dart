@@ -1,5 +1,10 @@
+import 'dart:io';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hive_ce/hive.dart';
+import 'package:opennutritracker/core/domain/usecase/get_config_usecase.dart';
+import 'package:opennutritracker/core/domain/entity/config_entity.dart';
+import 'package:opennutritracker/core/domain/entity/app_theme_entity.dart';
 import 'package:opennutritracker/core/data/data_source/config_data_source.dart';
 import 'package:opennutritracker/core/data/data_source/custom_meal_data_source.dart';
 import 'package:opennutritracker/core/data/data_source/intake_data_source.dart';
@@ -13,6 +18,7 @@ import 'package:opennutritracker/core/data/repository/tracked_day_repository.dar
 import 'package:opennutritracker/core/data/repository/user_activity_repository.dart';
 import 'package:opennutritracker/core/data/repository/user_repository.dart';
 import 'package:opennutritracker/core/domain/entity/intake_entity.dart';
+import 'package:opennutritracker/core/domain/entity/intake_type_entity.dart';
 import 'package:opennutritracker/core/domain/usecase/add_intake_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/add_tracked_day_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_kcal_goal_usecase.dart';
@@ -72,6 +78,8 @@ class _StubGetKcalGoalUsecase extends GetKcalGoalUsecase {
     userEntity,
     double? totalKcalActivitiesParam,
     double? kcalUserAdjustment,
+    DateTime? day,
+    bool applySchedule = true,
   }) async =>
       2000;
 }
@@ -85,6 +93,19 @@ class _StubGetMacroGoalUsecase extends GetMacroGoalUsecase {
   Future<double> getFatsGoal(double totalCalorieGoal) async => 70;
   @override
   Future<double> getProteinsGoal(double totalCalorieGoal) async => 100;
+}
+
+class _StubGetConfigUsecase extends GetConfigUsecase {
+  _StubGetConfigUsecase(super.configRepo);
+
+  @override
+  Future<ConfigEntity> getConfig() async => const ConfigEntity(
+    true,
+    true,
+    false,
+    AppThemeEntity.system,
+    extraMeals: ['Second breakfast'],
+  );
 }
 
 void main() {
@@ -125,11 +146,39 @@ void main() {
         _StubGetKcalGoalUsecase(dummyUserRepo, dummyConfigRepo, dummyActivityRepo),
         _StubGetMacroGoalUsecase(dummyConfigRepo),
         customMealDataSource,
+        _StubGetConfigUsecase(dummyConfigRepo),
       );
     });
 
     tearDown(() async {
       await customMealBox.deleteFromDisk();
+    });
+
+    test('an opened file is read from its path (#621)', () async {
+      final dir = Directory.systemTemp.createTempSync('opened_meals');
+      addTearDown(() => dir.deleteSync(recursive: true));
+      final file = File('${dir.path}/opened.tmp')
+        ..writeAsStringSync(
+          '{"name":"Apple","kcal":95,"protein":0.5,"carbs":25,"fat":0.3}',
+        );
+
+      final result = await sut.importFromFile(file.path);
+
+      expect(result.imported, 1);
+      expect(result.errorMessages, isEmpty);
+    });
+
+    test('a pasted entry goes to the extra meal it names', () async {
+      final result = await sut.importFromJsonString(
+        '{"name":"Apple","kcal":95,"protein":0.5,"carbs":25,"fat":0.3,'
+        '"mealType":"Second breakfast"}',
+      );
+
+      expect(result.imported, 1);
+      expect(
+        addIntake.writtenIntakes.single.type,
+        IntakeTypeEntity.extra('Second breakfast'),
+      );
     });
 
     test('one pasted entry writes one intake and one custom meal', () async {
@@ -208,6 +257,26 @@ void main() {
           reason: 'two Oats intakes but only one Oats custom meal');
       expect(addIntake.writtenIntakes, hasLength(3));
       expect(customMealDataSource.getAllCustomMeals(), hasLength(2));
+    });
+
+    test('an entry with a value that is not real leaves nothing behind',
+        () async {
+      const json = '['
+          '{"name":"NaN","kcal":95,"protein":0.5,"carbs":"NaN","fat":0.3},'
+          '{"name":"No day","kcal":95,"protein":0.5,"carbs":25,"fat":0.3,'
+          '"date":"2026-02-30"},'
+          '{"name":"Huge","kcal":95,"protein":0.5,"carbs":25,"fat":0.3,'
+          '"serving_size":1e400},'
+          '{"name":"Apple","kcal":95,"protein":0.5,"carbs":25,"fat":0.3}'
+          ']';
+
+      final result = await sut.importFromJsonString(json);
+
+      expect(result.imported, 1);
+      expect(result.savedAsCustomMeals, 1);
+      expect(result.errorMessages, hasLength(3));
+      expect(addIntake.writtenIntakes.single.meal.name, 'Apple');
+      expect(customMealDataSource.getAllCustomMeals().single.name, 'Apple');
     });
   });
 }

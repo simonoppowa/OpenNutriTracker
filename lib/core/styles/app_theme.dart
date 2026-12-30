@@ -76,6 +76,10 @@ ThemeData buildAppTheme(AppPalette p) {
       focusElevation: 0,
       hoverElevation: 0,
       highlightElevation: 0,
+      sizeConstraints: const BoxConstraints.tightFor(
+        width: Dimens.addButtonSize,
+        height: Dimens.addButtonSize,
+      ),
       shape: const RoundedRectangleBorder(borderRadius: BorderRadius.all(Radius.circular(22))),
     ),
     filledButtonTheme: FilledButtonThemeData(

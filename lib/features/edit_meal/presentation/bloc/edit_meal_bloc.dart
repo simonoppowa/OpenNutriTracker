@@ -6,6 +6,7 @@ import 'package:opennutritracker/core/data/repository/config_repository.dart';
 import 'package:opennutritracker/core/data/repository/favourite_meal_repository.dart';
 import 'package:opennutritracker/core/data/repository/intake_repository.dart';
 import 'package:opennutritracker/core/domain/usecase/get_config_usecase.dart';
+import 'package:opennutritracker/core/domain/usecase/update_logged_meal_usecase.dart';
 import 'package:opennutritracker/core/utils/barcode_validator.dart';
 import 'package:opennutritracker/core/utils/extensions.dart';
 import 'package:opennutritracker/core/utils/id_generator.dart';
@@ -81,6 +82,10 @@ class EditMealBloc extends Bloc<EditMealEvent, EditMealState> {
   final FavouriteMealRepository _favouriteMealRepository; // #1307
   final IntakeRepository _intakeRepository; // #1417
 
+  /// Takes an edit over to the entries already logged (#1467). Left out where
+  /// a test logs nothing.
+  final UpdateLoggedMealUsecase? _updateLoggedMeal;
+
   /// The id a cleared barcode is replaced with, made once per editor. A Save
   /// retried after a failed one then saves the same meal again rather than a
   /// second one beside it, and moves the diary entries to the same id the
@@ -92,8 +97,10 @@ class EditMealBloc extends Bloc<EditMealEvent, EditMealState> {
     this._customMealDataSource,
     this._configRepository,
     this._favouriteMealRepository,
-    this._intakeRepository,
-  ) : super(EditMealInitial()) {
+    this._intakeRepository, {
+    UpdateLoggedMealUsecase? updateLoggedMeal,
+  }) : _updateLoggedMeal = updateLoggedMeal,
+       super(EditMealInitial()) {
     on<InitializeEditMealEvent>((event, emit) async {
       emit(EditMealLoadingState());
 
@@ -139,15 +146,24 @@ class EditMealBloc extends Bloc<EditMealEvent, EditMealState> {
     String? barcodeOverride,
     String? localImagePathOverride,
     bool clearLocalImagePath = false,
+    // The values are the totals of one serving nobody weighed (#1751): the
+    // sizes and the unit are then not used.
+    bool countedInServings = false,
   }) {
-    final double factorTo100g = factorTo100gFromBase(baseQuantity);
+    final double factorTo100g = countedInServings
+        ? 100 / MealEntity.countedServing
+        : factorTo100gFromBase(baseQuantity);
 
     double? multiplyIfNotNull(double? nutrimentValue) {
       return nutrimentValue != null ? nutrimentValue * factorTo100g : null;
     }
 
+    // A micronutrient the form did not pass keeps its stored value, which is
+    // per 100 already: only a typed one is in the base quantity (#1751). One
+    // it passed is read like a macronutrient, so a blank field is unset for
+    // every nutrient alike (#1466).
     double? fromTextOrOld(String? text, double? oldValue) =>
-        multiplyIfNotNull(text?.toDoubleOrNull() ?? oldValue);
+        text == null ? oldValue : multiplyIfNotNull(text.toDoubleOrNull());
 
     final newMealNutriments = MealNutrimentsEntity(
       energyKcal100: multiplyIfNotNull(kcalText.toDoubleOrNull()),
@@ -164,9 +180,21 @@ class EditMealBloc extends Bloc<EditMealEvent, EditMealState> {
       magnesium100: fromTextOrOld(magnesiumText, oldMealEntity.nutriments.magnesium100),
       vitaminD100: fromTextOrOld(vitaminDText, oldMealEntity.nutriments.vitaminD100),
       vitaminB12100: fromTextOrOld(vitaminB12Text, oldMealEntity.nutriments.vitaminB12100),
+      // The form has no field for these, so nothing was typed for them: keep
+      // them as stored, per 100 whatever the base quantity (#1597).
+      monounsaturatedFat100: oldMealEntity.nutriments.monounsaturatedFat100,
+      polyunsaturatedFat100: oldMealEntity.nutriments.polyunsaturatedFat100,
+      transFat100: oldMealEntity.nutriments.transFat100,
+      cholesterol100: oldMealEntity.nutriments.cholesterol100,
+      zinc100: oldMealEntity.nutriments.zinc100,
+      phosphorus100: oldMealEntity.nutriments.phosphorus100,
+      vitaminA100: oldMealEntity.nutriments.vitaminA100,
+      vitaminC100: oldMealEntity.nutriments.vitaminC100,
+      vitaminB6100: oldMealEntity.nutriments.vitaminB6100,
+      niacin100: oldMealEntity.nutriments.niacin100,
     );
 
-    return MealEntity(
+    final meal = MealEntity(
       // #167: a user-typed or scanned barcode wins over whatever came
       // from the originating OFF/FDC record, but only when the override
       // was actually supplied. Empty-string is treated as "clear" so a
@@ -190,9 +218,23 @@ class EditMealBloc extends Bloc<EditMealEvent, EditMealState> {
       // the meal-detail serving option read "Serving (50.0 50)" instead of
       // "Serving (50 g)" (#495).
       servingUnit: unitText,
-      servingSize: oldMealEntity.servingSize,
+      // The record's own text ("1 slice (30 g)") labels the serving option and
+      // stands in for a missing quantity, so it only stays while it is true.
+      servingSize: _servingUnchanged(oldMealEntity, servingQuantityText, unitText)
+          ? oldMealEntity.servingSize
+          : null,
       nutriments: newMealNutriments,
       source: oldMealEntity.source,
+      // An edited copy still comes from that database, whose licence asks
+      // for the credit; without it the page names FoodData Central.
+      backendSource: oldMealEntity.backendSource,
+      // A name the user typed is not a machine's.
+      machineTranslatedName:
+          oldMealEntity.machineTranslatedName &&
+          nameText.trim() == oldMealEntity.name?.trim(),
+      // What the user typed replaces the OFF record, so meal detail must not
+      // hydrate over it (#1597).
+      detailed: oldMealEntity.source == MealSourceEntity.off,
       // #64 follow-up: a freshly-picked local photo wins over what was
       // on the old entity; a clear flag means the user removed the
       // photo and the slug should be wiped from the saved meal.
@@ -200,6 +242,25 @@ class EditMealBloc extends Bloc<EditMealEvent, EditMealState> {
           ? null
           : (localImagePathOverride ?? oldMealEntity.localImagePath),
     );
+    return countedInServings ? meal.asCountedInServings() : meal;
+  }
+
+  /// Whether the form still holds the serving [old] came with. Imperial shows
+  /// it to 0.01 oz, so an untouched one reads back up to 0.15 g/ml off.
+  static bool _servingUnchanged(
+    MealEntity old,
+    String servingQuantityText,
+    String? unitText,
+  ) {
+    // The unit selector shows anything but g and ml as g/ml.
+    final oldUnit = const {'g', 'ml'}.contains(old.mealUnit)
+        ? old.mealUnit
+        : 'g/ml';
+    if ((unitText ?? 'g/ml') != oldUnit) return false;
+    final before = old.servingQuantity;
+    final after = servingQuantityText.toDoubleOrNull();
+    if (before == null || after == null) return before == after;
+    return (after - before).abs() <= 0.15;
   }
 
   /// Persist custom meal template so it appears in Recent Meals before first log (#267)
@@ -255,5 +316,26 @@ class EditMealBloc extends Bloc<EditMealEvent, EditMealState> {
         await _favouriteMealRepository.moveFavourite(previous, mealEntity);
       }
     });
+  }
+
+  /// The diary entries that still have other values than [saved], a custom
+  /// meal [saveCustomMeal] has just saved, or null when there are none to
+  /// offer an update for (#1467).
+  Future<LoggedMealUpdate?> findLoggedEntries(MealEntity saved) async {
+    final found = await _updateLoggedMeal?.preview(saved);
+    return found == null || found.count == 0 ? null : found;
+  }
+
+  /// Gives the entries [found] counted the values of [saved]. Returns whether
+  /// it did: not when the profile has changed since.
+  Future<bool> updateLoggedEntries(
+    MealEntity saved,
+    LoggedMealUpdate found,
+  ) async {
+    final updated = await _updateLoggedMeal?.apply(
+      saved,
+      startedOn: found.startedOn,
+    );
+    return updated != null;
   }
 }
