@@ -74,6 +74,7 @@ class ProfileBloc extends Bloc<ProfileEvent, ProfileState> {
             user.gender,
             caloriesProfile: user.caloriesProfile,
           ),
+          showBmiCard: userConfig.showBmiCard,
           waistToHeightRatio: WaistToHeightCalc.getRatio(
             waistCm: latestWaist?.waistCm,
             heightCm: user.heightCM,

@@ -67,6 +67,7 @@ class ConfigDBOAdapter extends TypeAdapter<ConfigDBO> {
         userProteinGoalGrams: (fields[46] as num?)?.toDouble(),
         userFatGoalGrams: (fields[47] as num?)?.toDouble(),
         weekdayKcalTargets: (fields[70] as Map?)?.cast<int, int>(),
+        showBmiCard: fields[61] as bool?,
         reminderSkipsLoggedDays: fields[62] as bool?,
         userNutrientGoals: (fields[48] as Map?)?.cast<String, double>(),
         shareRecentFoods: fields[66] as bool?,
@@ -87,7 +88,7 @@ class ConfigDBOAdapter extends TypeAdapter<ConfigDBO> {
   @override
   void write(BinaryWriter writer, ConfigDBO obj) {
     writer
-      ..writeByte(64)
+      ..writeByte(65)
       ..writeByte(0)
       ..write(obj.hasAcceptedDisclaimer)
       ..writeByte(1)
@@ -190,6 +191,8 @@ class ConfigDBOAdapter extends TypeAdapter<ConfigDBO> {
       ..write(obj.showMealKcalTargets)
       ..writeByte(56)
       ..write(obj.extraMeals)
+      ..writeByte(61)
+      ..write(obj.showBmiCard)
       ..writeByte(62)
       ..write(obj.reminderSkipsLoggedDays)
       ..writeByte(63)
@@ -310,6 +313,7 @@ ConfigDBO _$ConfigDBOFromJson(Map<String, dynamic> json) =>
             (json['weekdayKcalTargets'] as Map<String, dynamic>?)?.map(
               (k, e) => MapEntry(int.parse(k), (e as num).toInt()),
             ),
+        showBmiCard: json['showBmiCard'] as bool?,
         reminderSkipsLoggedDays: json['reminderSkipsLoggedDays'] as bool?,
         userNutrientGoals: (json['userNutrientGoals'] as Map<String, dynamic>?)
             ?.map((k, e) => MapEntry(k, (e as num).toDouble())),
@@ -396,6 +400,7 @@ Map<String, dynamic> _$ConfigDBOToJson(ConfigDBO instance) => <String, dynamic>{
   'autoExportState': instance.autoExportState,
   'dailyTotalsEnabled': instance.dailyTotalsEnabled,
   'dailyTotalsState': instance.dailyTotalsState,
+  'showBmiCard': instance.showBmiCard,
   'reminderSkipsLoggedDays': instance.reminderSkipsLoggedDays,
   'userNutrientGoals': instance.userNutrientGoals,
   'customTrackersEnabled': instance.customTrackersEnabled,

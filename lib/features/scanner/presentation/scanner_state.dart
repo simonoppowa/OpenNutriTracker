@@ -53,6 +53,10 @@ class ScannerFailedState extends ScannerState {
 enum ScannerFailedStateType {
   productNotFound,
 
+  /// Not among the user's own foods, and Open Food Facts is switched off, so
+  /// nothing else was asked (#946).
+  offDisabled,
+
   /// The request never got an answer: no connection, or one too slow.
   offline,
 

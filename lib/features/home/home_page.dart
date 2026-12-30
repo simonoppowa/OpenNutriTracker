@@ -197,6 +197,9 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     if (showDisclaimerDialog) {
       _showDisclaimerDialog(context);
     }
+    final extraMealTypes = [
+      for (final meal in extraMeals) AddMealType(meal.type),
+    ];
     return Stack(
       children: [
         ListView(
@@ -297,6 +300,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                 onItemTappedCallback: onIntakeItemTapped,
                 usesImperialUnits: usesImperialUnits,
                 showMealMacros: showMealMacros,
+                extraMealTypes: extraMealTypes,
                 mealKcalTarget: breakfastKcalTarget,
               ),
             if (IntakeVerticalList.isShown(
@@ -314,6 +318,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                 onItemTappedCallback: onIntakeItemTapped,
                 usesImperialUnits: usesImperialUnits,
                 showMealMacros: showMealMacros,
+                extraMealTypes: extraMealTypes,
                 mealKcalTarget: lunchKcalTarget,
               ),
             if (IntakeVerticalList.isShown(
@@ -331,6 +336,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                 onItemTappedCallback: onIntakeItemTapped,
                 usesImperialUnits: usesImperialUnits,
                 showMealMacros: showMealMacros,
+                extraMealTypes: extraMealTypes,
                 mealKcalTarget: dinnerKcalTarget,
               ),
             if (IntakeVerticalList.isShown(
@@ -348,6 +354,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                 onItemTappedCallback: onIntakeItemTapped,
                 usesImperialUnits: usesImperialUnits,
                 showMealMacros: showMealMacros,
+                extraMealTypes: extraMealTypes,
                 mealKcalTarget: snackKcalTarget,
               ),
             for (final meal in extraMeals)
@@ -363,6 +370,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                 onItemTappedCallback: onIntakeItemTapped,
                 usesImperialUnits: usesImperialUnits,
                 showMealMacros: showMealMacros,
+                extraMealTypes: extraMealTypes,
               ),
             const SizedBox(height: 48.0),
           ],

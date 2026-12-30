@@ -14,8 +14,9 @@ const _green = (Color(0xFF0E7A4D), Color(0xFF34D08A));
 const _amber = (Color(0xFFB87410), Color(0xFFF2B45A));
 const _red = (Color(0xFFC4453A), Color(0xFFFFB4AB));
 
-/// BMI value -> category, expected ring in light and dark, and the label that
-/// has to stand next to the colour. Values sit on each limit and just below.
+/// BMI value -> category, expected ring in light and dark, and the category
+/// name, which the card leaves to the info button (#1753). Values sit on each
+/// limit and just below.
 const _cases = <(double, (Color, Color), String)>[
   (12.0, _blue, 'Underweight'),
   (18.49, _blue, 'Underweight'),
@@ -74,8 +75,13 @@ void main() {
           final ring = _ring(tester);
           expect((ring.border! as Border).top.color, expected);
           expect(ring.color!.withValues(alpha: 1), expected);
-          // Colour is never the only signal.
-          expect(find.text(label), findsOneWidget);
+          // Colour is never the only signal: the category is not on the card
+          // (#1753), but behind a button that says so.
+          expect(find.text(label), findsNothing);
+          expect(
+            find.byTooltip('BMI formula and WHO category'),
+            findsOneWidget,
+          );
         });
       }
 

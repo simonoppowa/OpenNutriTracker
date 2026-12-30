@@ -7,6 +7,7 @@ import 'package:opennutritracker/core/utils/plaintext_destination_guard.dart';
 import 'package:opennutritracker/features/add_meal/data/anthropic_meal_items_api.dart';
 import 'package:opennutritracker/features/add_meal/data/openai_meal_items_api.dart';
 import 'package:opennutritracker/features/add_meal/data/openai_compatible_meal_items_api.dart';
+import 'package:opennutritracker/features/add_meal/data/rate_limit_retry_client.dart';
 import 'package:opennutritracker/features/add_meal/domain/meal_items_api.dart';
 
 /// Turns a stored selection into the client that will carry it.
@@ -111,11 +112,39 @@ MealInterpreterFailure? geminiFailureFromBody(String body) =>
 /// which is not an ordinary request: it runs once at setup, against an
 /// address nobody has spoken to yet, and giving up on it early is how a
 /// perfectly good server gets recorded as unfit.
+///
+/// [stillWanted] is asked before a rate-limited request is sent again, and
+/// false keeps it from being sent. See [RateLimitRetryClient].
 MealItemsApi mealItemsApiFor(
   http.Client client,
   AiSelection selection, {
   Duration? timeout,
+  Future<bool> Function()? stillWanted,
 }) {
+  final budget =
+      timeout ??
+      switch (selection.provider) {
+        AiProvider.anthropic => AnthropicMealItemsApi.defaultTimeout,
+        AiProvider.openrouter => OpenAiCompatibleMealItemsApi.defaultTimeout,
+        AiProvider.openai => OpenAiMealItemsApi.defaultTimeout,
+        AiProvider.ownServer => ownServerTimeout,
+      };
+  // Inside each client's timeout, so a retried 429 never makes a read take
+  // longer than it could before — see [RateLimitRetryClient].
+  client = RateLimitRetryClient(
+    // The only provider whose address the user supplies, so the only one
+    // where plaintext is possible at all — the other three are compiled-in
+    // `https://`. Wrapping here rather than at the call site means any
+    // future caller of this factory is covered without knowing to ask.
+    //
+    // Inside the retry, so the guard's name lookup counts against the budget
+    // and a second attempt is checked like the first.
+    selection.provider == AiProvider.ownServer
+        ? GuardedPlaintextClient(client)
+        : client,
+    budget: budget,
+    stillWanted: stillWanted,
+  );
   final model = AiModelCatalogue.resolve(selection.provider, selection.modelId);
   final modelId = model?.id ?? selection.modelId;
   if (modelId == null) {
@@ -130,7 +159,7 @@ MealItemsApi mealItemsApiFor(
       client,
       key,
       model: modelId,
-      timeout: timeout ?? AnthropicMealItemsApi.defaultTimeout,
+      timeout: budget,
       toolCall: model?.toolCall ?? AiToolCall.forced,
     ),
     AiProvider.openrouter => OpenAiCompatibleMealItemsApi.openRouter(
@@ -142,7 +171,7 @@ MealItemsApi mealItemsApiFor(
       // to mention. Unpinned, `anthropic/claude-haiku-4.5` was answered by
       // Amazon Bedrock on every attempt of a three-run probe.
       providers: model?.providers,
-      timeout: timeout ?? OpenAiCompatibleMealItemsApi.defaultTimeout,
+      timeout: budget,
       toolCall: model?.toolCall ?? AiToolCall.forced,
     ),
     // No pin and no metadata header: reached directly, so there is no broker
@@ -151,16 +180,12 @@ MealItemsApi mealItemsApiFor(
       client,
       key,
       model: modelId,
-      timeout: timeout ?? OpenAiMealItemsApi.defaultTimeout,
+      timeout: budget,
     ),
     // The user's own address and no broker. How hard to insist on the tool
     // call depends on what answers there — see [ownServerToolChoice].
     AiProvider.ownServer => OpenAiCompatibleMealItemsApi(
-      // The only provider whose address the user supplies, so the only one
-      // where plaintext is possible at all — the other three are compiled-in
-      // `https://`. Wrapping here rather than at the call site means any
-      // future caller of this factory is covered without knowing to ask.
-      GuardedPlaintextClient(client),
+      client,
       selection.apiKey == null ? null : key,
       model: modelId,
       endpoint: Uri.parse(selection.endpoint!),
@@ -174,7 +199,7 @@ MealItemsApi mealItemsApiFor(
       // failure at all; the classification is what stops the failures that
       // remain — a machine that genuinely cannot serve this model in two
       // minutes — from being described as a network problem.
-      timeout: timeout ?? ownServerTimeout,
+      timeout: budget,
       timeoutFailure: MealInterpreterFailure.timeout,
     ),
   };

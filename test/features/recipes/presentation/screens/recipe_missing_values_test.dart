@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:opennutritracker/core/data/data_source/meal_photo_usage_data_source.dart';
 import 'package:opennutritracker/core/data/repository/favourite_meal_repository.dart';
 import 'package:opennutritracker/core/data/repository/recipe_repository.dart';
 import 'package:opennutritracker/core/domain/entity/recipe_entity.dart';
@@ -110,7 +111,7 @@ void main() {
     locator.registerFactory<RecipeDetailBloc>(
       () => RecipeDetailBloc(
         GetRecipeByIdUseCase(recipes),
-        DeleteRecipeUseCase(recipes, _Favourites()),
+        DeleteRecipeUseCase(recipes, _Favourites(), _PhotoUsage()),
       ),
     );
   });
@@ -448,3 +449,5 @@ class _Favourites implements FavouriteMealRepository {
   dynamic noSuchMethod(Invocation invocation) =>
       throw UnimplementedError('Unexpected call: ${invocation.memberName}');
 }
+
+class _PhotoUsage extends Fake implements MealPhotoUsageDataSource {}
