@@ -327,6 +327,7 @@ class _ActivityDetailBottomSheetState extends State<ActivityDetailBottomSheet> {
                             ),
                           ),
                         ),
+                      const SizedBox(height: Dimens.spacing16),
                       SizedBox(
                         width: double.infinity, // Make button full width
                         child: Semantics(

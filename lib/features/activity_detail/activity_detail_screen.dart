@@ -34,7 +34,7 @@ class ActivityDetailScreen extends StatefulWidget {
 }
 
 class _ActivityDetailScreenState extends State<ActivityDetailScreen> {
-  static const _containerSize = 250.0;
+  static const _containerSize = 160.0;
 
   final log = Logger('ItemDetailScreen');
   final _scrollController = ScrollController();
@@ -237,7 +237,7 @@ class _ActivityDetailScreenState extends State<ActivityDetailScreen> {
                   // built-in activities it actually sourced. Custom activities
                   // are user-entered, so the citation would be misleading.
                   if (!activityEntity.isCustom) const ActivityInfoButton(),
-                  const SizedBox(height: 200.0), // height added to scroll
+                  const SizedBox(height: 280.0), // height added to scroll
                 ],
               ),
             ),
