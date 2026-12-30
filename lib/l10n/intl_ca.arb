@@ -671,17 +671,6 @@
     }
   },
   "onboardingGoalSuggestedBadge": "Suggerit",
-  "onboardingGoalSuggestionBmi": "El vostre IMC és de {bmi} — OMS: {status}.",
-  "@onboardingGoalSuggestionBmi": {
-    "placeholders": {
-      "bmi": {
-        "type": "String"
-      },
-      "status": {
-        "type": "String"
-      }
-    }
-  },
   "onboardingGoalSuggestionTarget": "Segons el pes objectiu que heu introduït.",
   "onboardingHeightExampleHintCm": "p. ex. 170",
   "onboardingHeightExampleHintFt": "p. ex. 5.8",

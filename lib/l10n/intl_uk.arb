@@ -535,7 +535,6 @@
   "onboardingGoalQuestionSubtitle": "Яка ваша поточна ціль ваги?",
   "onboardingFoodSourcesEnabledCount": "Увімкнено: {enabled} з {total}",
   "onboardingGoalSuggestedBadge": "Рекомендовано",
-  "onboardingGoalSuggestionBmi": "Ваш ІМТ — {bmi} — ВООЗ: {status}.",
   "onboardingGoalSuggestionTarget": "На основі введеної цільової ваги.",
   "onboardingHeightExampleHintCm": "наприклад, 170",
   "onboardingHeightExampleHintFt": "наприклад, 5.8",

@@ -1317,17 +1317,6 @@
       }
     }
   },
-  "onboardingGoalSuggestionBmi": "Ваш ИМТ {bmi} — ВОЗ: {status}.",
-  "@onboardingGoalSuggestionBmi": {
-    "placeholders": {
-      "bmi": {
-        "type": "String"
-      },
-      "status": {
-        "type": "String"
-      }
-    }
-  },
   "onboardingGoalSuggestionTarget": "На основе введенного целевого веса.",
   "onboardingHealthyRangeLabel": "Здоровый диапазон для {height}: {range}",
   "@onboardingHealthyRangeLabel": {

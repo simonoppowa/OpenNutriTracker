@@ -545,7 +545,6 @@
   "onboardingGoalQuestionSubtitle": "Mevcut kilo hedefiniz nedir?",
   "onboardingFoodSourcesEnabledCount": "{total} kaynaktan {enabled} tanesi etkin",
   "onboardingGoalSuggestedBadge": "Önerilen",
-  "onboardingGoalSuggestionBmi": "BKİ değeriniz {bmi} — DSÖ: {status}.",
   "onboardingGoalSuggestionTarget": "Girdiğiniz hedef kiloya göre.",
   "onboardingHeightExampleHintCm": "ör. 170",
   "onboardingHeightExampleHintFt": "ör. 5.8",

@@ -671,17 +671,6 @@
     }
   },
   "onboardingGoalSuggestedBadge": "제안",
-  "onboardingGoalSuggestionBmi": "BMI는 {bmi}입니다. WHO: {status}.",
-  "@onboardingGoalSuggestionBmi": {
-    "placeholders": {
-      "bmi": {
-        "type": "String"
-      },
-      "status": {
-        "type": "String"
-      }
-    }
-  },
   "onboardingGoalSuggestionTarget": "입력한 목표 체중을 기준으로 합니다.",
   "onboardingHeightExampleHintCm": "예: 170",
   "onboardingHeightExampleHintFt": "예: 5.8",

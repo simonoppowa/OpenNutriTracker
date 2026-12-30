@@ -600,17 +600,6 @@
     }
   },
   "onboardingGoalSuggestedBadge": "Föreslaget",
-  "onboardingGoalSuggestionBmi": "Ditt BMI är {bmi} – WHO: {status}.",
-  "@onboardingGoalSuggestionBmi": {
-    "placeholders": {
-      "bmi": {
-        "type": "String"
-      },
-      "status": {
-        "type": "String"
-      }
-    }
-  },
   "onboardingGoalSuggestionTarget": "Baserat på den målvikt du angav.",
   "onboardingHeightExampleHintCm": "t.ex. 170",
   "onboardingHeightExampleHintFt": "t.ex. 5,8",

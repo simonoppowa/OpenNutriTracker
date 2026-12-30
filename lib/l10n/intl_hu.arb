@@ -1276,17 +1276,6 @@
     }
   },
   "onboardingGoalSuggestedBadge": "Javasolt",
-  "onboardingGoalSuggestionBmi": "Az Ön BMI-értéke {bmi} — WHO: {status}.",
-  "@onboardingGoalSuggestionBmi": {
-    "placeholders": {
-      "bmi": {
-        "type": "String"
-      },
-      "status": {
-        "type": "String"
-      }
-    }
-  },
   "onboardingGoalSuggestionTarget": "A megadott célsúly alapján.",
   "onboardingHealthyRangeLabel": "A(z) {height} értékre vonatkozó egészséges tartomány: {range}",
   "@onboardingHealthyRangeLabel": {

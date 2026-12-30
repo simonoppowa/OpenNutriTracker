@@ -536,7 +536,6 @@
   "onboardingGoalQuestionSubtitle": "您当前的体重目标是什么？",
   "onboardingFoodSourcesEnabledCount": "已启用 {total} 个中的 {enabled} 个",
   "onboardingGoalSuggestedBadge": "建议",
-  "onboardingGoalSuggestionBmi": "您的 BMI 为 {bmi}——世界卫生组织：{status}。",
   "onboardingGoalSuggestionTarget": "根据您填写的目标体重。",
   "onboardingHeightExampleHintCm": "例如：170",
   "onboardingHeightExampleHintFt": "例如：5.8",

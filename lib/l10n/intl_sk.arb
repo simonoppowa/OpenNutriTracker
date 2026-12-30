@@ -545,7 +545,6 @@
   "onboardingGoalQuestionSubtitle": "Aký je váš aktuálny cieľ ohľadom hmotnosti?",
   "onboardingFoodSourcesEnabledCount": "Aktívne: {enabled} z {total}",
   "onboardingGoalSuggestedBadge": "Odporúčané",
-  "onboardingGoalSuggestionBmi": "Vaše BMI je {bmi} — WHO: {status}.",
   "onboardingGoalSuggestionTarget": "Podľa cieľovej hmotnosti, ktorú ste zadali.",
   "onboardingHeightExampleHintCm": "napr. 170",
   "onboardingHeightExampleHintFt": "napr. 5.8",

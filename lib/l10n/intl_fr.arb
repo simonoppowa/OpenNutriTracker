@@ -1346,17 +1346,6 @@
     }
   },
   "onboardingGoalSuggestedBadge": "Suggéré",
-  "onboardingGoalSuggestionBmi": "Votre IMC est de {bmi} — OMS : {status}.",
-  "@onboardingGoalSuggestionBmi": {
-    "placeholders": {
-      "bmi": {
-        "type": "String"
-      },
-      "status": {
-        "type": "String"
-      }
-    }
-  },
   "onboardingGoalSuggestionTarget": "En fonction du poids cible que vous avez saisi.",
   "onboardingHealthyRangeApply": "Utiliser {weight}",
   "@onboardingHealthyRangeApply": {

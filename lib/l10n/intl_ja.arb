@@ -671,17 +671,6 @@
     }
   },
   "onboardingGoalSuggestedBadge": "おすすめ",
-  "onboardingGoalSuggestionBmi": "BMIは{bmi}で、WHOの分類では「{status}」に該当します。",
-  "@onboardingGoalSuggestionBmi": {
-    "placeholders": {
-      "bmi": {
-        "type": "String"
-      },
-      "status": {
-        "type": "String"
-      }
-    }
-  },
   "onboardingGoalSuggestionTarget": "入力した目標体重に基づく提案です。",
   "onboardingHeightExampleHintCm": "例：170",
   "onboardingHeightExampleHintFt": "例：5.8",

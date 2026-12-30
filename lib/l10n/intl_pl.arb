@@ -535,7 +535,6 @@
   "onboardingGoalQuestionSubtitle": "Jaki jest Twój obecny cel wagowy?",
   "onboardingFoodSourcesEnabledCount": "Włączone: {enabled} z {total}",
   "onboardingGoalSuggestedBadge": "Sugerowane",
-  "onboardingGoalSuggestionBmi": "Twoje BMI wynosi {bmi} — WHO: {status}.",
   "onboardingGoalSuggestionTarget": "Na podstawie podanej wagi docelowej.",
   "onboardingHeightExampleHintCm": "np. 170",
   "onboardingHeightExampleHintFt": "np. 5.8",
