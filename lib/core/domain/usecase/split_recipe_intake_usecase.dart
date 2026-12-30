@@ -2,6 +2,7 @@ import 'package:logging/logging.dart';
 import 'package:opennutritracker/core/data/dbo/intake_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/meal_nutriments_dbo.dart';
 import 'package:opennutritracker/core/data/repository/intake_repository.dart';
+import 'package:opennutritracker/core/data/repository/prepared_food_repository.dart';
 import 'package:opennutritracker/core/data/repository/recipe_repository.dart';
 import 'package:opennutritracker/core/domain/entity/intake_entity.dart';
 import 'package:opennutritracker/core/domain/entity/recipe_ingredient_entity.dart';
@@ -55,13 +56,15 @@ class SplitRecipeIntakeUsecase {
   final RecipeRepository _recipeRepository;
   final AddTrackedDayUsecase _addTrackedDayUsecase;
   final GetTrackedDayUsecase _getTrackedDayUsecase;
+  final PreparedFoodRepository? _preparedFoodRepository;
 
   SplitRecipeIntakeUsecase(
     this._intakeRepository,
     this._recipeRepository,
     this._addTrackedDayUsecase,
-    this._getTrackedDayUsecase,
-  );
+    this._getTrackedDayUsecase, {
+    PreparedFoodRepository? preparedFood,
+  }) : _preparedFoodRepository = preparedFood;
 
   /// Whether [preview] has something to offer for [intake]. Cheap enough to
   /// ask for every entry while a list is built.
@@ -115,6 +118,9 @@ class SplitRecipeIntakeUsecase {
         await _intakeRepository.upsertAllIntakeDBOs([
           for (final entry in split.entries) IntakeDBO.fromIntakeEntity(entry),
         ]);
+        // The food was eaten, so its portion must not come back (#745). Before
+        // the delete, which takes away the amount this counts.
+        await _preparedFoodRepository?.keepPortionsEaten({original.id});
         await _intakeRepository.deleteIntake(original);
         if (!split.keepsNutrition) await _moveDayTotals(split);
       } catch (e, st) {

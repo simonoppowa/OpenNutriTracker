@@ -24,6 +24,17 @@ Widget _app(AiProvider provider, {String endpoint = 'http://192.168.1.5:11434'})
 
 void main() {
   group('what the consent screen promises about sending (#985)', () {
+    // Tall enough to build the whole list: a note below the fold is not
+    // built, which would fail the first test here and hollow out the second.
+    setUp(() {
+      final view = TestWidgetsFlutterBinding.ensureInitialized()
+          .platformDispatcher
+          .implicitView!;
+      view.physicalSize = const Size(800, 2000);
+      view.devicePixelRatio = 1;
+      addTearDown(view.reset);
+    });
+
     // The screen used to tell every user "nothing is sent until you use the
     // feature". For a server they run that was false three times over: the
     // address field's model-list request fires on focus loss — before this

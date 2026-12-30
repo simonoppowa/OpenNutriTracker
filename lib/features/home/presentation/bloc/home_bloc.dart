@@ -7,6 +7,7 @@ import 'package:logging/logging.dart';
 import 'package:opennutritracker/core/domain/entity/body_weight_unit_entity.dart';
 import 'package:opennutritracker/core/domain/entity/calories_profile_entity.dart';
 import 'package:opennutritracker/core/domain/entity/config_entity.dart';
+import 'package:opennutritracker/core/domain/entity/extra_meal_section.dart';
 import 'package:opennutritracker/core/domain/entity/intake_entity.dart';
 import 'package:opennutritracker/core/domain/entity/intake_type_entity.dart';
 import 'package:opennutritracker/core/domain/entity/user_gender_entity.dart';
@@ -24,6 +25,7 @@ import 'package:opennutritracker/core/domain/usecase/get_config_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_intake_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_kcal_goal_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_macro_goal_usecase.dart';
+import 'package:opennutritracker/core/domain/usecase/get_tracked_day_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_user_activity_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_user_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/refresh_today_goals_usecase.dart';
@@ -35,7 +37,8 @@ import 'package:opennutritracker/core/utils/calc/day_boundary_calc.dart';
 import 'package:opennutritracker/core/utils/widget/calorie_widget_labels.dart';
 import 'package:opennutritracker/core/utils/widget/calorie_widget_snapshot.dart';
 import 'package:opennutritracker/core/utils/widget/calorie_widget_writer.dart';
-import 'package:opennutritracker/core/utils/calc/macro_calc.dart';
+import 'package:opennutritracker/core/utils/widget/streak_widget_snapshot.dart';
+import 'package:opennutritracker/core/utils/widget/water_widget_snapshot.dart';
 import 'package:opennutritracker/core/utils/locator.dart';
 import 'package:opennutritracker/core/utils/reload_diary_and_trends.dart';
 import 'package:opennutritracker/core/utils/tracked_day_lock.dart';
@@ -64,6 +67,7 @@ class HomeBloc extends Bloc<HomeEvent, HomeState> {
   final AddWaterIntakeUsecase _addWaterIntakeUsecase;
   final DeleteWaterIntakeUsecase _deleteWaterIntakeUsecase;
   final CalorieWidgetStore _calorieWidgetStore;
+  final GetTrackedDayUsecase? _getTrackedDayUsecase;
 
   /// Left out where a test deletes no section.
   final DeleteIntakesUsecase? _deleteIntakesUsecase;
@@ -103,8 +107,10 @@ class HomeBloc extends Bloc<HomeEvent, HomeState> {
     this._addWaterIntakeUsecase,
     this._deleteWaterIntakeUsecase, {
     CalorieWidgetStore? calorieWidgetStore,
+    GetTrackedDayUsecase? getTrackedDayUsecase,
     DeleteIntakesUsecase? deleteIntakes,
   }) : _calorieWidgetStore = calorieWidgetStore ?? HomeWidgetCalorieStore(),
+       _getTrackedDayUsecase = getTrackedDayUsecase,
        _deleteIntakesUsecase = deleteIntakes,
        super(HomeInitial()) {
     Future<void> loadItems(int load, Emitter<HomeState> emit) async {
@@ -167,26 +173,35 @@ class HomeBloc extends Bloc<HomeEvent, HomeState> {
       final totalSnackFats = getTotalFats(snackIntakeList);
       final totalSnackProteins = getTotalProteins(snackIntakeList);
 
+      final extraMealIntakes = await _getIntakeUsecase.getTodayExtraMealIntakes(
+        dayStartOffsetHours: dayStartOffsetHours,
+        dayStartOffsetMinutes: dayStartOffsetMinutes,
+      );
+
       final totalKcalIntake =
           totalBreakfastKcal +
           totalLunchKcal +
           totalDinnerKcal +
-          totalSnackKcal;
+          totalSnackKcal +
+          getTotalKcal(extraMealIntakes);
       final totalCarbsIntake =
           totalBreakfastCarbs +
           totalLunchCarbs +
           totalDinnerCarbs +
-          totalSnackCarbs;
+          totalSnackCarbs +
+          getTotalCarbs(extraMealIntakes);
       final totalFatsIntake =
           totalBreakfastFats +
           totalLunchFats +
           totalDinnerFats +
-          totalSnackFats;
+          totalSnackFats +
+          getTotalFats(extraMealIntakes);
       final totalProteinsIntake =
           totalBreakfastProteins +
           totalLunchProteins +
           totalDinnerProteins +
-          totalSnackProteins;
+          totalSnackProteins +
+          getTotalProteins(extraMealIntakes);
 
       final userActivities = await _getUserActivityUsecase.getTodayUserActivity(
         dayStartOffsetHours: dayStartOffsetHours,
@@ -205,8 +220,12 @@ class HomeBloc extends Bloc<HomeEvent, HomeState> {
           .fold<int>(0, (sum, ml) => sum + ml);
 
       final user = await _getUserUsecase.getUserData();
+      // As a UTC label: where clocks change at midnight, [loadDay] can be
+      // 01:00, which would read as a moment and not as the day it names.
+      final dayLabel = DateTime.utc(loadDay.year, loadDay.month, loadDay.day);
       final totalKcalGoal = await _getKcalGoalUsecase.getKcalGoal(
         userEntity: user,
+        day: dayLabel,
       );
       final totalCarbsGoal = await _getMacroGoalUsecase.getCarbsGoal(
         totalKcalGoal,
@@ -216,6 +235,11 @@ class HomeBloc extends Bloc<HomeEvent, HomeState> {
       );
       final totalProteinsGoal = await _getMacroGoalUsecase.getProteinsGoal(
         totalKcalGoal,
+      );
+
+      final waterGoalMl = configData.effectiveDailyWaterGoalMl(
+        user.gender,
+        caloriesProfile: user.caloriesProfile,
       );
 
       final totalKcalLeft = CalorieGoalCalc.getDailyKcalLeft(
@@ -247,6 +271,10 @@ class HomeBloc extends Bloc<HomeEvent, HomeState> {
         HomeLoadedState(
           showDisclaimerDialog: showDisclaimerDialog,
           totalKcalDaily: totalKcalGoal,
+          kcalTargetWeekday:
+              configData.weekdayKcalTargets.containsKey(dayLabel.weekday)
+              ? dayLabel.weekday
+              : null,
           totalKcalLeft: totalKcalLeft,
           totalKcalSupplied: totalKcalIntake,
           totalKcalBurned: totalKcalActivities,
@@ -260,6 +288,10 @@ class HomeBloc extends Bloc<HomeEvent, HomeState> {
           lunchIntakeList: lunchIntakeList,
           dinnerIntakeList: dinnerIntakeList,
           snackIntakeList: snackIntakeList,
+          extraMeals: ExtraMealSection.build(
+            configured: configData.extraMeals,
+            dayIntakes: extraMealIntakes,
+          ),
           userActivityList: userActivities,
           usesImperialUnits: usesImperialUnits,
           bodyWeightUnit: bodyWeightUnit,
@@ -281,15 +313,27 @@ class HomeBloc extends Bloc<HomeEvent, HomeState> {
           userGender: user.gender,
           userCaloriesProfile: user.caloriesProfile,
           waterMlToday: totalWaterMl,
-          waterGoalMl: configData.effectiveDailyWaterGoalMl(
-            user.gender,
-            caloriesProfile: user.caloriesProfile,
-          ),
+          waterGoalMl: waterGoalMl,
           waterIntakes: waterIntakes,
         ),
       );
       // Not awaited: Home has what it shows, and the lock may be held.
       unawaited(_refreshGoalsOfStartedDay(loadDay));
+      await _publishStreakWidget(
+        logicalDay: loadDay,
+        offsetMinutes: configData.dayStartOffsetTotalMinutes,
+        generation: widgetGeneration,
+      );
+      await _publishWaterWidget(
+        WaterWidgetSnapshot.fromHome(
+          intakeMl: totalWaterMl,
+          goalMl: waterGoalMl,
+          offsetMinutes: configData.dayStartOffsetTotalMinutes,
+          logicalDay: loadDay,
+          usesFluidOunces: usesImperialUnits,
+        ),
+        generation: widgetGeneration,
+      );
       await _publishCalorieWidget(
         consumedKcal: totalKcalIntake,
         goalKcal: totalKcalGoal,
@@ -326,6 +370,48 @@ class HomeBloc extends Bloc<HomeEvent, HomeState> {
         }
       }
     });
+  }
+
+  /// The whole history, so the widget is not capped by the range chip that
+  /// happens to be picked on Trends.
+  Future<void> _publishStreakWidget({
+    required DateTime logicalDay,
+    required int offsetMinutes,
+    required int generation,
+  }) async {
+    try {
+      final trackedDays = await _getTrackedDayUsecase?.getTrackedDaysByRange(
+        DateTime(2000),
+        DateTime(logicalDay.year, logicalDay.month, logicalDay.day, 23, 59, 59),
+      );
+      if (trackedDays == null) return;
+      await _calorieWidgetStore.writeStreak(
+        StreakWidgetSnapshot.fromTrackedDays(
+          trackedDays,
+          logicalDay: logicalDay,
+          offsetMinutes: offsetMinutes,
+        ),
+        CalorieWidgetLabels.appStrings(),
+        generation: generation,
+      );
+    } catch (_) {
+      // A widget write must not block the home screen.
+    }
+  }
+
+  Future<void> _publishWaterWidget(
+    WaterWidgetSnapshot water, {
+    required int generation,
+  }) async {
+    try {
+      await _calorieWidgetStore.writeWater(
+        water,
+        CalorieWidgetLabels.appStrings(),
+        generation: generation,
+      );
+    } catch (_) {
+      // A widget write must not block the home screen.
+    }
   }
 
   /// Brings the row of [today] up to the live goals when the day started
@@ -541,17 +627,9 @@ class HomeBloc extends Bloc<HomeEvent, HomeState> {
           deleted.burnedKcal,
         );
 
-        final carbsAmount = MacroCalc.getTotalCarbsGoal(deleted.burnedKcal);
-        final fatAmount = MacroCalc.getTotalFatsGoal(deleted.burnedKcal);
-        final proteinAmount = MacroCalc.getTotalProteinsGoal(
-          deleted.burnedKcal,
-        );
-
-        await _addTrackedDayUseCase.reduceDayMacroGoals(
+        await _addTrackedDayUseCase.addDayActivityMacroGoals(
           dateTime,
-          carbsAmount: carbsAmount,
-          fatAmount: fatAmount,
-          proteinAmount: proteinAmount,
+          -deleted.burnedKcal,
         );
         return dateTime;
       },
@@ -588,22 +666,18 @@ class HomeBloc extends Bloc<HomeEvent, HomeState> {
             dateTime,
             kcalDiff,
           );
-          await _addTrackedDayUseCase.increaseDayMacroGoals(
+          await _addTrackedDayUseCase.addDayActivityMacroGoals(
             dateTime,
-            carbsAmount: MacroCalc.getTotalCarbsGoal(kcalDiff),
-            fatAmount: MacroCalc.getTotalFatsGoal(kcalDiff),
-            proteinAmount: MacroCalc.getTotalProteinsGoal(kcalDiff),
+            kcalDiff,
           );
         } else if (kcalDiff < 0) {
           await _addTrackedDayUseCase.reduceDayCalorieGoal(
             dateTime,
             kcalDiff.abs(),
           );
-          await _addTrackedDayUseCase.reduceDayMacroGoals(
+          await _addTrackedDayUseCase.addDayActivityMacroGoals(
             dateTime,
-            carbsAmount: MacroCalc.getTotalCarbsGoal(kcalDiff.abs()),
-            fatAmount: MacroCalc.getTotalFatsGoal(kcalDiff.abs()),
-            proteinAmount: MacroCalc.getTotalProteinsGoal(kcalDiff.abs()),
+            kcalDiff,
           );
         }
         return dateTime;

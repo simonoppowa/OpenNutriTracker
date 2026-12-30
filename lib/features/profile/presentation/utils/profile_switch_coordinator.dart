@@ -12,6 +12,7 @@ import 'package:opennutritracker/features/diary/presentation/bloc/calendar_day_b
 import 'package:opennutritracker/features/diary/presentation/bloc/diary_bloc.dart';
 import 'package:opennutritracker/features/home/presentation/bloc/home_bloc.dart';
 import 'package:opennutritracker/features/profile/presentation/bloc/profile_bloc.dart';
+import 'package:opennutritracker/features/recipes/presentation/bloc/prepared_food_bloc.dart';
 import 'package:opennutritracker/features/recipes/presentation/bloc/recipes_bloc.dart';
 import 'package:opennutritracker/features/settings/presentation/bloc/custom_meals_bloc.dart';
 import 'package:opennutritracker/features/settings/presentation/bloc/settings_bloc.dart';
@@ -44,9 +45,29 @@ class ProfileSwitchCoordinator {
     CalorieWidgetStore? calorieWidgetStore,
   }) : _calorieWidgetStore = calorieWidgetStore ?? HomeWidgetCalorieStore();
 
+  static int _switches = 0;
+
+  /// Whether the profile is being changed. It ends with the new profile's
+  /// first screen on the navigator, later than the swap of the boxes, and
+  /// that screen takes whatever was open with it.
+  static bool get isSwitching => _switches > 0;
+
+  /// Runs [change], which ends in a switch, with [isSwitching] set.
+  static Future<T> whileSwitching<T>(Future<T> Function() change) async {
+    _switches++;
+    try {
+      return await change();
+    } finally {
+      _switches--;
+    }
+  }
+
+  Future<void> switchTo(BuildContext context, ProfileEntity profile) =>
+      whileSwitching(() => _switchTo(context, profile));
+
   /// Shows a message when [profile] cannot be opened. The app then goes on in
   /// the profile that was active, which the use case opened again.
-  Future<void> switchTo(BuildContext context, ProfileEntity profile) async {
+  Future<void> _switchTo(BuildContext context, ProfileEntity profile) async {
     final alone = _running++ == 0;
     final messenger = context.mounted
         ? ScaffoldMessenger.maybeOf(context)
@@ -156,6 +177,7 @@ class ProfileSwitchCoordinator {
     locator<ProfileBloc>().add(LoadProfileEvent());
     locator<RecipesBloc>().add(LoadRecipesEvent());
     locator<CustomMealsBloc>().add(LoadCustomMealsEvent());
+    locator<PreparedFoodBloc>().add(const LoadPreparedFoodEvent());
     locator<SettingsBloc>().add(LoadSettingsEvent());
   }
 }

@@ -32,6 +32,8 @@ import 'package:provider/provider.dart';
 
 import '../../../fixture/physical_activity_entity_fixtures.dart';
 import '../../../helpers/fake_reload_blocs.dart';
+import 'package:opennutritracker/features/recipes/presentation/bloc/prepared_food_bloc.dart';
+import '../../../helpers/fake_prepared_food_bloc.dart';
 
 class _Profiles extends Fake
     implements GetProfilesUsecase, DeleteProfileUsecase {
@@ -300,7 +302,8 @@ void main() {
     locator
       ..registerSingleton<RecipesBloc>(_Recipes())
       ..registerSingleton<CustomMealsBloc>(_CustomMeals([]))
-      ..registerSingleton<GetConfigUsecase>(_Config());
+      ..registerSingleton<GetConfigUsecase>(_Config())
+      ..registerSingleton<PreparedFoodBloc>(FakePreparedFoodBloc());
     await pump(tester, const RecipesPage());
 
     await tester.enterText(find.byType(TextField), 'bread');
@@ -335,7 +338,7 @@ void main() {
         ),
       ),
     );
-    expect(named('How your BMI is calculated'), findsOne);
+    expect(named('BMI formula and WHO category'), findsOne);
     expect(named('View sources'), findsOne);
     await expectAllNamed(tester);
   });

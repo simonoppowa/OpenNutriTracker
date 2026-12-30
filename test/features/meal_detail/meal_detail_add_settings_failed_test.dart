@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hive_ce/hive.dart';
 import 'package:opennutritracker/core/data/data_source/config_data_source.dart';
+import 'package:opennutritracker/core/data/data_source/hidden_recent_data_source.dart';
 import 'package:opennutritracker/core/data/data_source/intake_data_source.dart';
 import 'package:opennutritracker/core/data/data_source/recipe_data_source.dart';
 import 'package:opennutritracker/core/data/data_source/remote_search_cache_data_source.dart';
@@ -70,6 +71,8 @@ class _KcalGoal extends Fake implements GetKcalGoalUsecase {
     UserEntity? userEntity,
     double? totalKcalActivitiesParam,
     double? kcalUserAdjustment,
+    DateTime? day,
+    bool applySchedule = true,
   }) async {
     // As the real one: the goal needs the settings.
     await _config.getConfig();
@@ -144,6 +147,7 @@ void main() {
     final getIntake = GetIntakeUsecase(
       intakes,
       RecipeRepository(RecipeDataSource(db)),
+      HiddenRecentDataSource(db),
     );
     addIntake = _AddIntake(intakes);
     addTrackedDay = AddTrackedDayUsecase(days);

@@ -37,6 +37,7 @@ import 'package:opennutritracker/features/onboarding/onboarding_screen.dart';
 import 'package:opennutritracker/features/onboarding/presentation/bloc/onboarding_bloc.dart';
 import 'package:opennutritracker/features/profile/presentation/bloc/profile_bloc.dart';
 import 'package:opennutritracker/features/profile/presentation/utils/profile_switch_coordinator.dart';
+import 'package:opennutritracker/features/recipes/presentation/bloc/prepared_food_bloc.dart';
 import 'package:opennutritracker/features/recipes/presentation/bloc/recipes_bloc.dart';
 import 'package:opennutritracker/features/settings/presentation/bloc/custom_meals_bloc.dart';
 import 'package:opennutritracker/features/settings/presentation/bloc/settings_bloc.dart';
@@ -44,6 +45,7 @@ import 'package:opennutritracker/generated/l10n.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:provider/provider.dart';
 
+import '../../helpers/fake_prepared_food_bloc.dart';
 import '../../helpers/fake_reload_blocs.dart';
 import '../../helpers/recording_add_weight_log_usecase.dart';
 import '../../helpers/test_l10n.dart';
@@ -277,6 +279,7 @@ void main() {
       ..registerSingleton<DeleteAllUserDataUsecase>(_FakeDeleteAll(profiles))
       ..registerSingleton<ProfileBloc>(_FakeProfileBloc())
       ..registerSingleton<RecipesBloc>(_FakeRecipesBloc())
+      ..registerSingleton<PreparedFoodBloc>(FakePreparedFoodBloc())
       ..registerSingleton<CustomMealsBloc>(_FakeCustomMealsBloc())
       ..registerSingleton<SettingsBloc>(_FakeSettingsBloc());
     await tester.pumpWidget(

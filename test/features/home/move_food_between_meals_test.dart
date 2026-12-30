@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hive_ce/hive.dart';
 import 'package:opennutritracker/core/data/data_source/config_data_source.dart';
+import 'package:opennutritracker/core/data/data_source/hidden_recent_data_source.dart';
 import 'package:opennutritracker/core/data/data_source/intake_data_source.dart';
 import 'package:opennutritracker/core/data/data_source/recipe_data_source.dart';
 import 'package:opennutritracker/core/data/data_source/remote_search_cache_data_source.dart';
@@ -19,6 +20,7 @@ import 'package:opennutritracker/core/data/dbo/meal_nutriments_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/tracked_day_dbo.dart';
 import 'package:opennutritracker/core/data/repository/config_repository.dart';
 import 'package:opennutritracker/core/data/repository/intake_repository.dart';
+import 'package:opennutritracker/core/data/repository/kept_barcode_repository.dart';
 import 'package:opennutritracker/core/data/repository/recipe_repository.dart';
 import 'package:opennutritracker/core/data/repository/tracked_day_repository.dart';
 import 'package:opennutritracker/core/data/repository/user_activity_repository.dart';
@@ -68,6 +70,7 @@ import 'package:provider/provider.dart';
 import '../../fixture/user_entity_fixtures.dart';
 import '../../helpers/fake_get_profiles.dart';
 import '../../helpers/fake_hive_db_provider.dart';
+import '../../helpers/fake_kept_barcodes.dart';
 import '../../helpers/hive_test_setup.dart';
 import '../../helpers/test_l10n.dart';
 
@@ -125,9 +128,13 @@ class _Intakes extends IntakeDataSource {
   }
 
   @override
-  Future<bool> moveIntake(String intakeId, IntakeTypeDBO type) async {
+  Future<bool> moveIntake(
+    String intakeId,
+    IntakeTypeDBO type, {
+    String? extraMeal,
+  }) async {
     await _hit(_Fails.move);
-    return super.moveIntake(intakeId, type);
+    return super.moveIntake(intakeId, type, extraMeal: extraMeal);
   }
 }
 
@@ -137,6 +144,8 @@ class _KcalGoal extends Fake implements GetKcalGoalUsecase {
     UserEntity? userEntity,
     double? totalKcalActivitiesParam,
     double? kcalUserAdjustment,
+    DateTime? day,
+    bool applySchedule = true,
   }) async => 2000;
 }
 
@@ -322,6 +331,7 @@ void main() {
     final getIntake = GetIntakeUsecase(
       intakeRepository,
       RecipeRepository(RecipeDataSource(db)),
+      HiddenRecentDataSource(db),
     );
     final getTrackedDay = GetTrackedDayUsecase(days);
     final getActivity = GetUserActivityUsecase(activities);
@@ -369,6 +379,7 @@ void main() {
         ),
       )
       ..registerSingleton<ImportWorkoutsUsecase>(_NoWorkouts())
+      ..registerSingleton<KeptBarcodeRepository>(FakeKeptBarcodeRepository())
       // The real one, so that a move could add an entry through it.
       ..registerFactory<MealDetailBloc>(
         () => MealDetailBloc(

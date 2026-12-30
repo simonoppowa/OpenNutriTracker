@@ -131,6 +131,19 @@ void main() {
     expect(find.textContaining('Counts'), findsNothing);
   });
 
+  // #1641: what the goal of an imported day was is not known.
+  testWidgets('a day without a goal is not rated', (tester) async {
+    for (final kcal in [100.0, 2000.0]) {
+      expect(_day(kcal, goal: 0).isOnTrack, isFalse);
+      await _open(tester, day: _day(kcal, goal: 0), today: _dayAfter);
+      expect(find.text(l10nEn.diaryNoGoalForDayLabel), findsOneWidget);
+      expect(find.textContaining('count: '), findsNothing);
+      expect(find.textContaining('Counts: '), findsNothing);
+      await tester.tap(find.text(l10nEn.dialogOKLabel));
+      await tester.pumpAndSettle();
+    }
+  });
+
   testWidgets('nothing logged at all still gives the rule', (tester) async {
     await _open(tester);
     expect(find.text(l10nEn.nothingAddedLabel), findsOneWidget);

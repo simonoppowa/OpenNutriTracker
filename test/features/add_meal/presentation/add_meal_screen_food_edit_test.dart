@@ -8,6 +8,7 @@ import 'package:get_it/get_it.dart';
 import 'package:hive_ce/hive.dart';
 import 'package:opennutritracker/core/data/data_source/custom_meal_data_source.dart';
 import 'package:opennutritracker/core/data/data_source/favourite_meal_data_source.dart';
+import 'package:opennutritracker/core/data/data_source/hidden_recent_data_source.dart';
 import 'package:opennutritracker/core/data/data_source/intake_data_source.dart';
 import 'package:opennutritracker/core/data/data_source/recipe_data_source.dart';
 import 'package:opennutritracker/core/data/data_source/remote_search_cache_data_source.dart';
@@ -99,7 +100,11 @@ void main() {
     final recipes = RecipeDataSource(db);
     final config = _Config();
     final intakes = IntakeRepository(IntakeDataSource(db));
-    final getIntake = GetIntakeUsecase(intakes, RecipeRepository(recipes));
+    final getIntake = GetIntakeUsecase(
+      intakes,
+      RecipeRepository(recipes),
+      HiddenRecentDataSource(db),
+    );
     final favourites = FavouriteMealRepository(
       FavouriteMealDataSource(db),
       library,

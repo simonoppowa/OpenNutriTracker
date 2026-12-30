@@ -4,6 +4,7 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hive_ce/hive.dart';
 import 'package:opennutritracker/core/data/data_source/custom_meal_data_source.dart';
+import 'package:opennutritracker/core/data/data_source/hidden_recent_data_source.dart';
 import 'package:opennutritracker/core/data/data_source/intake_data_source.dart';
 import 'package:opennutritracker/core/data/data_source/recipe_data_source.dart';
 import 'package:opennutritracker/core/data/data_source/remote_search_cache_data_source.dart';
@@ -26,6 +27,7 @@ import 'package:plugin_platform_interface/plugin_platform_interface.dart';
 
 import '../helpers/fake_favourites.dart';
 import '../helpers/fake_hive_db_provider.dart';
+import '../helpers/fake_kept_barcodes.dart';
 import '../helpers/hive_test_setup.dart';
 import '../helpers/picked_file.dart';
 
@@ -40,6 +42,7 @@ void main() {
   late Box<int> timestampBox;
   late Box<IntakeDBO> intakeBox;
   late Box<RecipeDBO> recipeBox;
+  late Box<DateTime> hiddenRecentBox;
   late FakeHiveDBProvider db;
   late CustomMealDataSource library;
   late RemoteSearchCacheDataSource cache;
@@ -59,10 +62,12 @@ void main() {
     timestampBox = await Hive.openBox<int>('upc_cache_ts_$tag');
     intakeBox = await Hive.openBox<IntakeDBO>('upc_intake_$tag');
     recipeBox = await Hive.openBox<RecipeDBO>('upc_recipe_$tag');
+    hiddenRecentBox = await Hive.openBox<DateTime>('upc_hidden_$tag');
     db = FakeHiveDBProvider(
       customMealBox: customBox,
       intakeBox: intakeBox,
       recipeBox: recipeBox,
+      hiddenRecentBox: hiddenRecentBox,
     );
     library = CustomMealDataSource(db);
     cache = RemoteSearchCacheDataSource(cacheBox, timestampBox);
@@ -74,6 +79,7 @@ void main() {
       library,
       cache,
       favourites.toggle,
+      FakeGetConfig(),
     );
   });
 
@@ -83,6 +89,7 @@ void main() {
     await timestampBox.deleteFromDisk();
     await intakeBox.deleteFromDisk();
     await recipeBox.deleteFromDisk();
+    await hiddenRecentBox.deleteFromDisk();
   });
 
   for (final (stored, scanned) in [(_upc, _ean), (_ean, _upc)]) {
@@ -146,7 +153,11 @@ void main() {
         ]);
         final intakes = IntakeRepository(IntakeDataSource(db));
         final recipes = RecipeRepository(RecipeDataSource(db));
-        final getIntake = GetIntakeUsecase(intakes, recipes);
+        final getIntake = GetIntakeUsecase(
+          intakes,
+          recipes,
+          HiddenRecentDataSource(db),
+        );
 
         expect((await getIntake.getRecentIntake()).map((i) => i.id), ['newer']);
         final ingredients = GetRecentIngredientsUsecase(

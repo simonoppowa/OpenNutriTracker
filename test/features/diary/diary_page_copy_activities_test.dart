@@ -7,6 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:get_it/get_it.dart';
 import 'package:hive_ce/hive.dart';
 import 'package:opennutritracker/core/data/data_source/config_data_source.dart';
+import 'package:opennutritracker/core/data/data_source/hidden_recent_data_source.dart';
 import 'package:opennutritracker/core/data/data_source/intake_data_source.dart';
 import 'package:opennutritracker/core/data/data_source/recipe_data_source.dart';
 import 'package:opennutritracker/core/data/data_source/tracked_day_data_source.dart';
@@ -157,18 +158,8 @@ class _FailingDays extends TrackedDayDataSource {
   }
 
   @override
-  Future<void> increaseDayMacroGoal(
-    DateTime day, {
-    double? carbsAmount,
-    double? fatAmount,
-    double? proteinAmount,
-  }) async {
-    await super.increaseDayMacroGoal(
-      day,
-      carbsAmount: carbsAmount,
-      fatAmount: fatAmount,
-      proteinAmount: proteinAmount,
-    );
+  Future<void> addDayActivityMacroGoals(DateTime day, double burnedKcal) async {
+    await super.addDayActivityMacroGoals(day, burnedKcal);
     if (failMacros) {
       failMacros = false;
       throw StateError('disk full');
@@ -182,6 +173,8 @@ class _KcalGoal extends Fake implements GetKcalGoalUsecase {
     dynamic userEntity,
     double? totalKcalActivitiesParam,
     double? kcalUserAdjustment,
+    DateTime? day,
+    bool applySchedule = true,
   }) async => 2000;
 }
 
@@ -319,6 +312,7 @@ void main() {
     final getIntake = GetIntakeUsecase(
       intakeRepository,
       RecipeRepository(RecipeDataSource(db)),
+      HiddenRecentDataSource(db),
     );
     locator
       ..registerSingleton<GetUserUsecase>(user)

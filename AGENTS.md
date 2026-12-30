@@ -254,6 +254,7 @@ lib/
   features/       # One folder per screen/flow
     home/         # Dashboard with daily kcal/macro summary, water chip, fasting chip
     diary/        # Calendar-based food diary, micronutrient panel, sort controls
+    diary_import/ # Diary history from a MyFitnessPal export
     profile/      # User stats, BMI, goals, weight history chart
     add_meal/     # Food search (text + barcode) and meal logging
     meal_detail/  # Nutritional detail view for a food item, with daily kcal banner
@@ -263,6 +264,8 @@ lib/
     add_activity/ # Log physical activity, including custom kcal templates
     activity_detail/ # View logged activity
     fasting/      # Intermittent-fasting timer with content-warning gate
+    custom_trackers/ # Opt-in counters in the Diary; they feed no calculation
+    kept_barcodes/ # "Look up later" list of scanned barcodes
     recipes/      # Reusable recipes with photo, brand, ingredient picker
     settings/     # App settings, data export/import, day-start, theme picker
     onboarding/   # First-run user setup flow
@@ -290,30 +293,36 @@ Named routes are defined in `NavigationOptions` and registered in `main.dart`. T
 **GetIt** is the service locator. All registrations happen in `lib/core/utils/locator.dart` (`initLocator()`), called once at startup. Registration order matters — data sources first, then repositories, then use cases, then BLoCs.
 
 - **`registerLazySingleton`** — screen-persistent BLoCs (Home, Diary, CalendarDay, Profile, Settings, Onboarding). `HomeBloc` and `DiaryBloc` cross-reference each other via the locator at runtime.
-- **`registerFactory`** — per-navigation BLoCs (MealDetail, Scanner, EditMeal, AddMeal, Products, Food, Activities, ActivityDetail, ExportImport, PeriodSummary). A fresh instance is created each navigation.
+- **`registerFactory`** — per-navigation BLoCs (MealDetail, Scanner, EditMeal, AddMeal, Products, Food, Activities, ActivityDetail, ExportImport, PeriodSummary, KeptBarcodes). A fresh instance is created each navigation.
 
 ### Local database
 
 **hive_ce** (the actively maintained community fork of Hive) is used for all persistent local storage, AES-256 encrypted. The boxes opened by `HiveDBProvider`:
 
-| Box                            | DBO type / payload          | Purpose                                                              |
-| ------------------------------ | --------------------------- | -------------------------------------------------------------------- |
-| `ConfigBox`                    | `ConfigDBO`                 | App settings: theme, units, kcal adjustment, per-macro % goals       |
-| `IntakeBox`                    | `IntakeDBO`                 | Meal log entries (links to `MealDBO`, typed by `IntakeTypeDBO`)      |
-| `UserActivityBox`              | `UserActivityDBO`           | Logged physical activities                                           |
-| `UserBox`                      | `UserDBO`                   | User profile: height, weight, birthday, gender, PAL, goal            |
-| `TrackedDayBox`                | `TrackedDayDBO`             | Per-day calorie/macro running totals for diary calendar              |
-| `CustomMealBox`                | `MealDBO`                   | User-saved custom meals (search index for the food picker)           |
-| `RecipeBox`                    | `RecipeDBO`                 | User-saved recipes with photo, brand, ingredients                    |
-| `CachedOffMealBox`             | `MealDBO`                   | Open Food Facts response cache for offline / slow-connection use     |
-| `CachedOffMealTimestampsBox`   | `int`                       | Cache freshness timestamps for the OFF cache                         |
-| `CustomActivityTemplateBox`    | `CustomActivityTemplateDBO` | Reusable templates for custom-kcal activities                        |
-| `WeightLogBox`                 | `WeightLogDBO`              | Weight history points for the profile trend chart                    |
-| `WaterIntakeBox`               | `WaterIntakeDBO`            | Water log entries powering the home chip                             |
-| `FastingBox`                   | `FastingSessionDBO`         | Fasting sessions (current and historical) for the timer              |
-| `FavouriteMealBox`             | `FavouriteMealDBO`          | Starred foods and meals for the add-food Favourites tab              |
+| Box | DBO type / payload | Purpose |
+| --- | --- | --- |
+| `ConfigBox` | `ConfigDBO` | App settings: theme, units, kcal adjustment, per-macro % goals |
+| `IntakeBox` | `IntakeDBO` | Meal log entries (links to `MealDBO`, typed by `IntakeTypeDBO`) |
+| `UserActivityBox` | `UserActivityDBO` | Logged physical activities |
+| `UserBox` | `UserDBO` | User profile: height, weight, birthday, gender, PAL, goal |
+| `TrackedDayBox` | `TrackedDayDBO` | Per-day calorie/macro running totals for diary calendar |
+| `CustomMealBox` | `MealDBO` | User-saved custom meals (search index for the food picker) |
+| `RecipeBox` | `RecipeDBO` | User-saved recipes with photo, brand, ingredients |
+| `CachedOffMealBox` | `MealDBO` | Open Food Facts response cache for offline / slow-connection use |
+| `CachedOffMealTimestampsBox` | `int` | Cache freshness timestamps for the OFF cache |
+| `CustomActivityTemplateBox` | `CustomActivityTemplateDBO` | Reusable templates for custom-kcal activities |
+| `WeightLogBox` | `WeightLogDBO` | Weight history points for the profile trend chart |
+| `BodyFatLogBox` | `BodyFatLogDBO` | Optional body fat readings, one per day |
+| `WaistLogBox` | `WaistLogDBO` | Optional waist measurements, one per day |
+| `WaterIntakeBox` | `WaterIntakeDBO` | Water log entries powering the home chip |
+| `FastingBox` | `FastingSessionDBO` | Fasting sessions (current and historical) for the timer |
+| `FavouriteMealBox` | `FavouriteMealDBO` | Starred foods and meals for the add-food Favourites tab |
+| `PreparedFoodBox` | `PreparedFoodDBO` | Food cooked ahead, eaten in portions; not in the export |
+| `KeptBarcodeBox` | `KeptBarcodeDBO` | Scanned barcodes kept to look up later |
+| `CustomTrackerBox` | `CustomTrackerDBO` | The user's own trackers: name and icon |
+| `CustomTrackerEventBox` | `CustomTrackerEventDBO` | One entry per tap on a custom tracker |
 
-When adding a new `@HiveType`, assign a unique `typeId`. Check all existing DBOs to avoid collisions — IDs are currently scattered across 0–30+.
+When adding a new `@HiveType`, assign a unique `typeId`. Check all existing DBOs to avoid collisions — IDs are currently scattered across 0–42.
 
 ### Food data sources
 
@@ -330,16 +339,21 @@ The app makes no requests to USDA. `SearchProductsUseCase.searchFDCFoodByString`
 
 Calculation utilities live in `lib/core/utils/calc/`:
 
-- **TDEE** — `TDEECalc.getTDEEKcalIOM2005()` (IOM 2005 gender-specific equation). A WHO 2001 formula exists but is unused.
+- **TDEE** — `TDEECalc.getTDEEKcal()`: IOM 2005 by default, or Mifflin-St Jeor 1990 × an EFSA activity level if chosen in Settings (`ConfigDBO.energyEquation`; [sources](docs/tdee-mifflin-st-jeor-verification.md)).
 - **Calorie goal** — TDEE + weight-goal adjustment (±500 kcal) + optional user kcal offset + today's burned activity kcal. A fixed goal set in Settings (`ConfigDBO.userFixedKcalGoal`, 500–10000 kcal) replaces the first three terms; activity kcal is still added.
-- **Macro defaults** — 60% carbs / 25% fat / 15% protein of total kcal goal. Per-macro overrides stored in `ConfigEntity`.
+- **Macro defaults** — 60% carbs / 25% fat / 15% protein of total kcal goal. Per-macro overrides stored in `ConfigEntity`. Gram goals (`MacroGramGoals`, #642) replace the split when set: they ignore the kcal goal, and activities add no macros to them. Each `TrackedDayDBO` records which mode its macro goals were set in (`macroGoalsInGrams`); activity credit follows the row, not the current setting.
+- **Weekday targets** — `ConfigEntity.weekdayKcalTargets` (kcal per ISO weekday) replaces that day's goal, a fixed one too; activities still add. Unless the day is now, pass it to `getKcalGoal(day:)`.
 - **MET** — `MetCalc` converts MET × weight × hours to burned kcal for activities.
 
 ### Data export / import
 
 The Diary's Period summary exports the same formats limited to a range of days (#694); such a zip is not a backup.
 
-Settings screen exports to a `.zip` in one format, never both. The JSON bundle (canonical, re-importable) holds intakes, activities, tracked days, recipes, saved custom meals, favourites, the weight log, custom activity templates, `goal_settings.json`, `health_deletions.json` (health-store records the user deleted), the day boundary and user-attached photos. The CSV bundle (flat, for spreadsheets) holds only intakes, activities, tracked days and the day boundary. User profile data (height, birthday, PAL, goal) and device-wide preferences are intentionally **not** included; in the JSON bundle each tracked day does carry the weight goal it was tracked under, which decides how it is rated. Import accepts the same zip: it rejects the whole zip before writing anything if a required file is missing or a file does not parse, then upserts intakes, activities and recipes by `id`, custom activity templates by name, saved custom meals by `code` (or `name`) and favourites by food (`source` plus `code`, or `name`), replaces by day for tracked days and the weight log, and merges the health deletions, so importing the same zip twice changes nothing. See [`docs/export-format.md`](docs/export-format.md) for the full schema and merge rules. Settings → Import also supports a pasted JSON blob for ad-hoc meal imports.
+Settings screen exports to a `.zip` in one format, never both: JSON (canonical, re-importable) or CSV (flat, for spreadsheets; only intakes, activities, tracked days and the day boundary). User profile data (height, birthday, PAL, goal) and device-wide preferences are intentionally **not** included; each tracked day in the JSON does carry the weight goal it was tracked under, which decides how it is rated. Import rejects the whole zip before writing anything if a required file is missing or a file does not parse, and importing the same zip twice changes nothing. [`docs/export-format.md`](docs/export-format.md) lists every file and field, what is left out, and the merge rules. Settings → Import also supports a pasted JSON blob for ad-hoc meal imports.
+
+Settings → Import from MyFitnessPal (`lib/features/diary_import/`) adds the meals of another app's export to the diary. [`docs/diary-import.md`](docs/diary-import.md) holds the file format, the source of each fact about it and the rules.
+
+A tracked day with `calorieGoal` 0 has **no goal**: its past day was imported, or lies beside an imported one, and nobody knows what the goal was. Check `TrackedDayDBO.hasNoGoal` / `TrackedDayEntity.hasGoal` before you rate a day or change its goal.
 
 ## GitHub issue and PR templates
 

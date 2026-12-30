@@ -171,10 +171,40 @@ class MealEntity extends Equatable {
   /// hydration step in MealDetailBloc.
   final bool detailed;
 
+  /// True for a Quick Add entry saved without a weight (#705): its
+  /// [nutriments] are the totals the user typed, stored per 100 g/ml so an
+  /// intake of [fixedTotalsBasis] adds up to exactly those totals. There is
+  /// no real weight behind it, so the logged entry hides the synthetic
+  /// 100 g/ml and its amount cannot be changed (see
+  /// `IntakeEntity.hasFixedTotals`).
+  ///
+  /// False for everything else, including every Quick Add stored before the
+  /// flag existed: those cannot be told apart from a custom meal logged at
+  /// 100 g, so they keep the 100 g/ml they have always shown.
+  final bool fixedTotals;
+
+  /// The amount a [fixedTotals] meal is logged at.
+  static const double fixedTotalsBasis = 100;
+
   /// Whether Open Food Facts can be asked for this meal again: it came from
   /// there and has a barcode.
   bool get hasOffBarcode =>
       source == MealSourceEntity.off && (code ?? '').isNotEmpty;
+
+  /// True when a model estimated the numbers, which every screen that shows
+  /// the food has to say (#1640).
+  bool get isAiEstimate => source == MealSourceEntity.aiEstimate;
+
+  /// An AI estimate of so many pieces or servings, whose weight nobody
+  /// stated (#1640): the estimates among [isCountedInServings], which is what
+  /// decides how such a food is offered and shown.
+  bool get isCountedEstimate =>
+      isAiEstimate &&
+      servingQuantity == countedServing &&
+      mealUnit == _countedEstimateUnit;
+
+  /// Both units of a counted estimate.
+  static const _countedEstimateUnit = 'gml';
 
   bool get isLiquid => liquidUnits.contains(mealUnit);
 
@@ -187,7 +217,8 @@ class MealEntity extends Equatable {
   /// The [servingUnit] that marks a food counted in servings.
   static const countedServingUnit = 'serving';
 
-  /// True for a custom food saved without the weight of a serving (#1751).
+  /// True for a custom food saved without the weight of a serving (#1751)
+  /// and for a counted AI estimate ([isCountedEstimate]).
   /// Its [nutriments] are the totals of one serving, stored as if that
   /// serving were [countedServing] g/ml, so it is offered and shown in
   /// servings only: that 100 would read as a weight the app does not know.
@@ -196,9 +227,10 @@ class MealEntity extends Equatable {
   /// one: the form wrote the food's own g, ml or g/ml as [servingUnit], and
   /// the JSON import, which takes any unit, wrote the same one as [mealUnit].
   bool get isCountedInServings =>
+      isCountedEstimate ||
       servingUnit == countedServingUnit &&
-      servingQuantity == countedServing &&
-      mealUnit == _countedMealUnit;
+          servingQuantity == countedServing &&
+          mealUnit == _countedMealUnit;
 
   /// The generic unit, as for any food that is neither a solid nor a liquid.
   static const _countedMealUnit = 'g/ml';
@@ -306,6 +338,7 @@ class MealEntity extends Equatable {
     this.portionsUnavailable = false,
     this.localImagePath,
     this.detailed = false,
+    this.fixedTotals = false,
   }) : servingQuantity =
            servingQuantity != null &&
                servingQuantity > 0 &&
@@ -342,6 +375,7 @@ class MealEntity extends Equatable {
     portionsUnavailable: portionsUnavailable,
     localImagePath: localImagePath,
     detailed: detailed,
+    fixedTotals: fixedTotals,
   );
 
   /// The same meal under [newCode]; nothing else moves.
@@ -394,6 +428,7 @@ class MealEntity extends Equatable {
     portionsUnavailable: portionsUnavailable,
     localImagePath: localImagePath,
     detailed: detailed,
+    fixedTotals: fixedTotals,
   );
 
   /// The same meal, recording that its portions could not be looked up.
@@ -422,11 +457,13 @@ class MealEntity extends Equatable {
     portionsUnavailable: true,
     localImagePath: localImagePath,
     detailed: detailed,
+    fixedTotals: fixedTotals,
   );
 
   /// The same meal marked as [isCountedInServings], with [nutriments] taken
   /// as the totals of one serving. The only place that writes the mark. A
-  /// size goes, because it would be a weight again.
+  /// size goes, because it would be a weight again. An AI estimate keeps the
+  /// units of its own kind.
   MealEntity asCountedInServings() => MealEntity(
     code: code,
     name: name,
@@ -435,9 +472,9 @@ class MealEntity extends Equatable {
     mainImageUrl: mainImageUrl,
     url: url,
     mealQuantity: null,
-    mealUnit: _countedMealUnit,
+    mealUnit: isAiEstimate ? _countedEstimateUnit : _countedMealUnit,
     servingQuantity: countedServing,
-    servingUnit: countedServingUnit,
+    servingUnit: isAiEstimate ? _countedEstimateUnit : countedServingUnit,
     servingSize: null,
     nutriments: nutriments,
     source: source,
@@ -472,10 +509,13 @@ class MealEntity extends Equatable {
     portionsUnavailable: portionsUnavailable,
     localImagePath: localImagePath,
     detailed: detailed,
+    fixedTotals: fixedTotals,
   );
 
-  factory MealEntity.empty() => MealEntity(
-    code: IdGenerator.getUniqueID(),
+  /// A new custom meal. [code] seeds a known barcode, e.g. one a scan did
+  /// not find; without it the meal gets an internal id.
+  factory MealEntity.empty({String? code}) => MealEntity(
+    code: code ?? IdGenerator.getUniqueID(),
     name: null,
     url: null,
     mealQuantity: null,
@@ -505,6 +545,7 @@ class MealEntity extends Equatable {
     machineTranslatedName: mealDBO.machineTranslatedName ?? false,
     localImagePath: mealDBO.localImagePath,
     detailed: mealDBO.detailed ?? false,
+    fixedTotals: mealDBO.fixedTotals ?? false,
   );
 
   /// [detailed] is true for full-product responses (the v2 barcode endpoint),
@@ -751,7 +792,12 @@ enum MealSourceEntity {
   custom,
   off,
   fdc,
-  recipe;
+  recipe,
+
+  /// Energy and macros a model estimated, accepted by the user, for a food
+  /// no database had (#1640). The only source whose numbers come from a
+  /// model, so everything that shows or passes on such a food says so.
+  aiEstimate;
 
   factory MealSourceEntity.fromMealSourceDBO(MealSourceDBO mealSourceDBO) {
     MealSourceEntity mealSourceEntity;
@@ -770,6 +816,9 @@ enum MealSourceEntity {
         break;
       case MealSourceDBO.recipe:
         mealSourceEntity = MealSourceEntity.recipe;
+        break;
+      case MealSourceDBO.aiEstimate:
+        mealSourceEntity = MealSourceEntity.aiEstimate;
         break;
     }
     return mealSourceEntity;

@@ -25,6 +25,7 @@ class MainActivity : FlutterFragmentActivity() {
     private val healthRationaleChannelName = "com.opennutritracker/health_rationale"
     private val healthConnectChannelName = "com.opennutritracker/health_connect"
     private val deviceChannelName = "com.opennutritracker/device"
+    private val quickActionChannelName = "com.opennutritracker/quick_action"
     private val openedFileChannelName = "com.opennutritracker/opened_file"
 
     /** Tells Dart that a file is waiting in [OpenedFileInbox]. */
@@ -52,8 +53,12 @@ class MainActivity : FlutterFragmentActivity() {
      */
     private var healthRationalePending = false
 
+    /** The folder the automatic export writes to (#1356). */
+    private val autoExportFolder = AutoExportFolderChannel(this)
+
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        autoExportFolder.register(flutterEngine.dartExecutor.binaryMessenger)
 
         // A cold start: the launching intent is the one held by the activity.
         // Or-ing rather than assigning so an intent that arrived through
@@ -176,6 +181,17 @@ class MainActivity : FlutterFragmentActivity() {
                     "hasMicrophone" -> result.success(
                         packageManager.hasSystemFeature(PackageManager.FEATURE_MICROPHONE),
                     )
+                    else -> result.notImplemented()
+                }
+            }
+
+        // Taps on the widget buttons (#832), which Dart pulls like the health
+        // rationale above and for the same reason.
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, quickActionChannelName)
+            .setMethodCallHandler { call, result ->
+                when (call.method) {
+                    "consumePendingRequest" ->
+                        result.success(QuickActionActivity.takePending()?.id)
                     else -> result.notImplemented()
                 }
             }
@@ -317,6 +333,7 @@ class MainActivity : FlutterFragmentActivity() {
 
     override fun onDestroy() {
         healthConnectScope.cancel()
+        autoExportFolder.dispose()
         super.onDestroy()
     }
 

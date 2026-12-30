@@ -11,14 +11,17 @@ import 'package:opennutritracker/core/data/dbo/favourite_meal_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/intake_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/meal_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/recipe_dbo.dart';
+import 'package:opennutritracker/core/data/repository/body_fat_log_repository.dart';
 import 'package:opennutritracker/core/data/repository/config_repository.dart';
 import 'package:opennutritracker/core/data/repository/custom_activity_template_repository.dart';
+import 'package:opennutritracker/core/data/repository/custom_tracker_repository.dart';
 import 'package:opennutritracker/core/data/repository/favourite_meal_repository.dart';
 import 'package:opennutritracker/core/data/repository/intake_repository.dart';
 import 'package:opennutritracker/core/data/repository/recipe_repository.dart';
 import 'package:opennutritracker/core/data/repository/tracked_day_repository.dart';
 import 'package:opennutritracker/core/data/repository/user_activity_repository.dart';
 import 'package:opennutritracker/core/data/repository/user_repository.dart';
+import 'package:opennutritracker/core/data/repository/waist_log_repository.dart';
 import 'package:opennutritracker/core/data/repository/weight_log_repository.dart';
 import 'package:opennutritracker/core/domain/entity/config_entity.dart';
 import 'package:opennutritracker/core/utils/calc/day_boundary_calc.dart';
@@ -85,6 +88,15 @@ class ExportDataUsecase {
   /// Null only in tests that do not look at the user's goal settings.
   final UserRepository? _userRepository;
 
+  /// Null only in tests that do not look at the waist log.
+  final WaistLogRepository? _waistLogRepository;
+
+  /// Null only in tests that do not look at the body fat log.
+  final BodyFatLogRepository? _bodyFatLogRepository;
+
+  /// Null only in tests that do not look at the custom trackers.
+  final CustomTrackerRepository? _customTrackerRepository;
+
   /// Seam for tests: `FilePicker.saveFile` is static and needs a platform
   /// channel.
   final SaveExportFile _saveFile;
@@ -100,22 +112,28 @@ class ExportDataUsecase {
     this._configRepository,
     this._favouriteMealRepository, {
     UserRepository? userRepository,
+    WaistLogRepository? waistLogRepository,
+    CustomTrackerRepository? customTrackerRepository,
     SaveExportFile saveFile = _saveWithFilePicker,
+    BodyFatLogRepository? bodyFatLogRepository,
   }) : _userRepository = userRepository,
+       _waistLogRepository = waistLogRepository,
+       _bodyFatLogRepository = bodyFatLogRepository,
+       _customTrackerRepository = customTrackerRepository,
        _saveFile = saveFile;
 
   /// Exports user activity, intake, tracked day, recipe, custom meal,
-  /// weight-log, Custom activity template and favourites data, plus the
-  /// profile's goal settings, to a zip at a user-specified location, in the
-  /// [format] the user picked.
+  /// weight-log, body-fat-log, waist-log, Custom activity template,
+  /// favourites and custom tracker data, plus the profile's goal settings, to
+  /// a zip at a user-specified location, in the [format] the user picked.
   ///
   /// JSON export contains JSON files only and is what the app re-imports
   /// from. CSV export contains CSV files only and is intended for
   /// opening in a spreadsheet — recipes, custom meals, photos, the weight
-  /// log, Custom activity templates, goal settings and favourites are
-  /// omitted from CSV because their shape doesn't flatten cleanly. A user
-  /// who wants both can run the export twice. See `docs/export-format.md`
-  /// for the schema.
+  /// body fat and waist logs, Custom activity templates, goal settings,
+  /// favourites and custom trackers are omitted from CSV because their shape
+  /// doesn't flatten cleanly. A user who wants both can run the export twice.
+  /// See `docs/export-format.md` for the schema.
   ///
   /// With a [range], only what the Diary lists on those days goes in; see
   /// [assembleArchive].
@@ -237,7 +255,7 @@ class ExportDataUsecase {
   /// #1061 that matters to someone restoring a backup.
   ///
   /// Extracted from @AzazelSensei's #1083, which had the seam and the test
-  /// this exists for.
+  /// this exists for. The automatic export (#1356) uses it too.
   ///
   /// With a [range] the bundle is a part of the diary to hand to someone,
   /// not a backup (#694). It holds the intakes and activities listed on
@@ -246,7 +264,6 @@ class ExportDataUsecase {
   /// day (recipes, saved custom meals, favourites, weight log, templates,
   /// goal settings, health deletions) stays out. A row without an entry is
   /// left out because it would read as a day of 0 kcal.
-  @visibleForTesting
   Future<Archive> assembleArchive({
     required ExportFormat format,
     required String userActivityJsonFileName,
@@ -459,6 +476,38 @@ class ExportDataUsecase {
           ),
         );
 
+        // Waist-log dataset (#1629)
+        final waistLogRepository = _waistLogRepository;
+        if (waistLogRepository != null) {
+          final fullWaistLog = await waistLogRepository.getAllEntriesDBO();
+          final waistLogBytes = utf8.encode(
+            jsonEncode(fullWaistLog.map((entry) => entry.toJson()).toList()),
+          );
+          archive.addFile(
+            ArchiveFile(
+              WaistLogRepository.backupFileName,
+              waistLogBytes.length,
+              waistLogBytes,
+            ),
+          );
+        }
+
+        // Body-fat dataset (#1287)
+        final bodyFatLogRepository = _bodyFatLogRepository;
+        if (bodyFatLogRepository != null) {
+          final fullBodyFatLog = await bodyFatLogRepository.getAllEntriesDBO();
+          final bodyFatLogBytes = utf8.encode(
+            jsonEncode(fullBodyFatLog.map((entry) => entry.toJson()).toList()),
+          );
+          archive.addFile(
+            ArchiveFile(
+              BodyFatLogRepository.backupFileName,
+              bodyFatLogBytes.length,
+              bodyFatLogBytes,
+            ),
+          );
+        }
+
         // Custom activity templates (#70 follow-up)
         final fullTemplates = await _customActivityTemplateRepository
             .allTemplateDBOs();
@@ -474,6 +523,25 @@ class ExportDataUsecase {
             templatesBytes,
           ),
         );
+
+        // The custom trackers and what was logged on them (#1304), whether
+        // or not they are switched on.
+        final customTrackers = _customTrackerRepository;
+        if (customTrackers != null) {
+          for (final (name, rows) in [
+            (
+              CustomTrackerRepository.trackersFileName,
+              customTrackers.getAllTrackersDBO().map((t) => t.toJson()),
+            ),
+            (
+              CustomTrackerRepository.eventsFileName,
+              customTrackers.getAllEventsDBO().map((e) => e.toJson()),
+            ),
+          ]) {
+            final bytes = utf8.encode(jsonEncode(rows.toList()));
+            archive.addFile(ArchiveFile(name, bytes.length, bytes));
+          }
+        }
 
         // The profile's goal settings (#1363), so a restore after a reset or
         // a reinstall brings back the goals and not just the diary. The

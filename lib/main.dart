@@ -34,6 +34,7 @@ import 'package:opennutritracker/core/utils/logger_config.dart';
 import 'package:opennutritracker/core/utils/sentry_config.dart';
 import 'package:opennutritracker/core/utils/startup_failure.dart';
 import 'package:opennutritracker/core/utils/navigation_options.dart';
+import 'package:opennutritracker/core/utils/compact_layout_provider.dart';
 import 'package:opennutritracker/core/utils/energy_unit_provider.dart';
 import 'package:opennutritracker/core/utils/locale_provider.dart';
 import 'package:opennutritracker/core/utils/theme_mode_provider.dart';
@@ -41,24 +42,35 @@ import 'package:opennutritracker/features/activity_detail/activity_detail_screen
 import 'package:opennutritracker/features/add_meal/presentation/add_meal_screen.dart';
 import 'package:opennutritracker/features/add_meal/presentation/screens/bulk_add_screen.dart';
 import 'package:opennutritracker/features/add_activity/presentation/add_activity_screen.dart';
+import 'package:opennutritracker/features/custom_trackers/presentation/manage_custom_trackers_screen.dart';
+import 'package:opennutritracker/features/add_activity/presentation/describe_activity_screen.dart';
 import 'package:opennutritracker/features/diary/presentation/period_summary_screen.dart';
 import 'package:opennutritracker/features/edit_meal/presentation/edit_meal_screen.dart';
 import 'package:opennutritracker/features/onboarding/onboarding_screen.dart';
 import 'package:opennutritracker/features/fasting/presentation/fasting_screen.dart';
 import 'package:opennutritracker/features/profile/presentation/screens/manage_profiles_screen.dart';
+import 'package:opennutritracker/features/profile/presentation/waist_history_screen.dart';
+import 'package:opennutritracker/features/profile/presentation/body_fat_history_screen.dart';
 import 'package:opennutritracker/features/profile/presentation/weight_history_screen.dart';
 import 'package:opennutritracker/features/profile/presentation/utils/profile_switch_coordinator.dart';
 import 'package:opennutritracker/features/recipes/presentation/screens/import_recipe_scanner_screen.dart';
+import 'package:opennutritracker/features/recipes/presentation/screens/recipe_file_import_screen.dart';
+import 'package:opennutritracker/features/recipes/presentation/screens/recipe_import_review_screen.dart';
 import 'package:opennutritracker/features/recipes/presentation/screens/recipe_builder_screen.dart';
 import 'package:opennutritracker/features/recipes/presentation/screens/recipe_detail_screen.dart';
 import 'package:opennutritracker/features/recipes/presentation/screens/recipes_page.dart';
 import 'package:opennutritracker/features/home/presentation/screens/import_activity_scanner_screen.dart';
 import 'package:opennutritracker/features/home/presentation/screens/import_meal_scanner_screen.dart';
 import 'package:opennutritracker/features/scanner/scanner_screen.dart';
+import 'package:opennutritracker/features/kept_barcodes/presentation/kept_barcodes_screen.dart';
 import 'package:opennutritracker/features/meal_detail/meal_detail_screen.dart';
+import 'package:opennutritracker/features/settings/domain/auto_export_service.dart';
+import 'package:opennutritracker/features/settings/domain/daily_totals_service.dart';
 import 'package:opennutritracker/features/settings/presentation/bloc/settings_bloc.dart';
 import 'package:opennutritracker/features/settings/presentation/bloc/tip_jar_cubit.dart';
 import 'package:opennutritracker/features/settings/presentation/widgets/accent_colour_screen.dart';
+import 'package:opennutritracker/features/settings/presentation/widgets/auto_export_screen.dart';
+import 'package:opennutritracker/features/settings/presentation/widgets/daily_totals_screen.dart';
 import 'package:opennutritracker/features/settings/presentation/widgets/health_sync_screen.dart';
 import 'package:opennutritracker/features/settings/settings_screen.dart';
 import 'package:opennutritracker/generated/l10n.dart';
@@ -180,6 +192,12 @@ Future<void> _startApp() async {
   unawaited(locator<TipJarCubit>().start());
   locator<TipJarCubit>().watchAppResumes();
 
+  // Resumes an automatic export the last run did not get to (#1356).
+  if (AutoExportService.isSupported) locator<AutoExportService>().start();
+  // Sends daily totals the last run did not get to, if the user set an
+  // address for them (#1674).
+  locator<DailyTotalsService>().start();
+
   // Drop cached remote-search results that haven't been touched in 90
   // days. Done once per app start; no need to schedule a recurring task.
   unawaited(
@@ -234,6 +252,7 @@ Future<void> _startApp() async {
   final savedUsesKilojoules = config.usesKilojoules;
   final savedUseMaterialYou = config.useMaterialYou;
   final savedAccentColor = config.accentColor;
+  final savedCompactLayout = config.compactLayout;
 
   // If the user has accepted anonymous data collection, run the app with
   // sentry enabled, else run without it
@@ -246,6 +265,7 @@ Future<void> _startApp() async {
       savedUsesKilojoules,
       savedUseMaterialYou,
       savedAccentColor,
+      compactLayout: savedCompactLayout,
     );
   } else {
     log.info('Starting App ...');
@@ -256,6 +276,7 @@ Future<void> _startApp() async {
       savedUsesKilojoules,
       savedUseMaterialYou,
       savedAccentColor,
+      compactLayout: savedCompactLayout,
     );
   }
 }
@@ -266,8 +287,9 @@ Future<void> _runAppWithSentryReporting(
   Locale? savedLocale,
   bool savedUsesKilojoules,
   bool savedUseMaterialYou,
-  int? savedAccentColor,
-) async {
+  int? savedAccentColor, {
+  required bool compactLayout,
+}) async {
   await SentryFlutter.init(
     (options) => configureSentryOptions(options, dsn: Env.sentryDns),
     appRunner: () => runAppWithChangeNotifiers(
@@ -277,6 +299,7 @@ Future<void> _runAppWithSentryReporting(
       savedUsesKilojoules,
       savedUseMaterialYou,
       savedAccentColor,
+      compactLayout: compactLayout,
     ),
   );
 }
@@ -287,8 +310,9 @@ void runAppWithChangeNotifiers(
   Locale? savedLocale,
   bool savedUsesKilojoules,
   bool savedUseMaterialYou,
-  int? savedAccentColor,
-) => runApp(
+  int? savedAccentColor, {
+  required bool compactLayout,
+}) => runApp(
   MultiProvider(
     providers: [
       ChangeNotifierProvider(
@@ -308,6 +332,9 @@ void runAppWithChangeNotifiers(
       ),
       ChangeNotifierProvider(
         create: (_) => EnergyUnitProvider(usesKilojoules: savedUsesKilojoules),
+      ),
+      ChangeNotifierProvider(
+        create: (_) => CompactLayoutProvider(isCompact: compactLayout),
       ),
     ],
     child: OpenNutriTrackerApp(userInitialized: userInitialized),
@@ -483,6 +510,10 @@ class _OpenNutriTrackerAppState extends State<OpenNutriTrackerApp>
         NavigationOptions.accentColourRoute: (context) =>
             const AccentColourScreen(),
         NavigationOptions.healthSyncRoute: (context) => const HealthSyncScreen(),
+        NavigationOptions.autoExportRoute: (context) =>
+            AutoExportScreen(service: locator<AutoExportService>()),
+        NavigationOptions.dailyTotalsRoute: (context) =>
+            DailyTotalsScreen(service: locator<DailyTotalsService>()),
         NavigationOptions.addMealRoute: (context) => const AddMealScreen(),
         NavigationOptions.bulkAddRoute: (context) => const BulkAddScreen(),
         NavigationOptions.scannerRoute: (context) => const ScannerScreen(),
@@ -491,6 +522,8 @@ class _OpenNutriTrackerAppState extends State<OpenNutriTrackerApp>
         NavigationOptions.editMealRoute: (context) => const EditMealScreen(),
         NavigationOptions.addActivityRoute: (context) =>
             const AddActivityScreen(),
+        NavigationOptions.describeActivityRoute: (context) =>
+            const DescribeActivityScreen(),
         NavigationOptions.activityDetailRoute: (context) =>
             const ActivityDetailScreen(),
         NavigationOptions.imageFullScreenRoute: (context) =>
@@ -506,9 +539,21 @@ class _OpenNutriTrackerAppState extends State<OpenNutriTrackerApp>
             const RecipeDetailScreen(),
         NavigationOptions.importRecipeScannerRoute: (context) =>
             const ImportRecipeScannerScreen(),
+        NavigationOptions.recipeFileImportRoute: (context) =>
+            const RecipeFileImportScreen(),
+        NavigationOptions.recipeImportReviewRoute: (context) =>
+            const RecipeImportReviewScreen(),
         NavigationOptions.weightHistoryRoute: (context) =>
             const WeightHistoryScreen(),
+        NavigationOptions.waistHistoryRoute: (context) =>
+            const WaistHistoryScreen(),
+        NavigationOptions.bodyFatHistoryRoute: (context) =>
+            const BodyFatHistoryScreen(),
         NavigationOptions.fastingRoute: (context) => const FastingScreen(),
+        NavigationOptions.keptBarcodesRoute: (context) =>
+            const KeptBarcodesScreen(),
+        NavigationOptions.manageCustomTrackersRoute: (context) =>
+            const ManageCustomTrackersScreen(),
         NavigationOptions.manageProfilesRoute: (context) =>
             const ManageProfilesScreen(),
         NavigationOptions.periodSummaryRoute: (context) =>

@@ -3,6 +3,7 @@ import 'package:logging/logging.dart';
 import 'package:opennutritracker/core/data/dbo/app_theme_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/config_dbo.dart';
 import 'package:opennutritracker/core/utils/demo/demo_profile_name.dart';
+import 'package:opennutritracker/core/utils/extra_meal_name.dart';
 import 'package:opennutritracker/core/utils/hive_db_provider.dart';
 
 /// Reads and writes the app config, which is split across two boxes:
@@ -13,17 +14,23 @@ import 'package:opennutritracker/core/utils/hive_db_provider.dart';
 ///   various view toggles), so it stays consistent whichever profile is
 ///   active;
 /// - the **per-profile** [HiveDBProvider.configBox] holds the personal
-///   nutrition goals (kcal adjustment, macro split, per-meal kcal shares and
-///   the daily water goal) plus the health-import settings (opt-in flag,
+///   nutrition goals (kcal adjustment, energy equation, macro split, per-meal
+///   kcal shares, weekday calorie targets and the daily water goal), the extra
+///   meals (#1562), plus the health-import settings (opt-in flag,
 ///   calorie-credit multiplier, import watermark), which differ from one
-///   profile to the next. The health settings belong here because the
-///   activity box they write into is itself per-profile
+///   profile to the next. The health settings belong here because the activity
+///   box they write into is itself per-profile
 ///   ([HiveDBProvider.perProfileBoxNames]): each profile opts in for itself,
 ///   imports its own copy of a workout, and tracks its own watermark.
 ///   The boundary the profile's tracked-day rows are keyed by is here for
-///   the same reason: the rows are per-profile too. So is `isDemoData`:
+///   the same reason: the rows are per-profile too, as are the custom
+///   trackers and the switch that shows them. So is `isDemoData`:
 ///   it says whether *this* profile holds sample data, and onboarding a
-///   second profile must not take the demo-mode banner off the first.
+///   second profile must not take the demo-mode banner off the first. So
+  ///   is the automatic export, whose folder belongs to one profile (#1356),
+  ///   and whether the profile sends its daily totals to an address of its
+  ///   own (#1674). The choice to share recent foods is here too, which each
+  ///   profile makes for itself (#1250).
 ///
 /// Reads merge the two — shared fields from the app box, personal fields
 /// from the active profile's box. Writes store a detached copy of the merged
@@ -57,19 +64,32 @@ class ConfigDataSource {
     if (profile != null) {
       merged.userKcalAdjustment = profile.userKcalAdjustment;
       merged.userFixedKcalGoal = profile.userFixedKcalGoal;
+      merged.energyEquation = profile.energyEquation;
       merged.userCarbGoalPct = profile.userCarbGoalPct;
       merged.userProteinGoalPct = profile.userProteinGoalPct;
       merged.userFatGoalPct = profile.userFatGoalPct;
       merged.mealKcalSharesPct = profile.mealKcalSharesPct;
+      merged.extraMeals = profile.extraMeals;
       merged.dailyWaterGoalMl = profile.dailyWaterGoalMl;
+      merged.weekdayKcalTargets = profile.weekdayKcalTargets;
       merged.healthImportEnabled = profile.healthImportEnabled;
       merged.healthWorkoutKcalMultiplier = profile.healthWorkoutKcalMultiplier;
       merged.healthLastImportAt = profile.healthLastImportAt;
       merged.healthDeletedExternalIds = profile.healthDeletedExternalIds;
       merged.healthDeletedWorkouts = profile.healthDeletedWorkouts;
       merged.trackedDaysOffsetMinutes = profile.trackedDaysOffsetMinutes;
+      merged.userMacroGoalsInGrams = profile.userMacroGoalsInGrams;
+      merged.userCarbGoalGrams = profile.userCarbGoalGrams;
+      merged.userProteinGoalGrams = profile.userProteinGoalGrams;
+      merged.userFatGoalGrams = profile.userFatGoalGrams;
       merged.isDemoData = profile.isDemoData;
       merged.userNutrientGoals = profile.userNutrientGoals;
+      merged.autoExportFolder = profile.autoExportFolder;
+      merged.autoExportState = profile.autoExportState;
+      merged.customTrackersEnabled = profile.customTrackersEnabled;
+      merged.shareRecentFoods = profile.shareRecentFoods;
+      merged.dailyTotalsEnabled = profile.dailyTotalsEnabled;
+      merged.dailyTotalsState = profile.dailyTotalsState;
     } else {
       // Explicitly clear personal fields so they don't leak from the
       // app box after a profile reset. A fresh profile therefore reads as
@@ -77,19 +97,32 @@ class ConfigDataSource {
       // is what it is.
       merged.userKcalAdjustment = null;
       merged.userFixedKcalGoal = null;
+      merged.energyEquation = null;
       merged.userCarbGoalPct = null;
       merged.userProteinGoalPct = null;
       merged.userFatGoalPct = null;
       merged.mealKcalSharesPct = null;
+      merged.extraMeals = null;
       merged.dailyWaterGoalMl = null;
+      merged.weekdayKcalTargets = null;
       merged.healthImportEnabled = null;
       merged.healthWorkoutKcalMultiplier = null;
       merged.healthLastImportAt = null;
       merged.healthDeletedExternalIds = null;
       merged.healthDeletedWorkouts = null;
       merged.trackedDaysOffsetMinutes = null;
+      merged.userMacroGoalsInGrams = null;
+      merged.userCarbGoalGrams = null;
+      merged.userProteinGoalGrams = null;
+      merged.userFatGoalGrams = null;
       merged.isDemoData = null;
       merged.userNutrientGoals = null;
+      merged.autoExportFolder = null;
+      merged.autoExportState = null;
+      merged.customTrackersEnabled = null;
+      merged.shareRecentFoods = null;
+      merged.dailyTotalsEnabled = null;
+      merged.dailyTotalsState = null;
     }
     return merged;
   }
@@ -278,6 +311,10 @@ class ConfigDataSource {
     await _update((c) => c.userFixedKcalGoal = kcal);
   }
 
+  Future<void> setConfigEnergyEquation(String? equationKey) async {
+    await _update((c) => c.energyEquation = equationKey);
+  }
+
   Future<void> setConfigCarbGoalPct(double carbGoalPct) async {
     await _update((c) => c.userCarbGoalPct = carbGoalPct);
   }
@@ -290,12 +327,40 @@ class ConfigDataSource {
     await _update((c) => c.userFatGoalPct = fatGoalPct);
   }
 
+  /// #642: stores absolute macro goals and switches to them, in one write.
+  Future<void> setConfigMacroGoalGrams(
+    double carbGrams,
+    double proteinGrams,
+    double fatGrams,
+  ) async {
+    await _update((c) {
+      c.userMacroGoalsInGrams = true;
+      c.userCarbGoalGrams = carbGrams;
+      c.userProteinGoalGrams = proteinGrams;
+      c.userFatGoalGrams = fatGrams;
+    });
+  }
+
+  /// #642: switches between gram goals and the percentage split. The gram
+  /// values are kept either way, so switching back restores them.
+  Future<void> setConfigMacroGoalsInGrams(bool inGrams) async {
+    await _update((c) => c.userMacroGoalsInGrams = inGrams);
+  }
+
   Future<void> setConfigShowActivityTracking(bool show) async {
     await _update((c) => c.showActivityTracking = show);
   }
 
   Future<void> setConfigShowMealMacros(bool show) async {
     await _update((c) => c.showMealMacros = show);
+  }
+
+  Future<void> setConfigShowBmiCard(bool show) async {
+    await _update((c) => c.showBmiCard = show);
+  }
+
+  Future<void> setConfigShowMealKcalTargets(bool show) async {
+    await _update((c) => c.showMealKcalTargets = show);
   }
 
   Future<void> setNotificationsEnabled(bool enabled) async {
@@ -375,9 +440,37 @@ class ConfigDataSource {
     await _update((c) => c.defaultToRawFoodUnits = value);
   }
 
+  Future<void> setConfigShareRecentFoods(bool value) async {
+    await _update((c) => c.shareRecentFoods = value);
+  }
+
+  /// Whether the profile that owns [profileBox], which need not be the
+  /// active one, shares its recent foods (#1250).
+  static bool sharesRecentFoods(Box<ConfigDBO> profileBox) =>
+      profileBox.get(_configKey)?.shareRecentFoods ?? false;
+
+  Future<void> setConfigCompactLayout(bool value) async {
+    await _update((c) => c.compactLayout = value);
+  }
+
   Future<void> setConfigMealKcalSharesPct(Map<String, int> shares) async {
     // Copy into a fresh map so Hive sees a distinct object reference on save.
     await _update((c) => c.mealKcalSharesPct = Map<String, int>.from(shares));
+  }
+
+  /// Replaces the extra meals (#1562) with [names], cleaned. Touches no
+  /// entry: one in a meal that is no longer listed keeps that meal's name.
+  Future<void> setConfigExtraMeals(List<String> names) async {
+    await _update((c) => c.extraMeals = ExtraMealName.cleanAll(names));
+  }
+
+  /// Adds the [names] that are not extra meals yet, as a restore from a
+  /// backup does. In one write, so it cannot drop one added in between.
+  Future<void> addConfigExtraMeals(List<String> names) async {
+    await _update(
+      (c) =>
+          c.extraMeals = ExtraMealName.cleanAll([...?c.extraMeals, ...names]),
+    );
   }
 
   Future<String?> getCustomMealFormMode() async =>
@@ -449,6 +542,22 @@ class ConfigDataSource {
     await _update((c) => c.trackedDaysOffsetMinutes = minutes);
   }
 
+  /// Records whether the active profile sends its daily totals, and how that
+  /// is going (#1674). See [ConfigDBO.dailyTotalsEnabled].
+  Future<void> setDailyTotals(bool? enabled, Map<String, String>? state) =>
+      _update((c) {
+        c.dailyTotalsEnabled = enabled;
+        c.dailyTotalsState = state;
+      });
+
+  /// Records the active profile's automatic export (#1356). See
+  /// [ConfigDBO.autoExportFolder].
+  Future<void> setAutoExport(String? folder, Map<String, String>? state) =>
+      _update((c) {
+        c.autoExportFolder = folder;
+        c.autoExportState = state;
+      });
+
   Future<void> setConfigDailyWaterGoalMl(int goalMl) async {
     await _update((c) => c.dailyWaterGoalMl = goalMl);
   }
@@ -460,22 +569,35 @@ class ConfigDataSource {
     await _update((c) => c.userNutrientGoals = Map<String, double>.from(goals));
   }
 
+  /// Stores the calorie targets of chosen weekdays (#749). An empty map
+  /// turns the schedule off.
+  Future<void> setConfigWeekdayKcalTargets(Map<int, int> targets) async {
+    await _update((c) => c.weekdayKcalTargets = Map<int, int>.from(targets));
+  }
+
   /// Replaces every per-profile goal at once, as a restore from a backup
   /// does (#1363). One write, so the goals cannot end up half restored. A
   /// null clears that override and the app falls back to its default.
   Future<void> setConfigGoalSettings({
     required double? kcalAdjustment,
     required double? fixedKcalGoal,
+    required String? energyEquation,
     required double? carbGoalPct,
     required double? proteinGoalPct,
     required double? fatGoalPct,
     required Map<String, int>? mealKcalSharesPct,
     required int? dailyWaterGoalMl,
+    required bool? macroGoalsInGrams,
+    required double? carbGoalGrams,
+    required double? proteinGoalGrams,
+    required double? fatGoalGrams,
     required Map<String, double>? nutrientGoals,
+    required Map<int, int>? weekdayKcalTargets,
   }) async {
     await _update((c) {
       c.userKcalAdjustment = kcalAdjustment;
       c.userFixedKcalGoal = fixedKcalGoal;
+      c.energyEquation = energyEquation;
       c.userCarbGoalPct = carbGoalPct;
       c.userProteinGoalPct = proteinGoalPct;
       c.userFatGoalPct = fatGoalPct;
@@ -483,11 +605,24 @@ class ConfigDataSource {
           ? null
           : Map<String, int>.from(mealKcalSharesPct);
       c.dailyWaterGoalMl = dailyWaterGoalMl;
+      c.userMacroGoalsInGrams = macroGoalsInGrams;
+      c.userCarbGoalGrams = carbGoalGrams;
+      c.userProteinGoalGrams = proteinGoalGrams;
+      c.userFatGoalGrams = fatGoalGrams;
       // An empty map stays one: cleared, not never set (#1316).
       c.userNutrientGoals = nutrientGoals == null
           ? null
           : Map<String, double>.from(nutrientGoals);
+      c.weekdayKcalTargets = weekdayKcalTargets == null
+          ? null
+          : Map<int, int>.from(weekdayKcalTargets);
     });
+  }
+
+  /// Shows or hides the active profile's custom trackers (#1304). What was
+  /// logged on them stays stored either way.
+  Future<void> setConfigCustomTrackersEnabled(bool enabled) async {
+    await _update((c) => c.customTrackersEnabled = enabled);
   }
 
   Future<void> setFastingWarningAcknowledged(bool acknowledged) async {

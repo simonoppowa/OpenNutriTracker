@@ -22,6 +22,7 @@ import 'package:opennutritracker/core/utils/id_generator.dart';
 import 'package:opennutritracker/core/utils/tracked_day_lock.dart';
 import 'package:opennutritracker/features/add_meal/data/repository/products_repository.dart';
 import 'package:opennutritracker/features/add_meal/domain/entity/meal_entity.dart';
+import 'package:opennutritracker/features/add_meal/util/portion_unit.dart';
 import 'package:opennutritracker/features/meal_detail/util/hydrate_off_meal.dart';
 import 'package:opennutritracker/features/meal_detail/util/meal_quantity_converter.dart';
 import 'package:opennutritracker/features/scanner/data/product_not_found_exception.dart';
@@ -151,6 +152,7 @@ class MealDetailBloc extends Bloc<MealDetailEvent, MealDetailState> {
           // A day with no row has no activity: logging one creates the row.
           final goal = await _getKcalGoalUsecase.getKcalGoal(
             totalKcalActivitiesParam: 0,
+            day: event.day,
           );
           emit(
             state.copyWith(
@@ -229,6 +231,10 @@ class MealDetailBloc extends Bloc<MealDetailEvent, MealDetailState> {
     }
   }
 
+  /// Whether a logged OFF food is requested once more for the cache. Off for
+  /// a food from the "look up later" list, which paces its own requests.
+  bool readsAgainAfterLog = true;
+
   /// Returns a future so callers writing more than one intake can await
   /// each in turn. The tracked-day totals are accumulated with a
   /// read-modify-write (`TrackedDayDataSource.addDayCaloriesTracked`), so
@@ -247,19 +253,20 @@ class MealDetailBloc extends Bloc<MealDetailEvent, MealDetailState> {
   ) async {
     final quantity = double.parse(amountText.replaceAll(',', '.'));
 
-    final intakeEntity = IntakeEntity(
-      id: IdGenerator.getUniqueID(),
-      unit: unit,
-      amount: quantity,
-      type: type,
-      meal: meal,
-      dateTime: day,
+    return storeIntake(
+      IntakeEntity(
+        id: IdGenerator.getUniqueID(),
+        unit: storedUnit(unit),
+        amount: quantity,
+        type: type,
+        meal: meal,
+        dateTime: day,
+      ),
     );
-    return storeIntake(intakeEntity);
   }
 
   /// The write behind [addIntake], for a caller that keeps the intake's id to
-  /// take it back later. The amount is already in the meal's base unit.
+  /// take it back later (#745). The amount is already in the meal's base unit.
   Future<bool> storeIntake(IntakeEntity intakeEntity) async {
     final day = intakeEntity.dateTime;
     // Write the intake immediately so the Home/Diary refresh that
@@ -294,16 +301,59 @@ class MealDetailBloc extends Bloc<MealDetailEvent, MealDetailState> {
     return written ?? false;
   }
 
+  /// Copies [intakes] into the [target] meal (#842), each on the day it is
+  /// logged on, so a meal's entries reach another meal of that same day.
+  /// Returns how many were copied.
+  ///
+  /// Each copy is logged through [addIntake], the path "Copy to today"
+  /// takes: a new id, the source's unit, amount and food, and the day's
+  /// totals raised with it. The source entries are left as they are.
+  ///
+  /// All copies run under one tracked-day lock, so a profile switch either
+  /// waits for every one of them or, when it got there first, the copy is
+  /// abandoned and returns 0: the entries of one profile never land in
+  /// another. [startedOn] is the profile the user started the copy on.
+  ///
+  /// A failed write stops the copy. The entries copied before it stay,
+  /// each whole with its totals, and [CopyIntakesToMealException] says how
+  /// many there were.
+  Future<int> copyIntakesToMeal(
+    BuildContext context,
+    List<IntakeEntity> intakes,
+    IntakeTypeEntity target, {
+    ProfileStamp? startedOn,
+  }) async {
+    var copied = 0;
+    try {
+      await withTrackedDayLockOnProfile(() async {
+        for (final intake in intakes) {
+          await addIntake(
+            context,
+            intake.unit,
+            intake.amount.toString(),
+            target,
+            intake.meal,
+            intake.dateTime,
+          );
+          copied++;
+        }
+      }, startedOn: startedOn);
+    } catch (e, st) {
+      throw CopyIntakesToMealException(copied, e, st);
+    }
+    return copied;
+  }
+
   /// Best-effort cache refresh after the user logs a meal. For OFF items
   /// with a barcode, attempts a fresh lookup and overwrites the cache
   /// entry with the result. For everything else (FDC, custom, no
-  /// barcode), just touches the cache timestamp so the entry doesn't
-  /// age out of the 90-day TTL window.
+  /// barcode, or [readsAgainAfterLog] off), just touches the cache timestamp so
+  /// the entry doesn't age out of the 90-day TTL window.
   Future<void> _refreshCacheForSelectedMeal(MealEntity meal) async {
     final code = meal.code;
     if (code == null || code.isEmpty) return;
 
-    if (meal.source != MealSourceEntity.off) {
+    if (!readsAgainAfterLog || meal.source != MealSourceEntity.off) {
       await _remoteSearchCacheDataSource.touch(code);
       return;
     }
@@ -502,6 +552,7 @@ class MealDetailBloc extends Bloc<MealDetailEvent, MealDetailState> {
       // A day with no row has no activity: logging one creates the row.
       final totalKcalGoal = await _getKcalGoalUsecase.getKcalGoal(
         totalKcalActivitiesParam: 0,
+        day: day,
       );
       final totalCarbsGoal = await _getMacroGoalUsecase.getCarbsGoal(
         totalKcalGoal,
@@ -536,6 +587,21 @@ class MealDetailBloc extends Bloc<MealDetailEvent, MealDetailState> {
       proteinTracked: intakeEntity.totalProteinsGram,
     );
   }
+}
+
+/// A "Copy to other meal" that stopped partway; see
+/// [MealDetailBloc.copyIntakesToMeal].
+class CopyIntakesToMealException implements Exception {
+  /// How many entries were copied before the failure.
+  final int copied;
+  final Object cause;
+  final StackTrace stackTrace;
+
+  CopyIntakesToMealException(this.copied, this.cause, this.stackTrace);
+
+  @override
+  String toString() =>
+      'CopyIntakesToMealException: $copied copied before $cause';
 }
 
 enum UnitDropdownItem {

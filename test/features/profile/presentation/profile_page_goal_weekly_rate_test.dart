@@ -38,6 +38,7 @@ import 'package:opennutritracker/features/home/presentation/bloc/home_bloc.dart'
 import 'package:opennutritracker/features/profile/presentation/bloc/profile_bloc.dart';
 import 'package:opennutritracker/features/profile/profile_page.dart';
 import 'package:opennutritracker/features/settings/presentation/widgets/kcal_goal_info_screen.dart';
+import 'package:opennutritracker/features/settings/presentation/bloc/settings_bloc.dart';
 import 'package:opennutritracker/features/trends/presentation/bloc/trends_bloc.dart';
 import 'package:opennutritracker/generated/l10n.dart';
 import 'package:provider/provider.dart';
@@ -61,6 +62,11 @@ class _FakeDiaryBloc extends Fake implements DiaryBloc {
 class _FakeCalendarDayBloc extends Fake implements CalendarDayBloc {
   @override
   void add(CalendarDayEvent event) {}
+}
+
+class _FakeSettingsBloc extends Fake implements SettingsBloc {
+  @override
+  Future<void> updateDaysWithWeekdayTargets(Map<int, int> previous) async {}
 }
 
 class _FakeTrendsBloc extends Fake implements TrendsBloc {
@@ -140,6 +146,7 @@ void main() {
     locator.registerSingleton<HomeBloc>(_FakeHomeBloc());
     locator.registerSingleton<DiaryBloc>(_FakeDiaryBloc());
     locator.registerSingleton<CalendarDayBloc>(_FakeCalendarDayBloc());
+    locator.registerSingleton<SettingsBloc>(_FakeSettingsBloc());
     locator.registerSingleton<TrendsBloc>(_FakeTrendsBloc());
     locator.registerSingleton<GetProfilesUsecase>(_OneProfile());
   });
@@ -342,10 +349,7 @@ void main() {
 
       addUser.fails = true;
       await pickGoal(tester, UserWeightGoalEntity.gainWeight);
-      expect(
-        find.text(l10nEn.customMealsChangeFailedSnackbar),
-        findsOneWidget,
-      );
+      expect(find.text(l10nEn.customMealsChangeFailedSnackbar), findsOneWidget);
       addUser.fails = false;
 
       expect((await userRepo.getUserData()).weeklyWeightGoalKg, -0.5);

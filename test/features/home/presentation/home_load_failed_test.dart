@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:opennutritracker/core/data/repository/kept_barcode_repository.dart';
 import 'package:opennutritracker/core/domain/entity/intake_entity.dart';
 import 'package:opennutritracker/core/domain/entity/user_activity_entity.dart';
 import 'package:opennutritracker/core/domain/entity/user_entity.dart';
@@ -34,6 +35,7 @@ import 'package:opennutritracker/features/meal_detail/presentation/bloc/meal_det
 import 'package:opennutritracker/generated/l10n.dart';
 
 import '../../../fixture/user_entity_fixtures.dart';
+import '../../../helpers/fake_kept_barcodes.dart';
 import '../../../helpers/page_load_harness.dart';
 
 // When Home could not read its data it kept its progress circle for good. The
@@ -60,6 +62,12 @@ class _NoIntakes extends Fake implements GetIntakeUsecase {
 
   @override
   Future<List<IntakeEntity>> getTodaySnackIntake({
+    int dayStartOffsetHours = 0,
+    int dayStartOffsetMinutes = 0,
+  }) async => [];
+
+  @override
+  Future<List<IntakeEntity>> getTodayExtraMealIntakes({
     int dayStartOffsetHours = 0,
     int dayStartOffsetMinutes = 0,
   }) async => [];
@@ -95,6 +103,8 @@ class _KcalGoal extends Fake implements GetKcalGoalUsecase {
     UserEntity? userEntity,
     double? totalKcalActivitiesParam,
     double? kcalUserAdjustment,
+    DateTime? day,
+    bool applySchedule = true,
   }) async => goal;
 }
 
@@ -111,7 +121,7 @@ class _MacroGoal extends Fake implements GetMacroGoalUsecase {
   Future<double> getProteinsGoal(double totalCalorieGoal) async => 90;
 }
 
-class _WidgetStore implements CalorieWidgetStore {
+class _WidgetStore extends Fake implements CalorieWidgetStore {
   final goals = <double>[];
 
   @override
@@ -203,6 +213,7 @@ void main() {
         ),
       )
       ..registerSingleton<ImportWorkoutsUsecase>(_NoWorkouts())
+      ..registerSingleton<KeptBarcodeRepository>(FakeKeptBarcodeRepository())
       ..registerSingleton<MealDetailBloc>(_MealDetail())
       ..registerFactory<FastingBloc>(_IdleFasting.new);
   });

@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:get_it/get_it.dart';
 import 'package:hive_ce/hive.dart';
 import 'package:opennutritracker/core/data/data_source/config_data_source.dart';
+import 'package:opennutritracker/core/data/data_source/hidden_recent_data_source.dart';
 import 'package:opennutritracker/core/data/data_source/intake_data_source.dart';
 import 'package:opennutritracker/core/data/data_source/recipe_data_source.dart';
 import 'package:opennutritracker/core/data/data_source/tracked_day_data_source.dart';
@@ -146,6 +147,7 @@ void main() {
       GetIntakeUsecase(
         intakeRepository,
         RecipeRepository(RecipeDataSource(db)),
+        HiddenRecentDataSource(db),
       ),
       DeleteIntakeUsecase(intakeRepository),
       DeleteUserActivityUsecase(activityRepository, configRepository),
@@ -283,5 +285,36 @@ void main() {
     await bloc.deleteUserActivityItem(_FakeContext(), _ride, _yesterday);
 
     expectOnlyYesterdaysGoalsMoved(-150);
+  });
+
+  test('deleting the ride leaves yesterday\'s gram goals alone', () async {
+    final yesterday = trackedDayBox.get('2026-10-04')!
+      ..macroGoalsInGrams = true;
+    await yesterday.save();
+
+    await bloc.deleteUserActivityItem(_FakeContext(), _ride, _yesterday);
+
+    expect(yesterday.calorieGoal, 2000);
+    expect(yesterday.carbsGoal, 250);
+    expect(yesterday.fatGoal, 70);
+    expect(yesterday.proteinGoal, 100);
+  });
+
+  // #642: yesterday was set in grams; the setting is on percentages again.
+  test('editing the ride leaves yesterday\'s gram goals alone', () async {
+    final yesterday = trackedDayBox.get('2026-10-04')!
+      ..macroGoalsInGrams = true;
+    await yesterday.save();
+
+    for (final minutes in [60.0, 15.0]) {
+      await bloc.updateUserActivityItem(_ride, minutes, _yesterday);
+
+      expect(yesterday.carbsGoal, 250);
+      expect(yesterday.fatGoal, 70);
+      expect(yesterday.proteinGoal, 100);
+    }
+    // The ride now credits 75 kcal instead of its 150 (#948: moved by the
+    // row on file).
+    expect(yesterday.calorieGoal, 2150 - 150 + 75);
   });
 }

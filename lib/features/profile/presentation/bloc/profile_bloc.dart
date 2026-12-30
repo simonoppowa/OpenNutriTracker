@@ -10,12 +10,15 @@ import 'package:opennutritracker/core/domain/usecase/get_config_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_kcal_goal_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_macro_goal_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_user_usecase.dart';
+import 'package:opennutritracker/core/domain/usecase/get_waist_log_usecase.dart';
 import 'package:opennutritracker/core/utils/calc/bmi_calc.dart';
+import 'package:opennutritracker/core/utils/calc/waist_to_height_calc.dart';
 import 'package:opennutritracker/core/utils/locator.dart';
 import 'package:opennutritracker/core/utils/tracked_day_lock.dart';
 import 'package:opennutritracker/features/diary/presentation/bloc/calendar_day_bloc.dart';
 import 'package:opennutritracker/features/diary/presentation/bloc/diary_bloc.dart';
 import 'package:opennutritracker/features/home/presentation/bloc/home_bloc.dart';
+import 'package:opennutritracker/features/settings/presentation/bloc/settings_bloc.dart';
 import 'package:opennutritracker/features/trends/presentation/bloc/trends_bloc.dart';
 import 'package:sentry_flutter/sentry_flutter.dart';
 
@@ -35,14 +38,19 @@ class ProfileBloc extends Bloc<ProfileEvent, ProfileState> {
   final GetKcalGoalUsecase _getKcalGoalUsecase;
   final GetMacroGoalUsecase _getMacroGoalUsecase;
 
+  /// Null only in tests that do not look at the waist log.
+  final GetWaistLogUsecase? _getWaistLogUsecase;
+
   ProfileBloc(
     this._getUserUsecase,
     this._addUserUsecase,
     this._addTrackedDayUsecase,
     this._getConfigUsecase,
     this._getKcalGoalUsecase,
-    this._getMacroGoalUsecase,
-  ) : super(ProfileInitial()) {
+    this._getMacroGoalUsecase, {
+    GetWaistLogUsecase? getWaistLogUsecase,
+  }) : _getWaistLogUsecase = getWaistLogUsecase,
+       super(ProfileInitial()) {
     Future<void> loadProfile(int load, Emitter<ProfileState> emit) async {
       final user = await _getUserUsecase.getUserData();
       final userBMIValue = BMICalc.getBMI(user);
@@ -51,6 +59,8 @@ class ProfileBloc extends Bloc<ProfileEvent, ProfileState> {
         nutritionalStatus: BMICalc.getNutritionalStatus(userBMIValue),
       );
       final userConfig = await _getConfigUsecase.getConfig();
+      final latestWaist =
+          (await _getWaistLogUsecase?.getAllEntries())?.firstOrNull;
 
       if (load != _latestLoad) return;
       emit(
@@ -63,6 +73,11 @@ class ProfileBloc extends Bloc<ProfileEvent, ProfileState> {
           effectiveWaterGoalMl: userConfig.effectiveDailyWaterGoalMl(
             user.gender,
             caloriesProfile: user.caloriesProfile,
+          ),
+          showBmiCard: userConfig.showBmiCard,
+          waistToHeightRatio: WaistToHeightCalc.getRatio(
+            waistCm: latestWaist?.waistCm,
+            heightCm: user.heightCM,
           ),
         ),
       );
@@ -106,6 +121,9 @@ class ProfileBloc extends Bloc<ProfileEvent, ProfileState> {
     final updated = await withTrackedDayLockOnProfile(() async {
       await _addUserUsecase.addUser(userEntity);
       await _updateTrackedDayCalorieGoal(userEntity, DateTime.now());
+      // The recommended minimum follows the profile, and it also holds for
+      // weekday targets on days logged ahead (#749).
+      await locator<SettingsBloc>().updateDaysWithWeekdayTargets(const {});
       return true;
     }, startedOn: startedOn);
     if (updated != true) return;
@@ -136,6 +154,7 @@ class ProfileBloc extends Bloc<ProfileEvent, ProfileState> {
         if (hasTrackedDay) {
           final totalKcalGoal = await _getKcalGoalUsecase.getKcalGoal(
             userEntity: user,
+            day: day,
           );
 
           await _addTrackedDayUsecase.updateDayGoals(

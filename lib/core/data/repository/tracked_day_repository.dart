@@ -182,32 +182,24 @@ class TrackedDayRepository {
     );
   }
 
-  Future<void> increaseDayMacroGoal(
+  Future<void> restoreDayMacroGoals(
     DateTime day, {
-    double? carbGoal,
-    double? fatGoal,
-    double? proteinGoal,
+    required double? carbsGoal,
+    required double? fatGoal,
+    required double? proteinGoal,
+    required bool? inGrams,
   }) async {
-    await _trackedDayDataSource.increaseDayMacroGoal(
+    await _trackedDayDataSource.restoreDayMacroGoals(
       day,
-      carbsAmount: carbGoal,
-      fatAmount: fatGoal,
-      proteinAmount: proteinGoal,
+      carbsGoal: carbsGoal,
+      fatGoal: fatGoal,
+      proteinGoal: proteinGoal,
+      inGrams: inGrams,
     );
   }
 
-  Future<void> reduceDayMacroGoal(
-    DateTime day, {
-    double? carbGoal,
-    double? fatGoal,
-    double? proteinGoal,
-  }) async {
-    await _trackedDayDataSource.reduceDayMacroGoal(
-      day,
-      carbsAmount: carbGoal,
-      fatAmount: fatGoal,
-      proteinAmount: proteinGoal,
-    );
+  Future<void> addDayActivityMacroGoals(DateTime day, double burnedKcal) async {
+    await _trackedDayDataSource.addDayActivityMacroGoals(day, burnedKcal);
   }
 
   Future<void> addDayMacrosTracked(

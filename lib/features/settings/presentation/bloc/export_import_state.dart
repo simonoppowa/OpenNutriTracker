@@ -134,14 +134,18 @@ class RecipeJsonImportResultState extends ExportImportState {
   final int skipped;
   final List<String> errorMessages;
 
+  /// Recipes that were imported without the photo they link to (#1140).
+  final List<MissingRecipePhoto> missingPhotos;
+
   const RecipeJsonImportResultState({
     required this.imported,
     required this.skipped,
     required this.errorMessages,
+    this.missingPhotos = const [],
   });
 
   @override
-  List<Object?> get props => [imported, skipped, errorMessages];
+  List<Object?> get props => [imported, skipped, errorMessages, missingPhotos];
 }
 
 /// Recipe JSON import produced no successful recipes.
@@ -152,4 +156,15 @@ class RecipeJsonImportErrorState extends ExportImportState {
 
   @override
   List<Object?> get props => [errorMessages];
+}
+
+/// The picked file holds recipes from another app. None is saved; the user
+/// opens them to match their ingredients (#503).
+class RecipeFileReviewState extends ExportImportState {
+  final RecipeFileContent content;
+
+  const RecipeFileReviewState(this.content);
+
+  @override
+  List<Object?> get props => [content];
 }

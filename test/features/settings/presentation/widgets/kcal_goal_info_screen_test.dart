@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:opennutritracker/core/domain/entity/calories_profile_entity.dart';
+import 'package:opennutritracker/core/domain/entity/energy_equation_entity.dart';
 import 'package:opennutritracker/core/domain/entity/kcal_goal_breakdown_entity.dart';
 import 'package:opennutritracker/core/domain/entity/user_entity.dart';
 import 'package:opennutritracker/core/domain/entity/user_gender_entity.dart';
@@ -108,6 +109,88 @@ void main() {
       expect(find.text('80.0 kg'), findsOneWidget);
       expect(find.text('Active'), findsWidgets);
       expect(find.text('Lose Weight'), findsOneWidget);
+    });
+
+    testWidgets('explains Mifflin-St Jeor when it is chosen, and does not '
+        'name IOM', (tester) async {
+      await _pump(
+        tester,
+        KcalGoalBreakdownEntity.compute(
+          user: _buildUser(),
+          energyEquation: EnergyEquationEntity.mifflinStJeor,
+          totalKcalActivities: 0,
+        ),
+      );
+
+      expect(
+        find.text(l10nEn.kcalGoalInfoTdeeExplanationMifflin),
+        findsOneWidget,
+      );
+      expect(find.textContaining('IOM'), findsNothing);
+      expect(find.text(l10nEn.kcalGoalInfoPaRowLabel), findsNothing);
+      expect(find.text('1.80'), findsOneWidget);
+      // 1780 at rest × 1.8 = 3204; minus 500 = 2704.
+      expect(
+        find.text(
+          '(10 × 80.0 + 6.25 × 180.0 − 5 × 30 + 5) × 1.80\n= 3204 kcal',
+        ),
+        findsOneWidget,
+      );
+      expect(find.text('2704 kcal'), findsOneWidget);
+    });
+
+    testWidgets('shows both Mifflin-St Jeor sides for the averaged profile', (
+      tester,
+    ) async {
+      await _pump(
+        tester,
+        KcalGoalBreakdownEntity.compute(
+          user: _buildUser(gender: UserGenderEntity.nonBinary),
+          energyEquation: EnergyEquationEntity.mifflinStJeor,
+          totalKcalActivities: 0,
+        ),
+      );
+
+      expect(find.textContaining('5 × 30 + 5) × 1.80'), findsOneWidget);
+      // 1614 × 1.8 = 2905.2
+      expect(
+        find.textContaining('5 × 30 − 161) × 1.80\n= 2905 kcal'),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('explains a weekday target and leaves the calculated steps '
+        'out of the sum (#749)', (tester) async {
+      await _pump(
+        tester,
+        KcalGoalBreakdownEntity.compute(
+          user: _buildUser(),
+          userKcalAdjustment: 150,
+          totalKcalActivities: 320,
+          scheduledKcalTarget: 2400,
+          scheduledWeekday: DateTime.saturday,
+        ),
+      );
+
+      expect(
+        find.textContaining('Today it replaces steps 1 to 3'),
+        findsOneWidget,
+      );
+      expect(find.text('Target for Saturday'), findsNWidgets(2));
+      expect(find.text('2400 kcal'), findsNWidgets(2));
+      expect(find.text('2720 kcal'), findsOneWidget);
+      // Its own step card only, not the result card as well.
+      expect(find.text('Your TDEE'), findsOneWidget);
+      expect(find.text('Estimated maintenance (TDEE)'), findsNothing);
+    });
+
+    testWidgets('says nothing about weekdays on a day without a target', (
+      tester,
+    ) async {
+      await _pump(tester, maleBreakdown());
+
+      expect(find.textContaining('Target for'), findsNothing);
+      expect(find.text('Estimated maintenance (TDEE)'), findsOneWidget);
     });
 
     testWidgets('shows PAL and PA values from the IOM tables', (tester) async {
@@ -323,6 +406,26 @@ void main() {
       expect(find.textContaining('× 40 % ÷ 4'), findsOneWidget);
       expect(find.textContaining('× 30 % ÷ 9'), findsOneWidget);
       expect(find.textContaining('× 30 % ÷ 4'), findsOneWidget);
+    });
+
+    testWidgets('gram macro goals show as set, without the split formula '
+        '(#642)', (tester) async {
+      final breakdown = KcalGoalBreakdownEntity.compute(
+        user: _buildUser(),
+        totalKcalActivities: 320,
+        macroGramGoals: (carbs: 20, protein: 120, fat: 140),
+      );
+      await _pump(tester, breakdown);
+
+      expect(
+        find.text(l10nEn.kcalGoalInfoMacroGramsExplanation),
+        findsOneWidget,
+      );
+      expect(find.text(l10nEn.kcalGoalInfoMacroExplanation), findsNothing);
+      expect(find.textContaining('% ÷'), findsNothing);
+      expect(find.text('20 g'), findsOneWidget);
+      expect(find.text('120 g'), findsOneWidget);
+      expect(find.text('140 g'), findsOneWidget);
     });
 
     // Edge-to-edge draws the navigation bar over the list; its end clears

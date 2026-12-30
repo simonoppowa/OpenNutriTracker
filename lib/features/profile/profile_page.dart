@@ -5,7 +5,6 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:logging/logging.dart';
 import 'package:opennutritracker/core/domain/entity/body_weight_unit_entity.dart';
 import 'package:opennutritracker/core/domain/entity/calories_profile_entity.dart';
-import 'package:opennutritracker/core/domain/entity/user_bmi_entity.dart';
 import 'package:opennutritracker/core/domain/entity/user_entity.dart';
 import 'package:opennutritracker/core/domain/entity/user_gender_entity.dart';
 import 'package:opennutritracker/core/domain/entity/user_pal_entity.dart';
@@ -34,6 +33,7 @@ import 'package:opennutritracker/features/profile/presentation/widgets/set_weekl
 import 'package:opennutritracker/features/profile/presentation/widgets/set_pal_category_dialog.dart';
 import 'package:opennutritracker/features/profile/presentation/widgets/set_target_weight_dialog.dart';
 import 'package:opennutritracker/features/profile/presentation/widgets/set_weight_dialog.dart';
+import 'package:opennutritracker/features/profile/presentation/widgets/waist_to_height_ratio_label.dart';
 import 'package:opennutritracker/features/home/presentation/bloc/home_bloc.dart';
 import 'package:opennutritracker/features/settings/presentation/bloc/settings_bloc.dart';
 import 'package:opennutritracker/features/settings/settings_screen.dart';
@@ -85,15 +85,7 @@ class _ProfilePageState extends State<ProfilePage> {
             retryIdentifier: 'profile-retry',
           );
         } else if (state is ProfileLoadedState) {
-          return _getLoadedContent(
-            context,
-            state.userBMI,
-            state.userEntity,
-            state.bodyWeightUnit,
-            state.usesImperialHeightUnits,
-            state.effectiveWaterGoalMl,
-            state.usesImperialFoodUnits,
-          );
+          return _getLoadedContent(context, state);
         } else {
           return _getLoadingContent();
         }
@@ -105,15 +97,14 @@ class _ProfilePageState extends State<ProfilePage> {
     return const Center(child: CircularProgressIndicator());
   }
 
-  Widget _getLoadedContent(
-    BuildContext context,
-    UserBMIEntity userBMIEntity,
-    UserEntity user,
-    BodyWeightUnit bodyWeightUnit,
-    bool usesImperialHeightUnits,
-    int effectiveWaterGoalMl,
-    bool usesImperialFoodUnits,
-  ) {
+  Widget _getLoadedContent(BuildContext context, ProfileLoadedState state) {
+    final userBMIEntity = state.userBMI;
+    final user = state.userEntity;
+    final bodyWeightUnit = state.bodyWeightUnit;
+    final usesImperialHeightUnits = state.usesImperialHeightUnits;
+    final effectiveWaterGoalMl = state.effectiveWaterGoalMl;
+    final usesImperialFoodUnits = state.usesImperialFoodUnits;
+    final waistToHeightRatio = state.waistToHeightRatio;
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final palette = isDark ? AppPalette.dark : AppPalette.light;
     return ListView(
@@ -126,11 +117,24 @@ class _ProfilePageState extends State<ProfilePage> {
       children: [
         const ProfileSwitcherHeader(),
         const SizedBox(height: Dimens.spacing24),
-        BMIOverview(
-          bmiValue: userBMIEntity.bmiValue,
-          nutritionalStatus: userBMIEntity.nutritionalStatus,
-        ),
-        const SizedBox(height: Dimens.spacing32),
+        // One slot whether shown or not (#1753), as for the ratio below. The
+        // rows after them keep their index, so the inline Settings stays open
+        // while its switch is used.
+        if (state.showBmiCard)
+          BMIOverview(
+            bmiValue: userBMIEntity.bmiValue,
+            nutritionalStatus: userBMIEntity.nutritionalStatus,
+          )
+        else
+          const SizedBox.shrink(),
+        if (waistToHeightRatio != null)
+          WaistToHeightRatioLabel(ratio: waistToHeightRatio)
+        else
+          const SizedBox.shrink(),
+        if (state.showBmiCard || waistToHeightRatio != null)
+          const SizedBox(height: Dimens.spacing32)
+        else
+          const SizedBox.shrink(),
         SectionHeader(label: S.of(context).goalLabel, palette: palette),
         const SizedBox(height: Dimens.spacing12),
         SectionGroup(
@@ -251,6 +255,26 @@ class _ProfilePageState extends State<ProfilePage> {
               onTap: () => Navigator.of(
                 context,
               ).pushNamed(NavigationOptions.weightHistoryRoute),
+            ),
+            _ProfileTile(
+              identifier: 'profile-waist-history',
+              palette: palette,
+              icon: Icons.straighten_rounded,
+              title: S.of(context).waistHistoryTitle,
+              showChevron: true,
+              onTap: () => Navigator.of(
+                context,
+              ).pushNamed(NavigationOptions.waistHistoryRoute),
+            ),
+            _ProfileTile(
+              identifier: 'profile-body-fat-history',
+              palette: palette,
+              icon: Icons.percent_rounded,
+              title: S.of(context).bodyFatHistoryTitle,
+              showChevron: true,
+              onTap: () => Navigator.of(
+                context,
+              ).pushNamed(NavigationOptions.bodyFatHistoryRoute),
             ),
             _ProfileTile(
               identifier: 'profile-fasting-entry',

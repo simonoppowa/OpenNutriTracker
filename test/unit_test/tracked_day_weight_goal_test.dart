@@ -30,6 +30,7 @@ import 'package:opennutritracker/features/diary/presentation/bloc/calendar_day_b
 import 'package:opennutritracker/features/diary/presentation/bloc/diary_bloc.dart';
 import 'package:opennutritracker/features/home/presentation/bloc/home_bloc.dart';
 import 'package:opennutritracker/features/profile/presentation/bloc/profile_bloc.dart';
+import 'package:opennutritracker/features/settings/presentation/bloc/settings_bloc.dart';
 import 'package:opennutritracker/features/trends/presentation/bloc/trends_bloc.dart';
 
 import '../fixture/user_entity_fixtures.dart';
@@ -61,6 +62,8 @@ class _FakeGetKcalGoalUsecase extends Fake implements GetKcalGoalUsecase {
     UserEntity? userEntity,
     double? totalKcalActivitiesParam,
     double? kcalUserAdjustment,
+    DateTime? day,
+    bool applySchedule = true,
   }) async => 1500;
 }
 
@@ -83,6 +86,11 @@ class _FakeDiaryBloc extends Fake implements DiaryBloc {
 class _FakeCalendarDayBloc extends Fake implements CalendarDayBloc {
   @override
   void add(CalendarDayEvent event) {}
+}
+
+class _FakeSettingsBloc extends Fake implements SettingsBloc {
+  @override
+  Future<void> updateDaysWithWeekdayTargets(Map<int, int> previous) async {}
 }
 
 class _FakeTrendsBloc extends Fake implements TrendsBloc {
@@ -183,6 +191,7 @@ void main() {
     locator.registerSingleton<DiaryBloc>(_FakeDiaryBloc());
     locator.registerSingleton<CalendarDayBloc>(_FakeCalendarDayBloc());
     locator.registerSingleton<TrendsBloc>(_FakeTrendsBloc());
+    locator.registerSingleton<SettingsBloc>(_FakeSettingsBloc());
     final userSource = UserDataSource(
       FakeHiveDBProvider(trackedDayBox: days, userBox: users),
     );

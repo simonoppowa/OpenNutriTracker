@@ -1086,12 +1086,7 @@ void main() {
       final deleted = await deleteUsecase.deleteUserActivity(await row());
       final addTrackedDay = AddTrackedDayUsecase(trackedDayRepository);
       await addTrackedDay.reduceDayCalorieGoal(day, deleted!.burnedKcal);
-      await addTrackedDay.reduceDayMacroGoals(
-        day,
-        carbsAmount: MacroCalc.getTotalCarbsGoal(deleted.burnedKcal),
-        fatAmount: MacroCalc.getTotalFatsGoal(deleted.burnedKcal),
-        proteinAmount: MacroCalc.getTotalProteinsGoal(deleted.burnedKcal),
-      );
+      await addTrackedDay.addDayActivityMacroGoals(day, -deleted.burnedKcal);
       await expectSplitOf(base);
     });
 
@@ -1236,7 +1231,10 @@ void main() {
         expect(kept.duration, original.duration);
         final copy = await stored(copyId);
         expect(copy.externalId, isNull);
-        expect(copy.sourceReportedKcal, isNull);
+        // Still marked as coming from the health store, so that the daily
+        // totals leave its energy out (#1674).
+        expect(copy.sourceReportedKcal, original.sourceReportedKcal);
+        expect(copy.sourceReportedKcal, isNotNull);
         expect(copy.burnedKcal, closeTo(copiedKcal, 0.001));
         expect(copy.duration, closeTo(copiedMinutes, 0.001));
         await expectDayCredited(copiedKcal, on: otherDay);

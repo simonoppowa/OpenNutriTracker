@@ -3,9 +3,14 @@ import 'package:opennutritracker/core/data/dbo/config_dbo.dart';
 import 'package:opennutritracker/core/domain/entity/app_theme_entity.dart';
 import 'package:opennutritracker/core/domain/entity/body_weight_unit_entity.dart';
 import 'package:opennutritracker/core/domain/entity/calories_profile_entity.dart';
+import 'package:opennutritracker/core/domain/entity/energy_equation_entity.dart';
 import 'package:opennutritracker/core/domain/entity/nutrient_goal_keys.dart';
 import 'package:opennutritracker/core/domain/entity/trends_chart.dart';
 import 'package:opennutritracker/core/domain/entity/user_gender_entity.dart';
+import 'package:opennutritracker/core/utils/bounds/ranges_const.dart';
+import 'package:opennutritracker/core/utils/calc/macro_calc.dart';
+import 'package:opennutritracker/core/utils/extra_meal_name.dart';
+import 'package:opennutritracker/core/utils/off_const.dart';
 
 class ConfigEntity extends Equatable {
   // #150: keys for the per-meal kcal share map. Kept as plain strings rather
@@ -42,11 +47,21 @@ class ConfigEntity extends Equatable {
   // #671: see [ConfigDBO.userFixedKcalGoal]. Stored as read; the calc layer
   // ignores a value outside the allowed range.
   final double? userFixedKcalGoal;
+
+  /// #1311: the equation behind the TDEE, and so behind the calorie goal.
+  final EnergyEquationEntity energyEquation;
   final double? userCarbGoalPct;
   final double? userProteinGoalPct;
   final double? userFatGoalPct;
+  // #642: absolute macro goals. See [macroGramGoals] for the ones in effect.
+  final bool userMacroGoalsInGrams;
+  final double? userCarbGoalGrams;
+  final double? userProteinGoalGrams;
+  final double? userFatGoalGrams;
   final bool showActivityTracking;
   final bool showMealMacros;
+  final bool showBmiCard; // #1753
+  final bool showMealKcalTargets; // #1642
   final bool notificationsEnabled;
   final int notificationHour;
   final int notificationMinute;
@@ -58,6 +73,9 @@ class ConfigEntity extends Equatable {
   final bool showMicronutrients; // #237
   final bool usesKilojoules; // #177
   final Map<String, int> mealKcalSharesPct; // #150
+  /// The meals the user added next to the four usual ones (#1562), in the
+  /// order they are listed. Empty, the default, means none.
+  final List<String> extraMeals;
   final Map<String, int>? diarySortPreferences;
   // #160 follow-up: per-nutrient show/hide overrides for the daily panel.
   // Keys are nutrient identifiers (see `DailyNutrientPanel.nutrientKeys`),
@@ -79,6 +97,11 @@ class ConfigEntity extends Equatable {
   // Only valid amounts; a nutrient that is absent uses its default. Null
   // means never saved, an empty map that the user cleared them.
   final Map<String, double>? userNutrientGoals;
+
+  /// Calorie targets of chosen weekdays in kcal, keyed by ISO weekday
+  /// (1 = Monday), as stored (#749). A weekday without an entry uses the
+  /// normal goal; empty means no schedule.
+  final Map<int, int> weekdayKcalTargets;
   // #84: whether the user has acknowledged the one-time content warning
   // shown before the fasting timer becomes usable. Defaults to false; the
   // warning is shown until the user explicitly taps "I understand, enable
@@ -99,8 +122,8 @@ class ConfigEntity extends Equatable {
   final bool? scannerPortraitLock;
   // Per-source enable flags for the food search, keyed by backend
   // food_source code (see SPConst.foodSourceDisplayNames). A source not in
-  // the map is enabled — see [isFoodSourceEnabled]. Open Food Facts is
-  // always enabled and never appears here.
+  // the map is enabled — see [isFoodSourceEnabled]. Open Food Facts has
+  // its own entry under [OFFConst.offSourceCode] — see [isOffEnabled].
   final Map<String, bool> foodSourceToggles;
 
   /// True only when the active profile holds sample data seeded from the
@@ -188,6 +211,16 @@ class ConfigEntity extends Equatable {
   /// Settings → Meal Detail.
   final bool defaultToRawFoodUnits;
 
+  /// #1250: whether this profile shares its recent foods with the device's
+  /// other profiles that have this on too, and sees theirs under Recent.
+  final bool shareRecentFoods;
+  /// #1758: less spacing on Home and in the Diary. Device-wide, off unless
+  /// switched on.
+  final bool compactLayout;
+  /// #1304: whether the active profile's custom trackers are shown. Off until
+  /// the user switches them on; off again keeps what was logged.
+  final bool customTrackersEnabled;
+
   /// Which revision of the privacy policy the user has been shown a *notice*
   /// about. Zero for every install that predates the field, which is exactly
   /// who the notice is for.
@@ -258,11 +291,18 @@ class ConfigEntity extends Equatable {
     this.bodyWeightUnit = BodyWeightUnit.kg,
     this.userKcalAdjustment,
     this.userFixedKcalGoal,
+    this.energyEquation = EnergyEquationEntity.defaultEquation,
     this.userCarbGoalPct,
     this.userProteinGoalPct,
     this.userFatGoalPct,
+    this.userMacroGoalsInGrams = false,
+    this.userCarbGoalGrams,
+    this.userProteinGoalGrams,
+    this.userFatGoalGrams,
     this.showActivityTracking = true,
     this.showMealMacros = true,
+    this.showBmiCard = true,
+    this.showMealKcalTargets = true,
     this.notificationsEnabled = false,
     this.notificationHour = 8,
     this.notificationMinute = 0,
@@ -278,6 +318,7 @@ class ConfigEntity extends Equatable {
     this.dayStartOffsetMinutes = 0,
     this.dailyWaterGoalMl,
     this.userNutrientGoals,
+    this.weekdayKcalTargets = const <int, int>{},
     this.fastingWarningAcknowledged = false,
     this.useMaterialYou = true,
     this.accentColor,
@@ -291,6 +332,10 @@ class ConfigEntity extends Equatable {
     this.legacyHealthDeletedExternalIds = const <String>{},
     this.policyNoticeRevisionSeen = 0,
     this.defaultToRawFoodUnits = false,
+    this.extraMeals = const <String>[],
+    this.shareRecentFoods = false,
+    this.compactLayout = false,
+    this.customTrackersEnabled = false,
   });
 
   /// The multiplier the importer actually applies. Falls back to crediting
@@ -350,6 +395,11 @@ class ConfigEntity extends Equatable {
   bool isFoodSourceEnabled(String sourceCode) =>
       foodSourceToggles[sourceCode] ?? true;
 
+  /// Whether product search and barcode scans may use Open Food Facts.
+  /// On unless the user switched it off in Settings → Food databases, so
+  /// every install from before #946 keeps searching it.
+  bool get isOffEnabled => isFoodSourceEnabled(OFFConst.offSourceCode);
+
   /// The combined day-start offset in minutes — what callers actually need
   /// when comparing two `DateTime`s under the configured boundary. Hours and
   /// minutes compose additively, so 4 h + 30 m and 0 h + 270 m both resolve
@@ -374,11 +424,20 @@ class ConfigEntity extends Equatable {
               : BodyWeightUnit.kg),
     userKcalAdjustment: dbo.userKcalAdjustment,
     userFixedKcalGoal: dbo.userFixedKcalGoal,
+    energyEquation:
+        EnergyEquationEntity.fromKey(dbo.energyEquation) ??
+        EnergyEquationEntity.defaultEquation,
     userCarbGoalPct: dbo.userCarbGoalPct,
     userProteinGoalPct: dbo.userProteinGoalPct,
     userFatGoalPct: dbo.userFatGoalPct,
+    userMacroGoalsInGrams: dbo.userMacroGoalsInGrams ?? false,
+    userCarbGoalGrams: dbo.userCarbGoalGrams,
+    userProteinGoalGrams: dbo.userProteinGoalGrams,
+    userFatGoalGrams: dbo.userFatGoalGrams,
     showActivityTracking: dbo.showActivityTracking ?? true,
     showMealMacros: dbo.showMealMacros ?? true,
+    showBmiCard: dbo.showBmiCard ?? true,
+    showMealKcalTargets: dbo.showMealKcalTargets ?? true,
     notificationsEnabled: dbo.notificationsEnabled ?? false,
     notificationHour: dbo.notificationHour ?? 8,
     notificationMinute: dbo.notificationMinute ?? 0,
@@ -398,6 +457,7 @@ class ConfigEntity extends Equatable {
     userNutrientGoals: dbo.userNutrientGoals == null
         ? null
         : NutrientGoalKeys.sanitise(dbo.userNutrientGoals),
+    weekdayKcalTargets: validWeekdayKcalTargets(dbo.weekdayKcalTargets),
     fastingWarningAcknowledged: dbo.fastingWarningAcknowledged ?? false,
     useMaterialYou: dbo.useMaterialYou ?? true,
     accentColor: _normaliseAccentColor(dbo.accentColor),
@@ -419,10 +479,27 @@ class ConfigEntity extends Equatable {
         ? Set<String>.from(dbo.healthDeletedExternalIds!)
         : const <String>{},
     defaultToRawFoodUnits: dbo.defaultToRawFoodUnits ?? false,
+    extraMeals: ExtraMealName.cleanAll(dbo.extraMeals ?? const []),
+    shareRecentFoods: dbo.shareRecentFoods ?? false,
+    compactLayout: dbo.compactLayout ?? false,
+    customTrackersEnabled: dbo.customTrackersEnabled ?? false,
+  );
+
+  /// The gram macro goals in effect (#642), or null when the percentage
+  /// split applies: gram mode is off, or a stored value is invalid.
+  MacroGrams? get macroGramGoals => MacroGramGoals.effective(
+    inGrams: userMacroGoalsInGrams,
+    carbs: userCarbGoalGrams,
+    protein: userProteinGoalGrams,
+    fat: userFatGoalGrams,
   );
 
   /// Returns the recommended kcal target for [mealKey] given a daily goal.
+  /// 0 means the meal has no target to show: its share is 0 %, or the user
+  /// turned the per-meal targets off (#1642). The shares themselves are
+  /// kept, so turning the targets back on restores them.
   double targetKcalForMeal(String mealKey, double dailyKcalGoal) {
+    if (!showMealKcalTargets) return 0;
     final pct = mealKcalSharesPct[mealKey] ?? 0;
     return (dailyKcalGoal * pct) / 100;
   }
@@ -436,6 +513,17 @@ class ConfigEntity extends Equatable {
     if (!keys.every(raw.containsKey)) return null;
     return {for (final k in keys) k: raw[k] ?? 0};
   }
+
+  /// The entries of [raw] that name a weekday and hold a usable target. The
+  /// rest is damaged and dropped, so those days use the normal goal (#749).
+  static Map<int, int> validWeekdayKcalTargets(Map<int, int>? raw) => {
+    for (final MapEntry(key: weekday, value: kcal) in (raw ?? const {}).entries)
+      if (weekday >= DateTime.monday &&
+          weekday <= DateTime.sunday &&
+          kcal >= Ranges.minStoredWeekdayKcalTarget &&
+          kcal <= Ranges.maxWeekdayKcalTarget)
+        weekday: kcal,
+  };
 
   static int _normaliseOffsetHours(int? raw) {
     if (raw == null) return 0;
@@ -495,11 +583,18 @@ class ConfigEntity extends Equatable {
     bodyWeightUnit,
     userKcalAdjustment,
     userFixedKcalGoal,
+    energyEquation,
     userCarbGoalPct,
     userProteinGoalPct,
     userFatGoalPct,
+    userMacroGoalsInGrams,
+    userCarbGoalGrams,
+    userProteinGoalGrams,
+    userFatGoalGrams,
     showActivityTracking,
     showMealMacros,
+    showBmiCard,
+    showMealKcalTargets,
     notificationsEnabled,
     notificationHour,
     notificationMinute,
@@ -515,6 +610,7 @@ class ConfigEntity extends Equatable {
     dayStartOffsetMinutes,
     dailyWaterGoalMl,
     userNutrientGoals,
+    weekdayKcalTargets,
     fastingWarningAcknowledged,
     useMaterialYou,
     accentColor,
@@ -528,5 +624,9 @@ class ConfigEntity extends Equatable {
     legacyHealthDeletedExternalIds,
     policyNoticeRevisionSeen,
     defaultToRawFoodUnits,
+    extraMeals,
+    shareRecentFoods,
+    compactLayout,
+    customTrackersEnabled,
   ];
 }

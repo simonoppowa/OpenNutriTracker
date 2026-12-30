@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:get_it/get_it.dart';
 import 'package:hive_ce/hive.dart';
 import 'package:opennutritracker/core/data/data_source/config_data_source.dart';
+import 'package:opennutritracker/core/data/data_source/hidden_recent_data_source.dart';
 import 'package:opennutritracker/core/data/data_source/intake_data_source.dart';
 import 'package:opennutritracker/core/data/data_source/recipe_data_source.dart';
 import 'package:opennutritracker/core/data/data_source/remote_search_cache_data_source.dart';
@@ -85,6 +86,8 @@ class _KcalGoal extends Fake implements GetKcalGoalUsecase {
     dynamic userEntity,
     double? totalKcalActivitiesParam,
     double? kcalUserAdjustment,
+    DateTime? day,
+    bool applySchedule = true,
   }) async => 2000;
 }
 
@@ -249,7 +252,11 @@ void main() {
     final getConfig = GetConfigUsecase(configRepository);
     final getTrackedDay = GetTrackedDayUsecase(trackedDayRepository);
     final addTrackedDay = AddTrackedDayUsecase(trackedDayRepository);
-    final getIntake = GetIntakeUsecase(intakeRepository, recipeRepository);
+    final getIntake = GetIntakeUsecase(
+      intakeRepository,
+      recipeRepository,
+      HiddenRecentDataSource(db),
+    );
     locator
       ..registerSingleton<RecipeRepository>(recipeRepository)
       ..registerSingleton<DiaryBloc>(
@@ -366,7 +373,9 @@ void main() {
   }
 
   final onFoods = [
+    l10nEn.copyToOtherMealLabel,
     l10nEn.deleteAllLabel,
+    l10nEn.diarySelectEntriesLabel,
     l10nEn.shareMealLabel,
     l10nEn.createRecipeTitle,
   ];
@@ -421,7 +430,7 @@ void main() {
   }
 
   for (final target in [null, 600.0]) {
-    testWidgets('the header of a section with 0 kcal stays as it was, '
+    testWidgets('the header of a section with 0 kcal shows them, '
         '${target == null ? 'without' : 'with'} a target', (tester) async {
       locator
         ..registerFactory<MealDetailBloc>(_MealDetail.new)
@@ -457,7 +466,9 @@ void main() {
       ];
       // The last one is the food's own row.
       expect(kcal, [
-        if (target != null) '0 / 600 ${l10nEn.kcalLabel}',
+        target != null
+            ? '0 / 600 ${l10nEn.kcalLabel}'
+            : '0 ${l10nEn.kcalLabel}',
         '0 ${l10nEn.kcalLabel}',
       ]);
     });

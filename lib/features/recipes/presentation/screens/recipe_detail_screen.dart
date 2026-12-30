@@ -14,6 +14,7 @@ import 'package:opennutritracker/features/recipes/domain/entity/shared_recipe_pa
 import 'package:opennutritracker/features/recipes/presentation/bloc/recipe_detail_bloc.dart';
 import 'package:opennutritracker/features/recipes/presentation/screens/recipe_builder_screen.dart';
 import 'package:opennutritracker/features/recipes/presentation/widgets/ingredient_list_item.dart';
+import 'package:opennutritracker/features/recipes/presentation/widgets/keep_portions.dart';
 import 'package:opennutritracker/features/recipes/presentation/widgets/recipe_nutrition_summary.dart';
 import 'package:opennutritracker/features/recipes/util/missing_recipe_values.dart';
 import 'package:opennutritracker/generated/l10n.dart';
@@ -187,6 +188,28 @@ class _RecipeDetailScreenState extends State<RecipeDetailScreen> {
               label: Text(S.of(context).recipeLogCtaLabel),
             ),
           ),
+          const SizedBox(height: Dimens.spacing12),
+          SizedBox(
+            width: double.infinity,
+            child: Semantics(
+              identifier: 'recipe-keep-portions',
+              child: OutlinedButton.icon(
+                style: OutlinedButton.styleFrom(
+                  padding: const EdgeInsets.symmetric(
+                    vertical: Dimens.spacing16,
+                  ),
+                  shape: Dimens.shapeM,
+                ),
+                onPressed: () => keepPortionsForLater(
+                  context,
+                  recipe.toMealEntity(),
+                  recipeServings: recipe.servingsCount,
+                ),
+                icon: const Icon(Icons.kitchen_outlined),
+                label: Text(S.of(context).preparedFoodKeepLabel),
+              ),
+            ),
+          ),
           const SizedBox(height: Dimens.spacing32),
         ],
       ),
@@ -258,10 +281,13 @@ class _RecipeDetailScreenState extends State<RecipeDetailScreen> {
   }
 
   Future<void> _onLogPressed(BuildContext context, RecipeEntity recipe) async {
-    final intakeType = await _pickIntakeType(context);
-    if (intakeType == null || !context.mounted) return;
     final config = await locator<GetConfigUsecase>().getConfigOrNull();
     if (!context.mounted) return;
+    final intakeType = await _pickIntakeType(
+      context,
+      config?.extraMeals ?? const [],
+    );
+    if (intakeType == null || !context.mounted) return;
     Navigator.of(context).pushNamed(
       NavigationOptions.mealDetailRoute,
       arguments: MealDetailScreenArguments(
@@ -273,7 +299,10 @@ class _RecipeDetailScreenState extends State<RecipeDetailScreen> {
     );
   }
 
-  Future<IntakeTypeEntity?> _pickIntakeType(BuildContext context) {
+  Future<IntakeTypeEntity?> _pickIntakeType(
+    BuildContext context,
+    List<String> extraMeals,
+  ) {
     final s = S.of(context);
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final palette = isDark ? AppPalette.dark : AppPalette.light;
@@ -294,6 +323,8 @@ class _RecipeDetailScreenState extends State<RecipeDetailScreen> {
             ),
             title: Text(
               label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
               style: Theme.of(ctx).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w600),
             ),
             onTap: () => Navigator.of(ctx).pop(type),
@@ -301,24 +332,31 @@ class _RecipeDetailScreenState extends State<RecipeDetailScreen> {
         }
 
         return SafeArea(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const SizedBox(height: Dimens.spacing12),
-              Container(
-                width: 40,
-                height: 4,
-                decoration: BoxDecoration(
-                  color: palette.border,
-                  borderRadius: BorderRadius.circular(2),
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const SizedBox(height: Dimens.spacing12),
+                Container(
+                  width: 40,
+                  height: 4,
+                  decoration: BoxDecoration(
+                    color: palette.border,
+                    borderRadius: BorderRadius.circular(2),
+                  ),
                 ),
-              ),
-              const SizedBox(height: Dimens.spacing8),
-              tile(IntakeTypeEntity.breakfast, s.breakfastLabel),
-              tile(IntakeTypeEntity.lunch, s.lunchLabel),
-              tile(IntakeTypeEntity.dinner, s.dinnerLabel),
-              tile(IntakeTypeEntity.snack, s.snackLabel),
-            ],
+                const SizedBox(height: Dimens.spacing8),
+                tile(IntakeTypeEntity.breakfast, s.breakfastLabel),
+                tile(IntakeTypeEntity.lunch, s.lunchLabel),
+                tile(IntakeTypeEntity.dinner, s.dinnerLabel),
+                tile(IntakeTypeEntity.snack, s.snackLabel),
+                for (final (index, name) in extraMeals.indexed)
+                  Semantics(
+                    identifier: 'recipe-log-extra-meal-${index + 1}',
+                    child: tile(IntakeTypeEntity.extra(name), name),
+                  ),
+              ],
+            ),
           ),
         );
       },

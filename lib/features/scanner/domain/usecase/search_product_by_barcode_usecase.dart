@@ -2,10 +2,12 @@ import 'package:logging/logging.dart';
 import 'package:opennutritracker/core/data/data_source/remote_search_cache_data_source.dart';
 import 'package:opennutritracker/core/data/data_source/custom_meal_data_source.dart';
 import 'package:opennutritracker/core/data/dbo/meal_dbo.dart';
+import 'package:opennutritracker/core/domain/usecase/get_config_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/toggle_favourite_meal_usecase.dart';
 import 'package:opennutritracker/core/utils/barcode_validator.dart';
 import 'package:opennutritracker/features/add_meal/data/repository/products_repository.dart';
 import 'package:opennutritracker/features/add_meal/domain/entity/meal_entity.dart';
+import 'package:opennutritracker/features/scanner/data/product_not_found_exception.dart';
 
 /// Looks up the meal corresponding to a scanned barcode. Resolution order:
 ///
@@ -27,6 +29,11 @@ import 'package:opennutritracker/features/add_meal/domain/entity/meal_entity.dar
 /// The local steps find a UPC-A in both its forms ([barcodeKey]), the exact
 /// code first; Open Food Facts does so itself.
 ///
+/// Steps 2 and 3 are Open Food Facts data. With OFF switched off in
+/// Settings → Food databases (#946) the lookup stops after step 1 and
+/// throws [OffDisabledException]: no request, and no product from an
+/// earlier scan.
+///
 /// Recipes do not participate in this lookup. Recipes are compositions
 /// of meals, not single scannable products, so attaching a barcode to a
 /// recipe was a model error in the first cut of #167 — corrected here.
@@ -37,17 +44,21 @@ class SearchProductByBarcodeUseCase {
   final CustomMealDataSource _customMealDataSource;
   final RemoteSearchCacheDataSource _cachedOffMealDataSource;
   final ToggleFavouriteMealUsecase _favourites;
+  final GetConfigUsecase _getConfigUsecase;
 
   SearchProductByBarcodeUseCase(
     this._productsRepository,
     this._customMealDataSource,
     this._cachedOffMealDataSource,
     this._favourites,
+    this._getConfigUsecase,
   );
 
   static final _log = Logger('SearchProductByBarcodeUseCase');
 
-  Future<MealEntity> searchProductByBarcode(String barcode) async {
+  /// The first two steps alone: what the device already has for [barcode],
+  /// or null when only a request could answer.
+  Future<MealEntity?> findStored(String barcode) async {
     final customMeals = _customMealDataSource.getAllCustomMeals();
     final customMatch =
         customMeals.where((dbo) => dbo.code == barcode).firstOrNull ??
@@ -57,9 +68,17 @@ class SearchProductByBarcodeUseCase {
     }
 
     final cachedMatch = _cachedOffMealDataSource.getDetailedByBarcode(barcode);
-    if (cachedMatch != null) {
-      return MealEntity.fromMealDBO(cachedMatch);
-    }
+    if (cachedMatch == null || !await _isOffEnabled()) return null;
+    return MealEntity.fromMealDBO(cachedMatch);
+  }
+
+  Future<bool> _isOffEnabled() async =>
+      (await _getConfigUsecase.getConfig()).isOffEnabled;
+
+  Future<MealEntity> searchProductByBarcode(String barcode) async {
+    final stored = await findStored(barcode);
+    if (stored != null) return stored;
+    if (!await _isOffEnabled()) throw OffDisabledException();
 
     final remote = await _productsRepository.getOFFProductByBarcode(barcode);
     await _cachedOffMealDataSource.cache(MealDBO.fromMealEntity(remote));

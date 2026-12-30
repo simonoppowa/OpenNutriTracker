@@ -538,8 +538,9 @@ class _FakeActivityBloc extends Fake implements ActivityDetailBloc {
     String quantityText,
     double totalKcalBurned,
     PhysicalActivityEntity activityEntity,
-    DateTime day,
-  ) async {
+    DateTime day, {
+    double? sourceReportedKcal,
+  }) async {
     _stored.add(activityEntity.code);
     return true;
   }

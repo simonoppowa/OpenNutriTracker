@@ -232,7 +232,7 @@ void main() {
     // The other half of the same trap. Data does leave, whoever runs the
     // machine it goes to.
     // Deliberately narrow. A first draft forbade "on this device" and fired
-    // on `aiAssistDisclosureCommon` — *"the key is stored on this device
+    // on `aiAssistDisclosureShared` — *"the key is stored on this device
     // only"* — which is true, load-bearing, and about the **key** rather than
     // the meal. The trap is claiming the *content* never leaves; saying where
     // a credential lives is the opposite of the problem.

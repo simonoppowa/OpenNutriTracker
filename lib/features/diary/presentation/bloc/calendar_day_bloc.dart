@@ -3,6 +3,7 @@ import 'package:flutter/cupertino.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:logging/logging.dart';
 import 'package:opennutritracker/core/domain/entity/config_entity.dart';
+import 'package:opennutritracker/core/domain/entity/extra_meal_section.dart';
 import 'package:opennutritracker/core/domain/entity/intake_entity.dart';
 import 'package:opennutritracker/core/domain/entity/tracked_day_entity.dart';
 import 'package:opennutritracker/core/domain/entity/user_activity_entity.dart';
@@ -17,7 +18,6 @@ import 'package:opennutritracker/core/domain/usecase/get_tracked_day_usecase.dar
 import 'package:opennutritracker/core/domain/usecase/get_user_activity_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/update_intake_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/update_user_activity_usecase.dart';
-import 'package:opennutritracker/core/utils/calc/macro_calc.dart';
 import 'package:opennutritracker/core/utils/locator.dart';
 import 'package:opennutritracker/core/utils/tracked_day_lock.dart';
 import 'package:opennutritracker/features/diary/presentation/bloc/diary_bloc.dart';
@@ -28,6 +28,8 @@ part 'calendar_day_event.dart';
 part 'calendar_day_state.dart';
 
 class CalendarDayBloc extends Bloc<CalendarDayEvent, CalendarDayState> {
+  static final _log = Logger('CalendarDayBloc');
+
   final GetUserActivityUsecase _getUserActivityUsecase;
   final GetIntakeUsecase _getIntakeUsecase;
   final DeleteIntakeUsecase _deleteIntakeUsecase;
@@ -156,6 +158,12 @@ class CalendarDayBloc extends Bloc<CalendarDayEvent, CalendarDayState> {
       dayStartOffsetMinutes: dayStartOffsetMinutes,
     );
 
+    final extraMealIntakes = await _getIntakeUsecase.getExtraMealIntakesByDay(
+      day,
+      dayStartOffsetHours: dayStartOffsetHours,
+      dayStartOffsetMinutes: dayStartOffsetMinutes,
+    );
+
     final trackedDayEntity = await _getTrackedDayUsecase.getTrackedDay(day);
     final configData = await _getConfigUsecase.getConfig();
 
@@ -207,6 +215,10 @@ class CalendarDayBloc extends Bloc<CalendarDayEvent, CalendarDayState> {
         configData.mealKcalSharesPct[ConfigEntity.mealKeyDinner] ?? 0,
         configData.mealKcalSharesPct[ConfigEntity.mealKeySnack] ?? 0,
         diarySortPreferences: config.diarySortPreferences,
+        extraMeals: ExtraMealSection.build(
+          configured: config.extraMeals,
+          dayIntakes: extraMealIntakes,
+        ),
       ),
     );
   }
@@ -262,6 +274,73 @@ class CalendarDayBloc extends Bloc<CalendarDayEvent, CalendarDayState> {
       return true;
     }, startedOn: startedOn);
     return stored ?? false;
+  }
+
+  /// Deletes [intakes], all listed on [day], and returns how many this
+  /// deleted and how many are still there (#546).
+  ///
+  /// One entry that cannot be deleted does not keep the others, and only
+  /// what this deleted is taken off the day's totals. An entry that was
+  /// already gone, say with its saved meal, was taken off back then and
+  /// counts as neither.
+  Future<({int deleted, int left})> deleteIntakeItems(
+    List<IntakeEntity> intakes,
+    DateTime day,
+  ) async {
+    if (!showsActiveProfile) return (deleted: 0, left: intakes.length);
+    day = _dateLabel(day);
+    // All entries and their row together (#1317).
+    final result = await withTrackedDayLockOnProfile(() async {
+      Future<bool> isStored(IntakeEntity intake) async =>
+          await _getIntakeUsecase.getIntakeById(intake.id) != null;
+      final stored = [
+        for (final intake in intakes)
+          if (await isStored(intake)) intake,
+      ];
+      for (final intake in stored) {
+        try {
+          await _deleteIntakeUsecase.deleteIntake(intake);
+        } catch (e, stackTrace) {
+          _log.severe('Could not delete an entry', e, stackTrace);
+        }
+      }
+      // Asked of the store and not of the calls above: copies of an entry
+      // share an id (#1357) and go together with the first of them.
+      final deleted = [
+        for (final intake in stored)
+          if (!await isStored(intake)) intake,
+      ];
+      final result = (
+        deleted: deleted.length,
+        left: stored.length - deleted.length,
+      );
+      if (deleted.isEmpty) return result;
+
+      // A value that is not a number would spoil the row for good (#1254).
+      double sumOf(double Function(IntakeEntity) figureOf) => deleted
+          .map(figureOf)
+          .where((figure) => figure.isFinite)
+          .fold(0, (sum, figure) => sum + figure);
+      try {
+        await _addTrackedDayUsecase.removeDayCaloriesTracked(
+          day,
+          sumOf((intake) => intake.totalKcal),
+        );
+        await _addTrackedDayUsecase.removeDayMacrosTracked(
+          day,
+          carbsTracked: sumOf((intake) => intake.totalCarbsGram),
+          fatTracked: sumOf((intake) => intake.totalFatsGram),
+          proteinTracked: sumOf((intake) => intake.totalProteinsGram),
+        );
+      } catch (e, stackTrace) {
+        // The entries are gone all the same, so that is what to report. The
+        // Diary adds up the entries itself, and the row is brought in line
+        // with them the next time the profile opens.
+        _log.severe('Could not lower the totals of a day', e, stackTrace);
+      }
+      return result;
+    });
+    return result ?? (deleted: 0, left: intakes.length);
   }
 
   Future<bool> updateIntakeItem(
@@ -331,17 +410,9 @@ class CalendarDayBloc extends Bloc<CalendarDayEvent, CalendarDayState> {
           deleted.burnedKcal,
         );
 
-        final carbsAmount = MacroCalc.getTotalCarbsGoal(deleted.burnedKcal);
-        final fatAmount = MacroCalc.getTotalFatsGoal(deleted.burnedKcal);
-        final proteinAmount = MacroCalc.getTotalProteinsGoal(
-          deleted.burnedKcal,
-        );
-
-        await _addTrackedDayUsecase.reduceDayMacroGoals(
+        await _addTrackedDayUsecase.addDayActivityMacroGoals(
           day,
-          carbsAmount: carbsAmount,
-          fatAmount: fatAmount,
-          proteinAmount: proteinAmount,
+          -deleted.burnedKcal,
         );
         return true;
       },
@@ -373,20 +444,10 @@ class CalendarDayBloc extends Bloc<CalendarDayEvent, CalendarDayState> {
         final kcalDiff = newActivity!.burnedKcal - current.burnedKcal;
         if (kcalDiff > 0) {
           await _addTrackedDayUsecase.increaseDayCalorieGoal(day, kcalDiff);
-          await _addTrackedDayUsecase.increaseDayMacroGoals(
-            day,
-            carbsAmount: MacroCalc.getTotalCarbsGoal(kcalDiff),
-            fatAmount: MacroCalc.getTotalFatsGoal(kcalDiff),
-            proteinAmount: MacroCalc.getTotalProteinsGoal(kcalDiff),
-          );
+          await _addTrackedDayUsecase.addDayActivityMacroGoals(day, kcalDiff);
         } else if (kcalDiff < 0) {
           await _addTrackedDayUsecase.reduceDayCalorieGoal(day, kcalDiff.abs());
-          await _addTrackedDayUsecase.reduceDayMacroGoals(
-            day,
-            carbsAmount: MacroCalc.getTotalCarbsGoal(kcalDiff.abs()),
-            fatAmount: MacroCalc.getTotalFatsGoal(kcalDiff.abs()),
-            proteinAmount: MacroCalc.getTotalProteinsGoal(kcalDiff.abs()),
-          );
+          await _addTrackedDayUsecase.addDayActivityMacroGoals(day, kcalDiff);
         }
         return true;
       },

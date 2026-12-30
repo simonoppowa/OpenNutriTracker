@@ -9,8 +9,10 @@ import 'package:image_picker/image_picker.dart';
 import 'package:intl/intl.dart';
 import 'package:logging/logging.dart';
 import 'package:opennutritracker/core/domain/entity/intake_type_entity.dart';
+import 'package:opennutritracker/core/domain/entity/kept_barcode_entity.dart';
 import 'package:opennutritracker/core/domain/usecase/update_logged_meal_usecase.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
+import 'package:opennutritracker/core/presentation/widgets/ai_estimate_label.dart';
 import 'package:opennutritracker/core/presentation/widgets/app_card.dart';
 import 'package:opennutritracker/core/presentation/user_image_edit.dart';
 import 'package:opennutritracker/core/presentation/widgets/user_image.dart';
@@ -63,6 +65,7 @@ class _EditMealScreenState extends State<EditMealScreen> {
   late bool _usesImperialUnits;
   LogTray? _logTray;
   LogTrayItem? _editingTrayItem;
+  KeptBarcodeEntity? _keptBarcode;
 
   late bool _editOnly;
 
@@ -175,6 +178,7 @@ class _EditMealScreenState extends State<EditMealScreen> {
     _editOnly = args.editOnly;
     _logTray = args.logTray;
     _editingTrayItem = args.editingTrayItem;
+    _keptBarcode = args.keptBarcode;
 
     _nameTextController.text = _mealEntity.name ?? "";
     _brandsTextController.text = _mealEntity.brands ?? "";
@@ -573,8 +577,14 @@ class _EditMealScreenState extends State<EditMealScreen> {
     return const Center(child: CircularProgressIndicator());
   }
 
+  /// A counted AI estimate always gets the per-serving form: the size and
+  /// unit fields would show its placeholder 100 as a weight, and their limits
+  /// per 100 g would refuse an ordinary large serving (#1640).
+  bool get _usesSimpleForm =>
+      _formMode == CustomMealFormMode.simple || _mealEntity.isCountedEstimate;
+
   Widget _getLoadedContent(bool usesImperialUnits, bool usesKj) {
-    final isSimple = _formMode == CustomMealFormMode.simple;
+    final isSimple = _usesSimpleForm;
     final energyUnitSuffix =
         usesKj ? S.of(context).kjLabel : S.of(context).kcalLabel;
     // The mass unit every Advanced field is read in, following the unit
@@ -622,6 +632,10 @@ class _EditMealScreenState extends State<EditMealScreen> {
           )
         else
           Center(child: _buildRemoteMealImage()),
+        if (_mealEntity.isAiEstimate) ...[
+          const SizedBox(height: 16),
+          const Center(child: AiEstimateLabel()),
+        ],
         const SizedBox(height: 24),
         // Simple / Advanced toggle (#232). The reporter wanted to log a
         // homemade meal as "name + per-serving macros" without the per-100g
@@ -1069,7 +1083,7 @@ class _EditMealScreenState extends State<EditMealScreen> {
           (_editOnly || _saveForLater);
 
       final MealEntity newMealEntity;
-      if (_formMode == CustomMealFormMode.simple) {
+      if (_usesSimpleForm) {
         // Simple mode (#232): the user typed totals for one serving. Convert
         // kJ → kcal if needed, then store them per 100 with the weight of the
         // serving as the base quantity. Without a weight the food is counted
@@ -1095,6 +1109,11 @@ class _EditMealScreenState extends State<EditMealScreen> {
         // blocked at log time with a "Product missing required kcal or
         // macronutrients information" message that contradicted the on-
         // screen 0.0 display.
+        //
+        // A counted AI estimate keeps its own unit, which is what marks its
+        // 100 as a placeholder, and a field emptied there stays unknown.
+        final counted = _mealEntity.isCountedEstimate;
+        String field(String text) => counted ? text : _simpleFieldOrZero(text);
         newMealEntity = _editMealBloc.createNewMealEntity(
           _mealEntity,
           _nameTextController.text,
@@ -1103,10 +1122,10 @@ class _EditMealScreenState extends State<EditMealScreen> {
           _metricSizeText(_servingQuantityTextController),
           weight.toStringOrEmpty(),
           selectedUnit,
-          _simpleFieldOrZero(kcalTextForSimple),
-          _simpleFieldOrZero(_nutrientScaler.textOf(_carbsTextController)),
-          _simpleFieldOrZero(_nutrientScaler.textOf(_fatTextController)),
-          _simpleFieldOrZero(_nutrientScaler.textOf(_proteinTextController)),
+          field(kcalTextForSimple),
+          field(_nutrientScaler.textOf(_carbsTextController)),
+          field(_nutrientScaler.textOf(_fatTextController)),
+          field(_nutrientScaler.textOf(_proteinTextController)),
           // Not shown in Simple, but for one serving like the rest.
           fiberText: _nutrientScaler.textOf(_fiberTextController),
           saturatedFatText: _nutrientScaler.textOf(_saturatedFatTextController),
@@ -1344,7 +1363,11 @@ class _EditMealScreenState extends State<EditMealScreen> {
       } else {
         Navigator.of(context).pushNamedAndRemoveUntil(
           NavigationOptions.mealDetailRoute,
-          bulkReviewOrNamedRoute(NavigationOptions.addMealRoute),
+          bulkReviewOrNamedRoute(
+            _keptBarcode == null
+                ? NavigationOptions.addMealRoute
+                : NavigationOptions.keptBarcodesRoute,
+          ),
           arguments: MealDetailScreenArguments(
             newMealEntity,
             _intakeTypeEntity,
@@ -1352,6 +1375,7 @@ class _EditMealScreenState extends State<EditMealScreen> {
             usesImperialUnits,
             logTray: _logTray,
             editingTrayItem: _editingTrayItem,
+            keptBarcode: _keptBarcode,
           ),
         );
       }
@@ -1595,6 +1619,10 @@ class EditMealScreenArguments {
   /// the detail screen the save opens so that it still saves over that row.
   final LogTrayItem? editingTrayItem;
 
+  /// The row of the "look up later" list the food is entered for, handed on
+  /// to the detail screen the save opens.
+  final KeptBarcodeEntity? keptBarcode;
+
   EditMealScreenArguments(
     this.day,
     this.mealEntity,
@@ -1603,6 +1631,7 @@ class EditMealScreenArguments {
     this.editOnly = false,
     this.logTray,
     this.editingTrayItem,
+    this.keptBarcode,
   });
 }
 
