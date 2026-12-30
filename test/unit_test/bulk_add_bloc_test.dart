@@ -2560,6 +2560,21 @@ void main() {
         expect(row.servingIsAssumed, isFalse);
       });
 
+      test('a serving that names the food in the user\'s words is unmarked, '
+          'where the query is in English', () async {
+        final row = await rowFor(
+          meal('Huevos', servingQuantity: 60, servingSize: '1 huevo (60 g)'),
+          const ParsedMealItem(
+            query: 'eggs',
+            userQuery: 'huevos',
+            quantity: 2,
+          ),
+        );
+
+        expect(row.unit, 'serving');
+        expect(row.servingIsAssumed, isFalse);
+      });
+
       test('a stated weight is unmarked', () async {
         final row = await rowFor(
           meal('Käse', servingQuantity: 100, servingSize: '100 g'),

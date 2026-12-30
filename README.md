@@ -127,7 +127,7 @@ whether that is losing weight, gaining it, managing a condition, or simply knowi
 
 No account, no sign-in, no analytics, no ads. Your profile, diary, activities, weight, water and fasting history, custom meals, recipes, and custom trackers live in local [Hive](https://pub.dev/packages/hive_ce) boxes encrypted with AES-256. The key is generated on first launch, kept in the Android Keystore / iOS Keychain, and never transmitted ([source](lib/core/utils/secure_app_storage_provider.dart)). **Settings → Delete all my data** wipes the active profile. Formal policy: [Data Protection](https://www.iubenda.com/privacy-policy/53501884).
 
-**What leaves your device.** These destinations, nothing else, and the last five only if you turn them on — plus one more, set out below, if you point the app at a server of your own:
+**What leaves your device.** These destinations, nothing else, and the last five only if you turn them on — plus the ones set out below, if you point the app at a server of your own:
 
 | Destination | When | What is sent |
 | :-- | :-- | :-- |
@@ -148,6 +148,12 @@ No account, no sign-in, no analytics, no ads. Your profile, diary, activities, w
 | **The address you entered, and nothing else** | **From the moment you type a server address in Settings, not from when you save it** — when you change the address and leave the field, when you press *Load models*, when you save (the setup check), each time a meal line or photo is read, and again when a food in it is in no food database | A models-list request when you change the address or press *Load models*; a fixed example line and a bundled photograph on save; otherwise the meal line or the photo, your app language, and the model name you typed, or the names and amounts of the foods no database has |
 
 **Whoever runs the server at that address receives what is sent**, and the app cannot tell who that is. If the server is yours and forwards nothing, no third party receives anything, and this is the one row you can falsify yourself: your server's access log settles it, where no user can ever settle a claim about a vendor's retention. If the address is a company's hosted API, such as `https://api.mistral.ai`, that company is a third party and its own terms apply. Google's Gemini API is the only such address whose operator the app names before you agree: that is the Google row above. Either way the data does not stay put. It leaves the device, to the address you named, and the app will not send it in the clear to anything that is not a private address.
+
+**The same rule covers your daily totals**, if you turn on **Settings → Send daily totals** and enter an address. It is off by default, separate from the AI features, and set per profile:
+
+| Destination | When | What is sent |
+| :-- | :-- | :-- |
+| **The address you entered, and nothing else** | When you turn it on, when you press *Send now*, and after a change to today or one of the 6 days before. With several profiles, also when the app starts and when you switch profiles | The totals of that day: date, when your day starts, energy, macros, their goals, and water. No food names, profile name, body data or ID. [The full format](docs/daily-totals-format.md) |
 
 **AI meal assistance is marked Experimental**, and that is a claim about stability rather than accuracy: the feature may change or be removed, and the providers and models offered may change with it. It stops being experimental when two things hold — a model has been screened against a real corpus of photographs containing no food ([#719](https://github.com/simonoppowa/OpenNutriTracker/issues/719) ran on five images, only one of them a photograph), and one release cycle passes with no provider or model dropped from the curated list. Until both are true the label stays, so that removing it is something you can check rather than something that felt right.
 
