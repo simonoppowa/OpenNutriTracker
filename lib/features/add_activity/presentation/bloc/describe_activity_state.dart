@@ -14,6 +14,9 @@ class DescribedActivityRow extends Equatable {
   final PhysicalActivityEntity? activity;
   final ActivityMatchKind match;
 
+  /// The user picked [activity] from the list, so AI leaves it alone.
+  final bool isActivityChosen;
+
   /// What the picker lists first while no activity is chosen.
   final List<PhysicalActivityEntity> candidates;
 
@@ -43,6 +46,7 @@ class DescribedActivityRow extends Equatable {
     required this.match,
     this.candidates = const [],
     this.minutesText = '',
+    this.isActivityChosen = false,
     this.areMinutesTyped = false,
     this.timeIssue,
     this.readAsClock = false,
@@ -79,6 +83,7 @@ class DescribedActivityRow extends Equatable {
     activity: chosen,
     // Chosen by the user, so there is nothing left to check.
     match: ActivityMatchKind.exact,
+    isActivityChosen: true,
   );
 
   DescribedActivityRow withMinutesText(String text) => DescribedActivityRow(
@@ -86,9 +91,10 @@ class DescribedActivityRow extends Equatable {
     source: source,
     activity: activity,
     match: match,
+    isActivityChosen: isActivityChosen,
     candidates: candidates,
     minutesText: text,
-    areMinutesTyped: true,
+    areMinutesTyped: text.trim().isNotEmpty,
     stated: stated,
     outcome: outcome,
   );
@@ -99,12 +105,14 @@ class DescribedActivityRow extends Equatable {
   DescribedActivityRow _copy({
     PhysicalActivityEntity? activity,
     ActivityMatchKind? match,
+    bool? isActivityChosen,
     ActivityLogOutcome? outcome,
   }) => DescribedActivityRow(
     id: id,
     source: source,
     activity: activity ?? this.activity,
     match: match ?? this.match,
+    isActivityChosen: isActivityChosen ?? this.isActivityChosen,
     candidates: candidates,
     minutesText: minutesText,
     areMinutesTyped: areMinutesTyped,
@@ -120,6 +128,7 @@ class DescribedActivityRow extends Equatable {
     id,
     activity,
     match,
+    isActivityChosen,
     minutesText,
     areMinutesTyped,
     timeIssue,
@@ -148,12 +157,16 @@ class ActivityAiState extends Equatable {
   /// The rows from before that reading.
   final List<DescribedActivityRow>? rowsBefore;
 
+  /// Which of [rowsBefore] it replaced.
+  final Set<String> replacedIds;
+
   const ActivityAiState(
     this.destination, {
     this.isReading = false,
     this.failure,
     this.readText,
     this.rowsBefore,
+    this.replacedIds = const {},
   });
 
   @override
@@ -163,6 +176,7 @@ class ActivityAiState extends Equatable {
     failure,
     readText,
     rowsBefore,
+    replacedIds,
   ];
 }
 

@@ -129,6 +129,80 @@ void main() {
     expect(second.span.start, 17);
   });
 
+  test('part of a time is not the time', () {
+    for (final (input, durationText, minutes, fromAi) in [
+      // The app reads the whole time itself.
+      ('ran 1 h 30 min', '30 min', 90.0, false),
+      // It cannot, so the number is the model's and is marked.
+      ('run 3 x 10 min', '10 min', 30.0, true),
+      ('run\n10 min out\n20 min back', '10 min', 30.0, true),
+      ('run\nfor 30 min', '30 min', 30.0, false),
+    ]) {
+      final item = _one(
+        input,
+        InterpretedActivity(
+          text: input,
+          code: _running,
+          minutes: 30,
+          durationText: durationText,
+        ),
+      );
+      expect(item.minutes, minutes, reason: input);
+      expect(item.isTimeFromAi, fromAi, reason: input);
+    }
+    // A range the model rightly gives no number for stays open.
+    final range = _one(
+      'run 30-45 min',
+      const InterpretedActivity(text: 'run 30-45 min', durationText: '45 min'),
+    );
+    expect(range.minutes, isNull);
+    expect(range.timeIssue, ActivityTimeIssue.unclear);
+  });
+
+  test('a quote from the middle of a word is none', () {
+    for (final (input, quote) in [
+      ('narrow path walk', 'row'),
+      ('did 1 hike', '1 h'),
+      ('played golf', 'go'),
+      ('١٥ دقيقة', '٥ دقيقة'),
+    ]) {
+      expect(
+        _check(input, [InterpretedActivity(text: quote)]),
+        isEmpty,
+        reason: '$quote in $input',
+      );
+    }
+    // A missing ending is completed, and scripts that join words are left
+    // alone.
+    for (final (input, quote, source) in [
+      ('jogging 20 minutes', 'jogging 20 min', 'jogging 20 minutes'),
+      ('요가를 20분', '요가', '요가'),
+      ('今天瑜伽很好', '瑜伽', '瑜伽'),
+    ]) {
+      expect(_one(input, InterpretedActivity(text: quote)).source, source);
+    }
+  });
+
+  test('an activity named twice for the same words counts once', () {
+    const run = InterpretedActivity(text: 'run 10 min', code: _running);
+    expect(_check('run 10 min', const [run, run]), hasLength(1));
+    expect(
+      _check('run 10 min', const [
+        run,
+        InterpretedActivity(text: 'run', code: _running),
+      ]),
+      hasLength(1),
+    );
+    // Two activities may share their words.
+    expect(
+      _check('run and yoga 10 min each', const [
+        InterpretedActivity(text: 'run and yoga 10 min each', code: _running),
+        InterpretedActivity(text: 'run and yoga 10 min each', code: _yoga),
+      ]),
+      hasLength(2),
+    );
+  });
+
   test('a distance is never a time', () {
     for (final (distance, durationText) in [
       ('5 km', null),

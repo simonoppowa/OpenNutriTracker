@@ -142,6 +142,10 @@ class DescribeActivityBloc
         await useCase.agree(destination);
         // Cancelled before anything was sent, so nothing is.
         if (run != _aiRun) return;
+        destination = await useCase.destination() ?? destination;
+        final asked = state;
+        if (run != _aiRun || asked is! DescribeActivityReviewState) return;
+        emit(asked.copyWith(ai: ActivityAiState(destination, isReading: true)));
       }
       reading = await useCase.read(text, activities);
     } catch (error, stackTrace) {
@@ -161,7 +165,13 @@ class DescribeActivityBloc
       minuteLabels: _minuteLabels,
       hourLabels: _hourLabels,
     );
-    if (found.isEmpty) {
+    final rows = _mergeAiRows(latest, found);
+    final kept = {for (final row in rows) row.id};
+    final replaced = {
+      for (final row in latest.rows)
+        if (!kept.contains(row.id)) row.id,
+    };
+    if (replaced.isEmpty) {
       emit(
         latest.copyWith(
           ai: ActivityAiState(
@@ -174,11 +184,12 @@ class DescribeActivityBloc
     }
     emit(
       latest.copyWith(
-        rows: _mergeAiRows(latest, found),
+        rows: rows,
         ai: ActivityAiState(
           destination,
           readText: text,
           rowsBefore: latest.rows,
+          replacedIds: replaced,
         ),
       ),
     );
@@ -187,7 +198,9 @@ class DescribeActivityBloc
   /// Puts [found] where the rows they were read from stand.
   ///
   /// A sent row whose words are in none of [found] stays: the model leaving
-  /// something out must not make it vanish.
+  /// something out must not make it vanish. So does one where the user has
+  /// entered something that would be lost, because the model splits the row or
+  /// joins it with another.
   List<DescribedActivityRow> _mergeAiRows(
     DescribeActivityReviewState state,
     List<CheckedActivity> found,
@@ -202,6 +215,22 @@ class DescribeActivityBloc
     bool cameFrom(CheckedActivity item, QuoteSpan span) =>
         item.span.start < span.end && span.start < item.span.end;
 
+    bool isOneForOne(CheckedActivity item) {
+      final from = spans.values.where((span) => cameFrom(item, span));
+      return from.length == 1 &&
+          found.where((other) => cameFrom(other, from.single)).length == 1;
+    }
+
+    final settled = [
+      for (final row in state.rowsForAi)
+        if (row.areMinutesTyped || row.isActivityChosen) spans[row.id]!,
+    ];
+    final usable = [
+      for (final item in found)
+        if (isOneForOne(item) || !settled.any((span) => cameFrom(item, span)))
+          item,
+    ];
+
     final placed = <CheckedActivity>{};
     final rows = <DescribedActivityRow>[];
     for (final row in state.rows) {
@@ -209,19 +238,18 @@ class DescribeActivityBloc
       final items = span == null
           ? const <CheckedActivity>[]
           : [
-              for (final item in found)
+              for (final item in usable)
                 if (cameFrom(item, span)) item,
             ];
       if (items.isEmpty) {
         rows.add(row);
         continue;
       }
-      final isOneForOne =
-          items.length == 1 &&
-          spans.values.where((s) => cameFrom(items.single, s)).length == 1;
       for (final item in items) {
         if (!placed.add(item)) continue;
-        rows.add(_aiRow(item, state.activities, isOneForOne ? row : null));
+        rows.add(
+          _aiRow(item, state.activities, isOneForOne(item) ? row : null),
+        );
       }
     }
     return rows;
@@ -245,13 +273,15 @@ class DescribeActivityBloc
     );
     return DescribedActivityRow(
       id: IdGenerator.getUniqueID(),
-      source: item.source,
+      // Words from several rows, as one line: a card shows only two.
+      source: _oneLine(item.source),
       activity: activity,
       match: keepsActivity
           ? ActivityMatchKind.exact
           : activity != null
           ? ActivityMatchKind.likely
           : ActivityMatchKind.none,
+      isActivityChosen: before?.isActivityChosen ?? false,
       candidates: activity != null || words.isEmpty
           ? const []
           : matchActivity(words.first.query, activities).activities,
@@ -262,9 +292,11 @@ class DescribeActivityBloc
       timeIssue: keepsMinutes ? null : item.timeIssue,
       readAsClock: !keepsMinutes && item.readAsClock,
       isTimeFromAi: !keepsMinutes && item.isTimeFromAi,
-      stated: item.stated,
+      stated: item.stated == null ? null : _oneLine(item.stated!),
     );
   }
+
+  static String _oneLine(String text) => text.replaceAll(_aiSeparator, ', ');
 
   /// Stops waiting. What was sent cannot be called back.
   void _onCancelAi(CancelAiEvent event, Emitter<DescribeActivityState> emit) {
@@ -276,13 +308,20 @@ class DescribeActivityBloc
     emit(current.copyWith(ai: ActivityAiState(current.ai!.destination)));
   }
 
+  /// Puts back what the reading replaced. The other rows keep what the user
+  /// did with them since.
   void _onUndoAi(UndoAiEvent event, Emitter<DescribeActivityState> emit) {
     final current = state;
     if (current is! DescribeActivityReviewState || !current.canUndoAi) return;
+    final ai = current.ai!;
+    final now = {for (final row in current.rows) row.id: row};
     emit(
       current.copyWith(
-        rows: current.ai!.rowsBefore,
-        ai: ActivityAiState(current.ai!.destination),
+        rows: [
+          for (final row in ai.rowsBefore!)
+            if (ai.replacedIds.contains(row.id)) row else ?now[row.id],
+        ],
+        ai: ActivityAiState(ai.destination),
       ),
     );
   }

@@ -662,11 +662,13 @@ is read by a parser on the device. A model is an extra step on the review page, 
 5. **Checked in Dart** by `checkInterpretedActivities`, whatever the reply claims:
    - an entry whose words are not in the text is dropped;
    - an activity counts only if its code is in the app's list, otherwise the row stays open;
-   - a time the parser can read itself wins over the model's number. The model's number counts only
-     if its quoted words are in the text and are not a distance, and the row says so;
+   - a time the parser can read in the entry wins over the model's number. The model's number counts
+     only if its quoted words are in the text and are not a distance, and the row says so;
+   - an activity named twice for the same words counts once;
    - distance and intensity are shown and change no number.
 6. **Reviewed.** The rows replace the ones they were read from, marked for checking. Rows the model
-   left out stay, minutes the user typed stay, and Undo puts everything back. The calories come from
+   left out stay, and so do minutes the user typed and activities they picked. Undo puts the
+   replaced rows back. The calories come from
    the activity's MET value and the user's weight, as for every other activity.
 
 Every failure leaves the rows as they were and says why. A sentence the model quotes only in part

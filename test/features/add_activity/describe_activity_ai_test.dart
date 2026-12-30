@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:opennutritracker/core/data/data_source/physical_activity_data_source.dart';
@@ -325,6 +326,29 @@ void main() {
     expect(canSubmit(tester), isFalse);
   });
 
+  testWidgets('rows the model joins become one row that quotes all of them', (
+    tester,
+  ) async {
+    await agree();
+    model.answer = () => const [
+      InterpretedActivity(
+        text: 'went for a run, 5 km, for half an hour',
+        code: _running,
+        minutes: 30,
+        durationText: 'half an hour',
+        distance: '5 km',
+      ),
+    ];
+    await review(tester, 'went for a run, 5 km, for half an hour');
+    await tapRead(tester);
+    expect(find.byType(DescribedActivityCard), findsOneWidget);
+    expect(
+      inCard(0, '“went for a run, 5 km, for half an hour”'),
+      findsOneWidget,
+    );
+    expect(inCard(0, '30'), findsOneWidget);
+  });
+
   testWidgets('what the user settled in a row is not changed', (tester) async {
     await agree();
     model.answer = () => const [
@@ -348,6 +372,90 @@ void main() {
     expect(inCard(0, 'Choose an activity'), findsOneWidget);
     expect(inCard(0, '25'), findsOneWidget);
     expect(read, findsOneWidget);
+  });
+
+  testWidgets('Undo keeps what was done to rows AI did not touch', (
+    tester,
+  ) async {
+    await agree();
+    model.answer = () => const [
+      InterpretedActivity(
+        text: 'running for half an hour',
+        code: _running,
+        minutes: 30,
+        durationText: 'half an hour',
+      ),
+    ];
+    await review(
+      tester,
+      'yoga 20 min, running for half an hour, pilates 10 min',
+    );
+    await tapRead(tester);
+    await tester.enterText(find.byType(TextField).first, '60');
+    await tester.pump();
+    // Pilates goes.
+    await tester.drag(find.byType(ListView), const Offset(0, -1000));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byIcon(Icons.close_rounded).last);
+    await tester.pumpAndSettle();
+    await tester.drag(find.byType(ListView), const Offset(0, 1000));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Undo'));
+    await tester.pumpAndSettle();
+    expect(find.text('Log 2 items'), findsOneWidget);
+    expect(inCard(0, '60'), findsOneWidget);
+    await tester.enterText(find.byType(TextField).last, '15');
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Log 2 items'));
+    await tester.pumpAndSettle();
+    expect(diary.entries.map((e) => e.duration), [60, 15]);
+  });
+
+  testWidgets('a row with minutes the user typed is not split', (tester) async {
+    await agree();
+    model.answer = () => const [
+      InterpretedActivity(text: 'quidditch'),
+      InterpretedActivity(text: 'curling', code: _yoga),
+    ];
+    await review(tester, 'quidditch and curling');
+    await tester.enterText(find.byType(TextField), '40');
+    await tester.pump();
+    await tapRead(tester);
+    expect(find.byType(DescribedActivityCard), findsOneWidget);
+    expect(inCard(0, '40'), findsOneWidget);
+    expect(
+      find.text("AI's answer couldn't be used. Try again."),
+      findsOneWidget,
+    );
+
+    // Emptied again, the field holds nothing to keep.
+    await tester.enterText(find.byType(TextField), '');
+    await tester.pump();
+    await tapRead(tester);
+    expect(find.byType(DescribedActivityCard), findsNWidgets(2));
+  });
+
+  testWidgets('all of a long text is shown before it is sent and after', (
+    tester,
+  ) async {
+    await agree();
+    final long = 'ran ${'and on ' * 100}for half an hour';
+    model.answer = () => const [
+      InterpretedActivity(text: 'ran', code: _running),
+    ];
+    await review(tester, long);
+    final offer = find.text('Sends to Anthropic: “$long”');
+    expect(
+      tester
+          .renderObject<RenderParagraph>(
+            find.descendant(of: offer, matching: find.byType(RichText)),
+          )
+          .didExceedMaxLines,
+      isFalse,
+    );
+    await tapRead(tester);
+    expect(tester.widget<Text>(find.text('“$long”').first).maxLines, isNull);
   });
 
   testWidgets('on request, complete rows are read too', (tester) async {

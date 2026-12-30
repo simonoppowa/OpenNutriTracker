@@ -2180,7 +2180,7 @@
     }
   },
   "describeActivityAiUnavailableLabel": "Nothing was sent: AI is off or not fully set up. Check it in Settings.",
-  "activityAiConsentTitle": "Before AI reads your activities",
+  "activityAiConsentTitle": "Before AI reads activities",
   "activityAiConsentSentLabel": "When you tap Read with AI, the activity text you typed is sent to {destination}, with the app's list of activities to choose from. Agreeing to AI for meals did not cover this.",
   "@activityAiConsentSentLabel": {
     "description": "'Read with AI' is the button describeActivityAiReadLabel.",

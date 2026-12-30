@@ -46,7 +46,9 @@ class CheckedActivity {
 ///
 /// - An entry whose words the user did not type is dropped.
 /// - A time needs the user's words for it, and they must not be the distance.
-///   Where the app can read them itself, its own reading is used.
+///   Where the app can read the time of the entry itself, its own reading is
+///   used. A part of a time it cannot read, "10 min" of "3 x 10 min", is not.
+/// - An activity that is named twice for the same words counts once.
 /// - A code that is not one of [activities] leaves the activity open.
 ///
 /// So a reply that ignores the prompt, or a text that tries to instruct the
@@ -62,14 +64,23 @@ List<CheckedActivity> checkInterpretedActivities(
   final byCode = {for (final activity in activities) activity.code: activity};
   final text = _QuotedText(input);
 
-  /// The app's own reading, for words that hold exactly one time.
-  ParsedActivityItem? parse(QuoteSpan span) {
-    final parsed = parseActivityText(
-      input.substring(span.start, span.end),
-      minuteLabels: minuteLabels,
-      hourLabels: hourLabels,
-    );
-    return parsed.length == 1 ? parsed.single : null;
+  /// The app's own reading. Words from several rows have several parts.
+  List<ParsedActivityItem> parse(QuoteSpan span) => parseActivityText(
+    input.substring(span.start, span.end),
+    minuteLabels: minuteLabels,
+    hourLabels: hourLabels,
+  );
+
+  /// The one time in [parts], or null when they hold none or an unclear one.
+  ParsedActivityItem? timeIn(List<ParsedActivityItem> parts) {
+    final timed = [
+      for (final part in parts)
+        if (part.minutes != null) part,
+    ];
+    return timed.length == 1 &&
+            !parts.any((p) => p.timeIssue == ActivityTimeIssue.unclear)
+        ? timed.single
+        : null;
   }
 
   final checked = <CheckedActivity>[];
@@ -79,6 +90,11 @@ List<CheckedActivity> checkInterpretedActivities(
     final span = text.find(item.text, from: searchFrom) ?? text.find(item.text);
     if (span == null) continue;
     searchFrom = span.end;
+    final activity = byCode[item.code];
+    if (activity != null &&
+        checked.any((c) => c.activity == activity && _overlap(c.span, span))) {
+      continue;
+    }
 
     final distance = text.findNear(item.distance, span);
     final intensity = text.findNear(item.intensity, span);
@@ -87,24 +103,28 @@ List<CheckedActivity> checkInterpretedActivities(
       duration = null;
     }
 
-    final row = parse(span);
-    final quoted = duration == null ? null : parse(duration);
-    final own = quoted?.minutes != null ? quoted : row;
-    final isDistance = quoted?.timeIssue == ActivityTimeIssue.distance;
+    final parts = parse(span);
+    final quoted = duration == null
+        ? const <ParsedActivityItem>[]
+        : parse(duration);
+    final isDistance = quoted.any(
+      (part) => part.timeIssue == ActivityTimeIssue.distance,
+    );
+    final inEntry = timeIn(parts);
+    final isBeside =
+        duration != null &&
+        (duration.start < span.start || duration.end > span.end);
+    final own = inEntry ?? (isBeside ? timeIn(quoted) : null);
     final fromAi = own?.minutes == null && duration != null && !isDistance
         ? _usable(item.minutes)
         : null;
     final minutes = own?.minutes ?? fromAi;
-    final isFromElsewhere =
-        own != null &&
-        own == quoted &&
-        (duration!.start < span.start || duration.end > span.end);
 
     checked.add(
       CheckedActivity(
         span: span,
         source: input.substring(span.start, span.end),
-        activity: byCode[item.code],
+        activity: activity,
         minutes: minutes,
         timeIssue: minutes != null
             ? null
@@ -112,9 +132,17 @@ List<CheckedActivity> checkInterpretedActivities(
             ? ActivityTimeIssue.distance
             : duration != null
             ? ActivityTimeIssue.unclear
-            : row?.timeIssue ?? ActivityTimeIssue.missing,
+            : parts.length == 1
+            ? parts.single.timeIssue
+            : parts.any(
+                (p) =>
+                    p.minutes != null ||
+                    p.timeIssue == ActivityTimeIssue.unclear,
+              )
+            ? ActivityTimeIssue.unclear
+            : ActivityTimeIssue.missing,
         readAsClock: own?.readAsClock ?? false,
-        isTimeFromAi: fromAi != null || isFromElsewhere,
+        isTimeFromAi: fromAi != null || own != null && inEntry == null,
         stated: distance == null && intensity == null
             ? null
             : [
@@ -135,6 +163,13 @@ double? _usable(double? minutes) =>
     minutes == null || minutes <= 0 || minutes > 99999 ? null : minutes;
 
 final _wordCharacter = RegExp(r'[\p{L}\p{M}\p{N}]', unicode: true);
+
+/// Scripts that put no space between words, or add endings to them, so that
+/// a quote may well start or end next to another letter.
+const _joinedScripts =
+    r'\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}'
+    r'\p{Script=Hangul}\p{Script=Thai}\p{Script=Lao}\p{Script=Khmer}'
+    r'\p{Script=Myanmar}';
 
 /// Finds quotes by their letters and digits alone, so that a model changing
 /// spaces, capitals or punctuation does not make a real quote look invented.
@@ -175,7 +210,10 @@ class _QuotedText {
         start: _spans[first].start,
         end: _spans[first + wanted.length - 1].end,
       );
-      if (!_cutsNumber(span)) return span;
+      if (!_cutsNumber(span) && !_startsInWord(span)) {
+        final end = _wordEnd(span);
+        if (end != null) return (start: span.start, end: end);
+      }
       first++;
     }
     return null;
@@ -189,10 +227,33 @@ class _QuotedText {
       _endsWithDigit.hasMatch(_input.substring(0, span.end)) &&
           _numberComesOn.hasMatch(_input.substring(span.end));
 
-  static final _numberGoesOn = RegExp(r'\d[.,:]?$');
-  static final _startsWithDigit = RegExp(r'^\d');
-  static final _endsWithDigit = RegExp(r'\d$');
-  static final _numberComesOn = RegExp(r'^[.,:]?\d');
+  static final _numberGoesOn = RegExp(r'\p{N}[.,:]?$', unicode: true);
+  static final _startsWithDigit = RegExp(r'^\p{N}', unicode: true);
+  static final _endsWithDigit = RegExp(r'\p{N}$', unicode: true);
+  static final _numberComesOn = RegExp(r'^[.,:]?\p{N}', unicode: true);
+
+  /// "row" is no quote of "narrow".
+  bool _startsInWord(QuoteSpan span) =>
+      _endsWithLetter.hasMatch(_input.substring(0, span.start)) &&
+      _startsWithLetter.hasMatch(_input.substring(span.start));
+
+  /// Where the last word of [span] ends: a quote may lack its ending. Null
+  /// when too little of that word was quoted: "1 h" is no quote of "1 hike".
+  int? _wordEnd(QuoteSpan span) {
+    final rest = _startOfWord.stringMatch(_input.substring(span.end)) ?? '';
+    if (rest.isEmpty) return span.end;
+    final before = _input.substring(0, span.end);
+    if (_joinedEnd.hasMatch(before)) return span.end;
+    final quoted = _endOfWord.stringMatch(before) ?? '';
+    return quoted.length < 3 ? null : span.end + rest.length;
+  }
+
+  static const _letter = '(?![$_joinedScripts])[\\p{L}\\p{M}]';
+  static final _endsWithLetter = RegExp('$_letter\$', unicode: true);
+  static final _startsWithLetter = RegExp('^$_letter', unicode: true);
+  static final _startOfWord = RegExp('^(?:$_letter)+', unicode: true);
+  static final _endOfWord = RegExp('(?:$_letter)+\$', unicode: true);
+  static final _joinedEnd = RegExp('[$_joinedScripts]\$', unicode: true);
 
   /// [quote] in or after [span], else anywhere: "20 min each" may stand
   /// beside the words of the activity.

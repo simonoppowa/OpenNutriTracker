@@ -55,6 +55,7 @@ class ActivityAiPanel extends StatelessWidget {
       ai.destination.endpoint,
     );
     final failure = ai.failure;
+    final isTooLong = state.textForAi.length > maxAiActivityTextLength;
 
     final children = [
       if (ai.isReading) ...[
@@ -96,12 +97,7 @@ class ActivityAiPanel extends StatelessWidget {
           text: s.bulkAddReadByModelLabel,
         ),
         const SizedBox(height: Dimens.spacing4),
-        Text(
-          '“${_oneLine(text)}”',
-          style: muted,
-          maxLines: 4,
-          overflow: TextOverflow.ellipsis,
-        ),
+        Text('“${_oneLine(text)}”', style: muted),
         if (state.canUndoAi)
           Align(
             alignment: AlignmentDirectional.centerStart,
@@ -137,9 +133,9 @@ class ActivityAiPanel extends StatelessWidget {
             _oneLine(state.textForAi),
           ),
           style: muted,
-          // The rows below hold the same words in full.
-          maxLines: 4,
-          overflow: TextOverflow.ellipsis,
+          // In full, except for one that is too long to be sent at all.
+          maxLines: isTooLong ? 4 : null,
+          overflow: isTooLong ? TextOverflow.ellipsis : null,
         ),
       ],
     ];
