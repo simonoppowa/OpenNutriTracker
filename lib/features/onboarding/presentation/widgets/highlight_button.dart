@@ -31,9 +31,11 @@ class HighlightButton extends StatefulWidget {
 class _HighlightButtonState extends State<HighlightButton> {
   /// Keeps the disabled *look* while the button stays tappable: Material 3's
   /// disabled button colours, applied by hand because the button is only
-  /// visually disabled, not actually disabled.
+  /// visually disabled, not actually disabled. The label stays full strength,
+  /// as text on a control that can be tapped has to stay readable.
   ButtonStyle _inactiveStyle(ColorScheme colors) => ElevatedButton.styleFrom(
-    foregroundColor: colors.onSurface.withValues(alpha: 0.38),
+    foregroundColor: colors.onSurface,
+    iconColor: colors.onSurface.withValues(alpha: 0.38),
     backgroundColor: colors.onSurface.withValues(alpha: 0.12),
   ).copyWith(elevation: ButtonStyleButton.allOrNull(0.0));
 
@@ -94,10 +96,7 @@ class _HighlightButtonState extends State<HighlightButton> {
                   ).copyWith(elevation: ButtonStyleButton.allOrNull(0.0))
                 : _inactiveStyle(colors),
             icon: const Icon(Icons.navigate_next_outlined),
-            label: Text(
-              widget.buttonLabel,
-              style: Theme.of(context).textTheme.labelLarge,
-            ),
+            label: Text(widget.buttonLabel),
           ),
         ),
       ),

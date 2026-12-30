@@ -1,9 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:opennutritracker/core/styles/app_palette.dart';
+import 'package:opennutritracker/core/styles/app_theme.dart';
 import 'package:opennutritracker/features/onboarding/domain/entity/user_gender_selection_entity.dart';
 import 'package:opennutritracker/features/onboarding/presentation/widgets/onboarding_about_you_page_body.dart';
 import 'package:opennutritracker/generated/l10n.dart';
 
+import '../../../../helpers/contrast.dart';
 import '../../../../helpers/test_l10n.dart';
 
 /// The adult-equation notice on the birthday page. The calorie goal comes
@@ -17,9 +20,11 @@ void main() {
     DateTime? birthday,
     UserGenderSelectionEntity? gender,
     void Function(bool active, DateTime? birthday)? onChanged,
+    AppPalette? palette,
   }) async {
     await tester.pumpWidget(
       MaterialApp(
+        theme: palette == null ? null : buildAppTheme(palette),
         localizationsDelegates: S.localizationsDelegates,
         supportedLocales: S.supportedLocales,
         home: Scaffold(
@@ -90,6 +95,77 @@ void main() {
     await pumpFirstPage(tester, birthday: yearsAgo(20));
 
     expect(find.text(noticeText), findsNothing);
+  });
+
+  group('chosen gender', () {
+    Finder chip(UserGenderSelectionEntity gender) => find.descendant(
+      of: find.bySemanticsIdentifier('onboarding-gender-${gender.name}'),
+      matching: find.byType(ChoiceChip),
+    );
+    ShapeDecoration decorationOf(WidgetTester tester, Finder chip) =>
+        tester
+                .widget<Ink>(
+                  find.descendant(of: chip, matching: find.byType(Ink)),
+                )
+                .decoration!
+            as ShapeDecoration;
+    Color fillOf(WidgetTester tester, Finder chip) =>
+        decorationOf(tester, chip).color!;
+    BorderSide sideOf(WidgetTester tester, Finder chip) =>
+        (decorationOf(tester, chip).shape as OutlinedBorder).side;
+
+    void expectOnlyChosen(
+      WidgetTester tester,
+      AppPalette palette,
+      UserGenderSelectionEntity selection,
+    ) {
+      final chosen = chip(selection);
+      for (final gender in UserGenderSelectionEntity.values) {
+        if (gender == selection) continue;
+        final other = chip(gender);
+        expect(fillOf(tester, chosen), isNot(fillOf(tester, other)));
+        expect(sideOf(tester, other).width, 0);
+      }
+      expect(sideOf(tester, chosen).width, 1.5);
+      expect(sideOf(tester, chosen).color, palette.accent);
+      expect(tester.widget<ChoiceChip>(chosen).showCheckmark, isFalse);
+
+      final label = tester.widget<RichText>(
+        find.descendant(
+          of: find.descendant(of: chosen, matching: find.byType(Text)),
+          matching: find.byType(RichText),
+        ),
+      );
+      expect(
+        contrastRatio(
+          label.text.style!.color!,
+          Color.alphaBlend(fillOf(tester, chosen), palette.canvas),
+        ),
+        greaterThanOrEqualTo(4.5),
+      );
+    }
+
+    for (final palette in [AppPalette.light, AppPalette.dark]) {
+      testWidgets('the chosen gender stands out from the others, '
+          '${palette.brightness.name}', (tester) async {
+        await pumpFirstPage(
+          tester,
+          gender: UserGenderSelectionEntity.genderFemale,
+          palette: palette,
+        );
+
+        expectOnlyChosen(
+          tester,
+          palette,
+          UserGenderSelectionEntity.genderFemale,
+        );
+
+        await tester.tap(chip(UserGenderSelectionEntity.genderMale));
+        await tester.pumpAndSettle();
+
+        expectOnlyChosen(tester, palette, UserGenderSelectionEntity.genderMale);
+      });
+    }
   });
 
   group('year of birth (#1313)', () {

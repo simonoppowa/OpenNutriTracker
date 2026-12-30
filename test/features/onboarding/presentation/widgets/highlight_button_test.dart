@@ -1,7 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:opennutritracker/core/styles/app_palette.dart';
+import 'package:opennutritracker/core/styles/app_theme.dart';
 import 'package:opennutritracker/features/onboarding/presentation/widgets/highlight_button.dart';
+
+import '../../../../helpers/contrast.dart';
 
 /// A blocked onboarding step used to swallow the tap. The footer button was
 /// built with `onPressed: null`, so a user with an incomplete page got no
@@ -13,9 +17,11 @@ void main() {
     required bool active,
     String? inactiveMessage,
     required VoidCallback onPressed,
+    AppPalette? palette,
   }) async {
     await tester.pumpWidget(
       MaterialApp(
+        theme: palette == null ? null : buildAppTheme(palette),
         home: Scaffold(
           body: HighlightButton(
             buttonLabel: 'Next',
@@ -97,6 +103,71 @@ void main() {
 
     expect(find.byType(SnackBar), findsOneWidget);
   });
+
+  // The colours as painted, so a label style that overrides the button's
+  // foreground shows up here.
+  Color paintedColor(WidgetTester tester, Finder finder) => tester
+      .widget<RichText>(
+        find.descendant(of: finder, matching: find.byType(RichText)),
+      )
+      .text
+      .style!
+      .color!;
+  Color labelColor(WidgetTester tester) =>
+      paintedColor(tester, find.text('Next'));
+  Color iconColor(WidgetTester tester) =>
+      paintedColor(tester, find.byIcon(Icons.navigate_next_outlined));
+
+  for (final palette in [AppPalette.light, AppPalette.dark]) {
+    group('colours, ${palette.brightness.name}', () {
+      testWidgets('the active label reads on the button', (tester) async {
+        await pumpButton(
+          tester,
+          active: true,
+          onPressed: () {},
+          palette: palette,
+        );
+
+        expect(labelColor(tester), palette.onAccent);
+        expect(
+          contrastRatio(labelColor(tester), palette.accent),
+          greaterThanOrEqualTo(4.5),
+        );
+        expect(iconColor(tester), palette.onAccent);
+      });
+
+      testWidgets(
+        'the blocked label stays full strength, since it can be tapped',
+        (tester) async {
+          await pumpButton(
+            tester,
+            active: false,
+            inactiveMessage: 'Select your goal to continue',
+            onPressed: () {},
+            palette: palette,
+          );
+
+          expect(labelColor(tester), palette.textStrong);
+          expect(iconColor(tester), palette.textStrong.withValues(alpha: 0.38));
+        },
+      );
+
+      testWidgets('a genuinely disabled button is greyed as a whole', (
+        tester,
+      ) async {
+        await pumpButton(
+          tester,
+          active: false,
+          onPressed: () {},
+          palette: palette,
+        );
+
+        final disabled = palette.textStrong.withValues(alpha: 0.38);
+        expect(labelColor(tester), isSameColorAs(disabled));
+        expect(iconColor(tester), isSameColorAs(disabled));
+      });
+    });
+  }
 
   group('accessibility', () {
     testWidgets('a blocked button announces why it is blocked', (tester) async {
