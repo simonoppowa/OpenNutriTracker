@@ -229,6 +229,15 @@ void main() {
     expect(opened, hasLength(1));
   });
 
+  testWidgets('no translation still says that Open Food Facts is always on', (
+    tester,
+  ) async {
+    await pumpScreen(tester, locale: 'de');
+
+    expect(find.textContaining('immer aktiviert'), findsNothing);
+    expect(find.textContaining('only finds your own foods'), findsOneWidget);
+  });
+
   testWidgets('says so when no app can open the website', (tester) async {
     browserAvailable = false;
     await pumpScreen(tester);

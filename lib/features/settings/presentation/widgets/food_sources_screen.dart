@@ -85,7 +85,7 @@ class _FoodSourcesScreenState extends State<FoodSourcesScreen> {
                   padding: const EdgeInsets.symmetric(
                       horizontal: 16.0, vertical: 8.0),
                   child: Text(
-                    s.foodSourcesHelpText,
+                    s.foodSourcesIntroText,
                     style: Theme.of(context).textTheme.bodySmall,
                   ),
                 ),
