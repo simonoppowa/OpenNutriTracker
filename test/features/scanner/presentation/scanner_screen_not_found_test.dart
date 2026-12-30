@@ -110,6 +110,16 @@ void main() {
     expect(byIdentifier('scanner-not-found-create-custom-food'), findsOne);
   });
 
+  testWidgets('so does one not looked up because Open Food Facts is off', (
+    tester,
+  ) async {
+    await registerBloc(OffDisabledException());
+    await openScanner(tester, loggingArgs());
+
+    expect(find.text(l10nEn.errorProductNotFoundOffDisabled), findsOneWidget);
+    expect(find.text(l10nEn.noResultsCreateCustomFood), findsOneWidget);
+  });
+
   testWidgets('a fetch error keeps only the retry', (tester) async {
     await registerBloc(Exception('OFF HTTP 500'));
     await openScanner(tester, loggingArgs());
