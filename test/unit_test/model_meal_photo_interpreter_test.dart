@@ -631,12 +631,12 @@ void main() {
       await ModelMealPhotoInterpreter(
         AnthropicMealItemsApi(client, () => 'test-key'),
         savedDishes: () => ['Pelmeni'],
-      ).interpret(_photo, localeCode: 'en');
+      ).interpret(_photo, localeCode: 'de');
 
       expect(
         client.sentBody!['system'],
         endsWith(
-          'The user\'s app language is "en".\n'
+          'The user\'s app language is "de".\n'
           '${savedDishesPrompt(['Pelmeni'])}',
         ),
       );
@@ -644,11 +644,11 @@ void main() {
 
     test('without them the prompt is as before', () async {
       final client = FakeClient(body: toolReply([]));
-      await interpreterWith(client).interpret(_photo, localeCode: 'en');
+      await interpreterWith(client).interpret(_photo, localeCode: 'de');
 
       expect(
         client.sentBody!['system'],
-        endsWith('The user\'s app language is "en".'),
+        endsWith('The user\'s app language is "de".'),
       );
     });
 
@@ -661,12 +661,12 @@ void main() {
       final result = await ModelMealPhotoInterpreter(
         AnthropicMealItemsApi(client, () => 'test-key'),
         savedDishes: () => throw StateError('box closed'),
-      ).interpret(_photo, localeCode: 'en');
+      ).interpret(_photo, localeCode: 'de');
 
       expect(result.items.single.query, 'Pelmeni');
       expect(
         client.sentBody!['system'],
-        endsWith('The user\'s app language is "en".'),
+        endsWith('The user\'s app language is "de".'),
       );
     });
   });
