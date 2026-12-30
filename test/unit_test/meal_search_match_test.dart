@@ -23,7 +23,8 @@ void main() {
   test('umlauts and case', () {
     expect(matches('Käsespätzle mit Röstzwiebeln', 'RÖST KÄSE'), isTrue);
     expect(matches('Öl und Essig', 'essig öl'), isTrue);
-    expect(matches('Kasespatzle', 'käse'), isFalse);
+    // Without the umlaut too, on either side (#576).
+    expect(matches('Kasespatzle', 'käse'), isTrue);
     // The umlaut stored as a letter plus a combining mark, on both sides.
     expect(matches('Ka\u0308se mit Brot', 'brot ka\u0308se'), isTrue);
   });

@@ -52,9 +52,7 @@ class FavouriteMealBloc extends Bloc<FavouriteMealEvent, FavouriteMealState> {
         FavouriteMealLoadedState(
           favourites: _searchString.trim().isEmpty
               ? favourites
-              : favourites
-                    .where((meal) => mealMatchesSearch(meal, _searchString))
-                    .toList(),
+              : mealsMatchingSearch(favourites, _searchString),
           usesImperialUnits: config.usesImperialFoodUnits,
         ),
       );

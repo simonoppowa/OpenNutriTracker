@@ -11,6 +11,7 @@ import 'package:opennutritracker/core/domain/usecase/add_tracked_day_usecase.dar
 import 'package:opennutritracker/core/domain/usecase/add_user_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_config_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_kcal_goal_usecase.dart';
+import 'package:opennutritracker/core/domain/usecase/get_macro_goal_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_profiles_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_user_usecase.dart';
 import 'package:opennutritracker/core/utils/ai_credential_storage.dart';
@@ -70,6 +71,8 @@ class _FakeAddUserUsecase extends Fake implements AddUserUsecase {}
 class _FakeAddTrackedDayUsecase extends Fake implements AddTrackedDayUsecase {}
 
 class _FakeGetKcalGoalUsecase extends Fake implements GetKcalGoalUsecase {}
+
+class _FakeGetMacroGoalUsecase extends Fake implements GetMacroGoalUsecase {}
 
 class _FakeSettingsBloc extends Fake implements SettingsBloc {
   final _Config config;
@@ -141,6 +144,7 @@ Future<void> _pump(WidgetTester tester, _Config config) async {
       _FakeAddTrackedDayUsecase(),
       _FakeGetConfigUsecase(config),
       _FakeGetKcalGoalUsecase(),
+      _FakeGetMacroGoalUsecase(),
     ),
   );
   locator.registerSingleton<GetProfilesUsecase>(_FakeGetProfilesUsecase());
