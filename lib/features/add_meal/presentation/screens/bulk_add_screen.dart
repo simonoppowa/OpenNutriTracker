@@ -1839,6 +1839,7 @@ class _BulkAddScreenState extends State<BulkAddScreen> {
               child: Text(
                 '$disclosure '
                 '${S.of(sheetContext).bulkAddPhotoDisclosureCommon} '
+                '${_textController.text.trim().isEmpty ? '' : '${S.of(sheetContext).bulkAddPhotoDisclosureNote} '}'
                 // The photo prompt lists the user's recipe names, which are
                 // theirs too, so the sheet says so before the photo goes.
                 '${S.of(sheetContext).bulkAddPhotoDisclosureRecipeNames}\n\n'

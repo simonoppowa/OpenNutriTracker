@@ -1459,6 +1459,21 @@ void main() {
       find.textContaining(l10nEn.bulkAddPhotoDisclosureRecipeNames),
       findsOneWidget,
     );
+    // Nothing was typed, so nothing typed goes with it.
+    expect(
+      find.textContaining(l10nEn.bulkAddPhotoDisclosureNote),
+      findsNothing,
+    );
+    navigator.pop();
+    await tester.pumpAndSettle();
+
+    await tester.enterText(find.byType(TextField).first, 'the cheese is brie');
+    await tester.tap(find.byIcon(Icons.photo_camera_rounded).first);
+    await tester.pumpAndSettle();
+    expect(
+      find.textContaining(l10nEn.bulkAddPhotoDisclosureNote),
+      findsOneWidget,
+    );
   });
 
   testWidgets('a photo with no food says so, not "nothing to log yet"', (
