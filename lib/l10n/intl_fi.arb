@@ -120,7 +120,6 @@
       }
     }
   },
-  "customMealsDeleteConfirmContent": "Kaikki tämän profiilin päiväkirjamerkinnät, jotka käyttävät tätä ateriaa, poistetaan.",
   "customMealsDeleteConfirmTitle": "Poistetaan mukautettu ateria?",
   "customMealsEmptyLabel": "Mukautettuja aterioita ei ole vielä tallennettu.",
   "dailyKcalAdjustmentLabel": "Päivittäinen Kcal-säätö:",

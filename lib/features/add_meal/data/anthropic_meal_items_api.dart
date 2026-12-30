@@ -4,14 +4,14 @@ import 'package:http/http.dart' as http;
 import 'package:logging/logging.dart';
 import 'package:opennutritracker/core/utils/ai_model_catalogue.dart';
 import 'package:opennutritracker/features/add_meal/domain/meal_items_api.dart';
-import 'package:opennutritracker/features/add_meal/util/meal_text_parser.dart';
+import 'package:opennutritracker/features/add_meal/domain/meal_tool.dart';
 
 /// Asks Claude directly, over the Messages API, for a list of food items.
 ///
 /// One of two [MealItemsApi] implementations. This one holds nothing but
 /// Anthropic's wire format: the prompts, the counts-only rule and
 /// [mealItemsToolSchema] live above the seam, shared with every provider.
-class AnthropicMealItemsApi implements MealItemsApi {
+class AnthropicMealItemsApi with MealToolCalls {
   static final _log = Logger('AnthropicMealItemsApi');
 
   static const _endpoint = 'https://api.anthropic.com/v1/messages';
@@ -57,7 +57,8 @@ class AnthropicMealItemsApi implements MealItemsApi {
 
   /// Sends one forced tool call and returns the validated items.
   @override
-  Future<MealTextParseResult> requestItems({
+  Future<Object?> callTool({
+    required MealTool tool,
     required MealContent content,
     required String system,
   }) async {
@@ -67,9 +68,9 @@ class AnthropicMealItemsApi implements MealItemsApi {
       'system': system,
       'tools': [
         {
-          'name': mealItemsToolName,
-          'description': mealItemsToolDescription,
-          'input_schema': mealItemsToolSchema,
+          'name': tool.name,
+          'description': tool.description,
+          'input_schema': tool.schema,
         },
       ],
       // Forcing the tool is what makes the reply parseable. Without it the
@@ -79,10 +80,10 @@ class AnthropicMealItemsApi implements MealItemsApi {
       // Sonnet 5.5 accepts with `auto`.
       ...switch (toolCall) {
         AiToolCall.forced => {
-          'tool_choice': {'type': 'tool', 'name': mealItemsToolName},
+          'tool_choice': {'type': 'tool', 'name': tool.name},
         },
         AiToolCall.forcedThinkingOff => {
-          'tool_choice': {'type': 'tool', 'name': mealItemsToolName},
+          'tool_choice': {'type': 'tool', 'name': tool.name},
           'thinking': {'type': 'disabled'},
         },
         AiToolCall.auto => {
@@ -124,12 +125,7 @@ class AnthropicMealItemsApi implements MealItemsApi {
       );
     }
 
-    return validateParsedMealItems(
-      _itemsFrom(response.body),
-      // Only the typed path corroborates: a photograph states no units at
-      // all, and its own counts-only filter already drops them.
-      statedIn: content is MealTextContent ? content.text : null,
-    );
+    return _itemsFrom(response.body, tool);
   }
 
   /// What Anthropic's status codes mean here.
@@ -181,10 +177,40 @@ class AnthropicMealItemsApi implements MealItemsApi {
     ],
   };
 
+  /// Raises for a reply that stopped before the model was done, whatever it
+  /// holds.
+  ///
+  /// **Cut off, even a tool call that reads well is not used.** `input` is an
+  /// object whether or not the model finished it, so a list that lost its last
+  /// foods looks like a whole one. The other two clients get the arguments as
+  /// text, where half of it does not parse. Without a call it says nothing
+  /// about the model: one that thinks first can spend [_maxTokens] thinking.
+  /// Anthropic lists `model_context_window_exceeded` beside `max_tokens`, and
+  /// has both treated as truncated.
+  ///
+  /// **A refusal is about this request**, so it is no `unsupported`: another
+  /// photo may well be read. It can follow a complete tool call, which
+  /// Anthropic says not to run.
+  /// https://platform.claude.com/docs/en/build-with-claude/handling-stop-reasons
+  static void _throwIfStoppedEarly(Object? stopReason) {
+    switch (stopReason) {
+      case 'max_tokens' || 'model_context_window_exceeded':
+        throw const MealInterpreterException(
+          'reply cut off',
+          failure: MealInterpreterFailure.cutOff,
+        );
+      case 'refusal':
+        throw const MealInterpreterException(
+          'request refused by the model',
+          failure: MealInterpreterFailure.rejected,
+        );
+    }
+  }
+
   /// Pulls the tool input out of the reply. Every shape that is not the one
   /// expected raises rather than guessing, so a changed API surfaces as a
   /// handled failure instead of silent nonsense.
-  List<ParsedMealItem> _itemsFrom(String responseBody) {
+  Object? _itemsFrom(String responseBody, MealTool tool) {
     final Map<String, dynamic> decoded;
     try {
       decoded = jsonDecode(responseBody) as Map<String, dynamic>;
@@ -197,16 +223,18 @@ class AnthropicMealItemsApi implements MealItemsApi {
       throw const MealInterpreterException('response has no content');
     }
 
+    _throwIfStoppedEarly(decoded['stop_reason']);
+
     for (final block in content) {
       if (block is! Map) continue;
       if (block['type'] != 'tool_use') continue;
-      if (block['name'] != mealItemsToolName) continue;
+      if (block['name'] != tool.name) continue;
 
       // Checked rather than cast: a provider returning something other than
       // an object here would otherwise throw a TypeError straight past the
       // exception surface the callers rely on.
       final input = block['input'];
-      return mealItemsFromJson(input is Map ? input['items'] : null);
+      return input is Map ? input['items'] : null;
     }
 
     throw MealInterpreterException(

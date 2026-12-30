@@ -1,5 +1,7 @@
 import 'dart:convert';
 
+import 'package:logging/logging.dart';
+import 'package:opennutritracker/features/add_meal/data/app_language_note.dart';
 import 'package:opennutritracker/features/add_meal/domain/meal_items_api.dart';
 import 'package:opennutritracker/features/add_meal/domain/meal_photo_interpreter.dart';
 import 'package:opennutritracker/features/add_meal/util/meal_text_parser.dart';
@@ -36,10 +38,27 @@ import 'package:opennutritracker/features/add_meal/util/soft_text_score.dart';
 /// Both rules live here rather than in either client because they are
 /// properties of reading photographs, not of a provider. A provider added
 /// later inherits them without being asked to.
+///
+/// **A dish the user saved is named as they saved it.** A photograph names
+/// a regional dish generically — "dumplings" for the user's own "Pelmeni" —
+/// and the search then never reaches the recipe they made for it. So the
+/// prompt lists the names of their saved recipes, [savedDishesLimit] at most
+/// and the latest changed first, and asks for one by its exact name only when
+/// the photo clearly shows it ([savedDishesPrompt]). Only the names go: no
+/// ingredient, amount or nutrition value of a recipe is sent.
 class ModelMealPhotoInterpreter implements MealPhotoInterpreter {
+  static final _log = Logger('ModelMealPhotoInterpreter');
+
   final MealItemsApi _api;
 
-  ModelMealPhotoInterpreter(this._api);
+  /// The names of the user's saved recipes, the latest changed first. Asked
+  /// at each read, so a recipe saved a moment ago is already among them.
+  /// Null where there are none to offer, as for the setup probe, which
+  /// sends nothing of the user's.
+  final List<String> Function()? _savedDishes;
+
+  ModelMealPhotoInterpreter(this._api, {List<String> Function()? savedDishes})
+    : _savedDishes = savedDishes;
 
   static const _systemPrompt = '''
 You identify the foods visible in a photograph of a meal so they can be
@@ -51,7 +70,8 @@ Rules:
   log as one thing ("lasagne", "chicken curry") is one entry, not a list of
   its ingredients.
 - "query" is the food name alone, with no amount in it, in the user's app
-  language. Keep a brand only if it is legible in the photo.
+  language unless a line below names another. Keep a brand only if it is
+  legible in the photo.
 - Include "quantity" whenever you can count discrete items, and count
   them: 2 eggs, 3 sausages, 1 banana, 14 dumplings, 1 whole pizza. A dish
   served as pieces (dumplings, pancakes, tarts, rolls) is counted, roughly
@@ -78,18 +98,32 @@ Rules:
     String? localeCode,
     String? note,
   }) async {
+    final saved = savedDishesPrompt(_savedDishNames());
     final result = await _api.requestItems(
       content: MealPhotoContent(
         mediaType: photo.mediaType,
         base64Data: base64Encode(photo.bytes),
         note: note,
       ),
-      system: localeCode == null
-          ? _systemPrompt
-          : '$_systemPrompt\nThe user\'s app language is "$localeCode".',
+      system:
+          (localeCode == null
+              ? _systemPrompt
+              : '$_systemPrompt\n${appLanguageNote(localeCode)}') +
+          (saved == null ? '' : '\n$saved'),
     );
 
     return _sizesOnly(_countsOnly(result, note));
+  }
+
+  /// The saved recipe names, or none when they cannot be read: the photo is
+  /// still worth reading without them.
+  List<String> _savedDishNames() {
+    try {
+      return _savedDishes?.call() ?? const [];
+    } catch (e, stackTrace) {
+      _log.warning('Saved recipes unreadable', e, stackTrace);
+      return const [];
+    }
   }
 
   /// Drops any amount that is not a whole count of visible things.
@@ -129,6 +163,11 @@ Rules:
           if (item.unit != null)
             (item.quantity, item.unit, tokenize(item.query)),
     ];
+    // The note is in the user's words, the query may be in English.
+    Set<String> namesOf(ParsedMealItem item) => {
+      ...tokenize(item.query),
+      ...tokenize(item.nameForUser),
+    };
     // Each kept item's index, with the unit it keeps.
     final kept = <int, String?>{};
     for (final byName in [true, false]) {
@@ -138,7 +177,7 @@ Rules:
           (s) =>
               s.$1 == item.quantity &&
               (s.$2 == item.unit || (byName && item.unit == null)) &&
-              (!byName || s.$3.any(tokenize(item.query).contains)),
+              (!byName || s.$3.any(namesOf(item).contains)),
         );
         if (match < 0) continue;
         kept[i] = stated.removeAt(match).$2;
@@ -150,6 +189,7 @@ Rules:
           if (kept.containsKey(i))
             ParsedMealItem(
               query: item.query,
+              userQuery: item.userQuery,
               quantity: item.quantity,
               unit: kept[i],
               portion: item.portion,
@@ -157,7 +197,12 @@ Rules:
           else if (item.unit == null && _isWholeCount(item.quantity))
             item
           else
-            ParsedMealItem(query: item.query, quantity: null, unit: null),
+            ParsedMealItem(
+              query: item.query,
+              userQuery: item.userQuery,
+              quantity: null,
+              unit: null,
+            ),
       ],
       errors: result.errors,
     );
@@ -194,6 +239,7 @@ Rules:
           for (final item in result.items)
             ParsedMealItem(
               query: item.query,
+              userQuery: item.userQuery,
               quantity: item.quantity,
               unit: item.unit,
               portion: _sizeOfOne(item),
@@ -207,4 +253,27 @@ Rules:
     final word = item.portion?.trim().toLowerCase();
     return word != null && _photoSizes.contains(word) ? word : null;
   }
+}
+
+/// How many saved recipe names a photo read carries at most.
+const savedDishesLimit = 60;
+
+/// The prompt line for the user's saved recipe [names], latest changed
+/// first, or null when there are none.
+///
+/// Each name is quoted as JSON, so a name with a quote or a comma in it is
+/// still one name. Blank names go, and a name differing only in case from
+/// one before it, then the rest past [savedDishesLimit] — the latest changed
+/// are the likeliest to be on the plate.
+String? savedDishesPrompt(List<String> names) {
+  final seen = <String>{};
+  final unique = [
+    for (final name in names.map((n) => n.trim()))
+      if (name.isNotEmpty && seen.add(name.toLowerCase())) name,
+  ].take(savedDishesLimit).toList();
+  if (unique.isEmpty) return null;
+  return 'The user has saved these dishes: '
+      '${unique.map(jsonEncode).join(', ')}. When the photo clearly shows one '
+      'of them, use its name exactly as the query, untranslated; otherwise '
+      'name the food as usual.';
 }

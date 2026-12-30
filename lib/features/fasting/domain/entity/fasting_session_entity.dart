@@ -24,6 +24,8 @@ class FastingSessionEntity extends Equatable {
 
   Duration get targetDuration => Duration(minutes: targetDurationMinutes);
 
+  DateTime get targetEnd => startedAt.add(targetDuration);
+
   Duration elapsedAt(DateTime now) => now.difference(startedAt);
 
   factory FastingSessionEntity.fromDBO(FastingSessionDBO dbo) =>

@@ -129,6 +129,30 @@ void main() {
       expect(client.sentBody!['system'], contains('"de"'));
     });
 
+    test(
+      'asks for English queries where the search reads English names',
+      () async {
+        final client = FakeClient(body: toolReply([]));
+        await interpreterWith(client).interpret(_photo, localeCode: 'es');
+
+        expect(
+          client.sentBody!['system'],
+          contains('Write "query" in English'),
+        );
+      },
+    );
+
+    test('keeps the query in the app language where translated names are '
+        'searched', () async {
+      final client = FakeClient(body: toolReply([]));
+      await interpreterWith(client).interpret(_photo, localeCode: 'de');
+
+      expect(
+        client.sentBody!['system'],
+        isNot(contains('Write "query" in English')),
+      );
+    });
+
     test('sends the key as a header, never in the body', () async {
       final client = FakeClient(body: toolReply([]));
       await interpreterWith(client).interpret(_photo);
@@ -481,10 +505,10 @@ void main() {
       );
     });
 
-    test('403 is still a key problem on the direct path', () async {
-      // `permission_error` here, so it belongs with 401 — the opposite of
-      // OpenRouter, where 403 is a guardrail block. The divergence is the
-      // reason each client owns its own mapping.
+    test('403 is still a key problem on the direct Anthropic path', () async {
+      // `permission_error` here, so it belongs with 401 — unlike on
+      // OpenRouter, where the body has to say what a 403 is. The divergence is
+      // the reason each client owns its own mapping.
       final client = FakeClient(status: 403, body: '{}');
 
       await expectLater(
@@ -569,6 +593,80 @@ void main() {
           timeout: const Duration(milliseconds: 20),
         ).interpret(_photo),
         throwsA(isA<MealInterpreterException>()),
+      );
+    });
+  });
+
+  group('saved recipe names', () {
+    test('are quoted once each, up to the limit', () {
+      final prompt = savedDishesPrompt([
+        'Sklandu rauši (sklandrausis)',
+        ' pelmeni ',
+        'Pelmeni',
+        '',
+        'Grey peas "with bacon"',
+      ])!;
+      expect(
+        prompt,
+        startsWith(
+          'The user has saved these dishes: "Sklandu rauši (sklandrausis)", '
+          '"pelmeni", "Grey peas \\"with bacon\\"". ',
+        ),
+      );
+
+      final many = savedDishesPrompt([
+        for (var i = 0; i < 100; i++) 'dish $i',
+      ])!;
+      expect(many, contains('"dish ${savedDishesLimit - 1}"'));
+      expect(many, isNot(contains('"dish $savedDishesLimit"')));
+    });
+
+    test('none saved: no line', () {
+      expect(savedDishesPrompt(const []), isNull);
+      expect(savedDishesPrompt(const [' ']), isNull);
+    });
+
+    test('go in the photo prompt, after the language', () async {
+      final client = FakeClient(body: toolReply([]));
+      await ModelMealPhotoInterpreter(
+        AnthropicMealItemsApi(client, () => 'test-key'),
+        savedDishes: () => ['Pelmeni'],
+      ).interpret(_photo, localeCode: 'de');
+
+      expect(
+        client.sentBody!['system'],
+        endsWith(
+          'The user\'s app language is "de".\n'
+          '${savedDishesPrompt(['Pelmeni'])}',
+        ),
+      );
+    });
+
+    test('without them the prompt is as before', () async {
+      final client = FakeClient(body: toolReply([]));
+      await interpreterWith(client).interpret(_photo, localeCode: 'de');
+
+      expect(
+        client.sentBody!['system'],
+        endsWith('The user\'s app language is "de".'),
+      );
+    });
+
+    test('a photo is still read when they cannot be read', () async {
+      final client = FakeClient(
+        body: toolReply([
+          {'query': 'Pelmeni', 'quantity': 12},
+        ]),
+      );
+      final result = await ModelMealPhotoInterpreter(
+        AnthropicMealItemsApi(client, () => 'test-key'),
+        savedDishes: () => throw StateError('box closed'),
+      ).interpret(_photo, localeCode: 'de');
+
+      expect(result.items.single.query, 'Pelmeni');
+      expect(
+        client.sentBody!['system'],
+        endsWith('The user\'s app language is "de".'),
       );
     });
   });
@@ -664,6 +762,34 @@ void main() {
       expect(
         [for (final i in result.items) (i.query, i.quantity, i.unit)],
         [('chicken', null, null), ('white rice', 200.0, 'g')],
+      );
+    });
+
+    test('and to the food the note names in the language of the user', () async {
+      final client = FakeClient(
+        body: toolReply([
+          {
+            'query': 'chicken',
+            'user_query': 'pollo',
+            'quantity': 200,
+            'unit': 'g',
+          },
+          {
+            'query': 'rice',
+            'user_query': 'arroz',
+            'quantity': 200,
+            'unit': 'g',
+          },
+        ]),
+      );
+
+      final result = await interpreterWith(
+        client,
+      ).interpret(_photo, localeCode: 'es', note: '200 g arroz');
+
+      expect(
+        [for (final i in result.items) (i.nameForUser, i.quantity, i.unit)],
+        [('pollo', null, null), ('arroz', 200.0, 'g')],
       );
     });
 
