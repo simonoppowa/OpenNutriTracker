@@ -138,10 +138,9 @@ final class AutoExportFolderChannel: NSObject {
   // MARK: Picking
 
   private func pick(_ result: @escaping FlutterResult) {
-    guard pendingPick == nil else {
-      result(nil)
-      return
-    }
+    // The page cannot ask again while the picker covers it, so a pick that is
+    // still open was for one that UIKit never showed, which it only logs.
+    finishPick(nil)
     guard let presenter = topViewController() else {
       result(flutterError(AutoExportFolderError.noFolderPicker))
       return
@@ -152,12 +151,6 @@ final class AutoExportFolderChannel: NSObject {
     // Swiping the sheet away is a cancel too.
     picker.presentationController?.delegate = self
     presenter.present(picker, animated: true)
-    // UIKit only logs a refusal, and the page would wait for an answer that
-    // never comes.
-    if picker.presentingViewController == nil {
-      pendingPick = nil
-      result(flutterError(AutoExportFolderError.noFolderPicker))
-    }
   }
 
   private func finishPick(_ folder: URL?) {
