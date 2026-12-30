@@ -3680,7 +3680,12 @@ void main() {
           find.bySemanticsIdentifier('quick-add-add-to-list'),
           findsNothing,
         );
-        await tester.tap(find.bySemanticsIdentifier('quick-add-submit'));
+        // The form, with its weight field and extra section, is taller than
+        // the test screen.
+        final submit = find.bySemanticsIdentifier('quick-add-submit');
+        await tester.ensureVisible(submit);
+        await tester.pumpAndSettle();
+        await tester.tap(submit);
         await tester.pumpAndSettle();
 
         expect(tray.items.map((i) => i.meal.name), ['Stew']);

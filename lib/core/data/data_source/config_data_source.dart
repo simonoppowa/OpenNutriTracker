@@ -355,6 +355,10 @@ class ConfigDataSource {
     await _update((c) => c.showMealMacros = show);
   }
 
+  Future<void> setConfigShowBmiCard(bool show) async {
+    await _update((c) => c.showBmiCard = show);
+  }
+
   Future<void> setConfigShowEnergyAndMacros(bool show) async {
     await _update((c) => c.showEnergyAndMacros = show);
   }
