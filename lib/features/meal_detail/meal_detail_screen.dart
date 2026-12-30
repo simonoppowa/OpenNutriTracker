@@ -6,6 +6,7 @@ import 'package:logging/logging.dart';
 import 'package:opennutritracker/core/domain/entity/intake_entity.dart';
 import 'package:opennutritracker/core/domain/entity/intake_type_entity.dart';
 import 'package:opennutritracker/core/domain/entity/kept_barcode_entity.dart';
+import 'package:opennutritracker/core/presentation/widgets/ai_estimate_label.dart';
 import 'package:opennutritracker/core/presentation/widgets/meal_value_unit_text.dart';
 import 'package:opennutritracker/core/presentation/widgets/image_full_screen.dart';
 import 'package:opennutritracker/core/presentation/widgets/user_image.dart';
@@ -662,6 +663,11 @@ class _MealDetailScreenState extends State<MealDetailScreen> {
               padding: const EdgeInsets.all(16.0),
               child: Column(
                 children: [
+                  if (meal.isAiEstimate)
+                    const Align(
+                      alignment: AlignmentDirectional.centerStart,
+                      child: AiEstimateLabel(),
+                    ),
                   // One line where both fit, else the amount goes below.
                   OverflowBar(
                     alignment: MainAxisAlignment.start,

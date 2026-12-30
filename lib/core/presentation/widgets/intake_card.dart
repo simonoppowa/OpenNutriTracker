@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_cache_manager/flutter_cache_manager.dart';
 import 'package:intl/intl.dart';
 import 'package:opennutritracker/core/domain/entity/intake_entity.dart';
+import 'package:opennutritracker/core/presentation/widgets/ai_estimate_label.dart';
 import 'package:opennutritracker/core/presentation/widgets/app_card.dart';
 import 'package:opennutritracker/core/presentation/widgets/logged_food_nutrients_sheet.dart';
 import 'package:opennutritracker/core/presentation/widgets/meal_value_unit_text.dart';
@@ -162,6 +163,8 @@ class IntakeCard extends StatelessWidget {
                         usesImperialUnits: usesImperialUnits,
                         editable: onItemTapped != null,
                       ),
+                      if (intake.meal.isAiEstimate)
+                        const AiEstimateLabel(),
                     ],
                   ),
                 ),
