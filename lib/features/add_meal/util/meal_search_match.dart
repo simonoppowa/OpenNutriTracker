@@ -1,3 +1,4 @@
+import 'package:opennutritracker/core/utils/search_text.dart';
 import 'package:opennutritracker/features/add_meal/domain/entity/meal_entity.dart';
 import 'package:opennutritracker/features/add_meal/util/soft_text_score.dart';
 
@@ -5,16 +6,41 @@ import 'package:opennutritracker/features/add_meal/util/soft_text_score.dart';
 /// stored as "a" plus an umlaut dots mark does not end its word.
 final _separators = RegExp(r'[^\p{L}\p{M}\p{N}]+', unicode: true);
 
-String _normalize(String? text) =>
-    text?.trim().toLowerCase().replaceAll(RegExp(r'\s+'), ' ') ?? '';
-
 /// Whether the name or the brand of [meal] holds [query] as one piece,
-/// whatever the case and the number of spaces. False for a blank query.
-bool mealHasPhrase(MealEntity meal, String query) {
-  final phrase = _normalize(query);
-  return phrase.isNotEmpty &&
-      (_normalize(meal.name).contains(phrase) ||
-          _normalize(meal.brands).contains(phrase));
+/// whatever the case, the accents and the number of spaces. False for a
+/// blank query.
+bool mealHasPhrase(MealEntity meal, String query) =>
+    _phraseFit(meal, SearchText(query)).found;
+
+/// The [meals] whose name or brand holds [query] as one piece, those that
+/// hold it with the accents as typed first, else in the order they came in.
+List<MealEntity> mealsWithPhrase(Iterable<MealEntity> meals, String query) {
+  final typed = SearchText(query);
+  return exactFirst(meals, (meal) => _phraseFit(meal, typed));
+}
+
+SearchFit _phraseFit(MealEntity meal, SearchText query) => SearchText(
+  meal.name,
+).contains(query).or(SearchText(meal.brands).contains(query));
+
+/// Whether [meal] may be logged for [query] without the user reading it: it
+/// holds the query as one piece with the accents as typed, or as whole words
+/// without them.
+///
+/// One loose end is enough there. "creme fraiche" may become their "Crème
+/// fraîche", and "Apfel" their "Apfelkuchen" as it always could, but "Äpfel"
+/// may not: the database has apples.
+bool mealFitsUnread(MealEntity meal, String query) {
+  final typed = SearchText(query);
+  if (_phraseFit(meal, typed) == SearchFit.exact) return true;
+  return SearchText(meal.name).fit(typed, _hasWordRun).found ||
+      SearchText(meal.brands).fit(typed, _hasWordRun).found;
+}
+
+bool _hasWordRun(String text, String query) {
+  final words = _words(query);
+  return words.isNotEmpty &&
+      ' ${_words(text).join(' ')} '.contains(' ${words.join(' ')} ');
 }
 
 /// Whether a search for [query] finds [meal], one of the user's own foods:
@@ -26,19 +52,43 @@ bool mealHasPhrase(MealEntity meal, String query) {
 /// of one or two letters has to start a word, or "Milch Ei" would find
 /// "Milchreis". Scripts written without spaces have no word starts to
 /// compare, so there it may stand anywhere.
-bool mealMatchesSearch(MealEntity meal, String query) {
-  if (mealHasPhrase(meal, query)) return true;
-  final words = _words(query);
-  if (words.isEmpty) return false;
-  final text = _normalize('${meal.name ?? ''} ${meal.brands ?? ''}');
-  final textWords = _words(text);
-  return words.every(
-    (word) => word.length > 2 || isUnspaced(word)
-        ? text.contains(word)
-        : textWords.any((textWord) => textWord.startsWith(word)),
-  );
+bool mealMatchesSearch(MealEntity meal, String query) =>
+    mealsMatchingSearch([meal], query).isNotEmpty;
+
+/// The [meals] a search for [query] finds ([mealMatchesSearch]): those that
+/// fit with the accents as typed, then those that only fit without them,
+/// each in the order they came in.
+List<MealEntity> mealsMatchingSearch(Iterable<MealEntity> meals, String query) {
+  final typed = SearchText(query);
+  final words = [for (final word in _words(typed.written)) SearchText(word)];
+  // One word on its own is one piece: nothing more to find by its words.
+  final oneWord = words.length == 1 && words.single.written == typed.written;
+  return exactFirst(meals, (meal) {
+    final name = SearchText(meal.name);
+    final brand = SearchText(meal.brands);
+    final phrase = name.contains(typed).or(brand.contains(typed));
+    if (phrase == SearchFit.exact || oneWord || words.isEmpty) return phrase;
+    final text = name.followedBy(brand);
+    var fit = SearchFit.exact;
+    for (final word in words) {
+      final found = _wordFit(text, word);
+      if (!found.found) return phrase;
+      if (found == SearchFit.folded) fit = found;
+    }
+    return fit;
+  });
 }
 
-List<String> _words(String text) => _normalize(
-  text,
-).split(_separators).where((word) => word.isNotEmpty).toList();
+/// How [text] holds [word], by the length it was typed in: "öl" is two
+/// letters even where it is compared as "oel".
+SearchFit _wordFit(SearchText text, SearchText word) =>
+    word.written.length > 2 || isUnspaced(word.written)
+    ? text.contains(word)
+    : text.fit(
+        word,
+        (text, word) =>
+            _words(text).any((textWord) => textWord.startsWith(word)),
+      );
+
+List<String> _words(String text) =>
+    text.split(_separators).where((word) => word.isNotEmpty).toList();

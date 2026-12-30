@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:opennutritracker/core/presentation/storage_recovery_app.dart';
 import 'package:opennutritracker/core/utils/hive_box_recovery.dart';
+import 'package:opennutritracker/core/utils/hive_db_provider.dart';
 import 'package:opennutritracker/generated/l10n.dart';
 
 void main() {
@@ -70,6 +71,33 @@ void main() {
     await tester.pumpAndSettle();
   }
 
+  testWidgets('names a damaged waist log in plain words (#1629)', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      StorageRecoveryApp(
+        errorCode: 'hive_box_damaged_at_end',
+        onRetry: () async {},
+        damagedBoxes: const [
+          (
+            name: 'waistlogbox',
+            keptBytes: 985,
+            totalBytes: 1000,
+            keptEntries: 12,
+            repair: HiveBoxRepair.cutEnd,
+          ),
+        ],
+        onRecover: () async => throw UnimplementedError(),
+      ),
+    );
+
+    await tester.tap(find.text(repair));
+    await tester.pumpAndSettle();
+
+    expect(find.textContaining('Waist history'), findsWidgets);
+    expect(find.textContaining('waistlogbox'), findsNothing);
+  });
+
   testWidgets('offers no repair for a possible wrong key', (tester) async {
     await tester.pumpWidget(
       StorageRecoveryApp(
@@ -80,6 +108,41 @@ void main() {
 
     expect(find.text(repair), findsNothing);
     expect(find.textContaining(unchanged), findsOneWidget);
+  });
+
+  testWidgets('every kind of stored data has a name', (tester) async {
+    const names = [
+      ...HiveDBProvider.perProfileBoxNames,
+      ...HiveDBProvider.downloadedBoxNames,
+      HiveDBProvider.customMealBoxName,
+      HiveDBProvider.recipeBoxName,
+      HiveDBProvider.customActivityTemplateBoxName,
+      HiveDBProvider.profileBoxName,
+      HiveDBProvider.appConfigBoxName,
+    ];
+    await tester.pumpWidget(
+      StorageRecoveryApp(
+        errorCode: 'hive_box_damaged_at_end',
+        onRetry: () async {},
+        damagedBoxes: [
+          for (final name in names)
+            (
+              name: name.toLowerCase(),
+              keptBytes: 985,
+              totalBytes: 1000,
+              keptEntries: 2,
+              repair: HiveBoxRepair.cutEnd,
+            ),
+        ],
+        onRecover: () async => (backupDirectory: '', boxNames: <String>[]),
+      ),
+    );
+    await tester.tap(find.text(repair));
+    await tester.pumpAndSettle();
+
+    for (final name in names) {
+      expect(find.textContaining(name.toLowerCase()), findsNothing);
+    }
   });
 
   testWidgets('names the affected data and how much is kept, and repairs '

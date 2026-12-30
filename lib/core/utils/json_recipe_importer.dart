@@ -188,7 +188,7 @@ class JsonRecipeImporter {
         }
 
         final amount = _asDouble(ing[_kIngAmount]);
-        if (amount == null || amount <= 0) {
+        if (amount == null || !amount.isFinite || amount <= 0) {
           errors.add(
             'Recipe $entryNum ($name) ingredient $ingNum ($ingName): "amount" must be a positive number',
           );
@@ -204,11 +204,30 @@ class JsonRecipeImporter {
           ingredientHadError = true;
           break;
         }
+        final measured = compute.readImportedAmount(amount: amount, unit: unit);
+        if (measured == null) {
+          errors.add(
+            'Recipe $entryNum ($name) ingredient $ingNum ($ingName): "unit" "$unit" has no known weight. '
+            'Use a unit like g, kg, oz, lb, ml or l.',
+          );
+          ingredientHadError = true;
+          break;
+        }
 
         final kcal100 = _asDouble(ing[_kIngKcal]);
-        if (kcal100 == null) {
+        if (kcal100 == null || !kcal100.isFinite) {
           errors.add(
             'Recipe $entryNum ($name) ingredient $ingNum ($ingName): "kcalPer100" must be a number',
+          );
+          ingredientHadError = true;
+          break;
+        }
+        final notFinite = [_kIngCarbs, _kIngProtein, _kIngFat]
+            .where((key) => _asDouble(ing[key])?.isFinite == false)
+            .firstOrNull;
+        if (notFinite != null) {
+          errors.add(
+            'Recipe $entryNum ($name) ingredient $ingNum ($ingName): "$notFinite" must be a number',
           );
           ingredientHadError = true;
           break;
@@ -238,18 +257,11 @@ class JsonRecipeImporter {
           source: MealSourceEntity.custom,
         );
 
-        final convertedG = compute.convertAmountToGrams(
-              amount: amount,
-              unit: unit,
-              servingQuantityG: null,
-            ) ??
-            0;
-
         ingredients.add(RecipeIngredientEntity(
           snapshotMeal: ingredientMeal,
-          amount: amount,
-          unit: unit,
-          convertedAmountG: convertedG,
+          amount: measured.amount,
+          unit: measured.unit,
+          convertedAmountG: measured.weightG,
         ));
       }
 
@@ -258,6 +270,10 @@ class JsonRecipeImporter {
       }
 
       final description = _asString(entry[_kDescription])?.trim();
+      if (_asDouble(entry[_kServings])?.isFinite == false) {
+        errors.add('Recipe $entryNum ($name): "servings" must be a number');
+        continue;
+      }
       final servingsCount = _asInt(entry[_kServings]);
       final totalWeightOverride = _asDouble(entry[_kTotalWeight]);
       if (totalWeightOverride != null &&
@@ -289,6 +305,20 @@ class JsonRecipeImporter {
         ingredients,
         totalWeightOverride: totalWeightOverride,
       );
+      // Finite numbers can still overflow when multiplied and added up.
+      final per100 = result.perHundredG;
+      if (![
+        result.totalWeightG,
+        per100.energyKcal100 ?? 0,
+        per100.carbohydrates100 ?? 0,
+        per100.fat100 ?? 0,
+        per100.proteins100 ?? 0,
+      ].every((value) => value.isFinite)) {
+        errors.add(
+          'Recipe $entryNum ($name): the numbers are too large or too small',
+        );
+        continue;
+      }
 
       recipes.add(ImportedRecipe(
         recipe: RecipeEntity(

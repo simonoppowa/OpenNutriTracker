@@ -47,10 +47,9 @@ in the same dialog saves a file to start from.
 | `kcalPer100` | yes | Per 100 g |
 | `carbsPer100`, `proteinPer100`, `fatPer100` | no | Grams per 100 g |
 
-`unit` is one of `g`, `kg`, `mg`, `ml`, `cl`, `dl`, `l`, `oz` and `fl oz`,
-written exactly like that. 1 ml counts as 1 g. Any other unit is accepted but
-counts as 0 g, so the ingredient adds no weight and no calories. That includes
-`serving` and `cup`: convert those first.
+`unit` is a weight or a volume, such as `g`, `kg`, `mg`, `oz`, `lb`, `ml`, `l`
+or `fl oz`. 1 ml counts as 1 g. A unit without a known weight, such as `cup`,
+`piece` or `serving`, is an error: convert those first.
 
 A recipe with an error is skipped and named in the result. The others are
 imported. Two mistakes reject the whole file: text that is not valid JSON, and

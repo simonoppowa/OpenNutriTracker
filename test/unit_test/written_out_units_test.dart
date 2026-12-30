@@ -36,7 +36,16 @@ class _FindsAnything implements SearchProductsUseCase {
         servingUnit: 'g',
         servingSize: '1 (50 g)',
         source: MealSourceEntity.off,
-        nutriments: MealNutrimentsEntity.empty(),
+        // A food without these is held back, not logged as 0.
+        nutriments: const MealNutrimentsEntity(
+          energyKcal100: 100,
+          carbohydrates100: 10,
+          fat100: 5,
+          proteins100: 5,
+          sugars100: null,
+          saturatedFat100: null,
+          fiber100: null,
+        ),
       ),
     ],
     remoteSourceEmpty: false,
@@ -152,6 +161,13 @@ void main() {
       ('rice 200 grams', 'rice', 200),
       ('Milch 2 dl', 'Milch', 200),
       ('гречка 300 г', 'гречка', 300),
+      ('1,000 g flour', 'flour', 1000),
+      ('1.500 ml water', 'water', 1500),
+      ('½ l Milch', 'Milch', 500),
+      ('3 x 330 ml beer', 'beer', 990),
+      // Servings of 50 g.
+      ('1/2 avocado', 'avocado', 25),
+      ('2x eggs', 'eggs', 100),
     ]) {
       test('$line is $amount', () async {
         final row = (await rowsFor(line)).single;

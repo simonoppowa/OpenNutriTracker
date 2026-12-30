@@ -102,6 +102,7 @@ void main() {
     Object? json, {
     bool? answer = true,
     bool ask = true,
+    bool opened = false,
     FutureOr<http.Response> Function(Uri url)? serve,
     Duration timeout = const Duration(seconds: 5),
     Duration budget = const Duration(minutes: 2),
@@ -123,17 +124,22 @@ void main() {
         timeout: timeout,
       ),
     );
-    return usecase.importFromPickedFile(
-      askAboutPhotos: ask
-          ? (hosts) async {
-              // Nothing has been contacted or saved while the user decides.
-              expect(requests, isEmpty);
-              expect(repo.saved, isEmpty);
-              asked.add(hosts);
-              return answer;
-            }
-          : null,
-    );
+    Future<bool?> askAboutPhotos(List<String> hosts) async {
+      // Nothing has been contacted or saved while the user decides.
+      expect(requests, isEmpty);
+      expect(repo.saved, isEmpty);
+      asked.add(hosts);
+      return answer;
+    }
+
+    return opened
+        ? usecase.importFromFile(
+            file.path,
+            askAboutPhotos: ask ? askAboutPhotos : null,
+          )
+        : usecase.importFromPickedFile(
+            askAboutPhotos: ask ? askAboutPhotos : null,
+          );
   }
 
   List<String> storedFiles() => [
@@ -196,6 +202,21 @@ void main() {
     expect(repo.saved, isEmpty);
     expect(requests, isEmpty);
     expect(storedFiles(), isEmpty);
+  });
+
+  test('a file opened from another app is asked about as well', () async {
+    final json = _recipe('Biriyani', 'https://a.example/b.png');
+
+    expect(await run(json, opened: true, answer: null), isNull);
+    expect(requests, isEmpty);
+    expect(repo.saved, isEmpty);
+
+    await run(json, opened: true);
+    expect(asked, [
+      ['a.example'],
+      ['a.example'],
+    ]);
+    expect(repo.saved.single.imagePath, isNotNull);
   });
 
   test('declining imports the recipes and contacts nobody', () async {

@@ -6,6 +6,7 @@ import 'package:logging/logging.dart';
 import 'package:opennutritracker/core/domain/usecase/save_recipe_usecase.dart';
 import 'package:opennutritracker/core/utils/json_recipe_importer.dart';
 import 'package:opennutritracker/core/utils/recipe_photo_downloader.dart';
+import 'package:opennutritracker/core/utils/schema_org_recipe_parser.dart';
 import 'package:opennutritracker/core/utils/user_image_storage.dart';
 import 'package:opennutritracker/features/settings/domain/export_import_failure.dart';
 import 'package:opennutritracker/features/settings/domain/usecase/import_data_usecase.dart'
@@ -24,12 +25,23 @@ class ImportRecipesJsonResult {
   final List<String> errorMessages;
   final List<MissingRecipePhoto> missingPhotos;
 
+  /// Set when the file came from another app. Nothing of it is saved: its
+  /// ingredients are text, and the user matches them to foods first (#503).
+  final RecipeFileContent? toReview;
+
   const ImportRecipesJsonResult({
     required this.imported,
     required this.skippedRecipes,
     required this.errorMessages,
     this.missingPhotos = const [],
+    this.toReview,
   });
+
+  const ImportRecipesJsonResult.toReview(RecipeFileContent this.toReview)
+    : imported = 0,
+      skippedRecipes = 0,
+      errorMessages = const [],
+      missingPhotos = const [];
 }
 
 Future<PlatformFile?> _pickJsonFile() => FilePicker.pickFile(
@@ -42,6 +54,10 @@ Future<PlatformFile?> _pickJsonFile() => FilePicker.pickFile(
 /// recipe via [SaveRecipeUseCase] — symmetric with
 /// [ImportRecipesCsvUsecase] so the UI can treat both import paths
 /// identically.
+///
+/// A file another recipe manager wrote is only read
+/// ([SchemaOrgRecipeParser]) and handed back in
+/// [ImportRecipesJsonResult.toReview].
 class ImportRecipesJsonUsecase {
   static final _log = Logger('ImportRecipesJsonUsecase');
 
@@ -79,8 +95,29 @@ class ImportRecipesJsonUsecase {
       return null;
     }
 
-    final file = File(picked.path!);
+    return importFromFile(picked.path!, askAboutPhotos: askAboutPhotos);
+  }
+
+  /// [importFromPickedFile] for a file that is already chosen (#621).
+  Future<ImportRecipesJsonResult?> importFromFile(
+    String path, {
+    AskAboutRecipePhotos? askAboutPhotos,
+  }) async {
+    final file = File(path);
+    if (await file.length() > SchemaOrgRecipeParser.maxFileBytes) {
+      return const ImportRecipesJsonResult.toReview(
+        RecipeFileContent(
+          recipes: [],
+          problems: [RecipeFileProblem(RecipeFileProblemKind.fileTooLarge)],
+        ),
+      );
+    }
     final content = await file.readAsString(encoding: utf8);
+
+    final fromOtherApp = SchemaOrgRecipeParser.parse(content);
+    if (fromOtherApp != null) {
+      return ImportRecipesJsonResult.toReview(fromOtherApp);
+    }
 
     final parseResult = JsonRecipeImporter.parse(content);
 

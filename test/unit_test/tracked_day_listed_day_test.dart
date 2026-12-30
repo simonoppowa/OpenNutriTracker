@@ -4,6 +4,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hive_ce/hive.dart';
 import 'package:opennutritracker/core/data/data_source/config_data_source.dart';
+import 'package:opennutritracker/core/data/data_source/hidden_recent_data_source.dart';
 import 'package:opennutritracker/core/data/data_source/intake_data_source.dart';
 import 'package:opennutritracker/core/data/data_source/recipe_data_source.dart';
 import 'package:opennutritracker/core/data/data_source/remote_search_cache_data_source.dart';
@@ -13,6 +14,7 @@ import 'package:opennutritracker/core/data/data_source/user_activity_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/config_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/intake_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/tracked_day_dbo.dart';
+import 'package:opennutritracker/core/data/dbo/user_weight_goal_dbo.dart';
 import 'package:opennutritracker/core/data/repository/intake_repository.dart';
 import 'package:opennutritracker/core/data/repository/recipe_repository.dart';
 import 'package:opennutritracker/core/data/repository/tracked_day_repository.dart';
@@ -32,6 +34,7 @@ import 'package:opennutritracker/core/domain/usecase/get_user_activity_usecase.d
 import 'package:opennutritracker/core/domain/usecase/log_user_activity_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/set_day_boundary_usecase.dart';
 import 'package:opennutritracker/core/utils/calc/macro_calc.dart';
+import 'package:opennutritracker/core/utils/extensions.dart';
 import 'package:opennutritracker/core/utils/tracked_day_reconciler.dart';
 import 'package:opennutritracker/features/add_meal/data/repository/products_repository.dart';
 import 'package:opennutritracker/features/add_meal/domain/entity/meal_entity.dart';
@@ -57,6 +60,8 @@ class _FakeKcalGoal extends Fake implements GetKcalGoalUsecase {
     dynamic userEntity,
     double? totalKcalActivitiesParam,
     double? kcalUserAdjustment,
+    DateTime? day,
+    bool applySchedule = true,
   }) async => 2000;
 }
 
@@ -72,6 +77,8 @@ class _GatedKcalGoal extends _FakeKcalGoal {
     dynamic userEntity,
     double? totalKcalActivitiesParam,
     double? kcalUserAdjustment,
+    DateTime? day,
+    bool applySchedule = true,
   }) async {
     if (!reached.isCompleted) reached.complete();
     await release.future;
@@ -163,6 +170,7 @@ void main() {
     getIntake = GetIntakeUsecase(
       intakeRepository,
       RecipeRepository(RecipeDataSource(db)),
+      HiddenRecentDataSource(db),
     );
     getActivities = GetUserActivityUsecase(activityRepository);
     getTrackedDay = GetTrackedDayUsecase(trackedDayRepository);
@@ -520,8 +528,13 @@ void main() {
   group('a profile an older build left without any row', () {
     final label = DateTime.utc(2026, 9, 20);
 
-    Future<TrackedDayGoals> currentGoals() async =>
-        (kcal: 2000.0, carbs: 250.0, fat: 70.0, protein: 100.0);
+    Future<TrackedDayGoals> currentGoals() async => (
+      kcal: 2000.0,
+      carbs: 250.0,
+      fat: 70.0,
+      protein: 100.0,
+      weightGoal: UserWeightGoalDBO.gainWeight,
+    );
 
     test('gets the row of a day with entries, from the current goal raised '
         'by its activity, totals summed from its entries', () async {
@@ -535,6 +548,7 @@ void main() {
       expect(row.caloriesTracked, 200);
       expect(row.carbsTracked, 40);
       expect(row.calorieGoal, 2150);
+      expect(row.weightGoal, UserWeightGoalDBO.gainWeight);
       expect(row.carbsGoal, 250 + MacroCalc.getTotalCarbsGoal(150));
     });
 
@@ -662,6 +676,50 @@ void main() {
     });
   });
 
+  group('a weekday calorie target (#749)', () {
+    // 2026-10-05 is a Monday.
+    TrackedDayDBO rowOf(DateTime day, double goal) =>
+        TrackedDayDBO(day: day, calorieGoal: goal, caloriesTracked: 0);
+
+    Future<void> addRow(DateTime day, double goal) =>
+        trackedDayBox.put(day.toParsedDay(), rowOf(day, goal));
+
+    test(
+      'does not spread to a day whose row is made from its neighbour',
+      () async {
+        await ConfigDataSource(db).setConfigWeekdayKcalTargets({1: 2600});
+        await addRow(DateTime.utc(2026, 10, 2), 2000);
+        await addRow(DateTime.utc(2026, 10, 5), 2600);
+        await addLoggedIntake('tuesday', DateTime.utc(2026, 10, 6));
+
+        await reconcile();
+
+        expect(trackedDayBox.get('2026-10-06')!.calorieGoal, 2000);
+      },
+    );
+
+    test('is what a missing row of that weekday starts from', () async {
+      await ConfigDataSource(db).setConfigWeekdayKcalTargets({1: 2600});
+      await addRow(DateTime.utc(2026, 10, 5), 2600);
+      await addRow(DateTime.utc(2026, 10, 11), 2000);
+      await addLoggedIntake('next-monday', DateTime.utc(2026, 10, 12));
+
+      await reconcile();
+
+      expect(trackedDayBox.get('2026-10-12')!.calorieGoal, 2600);
+    });
+
+    test('leaves the nearest row as the last resort', () async {
+      await ConfigDataSource(db).setConfigWeekdayKcalTargets({1: 2600});
+      await addRow(DateTime.utc(2026, 10, 6), 2000);
+      await addLoggedIntake('monday', DateTime.utc(2026, 10, 5));
+
+      await reconcile();
+
+      expect(trackedDayBox.get('2026-10-05')!.calorieGoal, 2000);
+    });
+  });
+
   group('writers running alongside the pass', () {
     test('a row another writer creates while the pass awaits the goals is '
         'updated, not replaced', () async {
@@ -673,7 +731,13 @@ void main() {
           // The pass's one await: another screen logs a food on the same
           // day meanwhile, creating its row.
           await addFood(label);
-          return (kcal: 1234.0, carbs: 1.0, fat: 1.0, protein: 1.0);
+          return (
+            kcal: 1234.0,
+            carbs: 1.0,
+            fat: 1.0,
+            protein: 1.0,
+            weightGoal: null,
+          );
         },
       );
 
@@ -774,7 +838,7 @@ void main() {
       final at = DateTime(2026, 10, 5, 2);
       final logging = logHeld.logActivity(activityAt(at), day: at);
       await gate.reached.future;
-      expect(activityBox.length, 1, reason: 'stored, its goal not raised');
+      expect(activityBox.length, 0, reason: 'its goal goes first');
       final moving = setDayBoundary.setDayBoundary(4, 0);
       gate.release.complete();
       await Future.wait([logging, moving]);

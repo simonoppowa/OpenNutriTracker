@@ -16,6 +16,7 @@ import 'package:opennutritracker/features/settings/domain/usecase/import_data_us
 import 'package:opennutritracker/features/settings/domain/usecase/import_meals_csv_usecase.dart';
 import 'package:opennutritracker/features/settings/domain/usecase/import_meals_json_usecase.dart';
 import 'package:opennutritracker/features/settings/domain/usecase/import_recipes_csv_usecase.dart';
+import 'package:opennutritracker/features/settings/domain/opened_import_file.dart';
 import 'package:opennutritracker/features/settings/domain/usecase/import_recipes_json_usecase.dart';
 import 'package:opennutritracker/features/settings/presentation/bloc/custom_meals_bloc.dart';
 import 'package:opennutritracker/features/settings/presentation/bloc/export_import_bloc.dart';
@@ -84,6 +85,12 @@ class _RecipesJson extends Fake implements ImportRecipesJsonUsecase {
   Completer<void>? downloads;
 
   @override
+  Future<ImportRecipesJsonResult?> importFromFile(
+    String path, {
+    AskAboutRecipePhotos? askAboutPhotos,
+  }) => importFromPickedFile(askAboutPhotos: askAboutPhotos);
+
+  @override
   Future<ImportRecipesJsonResult?> importFromPickedFile({
     AskAboutRecipePhotos? askAboutPhotos,
   }) async {
@@ -96,14 +103,16 @@ class _RecipesJson extends Fake implements ImportRecipesJsonUsecase {
 
 /// Opens the import dialog as Settings does, so that it can be closed.
 class _Opener extends StatelessWidget {
-  const _Opener();
+  const _Opener({this.openedFile});
+
+  final OpenedImportFile? openedFile;
 
   @override
   Widget build(BuildContext context) => Scaffold(
     body: TextButton(
       onPressed: () => showDialog<void>(
         context: context,
-        builder: (_) => const ImportCustomFoodDataDialog(),
+        builder: (_) => ImportCustomFoodDataDialog(openedFile: openedFile),
       ),
       child: const Text('open'),
     ),
@@ -118,6 +127,7 @@ void main() {
     WidgetTester tester, {
     List<String> hosts = const ['photos.example', 'cdn.example'],
     List<MissingRecipePhoto> missingPhotos = const [],
+    OpenedImportFile? openedFile,
   }) async {
     usecase = _RecipesJson(
       hosts,
@@ -149,21 +159,23 @@ void main() {
         ),
       );
     await tester.pumpWidget(
-      const MaterialApp(
-        localizationsDelegates: [
+      MaterialApp(
+        localizationsDelegates: const [
           S.delegate,
           GlobalMaterialLocalizations.delegate,
           GlobalWidgetsLocalizations.delegate,
           GlobalCupertinoLocalizations.delegate,
         ],
-        supportedLocales: [Locale('en')],
-        home: _Opener(),
+        supportedLocales: const [Locale('en')],
+        home: _Opener(openedFile: openedFile),
       ),
     );
     await tester.tap(find.text('open'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('JSON'));
-    await tester.pumpAndSettle();
+    if (openedFile == null) {
+      await tester.tap(find.text('JSON'));
+      await tester.pumpAndSettle();
+    }
     await tester.tap(find.text(l10n.importRecipesJsonAction));
     // Not pumpAndSettle: the progress bar behind the question never settles.
     await tester.pump();
@@ -207,6 +219,28 @@ void main() {
       await tester.pumpWidget(const SizedBox());
       await locator.reset();
     }
+  });
+
+  testWidgets('asks for a file opened from another app too', (tester) async {
+    const openedFile = OpenedImportFile(
+      path: '/opened/recipes.json',
+      displayName: 'recipes.json',
+      kind: OpenedImportKind.foodDataJson,
+    );
+    await openQuestion(tester, openedFile: openedFile);
+    await tester.tap(find.text(l10n.dialogCancelLabel).last);
+    await settle(tester);
+
+    // Cancelled, so the file can be imported after all.
+    expect(usecase.answers, [null]);
+    await tester.tap(find.text(l10n.importRecipesJsonAction));
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    await tester.tap(find.text(l10n.importRecipePhotosDownloadAction));
+    await settle(tester);
+    expect(usecase.answers, [null, true]);
+    expect(find.text(l10n.csvImportSuccessLabel(2)), findsOneWidget);
+    expect(find.text(l10n.importRecipesJsonAction), findsNothing);
   });
 
   testWidgets('tapping outside the question cancels', (tester) async {

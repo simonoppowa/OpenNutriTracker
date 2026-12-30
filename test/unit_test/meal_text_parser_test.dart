@@ -1066,6 +1066,84 @@ void main() {
     reads('ข้าว 200g', 'ข้าว', 200, 'g');
   });
 
+  group('a piece counter after the number', () {
+    // Korean and Japanese put the food first: `계란 2개`, `卵2個`. The counter
+    // stood between the number and the end, so the amount stayed in the name.
+    void reads(String line, String query, double quantity) =>
+        test('$line is $quantity of $query', () {
+          final result = parseMealText(line);
+
+          expect(result.errors, isEmpty);
+          expect(result.items.single.query, query);
+          expect(result.items.single.quantity, quantity);
+          expect(result.items.single.unit, isNull);
+        });
+
+    reads('계란 2개', '계란', 2);
+    reads('계란2개', '계란', 2);
+    reads('계란 2 개', '계란', 2);
+    reads('卵2個', '卵', 2);
+    reads('卵２個', '卵', 2);
+    reads('バター2個', 'バター', 2);
+    reads('鸡蛋2个', '鸡蛋', 2);
+    reads('雞蛋 2個', '雞蛋', 2);
+    reads('사과 1.5개', '사과', 1.5);
+    // A bare `牛乳1/2` is a kind of milk, but the counter makes it an amount.
+    reads('사과 1/2개', '사과', 0.5);
+    reads('りんご½個', 'りんご', 0.5);
+
+    test('the Korean and Japanese examples read as three foods', () {
+      for (final (line, foods) in [
+        ('계란 2개, 토스트 100g, 블랙커피', ['계란', '토스트', '블랙커피']),
+        ('卵2個、トースト100g、ブラックコーヒー', ['卵', 'トースト', 'ブラックコーヒー']),
+      ]) {
+        final result = parseMealText(line);
+
+        expect(result.errors, isEmpty);
+        expect(result.items.map((i) => i.query), foods);
+        expect(result.items.map((i) => (i.quantity, i.unit)), [
+          (2, null),
+          (100, 'g'),
+          (null, null),
+        ]);
+      }
+    });
+
+    test('a count out of bounds is refused, not left in the name', () {
+      expect(
+        parseMealText('계란 0개').errors.single,
+        const QuantityTooSmallError(1),
+      );
+      expect(
+        parseMealText('卵10001個').errors.single,
+        const QuantityTooLargeError(1, 10000),
+      );
+    });
+
+    test('a count states no weight or volume', () {
+      expect(textStatesAUnit('계란 2개'), isFalse);
+      expect(textStatesAUnit('卵2個'), isFalse);
+    });
+
+    // The whole line is the name, and no amount is read out of it.
+    for (final line in [
+      // The counter alone, a range, and a pack of ten.
+      '계란 개',
+      '계란 2-3개',
+      '卵2〜3個',
+      '계란 10개입',
+      '卵10個入り',
+    ]) {
+      test('$line is a name', () {
+        final result = parseMealText(line);
+
+        expect(result.errors, isEmpty);
+        expect(result.items.single.query, line);
+        expect(result.items.single.quantity, isNull);
+      });
+    }
+  });
+
   group('full-width digits and units', () {
     // What a Japanese keyboard types unless told otherwise.
     void reads(String line, String query, double quantity, String? unit) =>
