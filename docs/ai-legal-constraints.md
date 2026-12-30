@@ -1223,11 +1223,10 @@ complies with anything.
    app does not do it.
 3. **Do existing AI users need to agree again?** They agreed to a text saying
    every nutrition value comes from the food databases.
-4. **Store texts and the claim "Cited".** Both store descriptions say "every
-   calorie still comes from the food databases" and call all figures "estimates
-   from public databases and published equations"; the README's headline says
-   "Free. Open. Cited." The first two are no longer true for an accepted
-   estimate. They were not changed here.
+4. **The claim "Cited".** The README's headline says "Free. Open. Cited.", and
+   an accepted estimate has no source to cite. The headline was not changed
+   here. Both store descriptions were: they now say the model can estimate a
+   food the databases do not have.
 5. **Do points 60, 67 and 68 put an estimate inside or outside Article 50(2)?**
    This sharpens question 2 for the lawyer below.
 
