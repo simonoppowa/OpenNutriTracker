@@ -58,6 +58,7 @@ class _PhotoModel implements MealPhotoInterpreter {
   Future<MealTextParseResult> interpret(
     MealPhoto photo, {
     String? localeCode,
+    String? note,
   }) async => _modelAnswer;
 }
 

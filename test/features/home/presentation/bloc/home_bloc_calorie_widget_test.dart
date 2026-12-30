@@ -223,6 +223,7 @@ void main() {
   Future<HomeBloc> home(
     CalorieWidgetStore store, {
     void Function()? duringLoad,
+    bool showEnergyAndMacros = true,
     GetTrackedDayUsecase? trackedDays,
     List<int> waterMl = const [],
     _KcalGoal? kcalGoal,
@@ -239,6 +240,7 @@ void main() {
     configs = ConfigDataSource(db);
     await configs.initializeConfig();
     await configs.setConfigDayStartOffsetHours(4);
+    if (!showEnergyAndMacros) await configs.setConfigShowEnergyAndMacros(false);
     if (waterGoalMl != null) {
       await configs.setConfigDailyWaterGoalMl(waterGoalMl);
     }
@@ -485,6 +487,36 @@ void main() {
       expect(store.streaks, isEmpty);
       expect(store.written, hasLength(1));
     });
+  });
+
+  test('Home writes no figure for the widget while calories and macros are '
+      'hidden (#1312)', () async {
+    final shown = _RecordingStore();
+    await load(await home(shown));
+    expect(shown.written.single.goalKcal, 2000);
+    expect(shown.written.single.macros, isNotNull);
+
+    final hidden = _RecordingStore();
+    await load(
+      await home(
+        hidden,
+        showEnergyAndMacros: false,
+        trackedDays: _TrackedDays([
+          TrackedDayEntity(
+            day: DateTime(2026, 10, 4),
+            calorieGoal: 2000,
+            caloriesTracked: 2000,
+          ),
+        ]),
+      ),
+    );
+    expect(hidden.streaks.single.hidden, isTrue);
+    expect(hidden.streaks.single.days, isEmpty);
+    final snapshot = hidden.written.single;
+    expect(snapshot.figuresHidden, isTrue);
+    expect(snapshot.hasData, isFalse);
+    expect(snapshot.goalKcal, 0);
+    expect(snapshot.macros, isNull);
   });
 }
 

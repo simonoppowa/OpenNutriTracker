@@ -15,8 +15,10 @@ import 'package:opennutritracker/core/styles/dimens.dart';
 import 'package:opennutritracker/core/utils/calc/calendar_day_calc.dart';
 import 'package:opennutritracker/core/utils/calc/unit_calc.dart';
 import 'package:opennutritracker/core/utils/energy_display.dart';
+import 'package:opennutritracker/core/utils/energy_macros_visibility.dart';
 import 'package:opennutritracker/core/utils/locator.dart';
 import 'package:opennutritracker/features/profile/presentation/widgets/weight_trend_chart.dart';
+import 'package:opennutritracker/features/trends/domain/entity/trends_nutrient.dart';
 import 'package:opennutritracker/features/trends/presentation/bloc/trends_bloc.dart';
 import 'package:opennutritracker/features/trends/presentation/log_weight.dart';
 import 'package:opennutritracker/features/trends/presentation/trends_calc.dart';
@@ -89,20 +91,34 @@ class _TrendsView extends StatelessWidget {
         if (context.read<TrendsBloc>().isOfPreviousProfile) {
           return const Center(child: CircularProgressIndicator());
         }
+        final showEnergyAndMacros = showsEnergyAndMacros(context);
+        final nutrients = [
+          for (final nutrient in state.nutrients)
+            if (showEnergyAndMacros ||
+                (nutrient != TrendsNutrient.carbs &&
+                    nutrient != TrendsNutrient.fat))
+              nutrient,
+        ];
         return ListView(
           padding: const EdgeInsets.fromLTRB(
               Dimens.spacing16, Dimens.spacing8, Dimens.spacing16, Dimens.spacing32),
           children: [
-            _StreakCard(
-              days: state.days,
-              today: state.logicalToday,
-              priorWeek: state.priorWeek,
-              daysBeforeWindow: state.daysBeforeWindow,
-              palette: palette,
-            ),
-            const SizedBox(height: Dimens.spacing16),
+            // The streak counts days on track with the calorie goal.
+            if (showEnergyAndMacros) ...[
+              _StreakCard(
+                days: state.days,
+                today: state.logicalToday,
+                priorWeek: state.priorWeek,
+                daysBeforeWindow: state.daysBeforeWindow,
+                palette: palette,
+              ),
+              const SizedBox(height: Dimens.spacing16),
+            ],
             _RangeSelector(rangeDays: state.rangeDays),
-            for (final chart in state.chartOrder) ...[
+            // The calories chart keeps its place in the order while hidden.
+            for (final chart in state.chartOrder.where(
+              (chart) => showEnergyAndMacros || chart != TrendsChart.calories,
+            )) ...[
               const SizedBox(height: Dimens.spacing16),
               // The period's sums (#1507) have no place of their own in the
               // order: they lead the calories chart and move with it.
@@ -153,11 +169,11 @@ class _TrendsView extends StatelessWidget {
               },
               // Like the sums, the nutrients have no place of their own: they
               // follow the macros and move with them.
-              if (chart == TrendsChart.macros && state.nutrients.isNotEmpty) ...[
+              if (chart == TrendsChart.macros && nutrients.isNotEmpty) ...[
                 const SizedBox(height: Dimens.spacing16),
                 NutrientTrendCard(
                   nutrientDays: state.nutrientDays,
-                  nutrients: state.nutrients,
+                  nutrients: nutrients,
                   today: state.logicalToday,
                   windowDays: state.windowDays,
                   palette: palette,
@@ -636,10 +652,12 @@ class _MacrosTrendCard extends StatelessWidget {
         ? days.where((d) => d.hasGoal)
         : const <TrackedDayEntity>[];
     final rows = [
-      (S.of(context).carbsLabel, _avg(days.map((d) => d.carbsTracked)),
-          _avgGoal(goalDays.map((d) => d.carbsGoal)), palette.carbs),
-      (S.of(context).fatLabel, _avg(days.map((d) => d.fatTracked)),
-          _avgGoal(goalDays.map((d) => d.fatGoal)), palette.fat),
+      if (showsEnergyAndMacros(context)) ...[
+        (S.of(context).carbsLabel, _avg(days.map((d) => d.carbsTracked)),
+            _avgGoal(goalDays.map((d) => d.carbsGoal)), palette.carbs),
+        (S.of(context).fatLabel, _avg(days.map((d) => d.fatTracked)),
+            _avgGoal(goalDays.map((d) => d.fatGoal)), palette.fat),
+      ],
       (S.of(context).proteinLabel, _avg(days.map((d) => d.proteinTracked)),
           _avgGoal(goalDays.map((d) => d.proteinGoal)), palette.protein),
     ];
