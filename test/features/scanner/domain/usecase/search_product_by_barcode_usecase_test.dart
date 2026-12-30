@@ -6,6 +6,7 @@ import 'package:opennutritracker/core/data/dbo/meal_nutriments_dbo.dart';
 import 'package:opennutritracker/core/domain/entity/app_theme_entity.dart';
 import 'package:opennutritracker/core/domain/entity/config_entity.dart';
 import 'package:opennutritracker/core/domain/usecase/get_config_usecase.dart';
+import 'package:opennutritracker/core/utils/barcode_validator.dart';
 import 'package:opennutritracker/core/utils/off_const.dart';
 import 'package:opennutritracker/features/add_meal/data/repository/products_repository.dart';
 import 'package:opennutritracker/features/add_meal/domain/entity/meal_entity.dart';
@@ -136,6 +137,17 @@ void main() {
         expect(repo.getOFFProductByBarcodeCalls, 0);
       },
     );
+
+    test('a 12-digit code finds what is stored under its 13-digit form', () async {
+      cachedOffMealDataSource.entries.add(
+        _offCacheDbo(code: '0049000006346', name: 'Cached'),
+      );
+
+      expect((await useCase.findStored('049000006346'))?.name, 'Cached');
+      expect(await useCase.findStored('149000006346'), isNull);
+      // Only a UPC-A code is the same code with a zero in front.
+      expect(await useCase.findStored('49000006346'), isNull);
+    });
 
     test('caches the OFF result on a successful network lookup', () async {
       repo.barcodeResult = MealEntity(
@@ -287,6 +299,16 @@ void main() {
         expect(repo.getOFFProductByBarcodeCalls, 0);
       });
 
+      test('the list of kept barcodes gets own foods, not cached products',
+          () async {
+        customMealDataSource.meals.add(_customMealDbo(code: '1', name: 'Mine'));
+        cachedOffMealDataSource.entries
+            .add(_offCacheDbo(code: '2', name: 'Cached OFF'));
+
+        expect((await useCase.findStored('1'))?.name, 'Mine');
+        expect(await useCase.findStored('2'), isNull);
+      });
+
       test('the not-found reason is still a ProductNotFoundException', () {
         // Callers that only know "not found" (the shared-meal importer)
         // keep treating it as one.
@@ -390,7 +412,9 @@ class _FakeRemoteSearchCacheDataSource implements RemoteSearchCacheDataSource {
   @override
   MealDBO? getDetailedByBarcode(String barcode) {
     for (final m in entries) {
-      if (m.code == barcode && (m.detailed ?? false)) return m;
+      final code = m.code;
+      if (code == null || !(m.detailed ?? false)) continue;
+      if (barcodeKey(code) == barcodeKey(barcode)) return m;
     }
     return null;
   }

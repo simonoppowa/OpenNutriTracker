@@ -228,7 +228,7 @@ class _FakeProductsRepository implements ProductsRepository {
 
 class _FakeGetIntakeUsecase implements GetIntakeUsecase {
   @override
-  Future<List<IntakeEntity>> getRecentIntake() async => const [];
+  Future<List<IntakeEntity>> getRecentIntakeIncludingHidden() async => const [];
 
   @override
   dynamic noSuchMethod(Invocation invocation) =>

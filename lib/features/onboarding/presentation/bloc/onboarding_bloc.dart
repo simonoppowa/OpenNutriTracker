@@ -15,14 +15,17 @@ import 'package:opennutritracker/core/domain/usecase/add_user_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/add_weight_log_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_config_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_profiles_usecase.dart';
+import 'package:opennutritracker/core/domain/usecase/get_weight_log_usecase.dart';
 import 'package:opennutritracker/core/utils/bounds/ranges_const.dart';
 import 'package:opennutritracker/core/utils/locale_units.dart';
 import 'package:opennutritracker/core/utils/off_const.dart';
 import 'package:opennutritracker/core/utils/calc/calorie_goal_calc.dart';
 import 'package:opennutritracker/core/utils/calc/macro_calc.dart';
 import 'package:opennutritracker/core/utils/daily_reminder_scheduler.dart';
+import 'package:opennutritracker/core/utils/theme_mode_provider.dart';
 import 'package:opennutritracker/core/utils/url_const.dart';
 import 'package:opennutritracker/features/onboarding/domain/entity/user_data_mask_entity.dart';
+import 'package:opennutritracker/features/profile/presentation/utils/profile_display_format.dart';
 
 part 'onboarding_event.dart';
 
@@ -42,6 +45,7 @@ class OnboardingBloc extends Bloc<OnboardingEvent, OnboardingState> {
   final AddConfigUsecase _addConfigUsecase;
   final GetConfigUsecase _getConfigUsecase;
   final AddWeightLogUsecase _addWeightLogUsecase;
+  final GetWeightLogUsecase? _getWeightLogUsecase;
   final DailyReminderScheduler _reminderScheduler;
   final GetProfilesUsecase? _getProfilesUsecase;
   final String? _localeName;
@@ -54,8 +58,10 @@ class OnboardingBloc extends Bloc<OnboardingEvent, OnboardingState> {
     this._addWeightLogUsecase,
     this._reminderScheduler, {
     GetProfilesUsecase? getProfilesUsecase,
+    GetWeightLogUsecase? getWeightLogUsecase,
     @visibleForTesting String? localeName,
   }) : _getProfilesUsecase = getProfilesUsecase,
+       _getWeightLogUsecase = getWeightLogUsecase,
        _localeName = localeName,
        super(OnboardingInitialState()) {
     on<LoadOnboardingEvent>((event, emit) async {
@@ -148,6 +154,22 @@ class OnboardingBloc extends Bloc<OnboardingEvent, OnboardingState> {
     userSelection.accentColor = config.accentColor;
   }
 
+  /// Puts [theme] back to the stored theme and accent. The options page shows
+  /// a choice at once, but only finishing onboarding stores it, so every other
+  /// way out ends here. A failure is logged: it must not keep the user from
+  /// leaving, and the next start reads the stored look anyway.
+  Future<void> showStoredAppearance(ThemeModeProvider theme) async {
+    try {
+      final config = await _getConfigUsecase.getConfig();
+      theme
+        ..updateTheme(config.appTheme)
+        ..updateUseMaterialYou(config.useMaterialYou)
+        ..updateAccentColor(config.accentColor);
+    } catch (error, stackTrace) {
+      _log.warning('Could not show the stored theme again', error, stackTrace);
+    }
+  }
+
   /// Starts the daily reminder on the stored setting, for the same reason:
   /// without it, adding a profile would switch the reminder off for everyone
   /// and cancel its alarm.
@@ -170,18 +192,30 @@ class OnboardingBloc extends Bloc<OnboardingEvent, OnboardingState> {
     required bool useMaterialYou,
     required int? accentColor,
   }) async {
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    // A restored backup can have left a weigh-in for today (#1355).
+    final restored = await _weighInOf(today);
+    final sameWeight =
+        restored != null &&
+        _readsTheSame(restored.weightKg, userEntity.weightKG, bodyWeightUnit);
+    // Kept to the entry's exact weight, so the profile and the log agree.
+    if (sameWeight) userEntity.weightKG = restored.weightKg;
     await _addUserUsecase.addUser(userEntity);
     // The weight given here is the first reading, not only the profile's
     // current value: without it Weight history opened empty on a profile
-    // that plainly has a weight (#1367). The log is keyed by day and every
-    // path back into onboarding wipes it first, so this never doubles up.
-    final now = DateTime.now();
-    await _addWeightLogUsecase.addEntry(
-      WeightLogEntity(
-        date: DateTime(now.year, now.month, now.day),
-        weightKg: userEntity.weightKG,
-      ),
-    );
+    // that plainly has a weight (#1367). The log holds one entry a day, so
+    // this one would replace a restored one: that stays as it is if the
+    // weight is the same, and keeps its note if not.
+    if (!sameWeight) {
+      await _addWeightLogUsecase.addEntry(
+        WeightLogEntity(
+          date: today,
+          weightKg: userEntity.weightKG,
+          note: restored?.note,
+        ),
+      );
+    }
     // Privacy policy is required to leave the intro page, so completing
     // onboarding always means the user accepted it. Persist that – the flag
     // previously only lived in ephemeral intro UI state.
@@ -220,6 +254,21 @@ class OnboardingBloc extends Bloc<OnboardingEvent, OnboardingState> {
     // showing the demo-mode banner by some other, future path into
     // onboarding.
     await _addConfigUsecase.setConfigIsDemoData(false);
+  }
+
+  /// The weigh-in filed under [day], the one a new entry for it replaces.
+  Future<WeightLogEntity?> _weighInOf(DateTime day) async {
+    final entries = await _getWeightLogUsecase?.getAllEntries() ?? const [];
+    return entries.where((entry) => entry.filedDay == day).firstOrNull;
+  }
+
+  /// Whether the app shows both weights as the same number in [unit]. A
+  /// weight shown in pounds or stones and typed in again comes back as a
+  /// slightly different number of kilograms.
+  static bool _readsTheSame(double aKg, double bKg, BodyWeightUnit unit) {
+    String shown(double kg) =>
+        formatBodyWeight(kg, unit, kgLabel: '', lbLabel: '', stLabel: '');
+    return shown(aKg) == shown(bKg);
   }
 
   /// Schedules or cancels the reminder and saves the choice, through the

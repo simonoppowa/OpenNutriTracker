@@ -34,12 +34,18 @@ class MealValueUnitText extends StatelessWidget {
         maxLines: 1,
       );
     }
-    final mealUnit = meal.mealUnit ?? S.of(context).gramMilliliterUnit;
-    final unitToDisplay = displayUnit ?? _convertUnit(context, mealUnit);
-    final convertedValue = _convertValue(value, mealUnit, unitToDisplay);
+    final mealUnit = meal.mealUnit ?? 'gml';
+    // Converted by the unit, never by its label: a language can call an
+    // ounce "uncia", and 150 g then read "150 uncia".
+    final convertedValue = _convertValue(
+      value,
+      mealUnit,
+      displayUnit ?? _targetUnit(mealUnit),
+    );
+    final unitLabel = displayUnit ?? _unitLabel(context, mealUnit);
 
     return Text(
-      '$prefix${_formatValue(convertedValue)} $unitToDisplay',
+      '$prefix${_formatValue(convertedValue)} $unitLabel',
       style: textStyle,
       overflow: TextOverflow.ellipsis,
       maxLines: 1,
@@ -79,7 +85,15 @@ class MealValueUnitText extends StatelessWidget {
     }
   }
 
-  String _convertUnit(BuildContext context, String unit) {
+  /// The unit an amount in [unit] is shown in, as a key for [_convertValue].
+  String _targetUnit(String unit) => switch (unit) {
+    'g' when usesImperialUnits => 'oz',
+    'ml' when usesImperialUnits => 'fl.oz',
+    _ => unit,
+  };
+
+  /// What [_targetUnit] is called in the user's language.
+  String _unitLabel(BuildContext context, String unit) {
     switch (unit) {
       case 'g':
         return usesImperialUnits

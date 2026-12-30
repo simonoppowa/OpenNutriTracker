@@ -420,6 +420,19 @@ class _HealthSyncScreenState extends State<HealthSyncScreen> {
                         : null,
                   ),
                 ),
+                // Not the switch's subtitle: it would be squeezed between the
+                // icon and the switch at large text sizes, and read out with
+                // the switch every time.
+                Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: Dimens.spacing16,
+                    vertical: Dimens.spacing8,
+                  ),
+                  child: Text(
+                    s.healthSyncEverydayMovementNote(healthPlatformName),
+                    style: textTheme.bodySmall,
+                  ),
+                ),
                 if (_importEnabled && _activeCaloriesMissing)
                   Semantics(
                     identifier: 'health-sync-allow-active-calories',
