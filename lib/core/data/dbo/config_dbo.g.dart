@@ -74,6 +74,8 @@ class ConfigDBOAdapter extends TypeAdapter<ConfigDBO> {
         customTrackersEnabled: fields[76] as bool?,
         autoExportFolder: fields[71] as String?,
         autoExportState: (fields[72] as Map?)?.cast<String, String>(),
+        dailyTotalsEnabled: fields[74] as bool?,
+        dailyTotalsState: (fields[75] as Map?)?.cast<String, String>(),
       )
       ..userCarbGoalPct = (fields[6] as num?)?.toDouble()
       ..userProteinGoalPct = (fields[7] as num?)?.toDouble()
@@ -83,7 +85,7 @@ class ConfigDBOAdapter extends TypeAdapter<ConfigDBO> {
   @override
   void write(BinaryWriter writer, ConfigDBO obj) {
     writer
-      ..writeByte(60)
+      ..writeByte(62)
       ..writeByte(0)
       ..write(obj.hasAcceptedDisclaimer)
       ..writeByte(1)
@@ -202,6 +204,10 @@ class ConfigDBOAdapter extends TypeAdapter<ConfigDBO> {
       ..write(obj.autoExportFolder)
       ..writeByte(72)
       ..write(obj.autoExportState)
+      ..writeByte(74)
+      ..write(obj.dailyTotalsEnabled)
+      ..writeByte(75)
+      ..write(obj.dailyTotalsState)
       ..writeByte(76)
       ..write(obj.customTrackersEnabled);
   }
@@ -307,6 +313,9 @@ ConfigDBO _$ConfigDBOFromJson(Map<String, dynamic> json) =>
         autoExportFolder: json['autoExportFolder'] as String?,
         autoExportState: (json['autoExportState'] as Map<String, dynamic>?)
             ?.map((k, e) => MapEntry(k, e as String)),
+        dailyTotalsEnabled: json['dailyTotalsEnabled'] as bool?,
+        dailyTotalsState: (json['dailyTotalsState'] as Map<String, dynamic>?)
+            ?.map((k, e) => MapEntry(k, e as String)),
       )
       ..userCarbGoalPct = (json['userCarbGoalPct'] as num?)?.toDouble()
       ..userProteinGoalPct = (json['userProteinGoalPct'] as num?)?.toDouble()
@@ -374,6 +383,8 @@ Map<String, dynamic> _$ConfigDBOToJson(ConfigDBO instance) => <String, dynamic>{
   ),
   'autoExportFolder': instance.autoExportFolder,
   'autoExportState': instance.autoExportState,
+  'dailyTotalsEnabled': instance.dailyTotalsEnabled,
+  'dailyTotalsState': instance.dailyTotalsState,
   'reminderSkipsLoggedDays': instance.reminderSkipsLoggedDays,
   'userNutrientGoals': instance.userNutrientGoals,
   'customTrackersEnabled': instance.customTrackersEnabled,

@@ -445,7 +445,13 @@ class _IntakeVerticalListState extends State<IntakeVerticalList> {
                             PopupMenuItem<VerticalListPopupMenuSelections>(
                                 value: VerticalListPopupMenuSelections.onShare,
                                 child: Text(S.of(context).shareMealLabel)),
-                          if (widget.intakeList.isNotEmpty)
+                          // Not with an AI estimate in it (#1640): a recipe is
+                          // one food and cannot say that part of it was
+                          // estimated.
+                          if (widget.intakeList.isNotEmpty &&
+                              !widget.intakeList.any(
+                                (intake) => intake.meal.isAiEstimate,
+                              ))
                             PopupMenuItem<VerticalListPopupMenuSelections>(
                               value: VerticalListPopupMenuSelections
                                   .onCreateRecipe,

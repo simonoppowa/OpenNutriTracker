@@ -27,7 +27,8 @@ class SwitchProfileUsecase {
   final void Function(Object error, StackTrace stackTrace)? _onNoProfileOpen;
 
   /// Finishes work on the outgoing profile, before the tracked-day lock is
-  /// taken: the automatic export of its last change (#1356).
+  /// taken: the automatic export of its last change (#1356) and its waiting
+  /// daily totals (#1674).
   final Future<void> Function()? _beforeSwitch;
 
   SwitchProfileUsecase(
