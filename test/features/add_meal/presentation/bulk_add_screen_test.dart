@@ -18,6 +18,7 @@ import 'package:get_it/get_it.dart';
 import 'package:provider/provider.dart';
 import 'package:opennutritracker/core/domain/entity/app_theme_entity.dart';
 import 'package:opennutritracker/core/domain/entity/intake_type_entity.dart';
+import 'package:opennutritracker/core/utils/energy_macros_visibility.dart';
 import 'package:opennutritracker/core/utils/energy_unit_provider.dart';
 import 'package:opennutritracker/core/utils/navigation_options.dart';
 import 'package:opennutritracker/core/utils/tracked_day_lock.dart';
@@ -47,6 +48,7 @@ import 'package:opennutritracker/generated/l10n.dart';
 import '../../../helpers/amount_field_check.dart';
 import '../../../helpers/fake_daily_totals_service.dart';
 import '../../../helpers/fake_dictation_service.dart';
+import '../../../helpers/shown_text.dart';
 import '../../../helpers/test_l10n.dart';
 
 /// One recorded `addIntake` call: what the screen actually asked to be
@@ -552,8 +554,16 @@ Widget _app({
   LogTray? logTray,
   bool realSettings = false,
   bool kilojoules = false,
-}) => ChangeNotifierProvider<EnergyUnitProvider>(
-  create: (_) => EnergyUnitProvider(usesKilojoules: kilojoules),
+  bool showEnergyAndMacros = true,
+}) => MultiProvider(
+  providers: [
+    ChangeNotifierProvider<EnergyUnitProvider>(
+      create: (_) => EnergyUnitProvider(usesKilojoules: kilojoules),
+    ),
+    ChangeNotifierProvider<EnergyMacrosVisibilityProvider>(
+      create: (_) => EnergyMacrosVisibilityProvider(shown: showEnergyAndMacros),
+    ),
+  ],
   child: MaterialApp(
     localizationsDelegates: const [
       S.delegate,
@@ -657,6 +667,26 @@ void main() {
     await tester.pumpAndSettle(const Duration(seconds: 1));
     expect(find.byIcon(Icons.mic_rounded), findsOneWidget);
   });
+
+  for (final shown in [true, false]) {
+    testWidgets('review rows and the total ${shown ? 'say' : 'leave out'} '
+        'energy, carbs and fat with the setting ${shown ? 'on' : 'off'} '
+        '(#1312)', (tester) async {
+      await _register({
+        'toast': [_meal('Toast', servingQuantity: 30)],
+      });
+      await tester.pumpWidget(_app(showEnergyAndMacros: shown));
+      await _parse(tester, '100g toast');
+
+      expect(find.text('Toast'), findsWidgets);
+      expect(_submitButton(), findsOneWidget);
+      if (shown) {
+        expectEnergyOrMacros(tester);
+      } else {
+        expectNoEnergyOrMacros(tester);
+      }
+    });
+  }
 
   testWidgets('a rejected key is stated, and fits a phone in German', (
     tester,

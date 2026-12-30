@@ -75,6 +75,7 @@ class ConfigDBOAdapter extends TypeAdapter<ConfigDBO> {
         customTrackersEnabled: fields[76] as bool?,
         autoExportFolder: fields[71] as String?,
         autoExportState: (fields[72] as Map?)?.cast<String, String>(),
+        showEnergyAndMacros: fields[64] as bool?,
         dailyTotalsEnabled: fields[74] as bool?,
         dailyTotalsState: (fields[75] as Map?)?.cast<String, String>(),
       )
@@ -86,7 +87,7 @@ class ConfigDBOAdapter extends TypeAdapter<ConfigDBO> {
   @override
   void write(BinaryWriter writer, ConfigDBO obj) {
     writer
-      ..writeByte(63)
+      ..writeByte(64)
       ..writeByte(0)
       ..write(obj.hasAcceptedDisclaimer)
       ..writeByte(1)
@@ -185,16 +186,18 @@ class ConfigDBOAdapter extends TypeAdapter<ConfigDBO> {
       ..write(obj.userFatGoalGrams)
       ..writeByte(48)
       ..write(obj.userNutrientGoals)
-      ..writeByte(56)
-      ..write(obj.extraMeals)
       ..writeByte(55)
       ..write(obj.showMealKcalTargets)
+      ..writeByte(56)
+      ..write(obj.extraMeals)
       ..writeByte(61)
       ..write(obj.showBmiCard)
       ..writeByte(62)
       ..write(obj.reminderSkipsLoggedDays)
       ..writeByte(63)
       ..write(obj.energyEquation)
+      ..writeByte(64)
+      ..write(obj.showEnergyAndMacros)
       ..writeByte(66)
       ..write(obj.shareRecentFoods)
       ..writeByte(68)
@@ -317,6 +320,7 @@ ConfigDBO _$ConfigDBOFromJson(Map<String, dynamic> json) =>
         autoExportFolder: json['autoExportFolder'] as String?,
         autoExportState: (json['autoExportState'] as Map<String, dynamic>?)
             ?.map((k, e) => MapEntry(k, e as String)),
+        showEnergyAndMacros: json['showEnergyAndMacros'] as bool?,
         dailyTotalsEnabled: json['dailyTotalsEnabled'] as bool?,
         dailyTotalsState: (json['dailyTotalsState'] as Map<String, dynamic>?)
             ?.map((k, e) => MapEntry(k, e as String)),
@@ -387,6 +391,7 @@ Map<String, dynamic> _$ConfigDBOToJson(ConfigDBO instance) => <String, dynamic>{
   ),
   'autoExportFolder': instance.autoExportFolder,
   'autoExportState': instance.autoExportState,
+  'showEnergyAndMacros': instance.showEnergyAndMacros,
   'dailyTotalsEnabled': instance.dailyTotalsEnabled,
   'dailyTotalsState': instance.dailyTotalsState,
   'showBmiCard': instance.showBmiCard,

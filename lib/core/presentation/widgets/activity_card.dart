@@ -7,6 +7,7 @@ import 'package:opennutritracker/core/styles/day_spacing.dart';
 import 'package:opennutritracker/core/styles/dimens.dart';
 import 'package:opennutritracker/core/utils/duration_display.dart';
 import 'package:opennutritracker/core/utils/energy_display.dart';
+import 'package:opennutritracker/core/utils/energy_macros_visibility.dart';
 import 'package:opennutritracker/generated/l10n.dart';
 
 /// A logged activity, rendered as a full-width row to match the meal rows: an
@@ -99,13 +100,14 @@ class ActivityCard extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(width: Dimens.spacing8),
-                Text(
-                  "🔥${EnergyDisplay.formatWithUnit(context, activityEntity.burnedKcal)}",
-                  style: textTheme.labelMedium?.copyWith(
-                    color: palette.textStrong,
-                    fontWeight: FontWeight.w700,
+                if (showsEnergyAndMacros(context))
+                  Text(
+                    "🔥${EnergyDisplay.formatWithUnit(context, activityEntity.burnedKcal)}",
+                    style: textTheme.labelMedium?.copyWith(
+                      color: palette.textStrong,
+                      fontWeight: FontWeight.w700,
+                    ),
                   ),
-                ),
               ],
             ),
           ),

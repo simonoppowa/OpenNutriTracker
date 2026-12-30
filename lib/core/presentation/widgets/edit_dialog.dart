@@ -5,6 +5,7 @@ import 'package:opennutritracker/core/styles/app_palette.dart';
 import 'package:opennutritracker/core/styles/dimens.dart';
 import 'package:opennutritracker/core/utils/custom_text_input_formatter.dart';
 import 'package:opennutritracker/core/utils/energy_display.dart';
+import 'package:opennutritracker/core/utils/energy_macros_visibility.dart';
 import 'package:opennutritracker/features/meal_detail/presentation/widgets/meal_detail_macro_nutrients.dart';
 import 'package:opennutritracker/features/meal_detail/presentation/widgets/meal_detail_nutriments_table.dart';
 import 'package:opennutritracker/features/meal_detail/util/logged_amount_unit.dart';
@@ -294,18 +295,21 @@ class _EditDialogState extends State<EditDialog> {
     final nutriments = widget.intakeEntity.meal.nutriments;
     final amount = _previewAmount();
     final kcal = _total(amount, nutriments.energyPerUnit);
+    final showEnergyAndMacros = showsEnergyAndMacros(context);
 
     final macros = [
-      MealDetailMacroNutrients(
-        typeString: S.of(context).carbsLabel,
-        value: _total(amount, nutriments.carbohydratesPerUnit),
-        color: palette.carbs,
-      ),
-      MealDetailMacroNutrients(
-        typeString: S.of(context).fatLabel,
-        value: _total(amount, nutriments.fatPerUnit),
-        color: palette.fat,
-      ),
+      if (showEnergyAndMacros) ...[
+        MealDetailMacroNutrients(
+          typeString: S.of(context).carbsLabel,
+          value: _total(amount, nutriments.carbohydratesPerUnit),
+          color: palette.carbs,
+        ),
+        MealDetailMacroNutrients(
+          typeString: S.of(context).fatLabel,
+          value: _total(amount, nutriments.fatPerUnit),
+          color: palette.fat,
+        ),
+      ],
       MealDetailMacroNutrients(
         typeString: S.of(context).proteinLabel,
         value: _total(amount, nutriments.proteinsPerUnit),
@@ -323,19 +327,21 @@ class _EditDialogState extends State<EditDialog> {
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        FittedBox(
-          fit: BoxFit.scaleDown,
-          child: Text(
-            kcal == null
-                ? missingNutrientPlaceholder
-                : EnergyDisplay.formatWithUnit(context, kcal),
-            maxLines: 1,
-            style: Theme.of(
-              context,
-            ).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w800),
+        if (showEnergyAndMacros) ...[
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(
+              kcal == null
+                  ? missingNutrientPlaceholder
+                  : EnergyDisplay.formatWithUnit(context, kcal),
+              maxLines: 1,
+              style: Theme.of(
+                context,
+              ).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w800),
+            ),
           ),
-        ),
-        const SizedBox(height: Dimens.spacing16),
+          const SizedBox(height: Dimens.spacing16),
+        ],
         if (stack)
           for (final (i, macro) in macros.indexed) ...[
             if (i > 0) const SizedBox(height: Dimens.spacing12),
