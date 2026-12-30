@@ -357,19 +357,19 @@ class SettingsBloc extends Bloc<SettingsEvent, SettingsState> {
     await _addConfigUsecase.setConfigMealKcalSharesPct(shares);
   }
 
-  // #749: calorie targets of chosen weekdays
+  // #749: calorie targets of chosen weekdays and single dates
   Future<KcalScheduleEntity> getKcalSchedule() async {
     final config = await _getConfigUsecase.getConfig();
     return config.kcalSchedule;
   }
 
-  /// Stores the calorie targets of chosen weekdays, and whether they are
-  /// paused, and brings the days that already have a row in line with them,
-  /// from today on.
+  /// Stores the calorie targets of chosen weekdays and single dates, and
+  /// whether they are paused, and brings the days that already have a row in
+  /// line with them, from today on.
   ///
   /// When a row cannot be written, the previous schedule comes back before the
   /// error is passed on. The caller reports a failed save, and a retry then
-  /// still sees which weekdays had a target.
+  /// still sees which days had a target.
   Future<void> setKcalSchedule(KcalScheduleEntity schedule) =>
       withTrackedDayLockOnProfile(() async {
         final previous = await getKcalSchedule();

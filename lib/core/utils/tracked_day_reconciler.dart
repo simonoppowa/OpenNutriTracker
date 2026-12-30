@@ -190,9 +190,10 @@ bool _differs(double? stored, double value) =>
 /// settings — plus its own activities, and its per-nutrient goals. With a
 /// [kcalSchedule], the nearest row whose day has the same target, or like it
 /// none, goes first (#749). That also holds while the schedule is paused: a
-/// row does not say if it was, and may be from before. Only
-/// with no row at all does it fall back to [currentGoals], and without
-/// those it is not created.
+/// row does not say if it was, and may be from before. The target itself is
+/// not applied, so a day whose target no row shares, as that of a single
+/// date, gets the goal of the nearest row. Only with no row at all does it
+/// fall back to [currentGoals], and without those it is not created.
 ///
 /// A row without a goal (`TrackedDayDBO.hasNoGoal`, #1641) keeps none:
 /// burned energy is not added to it, and a new row beside it gets none.

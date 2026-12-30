@@ -323,8 +323,8 @@ class ExportImportBloc extends Bloc<ExportImportEvent, ExportImportState> {
   /// boundary still refreshes the day Home and the Diary show (#1394).
   /// Resolved once, so both writes land on the same row.
   ///
-  /// Days logged ahead of time follow when their weekday has a calorie
-  /// target now or had one before, in [previousTargets] (#749).
+  /// Days logged ahead of time follow when a calorie target of their own is
+  /// in effect now or was before, in [previousTargets] (#749).
   Future<void> _syncTodayGoals(KcalScheduleEntity previousTargets) async {
     try {
       final day = await _settingsBloc.getCurrentLogicalDay();

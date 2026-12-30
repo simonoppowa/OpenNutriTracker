@@ -22,9 +22,9 @@ import 'package:provider/provider.dart';
 /// Calorie targets of chosen weekdays and single dates (#749).
 ///
 /// One field per weekday and per added date; an empty one means the normal
-/// goal, so an empty screen is no schedule. A target below the recommended daily minimum is
-/// not accepted, and trying one shows the low-calorie warning. A switch
-/// pauses the targets without clearing them. Everything is stored with Save.
+/// goal. A target below the recommended daily minimum is not accepted, and
+/// trying one shows the low-calorie warning. A switch pauses the targets
+/// without clearing them. Everything is stored with Save.
 class WeekdayKcalTargetsScreen extends StatefulWidget {
   final SettingsBloc settingsBloc;
   final ProfileBloc profileBloc;
