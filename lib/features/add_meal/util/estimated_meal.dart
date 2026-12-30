@@ -19,7 +19,7 @@ MealEntity estimatedMeal(ParsedMealItem food, MealEstimate estimate) {
   final per100 = 100 / (base ?? 100 * (food.quantity ?? 1));
   final meal = MealEntity(
     code: IdGenerator.getUniqueID(),
-    name: food.query,
+    name: food.nameForUser,
     url: null,
     mealQuantity: null,
     mealUnit: switch (food.unit) {

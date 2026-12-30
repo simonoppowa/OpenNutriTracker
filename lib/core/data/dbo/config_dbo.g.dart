@@ -75,6 +75,8 @@ class ConfigDBOAdapter extends TypeAdapter<ConfigDBO> {
         autoExportFolder: fields[71] as String?,
         autoExportState: (fields[72] as Map?)?.cast<String, String>(),
         showEnergyAndMacros: fields[64] as bool?,
+        dailyTotalsEnabled: fields[74] as bool?,
+        dailyTotalsState: (fields[75] as Map?)?.cast<String, String>(),
       )
       ..userCarbGoalPct = (fields[6] as num?)?.toDouble()
       ..userProteinGoalPct = (fields[7] as num?)?.toDouble()
@@ -84,7 +86,7 @@ class ConfigDBOAdapter extends TypeAdapter<ConfigDBO> {
   @override
   void write(BinaryWriter writer, ConfigDBO obj) {
     writer
-      ..writeByte(61)
+      ..writeByte(63)
       ..writeByte(0)
       ..write(obj.hasAcceptedDisclaimer)
       ..writeByte(1)
@@ -183,10 +185,10 @@ class ConfigDBOAdapter extends TypeAdapter<ConfigDBO> {
       ..write(obj.userFatGoalGrams)
       ..writeByte(48)
       ..write(obj.userNutrientGoals)
-      ..writeByte(56)
-      ..write(obj.extraMeals)
       ..writeByte(55)
       ..write(obj.showMealKcalTargets)
+      ..writeByte(56)
+      ..write(obj.extraMeals)
       ..writeByte(62)
       ..write(obj.reminderSkipsLoggedDays)
       ..writeByte(63)
@@ -205,6 +207,10 @@ class ConfigDBOAdapter extends TypeAdapter<ConfigDBO> {
       ..write(obj.autoExportFolder)
       ..writeByte(72)
       ..write(obj.autoExportState)
+      ..writeByte(74)
+      ..write(obj.dailyTotalsEnabled)
+      ..writeByte(75)
+      ..write(obj.dailyTotalsState)
       ..writeByte(76)
       ..write(obj.customTrackersEnabled);
   }
@@ -311,6 +317,9 @@ ConfigDBO _$ConfigDBOFromJson(Map<String, dynamic> json) =>
         autoExportState: (json['autoExportState'] as Map<String, dynamic>?)
             ?.map((k, e) => MapEntry(k, e as String)),
         showEnergyAndMacros: json['showEnergyAndMacros'] as bool?,
+        dailyTotalsEnabled: json['dailyTotalsEnabled'] as bool?,
+        dailyTotalsState: (json['dailyTotalsState'] as Map<String, dynamic>?)
+            ?.map((k, e) => MapEntry(k, e as String)),
       )
       ..userCarbGoalPct = (json['userCarbGoalPct'] as num?)?.toDouble()
       ..userProteinGoalPct = (json['userProteinGoalPct'] as num?)?.toDouble()
@@ -379,6 +388,8 @@ Map<String, dynamic> _$ConfigDBOToJson(ConfigDBO instance) => <String, dynamic>{
   'autoExportFolder': instance.autoExportFolder,
   'autoExportState': instance.autoExportState,
   'showEnergyAndMacros': instance.showEnergyAndMacros,
+  'dailyTotalsEnabled': instance.dailyTotalsEnabled,
+  'dailyTotalsState': instance.dailyTotalsState,
   'reminderSkipsLoggedDays': instance.reminderSkipsLoggedDays,
   'userNutrientGoals': instance.userNutrientGoals,
   'customTrackersEnabled': instance.customTrackersEnabled,
