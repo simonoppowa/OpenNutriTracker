@@ -338,7 +338,7 @@ void main() {
         ),
       ),
     );
-    expect(named('How your BMI is calculated'), findsOne);
+    expect(named('BMI formula and WHO category'), findsOne);
     expect(named('View sources'), findsOne);
     await expectAllNamed(tester);
   });
