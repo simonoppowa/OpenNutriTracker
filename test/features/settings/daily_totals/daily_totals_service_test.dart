@@ -8,14 +8,20 @@ import 'package:hive_ce/hive.dart';
 import 'package:logging/logging.dart';
 import 'package:opennutritracker/core/data/data_source/config_data_source.dart';
 import 'package:opennutritracker/core/data/data_source/profile_data_source.dart';
+import 'package:opennutritracker/core/data/data_source/user_activity_data_source.dart';
 import 'package:opennutritracker/core/data/data_source/user_activity_dbo.dart';
+import 'package:opennutritracker/core/data/data_source/user_data_source.dart';
 import 'package:opennutritracker/core/data/dbo/physical_activity_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/user_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/user_gender_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/user_pal_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/user_weight_goal_dbo.dart';
+import 'package:opennutritracker/core/data/repository/config_repository.dart';
 import 'package:opennutritracker/core/data/repository/profile_repository.dart';
+import 'package:opennutritracker/core/data/repository/user_activity_repository.dart';
+import 'package:opennutritracker/core/data/repository/user_repository.dart';
 import 'package:opennutritracker/core/domain/usecase/delete_profile_usecase.dart';
+import 'package:opennutritracker/core/domain/usecase/get_kcal_goal_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/switch_profile_usecase.dart';
 import 'package:opennutritracker/core/utils/calc/day_boundary_calc.dart';
 import 'package:opennutritracker/core/utils/secure_app_storage_provider.dart';
@@ -169,6 +175,12 @@ void main() {
       () => config.setConfigEnergyEquation('mifflinStJeor'),
       () => config.setConfigFixedKcalGoal(1900),
       () => config.setConfigWeekdayKcalTargets({1: 1500}),
+      () => config.setConfigWeekdayKcalTargets({1: 1500}, paused: true),
+      () => config.setConfigWeekdayKcalTargets(
+        {1: 1500},
+        dateTargets: {'2026-12-24': 2800},
+        paused: true,
+      ),
       () => config.setConfigMacroGoalsInGrams(true),
       () => config.setConfigMacroGoalGrams(200, 140, 60),
     ].indexed) {
@@ -180,7 +192,64 @@ void main() {
     await config.setConfigDisclaimer(true);
     await settle();
     await settle();
-    expect(receiver.bodies, hasLength(9));
+    expect(receiver.bodies, hasLength(11));
+  });
+
+  test('a day without a row is sent with the calorie target in effect '
+      '(#749)', () async {
+    await UserDataSource(h.db).saveUserData(
+      UserDBO(
+        birthday: DateTime(1990, 6, 15),
+        heightCM: 175,
+        weightKG: 62,
+        gender: UserGenderDBO.male,
+        goal: UserWeightGoalDBO.maintainWeight,
+        pal: UserPALDBO.active,
+      ),
+    );
+    final config = ConfigDataSource(h.db);
+    await config.setConfigFixedKcalGoal(1900);
+    final goal = GetKcalGoalUsecase(
+      UserRepository(UserDataSource(h.db)),
+      ConfigRepository(config),
+      UserActivityRepository(UserActivityDataSource(h.db)),
+    );
+    h.service = h.newService(
+      delay: const Duration(milliseconds: 20),
+      currentGoals: () async => (
+        kcal: await goal.getKcalGoal(totalKcalActivitiesParam: 0),
+        carbs: null,
+        fat: null,
+        protein: null,
+        weightGoal: null,
+      ),
+    )..start();
+    await h.turnOn(receiver.url);
+    expect(receiver.bodies.single['energy_goal_kcal'], 1900);
+
+    final weekdays = {DateTime.parse(today).weekday: 2600};
+    for (final (dates, paused, expected) in [
+      (<String, int?>{}, false, 2600),
+      (<String, int?>{}, true, 1900),
+      ({today: 2800}, false, 2800),
+      ({today: 2800}, true, 1900),
+      (<String, int?>{today: null}, false, 1900),
+      (<String, int?>{}, false, 2600),
+    ]) {
+      final sent = receiver.bodies.length;
+      await config.setConfigWeekdayKcalTargets(
+        weekdays,
+        dateTargets: dates,
+        paused: paused,
+      );
+      await h.until(() => receiver.bodies.length > sent);
+      expect(
+        receiver.bodies.last['energy_goal_kcal'],
+        expected,
+        reason: '$dates, paused: $paused',
+      );
+      expect(receiver.dates.last, today);
+    }
   });
 
   test(

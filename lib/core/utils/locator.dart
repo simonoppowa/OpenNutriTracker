@@ -1172,8 +1172,8 @@ Future<void> prepareActiveProfile() async {
 Future<TrackedDayGoals> _currentTrackedDayGoals() =>
     _goalsBeforeActivities(applySchedule: false);
 
-/// The goals of today alone, with its weekday target, for the daily totals of
-/// a day nothing is logged on yet (#1674).
+/// The goals of today alone, with the target of its date or weekday, for the
+/// daily totals of a day nothing is logged on yet (#1674).
 Future<TrackedDayGoals> _todaysGoals() =>
     _goalsBeforeActivities(applySchedule: true);
 

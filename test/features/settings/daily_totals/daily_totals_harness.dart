@@ -19,6 +19,7 @@ import 'package:opennutritracker/core/data/dbo/user_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/water_intake_dbo.dart';
 import 'package:opennutritracker/core/data/repository/profile_repository.dart';
 import 'package:opennutritracker/core/domain/entity/profile_entity.dart';
+import 'package:opennutritracker/core/utils/tracked_day_reconciler.dart';
 import 'package:opennutritracker/features/settings/data/daily_totals_sender.dart';
 import 'package:opennutritracker/features/settings/data/daily_totals_target_storage.dart';
 import 'package:opennutritracker/features/settings/domain/daily_totals_service.dart';
@@ -247,19 +248,21 @@ class TotalsHarness {
     Duration delay = const Duration(hours: 1),
     List<Duration> retryDelays = const [],
     Duration timeout = const Duration(seconds: 5),
+    Future<TrackedDayGoals> Function()? currentGoals,
   }) => DailyTotalsService(
     db,
     ConfigDataSource(db),
     ProfileRepository(ProfileDataSource(db)),
     targets,
     DailyTotalsSender(timeout: timeout),
-    () async => (
-      kcal: 1800.0,
-      carbs: 270.0,
-      fat: 50.0,
-      protein: 67.5,
-      weightGoal: null,
-    ),
+    currentGoals ??
+        () async => (
+          kcal: 1800.0,
+          carbs: 270.0,
+          fat: 50.0,
+          protein: 67.5,
+          weightGoal: null,
+        ),
     delay: delay,
     retryDelays: retryDelays,
   );

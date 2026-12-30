@@ -287,6 +287,8 @@ class DailyTotalsService extends ChangeNotifier {
     config.userKcalAdjustment,
     config.userFixedKcalGoal,
     config.weekdayKcalTargets,
+    config.weekdayKcalTargetsPaused,
+    config.dateKcalTargets,
     config.userCarbGoalPct,
     config.userFatGoalPct,
     config.userProteinGoalPct,
