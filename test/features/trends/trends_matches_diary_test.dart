@@ -86,9 +86,10 @@ import '../../helpers/hive_test_setup.dart';
 /// showed on the next day in Trends while the Diary had them on the day
 /// before.
 ///
-/// These tests log through the app's own writers into real boxes, then read
-/// every card of the Trends page and compare it with what the Diary loads for
-/// each day. They cover the whole way, from the write to the chart: each
+/// These tests log through the app's own writers into real boxes, then compare
+/// the Trends page with what the Diary loads for each day: calories, carbs and
+/// water per day, the mean calorie goal, the average macros, the period's
+/// calories and the current streak. They cover the whole way, from the write to the chart: each
 /// piece has tests of its own, but #628 was two pieces that disagreed.
 
 class _Goals extends Fake implements GetKcalGoalUsecase {
@@ -177,7 +178,6 @@ void main() {
   late AddWaterIntakeUsecase addWater;
   late AddWeightLogUsecase addWeight;
   late LogUserActivityUsecase logActivity;
-  late GlobalKey<NavigatorState> navigatorKey;
 
   void setClock(DateTime now) {
     DayBoundaryCalc.clock = () => now;
@@ -287,12 +287,10 @@ void main() {
     tester.view.physicalSize = const Size(1080, 6000);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
-    navigatorKey = GlobalKey<NavigatorState>();
     await tester.pumpWidget(
       ChangeNotifierProvider(
         create: (_) => EnergyUnitProvider(usesKilojoules: false),
         child: MaterialApp(
-          navigatorKey: navigatorKey,
           localizationsDelegates: S.localizationsDelegates,
           supportedLocales: S.supportedLocales,
           initialRoute: NavigationOptions.mainRoute,
@@ -359,10 +357,10 @@ void main() {
 
   /// The Diary's figures for [day], added up from the entries it lists. The
   /// row its summary card shows has to agree with them.
-  Future<({_Day figures, double? goal, bool onTrack})> diaryDay(
-    WidgetTester tester,
-    DateTime day,
-  ) async {
+  Future<
+    ({_Day figures, double fat, double protein, double? goal, bool onTrack})
+  >
+  diaryDay(WidgetTester tester, DateTime day) async {
     diary.add(LoadCalendarDayEvent(day));
     await settle(tester);
     final shown = diary.state as CalendarDayLoaded;
@@ -374,6 +372,8 @@ void main() {
     ];
     final kcal = entries.fold(0.0, (sum, e) => sum + e.totalKcal);
     final carbs = entries.fold(0.0, (sum, e) => sum + e.totalCarbsGram);
+    final fat = entries.fold(0.0, (sum, e) => sum + e.totalFatsGram);
+    final protein = entries.fold(0.0, (sum, e) => sum + e.totalProteinsGram);
     final row = shown.trackedDayEntity;
     expect(row?.caloriesTracked ?? 0, closeTo(kcal, 1e-6), reason: '$day');
     expect(row?.carbsTracked ?? 0, closeTo(carbs, 1e-6), reason: '$day');
@@ -397,6 +397,8 @@ void main() {
         carbs: carbs,
         waterMl: water.fold(0, (sum, e) => sum + e.amountMl),
       ),
+      fat: fat,
+      protein: protein,
       goal: row?.calorieGoal,
       onTrack: row?.isOnTrack ?? false,
     );
@@ -419,7 +421,7 @@ void main() {
       spot.y.isNaN ? 0 : spot.y,
   ];
 
-  /// Reloads Trends, checks every card against the Diary, and returns what
+  /// Reloads Trends, checks its cards against the Diary, and returns what
   /// both show for the days with anything on them, by day of the month.
   Future<Map<int, _Day>> readTrends(
     WidgetTester tester, {
@@ -459,23 +461,26 @@ void main() {
         : goals.reduce((a, b) => a + b) / goals.length;
     expect(goalLines.map((line) => line.y.round()), [?meanGoal?.round()]);
 
-    // The macro card's daily average, next to the goal if a day has one.
-    final carbSum = inDiary.fold(0.0, (sum, day) => sum + day.figures.carbs);
+    // The macro card's daily averages: carbs, fat and protein.
     final macroCard = find.ancestor(
       of: find.text(s.trendsDailyAverageLabel),
       matching: find.byType(AppCard),
     );
-    expect(
+    final averages = tester.widgetList<Text>(
       find.descendant(
         of: macroCard,
-        // The carbs goal is the only one of 200 g or more.
-        matching: goals.isEmpty
-            ? find.text('0 / 0 g')
-            : find.textContaining(
-                RegExp('^${(carbSum / window.length).round()} / 2\\d\\d g\$'),
-              ),
+        matching: find.textContaining(RegExp(r'^\d+ / \d+ g$')),
       ),
-      goals.isEmpty ? findsNWidgets(3) : findsOneWidget,
+    );
+    String average(Iterable<double> grams) =>
+        '${(grams.reduce((a, b) => a + b) / window.length).round()}';
+    expect(
+      [for (final text in averages) text.data!.split(' / ').first],
+      [
+        average(inDiary.map((day) => day.figures.carbs)),
+        average(inDiary.map((day) => day.fat)),
+        average(inDiary.map((day) => day.protein)),
+      ],
     );
 
     // The period's totals (#1507): the days with food only.
@@ -647,14 +652,29 @@ void main() {
     expect((trends.state as TrendsLoaded).logicalToday, DateTime(2026, 9, 14));
   });
 
+  testWidgets('after midnight every card still ends on the Diary\'s day', (
+    tester,
+  ) async {
+    final now = DateTime(2026, 9, 15, 3);
+    setClock(now);
+    await pumpApp(tester, dayStartHours: 8);
+    // The first day of the 7, which a window ending on the 15th would drop.
+    await logFood(tester, DateTime(2026, 9, 8, 12), 2000);
+    await logFood(tester, DateTime(2026, 9, 13, 12), 2000);
+    // The 14th is still open, so it does not end the streak of the 13th.
+    await logFood(tester, DateTime(2026, 9, 14, 22), 100);
+
+    expect((await readTrends(tester)).keys, [8, 13, 14]);
+  });
+
   testWidgets('the streak counts food eaten after midnight for the day it '
       'completes', (tester) async {
+    setClock(DateTime(2026, 9, 15, 3));
     await pumpApp(tester, dayStartHours: 8);
     await logFood(tester, DateTime(2026, 9, 13, 19), 2000);
     // On track only with both: 1200 before midnight, 800 after it.
     await logFood(tester, DateTime(2026, 9, 14, 22), 1200);
     await logFood(tester, DateTime(2026, 9, 15, 1), 800);
-    setClock(DateTime(2026, 9, 15, 3));
 
     expect((await readTrends(tester)).keys, [13, 14]);
     expect((await diaryDay(tester, DateTime(2026, 9, 13))).onTrack, isTrue);
@@ -746,11 +766,11 @@ void main() {
   testWidgets('a weigh-in keeps its calendar date, whatever the day start', (
     tester,
   ) async {
+    setClock(DateTime(2026, 9, 15, 2));
     await pumpApp(tester);
     await addWeight.changeWeight(DateTime(2026, 9, 14), 80);
     // After midnight the dialogs offer the calendar's today.
     await addWeight.changeWeight(DateTime(2026, 9, 15), 79);
-    setClock(DateTime(2026, 9, 15, 2));
 
     for (final hours in [0, 4, 8]) {
       await moveDayStart(hours);
@@ -777,6 +797,14 @@ void main() {
   group('on a night the clocks change', () {
     final spring = DateTime(2026, 3, 29);
     final autumn = DateTime(2026, 10, 25);
+    // The times below are Berlin's: London and Athens change their clocks on
+    // the same nights, but at another hour.
+    final skipSpring =
+        skipUnlessDayHas(spring, 23, 'spring-forward') != null ||
+        spring.timeZoneOffset != const Duration(hours: 1);
+    final skipAutumn =
+        skipUnlessDayHas(autumn, 25, 'fall-back') != null ||
+        autumn.timeZoneOffset != const Duration(hours: 2);
 
     Future<Map<int, _Day>> logAndRead(
       WidgetTester tester, {
@@ -818,7 +846,7 @@ void main() {
           ),
           expected,
         );
-      }, skip: skipUnlessDayHas(spring, 23, 'spring-forward') != null);
+      }, skip: skipSpring);
     }
 
     for (final (dayStart, expected) in [
@@ -846,7 +874,7 @@ void main() {
           ),
           expected,
         );
-      }, skip: skipUnlessDayHas(autumn, 25, 'fall-back') != null);
+      }, skip: skipAutumn);
     }
   });
 }
