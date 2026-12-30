@@ -125,6 +125,15 @@ void main() {
     });
   });
 
+  test('an entry in an extra meal stays in it (#1562)', () {
+    final repaired = JsonImportUnitRepair.repairIntake(
+      _intake(_oldImport())..extraMeal = 'Brunch',
+    );
+
+    expect(repaired.unit, 'g');
+    expect(repaired.extraMeal, 'Brunch');
+  });
+
   group('a stored food in a unit the app does not know', () {
     // Until now such a unit was read as g/ml, one to one, which was right for
     // a spelling of gram the list below lacks. Its unit would be overwritten,

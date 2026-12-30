@@ -65,6 +65,12 @@ class TrackedDayDBO extends HiveObject {
   @HiveField(18)
   double? magnesiumGoal;
 
+  // #642: whether the three macro goals above were set in grams, so the
+  // day's activities are not in them. Kept per row because the setting can
+  // change after the row was written. Null on rows from before gram goals
+  // existed, which all hold the percentage split.
+  @HiveField(19)
+  bool? macroGoalsInGrams;
   // #548: the weight goal this day's calorie goal was set under, which
   // decides how far over or under that goal the day may end. Null on days
   // written before the field existed. Field 19 is skipped: PR #1555 uses it.
@@ -92,6 +98,7 @@ class TrackedDayDBO extends HiveObject {
     this.vitaminDGoal,
     this.vitaminB12Goal,
     this.magnesiumGoal,
+    this.macroGoalsInGrams,
     this.weightGoal,
   });
 
@@ -135,6 +142,7 @@ class TrackedDayDBO extends HiveObject {
       vitaminDGoal: entity.vitaminDGoal,
       vitaminB12Goal: entity.vitaminB12Goal,
       magnesiumGoal: entity.magnesiumGoal,
+      macroGoalsInGrams: entity.macroGoalsInGrams,
       weightGoal: entity.weightGoal == null
           ? null
           : UserWeightGoalDBO.fromUserWeightGoalEntity(entity.weightGoal!),
@@ -146,4 +154,13 @@ class TrackedDayDBO extends HiveObject {
 
   Map<String, dynamic> toJson() =>
       _$TrackedDayDBOToJson(this)..['day'] = calendarDay.toIso8601String();
+}
+
+/// A row whose [TrackedDayDBO.calorieGoal] is 0 has no goal: its day was
+/// imported from another app, or got its row beside such a day, and nobody
+/// knows what its goal was (#1641).
+/// The macro goals of such a row are null. Nothing may turn the 0 into a
+/// goal, or the day would be rated against a number nobody set.
+extension TrackedDayGoalPresence on TrackedDayDBO {
+  bool get hasNoGoal => calorieGoal == 0;
 }

@@ -79,11 +79,11 @@ whether that is losing weight, gaining it, managing a condition, or simply knowi
 
 |  | |
 | :-- | :-- |
-| **Cited** | Calorie targets follow IOM 2005, BMI follows WHO, macros follow WHO TRS 916, activity burn follows the 2024 Compendium. The in-app Sources & References screen links every paper ([`sources_screen.dart`](lib/core/presentation/sources_screen.dart)). |
+| **Cited** | Calorie targets follow IOM 2005 (or Mifflin-St Jeor 1990, if you choose it), BMI follows WHO, macros follow WHO TRS 916, activity burn follows the 2024 Compendium. The in-app Sources & References screen links every paper ([`sources_screen.dart`](lib/core/presentation/sources_screen.dart)). |
 | **Careful** | The fasting timer opens with a content warning linking BEAT and NEDA, and "Not for me" is a first-class answer ([`fasting_warning_dialog.dart`](lib/features/fasting/presentation/widgets/fasting_warning_dialog.dart)). No streak guilt, and no notification you didn't ask for. The daily reminder is off until you enable it. |
 | **Free** | No paid tier and no ads, with zero advertising or analytics SDKs in [`pubspec.yaml`](pubspec.yaml) to add them with. That includes the micronutrient panel the big-name trackers put behind a subscription. No investors, and GPLv3 leaves no exit that could paywall it later. |
 | **Private** | No account to create. Your diary lives in AES-256-encrypted storage with the key held in the Android Keystore / iOS Keychain, every destination that receives a request is listed under [Privacy](#privacy) with what it's sent, and the release signing fingerprint is published so you can verify your download. |
-| **Portable** | Export your diary, activities, tracked days, recipes, weight history and custom activity templates as JSON — or diary, activities and tracked days as CSV — re-import it, or share an entry by QR. The [export format](docs/export-format.md) documents the schema and what it leaves out. |
+| **Portable** | Export your diary, activities, tracked days, recipes, weight, body fat and waist history, custom activity templates and custom trackers as JSON — or diary, activities and tracked days as CSV — re-import it, or share an entry by QR. The [export format](docs/export-format.md) documents the schema and what it leaves out. |
 | **Open** | Open Food Facts, USDA FoodData Central (CC0) and the German BLS (CC BY 4.0). The backend is its own open repository you can [self-host](docs/supabase-self-hosting.md). |
 | **Community driven** | Over 30 developers have already contributed code, and most merged pull requests come from someone other than the maintainer. Features and fixes arrive as user issues and PRs, across the app and its food backend, and every translation is contributed on [Weblate](https://hosted.weblate.org/engage/opennutritracker/), which needs no Dart and no local setup. |
 | **Inclusive** | Non-binary calorie estimation grounded in published trans-health research, eleven languages, kcal or kJ, and screen-reader support treated as a bug when it breaks. |
@@ -100,7 +100,7 @@ whether that is losing weight, gaining it, managing a condition, or simply knowi
 | 🏃 | **Activities and weight** | Workout catalogue or custom activities; weight trend against a target. |
 | 💧 | **Water and fasting** | A home-screen water chip and an optional intermittent-fasting timer. |
 | 🎨 | **Themes and units** | Material You accent on Android 12+, seventeen built-in themes, kcal or kJ. |
-| 📤 | **Export and import** | JSON and CSV export, JSON import, and QR sharing. |
+| 📤 | **Export and import** | JSON and CSV export, JSON import, diary import from MyFitnessPal, and QR sharing. |
 
 <details>
 <summary>More detail on each feature</summary>
@@ -115,16 +115,17 @@ whether that is losing weight, gaining it, managing a condition, or simply knowi
 - **🏃 Activities:** Log workouts from a categorised activity catalogue or define your own custom activities with direct kcal entry and reusable templates.
 - **💧 Water tracker:** A water chip on the home screen with quick-add increments, an editable goal, and undo for the last entry.
 - **⏱️ Fasting timer:** Optional intermittent-fasting timer with content-warning gate, a home chip showing time remaining, and a completion notification when you reach your window.
+- **✅ Custom trackers:** Count anything else with a tap, under a name and icon of your own. The Diary shows each day's count and times. Off until you enable it in Settings, and it never changes calories, goals or streaks.
 - **⚖️ Weight history:** Capture weight during onboarding and on demand, see the trend on a chart with a dashed line at your target weight, and optionally taper the calorie goal as you approach it.
 - **🎨 Material You + theme picker:** Adopt the system accent colour on Android 12+, or pick from seventeen built-in presets. The app icon adapts to iOS dark and tinted appearances and to Android themed icons.
 - **🔢 kcal or kJ:** Switch the energy unit globally; every diary entry, target, and chart reflects the choice.
-- **📤 Export and import:** Export your diary entries, activities, tracked days, recipes, saved custom meals, weight history and custom activity templates to a JSON zip (recipe and custom-meal photos included), or diary, activities and tracked days as a CSV zip — you pick one format, the bundle carries only that one ([bundle format](docs/export-format.md)). Paste a JSON blob to import meals, and share a single meal or activity as a QR code another phone can scan. Your profile, water and fasting history stay out of the bundle.
+- **📤 Export and import:** Export your diary entries, activities, tracked days, recipes, saved custom meals, weight, body fat and waist history, custom activity templates and custom trackers to a JSON zip (recipe and custom-meal photos included), or diary, activities and tracked days as a CSV zip — you pick one format, the bundle carries only that one ([bundle format](docs/export-format.md)). Paste a JSON blob to import meals, read the nutrition file of a MyFitnessPal export into your diary ([what it reads](docs/diary-import.md)), and share a single meal or activity as a QR code another phone can scan. Your profile, water and fasting history stay out of the bundle. On Android, **Automatic export** keeps an up-to-date copy of the JSON zip in a folder you choose, for a tool like Syncthing to pick up. Off by default, and the file is not encrypted.
 
 </details>
 
 ## Privacy
 
-No account, no sign-in, no analytics, no ads. Your profile, diary, activities, weight, water and fasting history, custom meals, and recipes live in local [Hive](https://pub.dev/packages/hive_ce) boxes encrypted with AES-256. The key is generated on first launch, kept in the Android Keystore / iOS Keychain, and never transmitted ([source](lib/core/utils/secure_app_storage_provider.dart)). **Settings → Delete all my data** wipes the active profile. Formal policy: [Data Protection](https://www.iubenda.com/privacy-policy/53501884).
+No account, no sign-in, no analytics, no ads. Your profile, diary, activities, weight, water and fasting history, custom meals, recipes, and custom trackers live in local [Hive](https://pub.dev/packages/hive_ce) boxes encrypted with AES-256. The key is generated on first launch, kept in the Android Keystore / iOS Keychain, and never transmitted ([source](lib/core/utils/secure_app_storage_provider.dart)). **Settings → Delete all my data** wipes the active profile. Formal policy: [Data Protection](https://www.iubenda.com/privacy-policy/53501884).
 
 **What leaves your device.** These destinations, nothing else, and the last five only if you turn them on — plus the ones set out below, if you point the app at a server of your own:
 
@@ -267,6 +268,8 @@ Built with Flutter and Dart, following a clean-architecture split (data / domain
 
 **Data export format:** the export bundle (Settings → Export / Import App Data → Export) is documented at [`docs/export-format.md`](docs/export-format.md), covering both the JSON schema and the CSV companion the import / export round-trip uses.
 
+**Importing recipes from Mealie, Nextcloud Cookbook, RecipeSage and others:** which files work and what is checked before saving is documented at [`docs/recipe-manager-import.md`](docs/recipe-manager-import.md).
+
 **Food database backend:** the multi-source food database lives in its own repository, [OpenNutriTracker-Backend](https://github.com/simonoppowa/OpenNutriTracker-Backend), which holds the schema, import pipeline, and translation tooling. Self-hosting it and pointing a local build at your own Supabase project is documented at [`docs/supabase-self-hosting.md`](docs/supabase-self-hosting.md).
 
 Thanks to all the contributors:
@@ -288,7 +291,7 @@ Thanks to all the contributors:
 
 ## Acknowledgments
 
-The food database used in OpenNutriTracker is powered by [Open Food Facts](https://world.openfoodfacts.org/) together with a multi-source reference backend hosted in Supabase: [USDA FoodData Central](https://fdc.nal.usda.gov/) (CC0) and the [Bundeslebensmittelschlüssel](https://www.blsdb.de) 4.0 (CC BY 4.0, © Max Rubner-Institut), with the [Anuvaad INDB](https://anuvaad.org.in) (CC BY 4.0) and [TBCA Brazil](https://www.tbca.net.br) (USP/FoRC) prepared as future sources. The [Taiwan food composition dataset](https://data.gov.tw/dataset/8543) (Taiwan Food and Drug Administration, [Open Government Data License 1.0](https://data.gov.tw/license)) is prepared as well; the app shows the statement its licence asks for on the food's page. The schema and import pipeline live in the [OpenNutriTracker-Backend](https://github.com/simonoppowa/OpenNutriTracker-Backend) repository; self-hosting is documented in [`docs/supabase-self-hosting.md`](docs/supabase-self-hosting.md).
+The food database used in OpenNutriTracker is powered by [Open Food Facts](https://world.openfoodfacts.org/) together with a multi-source reference backend hosted in Supabase: [USDA FoodData Central](https://fdc.nal.usda.gov/) (CC0) and the [Bundeslebensmittelschlüssel](https://www.blsdb.de) 4.0 (CC BY 4.0, © Max Rubner-Institut), with the [Anuvaad INDB](https://anuvaad.org.in) (CC BY 4.0) and [TBCA Brazil](https://www.tbca.net.br) (USP/FoRC) prepared as future sources. The [Taiwan food composition dataset](https://data.gov.tw/dataset/8543) (Taiwan Food and Drug Administration, [Open Government Data License 1.0](https://data.gov.tw/license)) is prepared as well; the app shows the statement its licence asks for on the food's page. The Brazilian table [TACO](https://www.nepa.unicamp.br/publicacoes/tabela-taco-pdf/) (4th edition, NEPA/UNICAMP, 2011) is prepared as well; the app cites it on the food's page, as its licence asks. The schema and import pipeline live in the [OpenNutriTracker-Backend](https://github.com/simonoppowa/OpenNutriTracker-Backend) repository; self-hosting is documented in [`docs/supabase-self-hosting.md`](docs/supabase-self-hosting.md).
 
 Dietary Reference Intake values for the micronutrient panel come from the U.S. National Academies' Institute of Medicine tables. The in-app Sources & References screen (one tap from the home calorie ring or the profile BMI card) lists the peer-reviewed sources used for energy needs, BMI classification, macro distribution, MET activity calories, and non-binary calorie estimation.
 

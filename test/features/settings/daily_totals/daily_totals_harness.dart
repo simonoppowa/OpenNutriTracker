@@ -9,7 +9,11 @@ import 'package:opennutritracker/core/data/data_source/config_data_source.dart';
 import 'package:opennutritracker/core/data/data_source/profile_data_source.dart';
 import 'package:opennutritracker/core/data/data_source/user_activity_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/config_dbo.dart';
+import 'package:opennutritracker/core/data/dbo/favourite_meal_dbo.dart';
+import 'package:opennutritracker/core/data/dbo/intake_dbo.dart';
+import 'package:opennutritracker/core/data/dbo/meal_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/profile_dbo.dart';
+import 'package:opennutritracker/core/data/dbo/recipe_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/tracked_day_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/user_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/water_intake_dbo.dart';
@@ -145,8 +149,16 @@ class TotalsTestDb extends FakeHiveDBProvider {
   final activities = <String, Box<UserActivityDBO>>{};
   final users = <String, Box<UserDBO>>{};
 
-  TotalsTestDb._({required super.appConfigBox, required super.profileBox})
-    : super(activeProfileId: 'a');
+  /// The food boxes stay empty: the repairs of a profile switch read them.
+  TotalsTestDb._({
+    required super.appConfigBox,
+    required super.profileBox,
+    required super.intakeBox,
+    required super.favouriteMealBox,
+    required super.recipeBox,
+    required super.customMealBox,
+    required super.cachedOffMealBox,
+  }) : super(activeProfileId: 'a');
 
   static Future<TotalsTestDb> open(List<String> profiles) async {
     Future<Box<T>> box<T>(String name) =>
@@ -154,6 +166,11 @@ class TotalsTestDb extends FakeHiveDBProvider {
     final db = TotalsTestDb._(
       appConfigBox: await box<ConfigDBO>('app'),
       profileBox: await box<ProfileDBO>('profiles'),
+      intakeBox: await box<IntakeDBO>('intakes'),
+      favouriteMealBox: await box<FavouriteMealDBO>('favourites'),
+      recipeBox: await box<RecipeDBO>('recipes'),
+      customMealBox: await box<MealDBO>('meals'),
+      cachedOffMealBox: await box<MealDBO>('cached'),
     );
     for (final id in profiles) {
       db.configs[id] = await box<ConfigDBO>('config_$id');

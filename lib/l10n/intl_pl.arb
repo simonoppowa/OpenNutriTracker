@@ -225,7 +225,6 @@
       }
     }
   },
-  "customMealsDeleteConfirmContent": "Wszystkie wpisy w dzienniku używające tego posiłku zostaną również usunięte.",
   "customMealsDeleteConfirmTitle": "Usunąć własny posiłek?",
   "customMealsEmptyLabel": "Brak zapisanych własnych posiłków.",
   "dailyKcalAdjustmentLabel": "Dzienna korekta Kcal:",
@@ -269,17 +268,6 @@
   "dialogOKLabel": "OK",
   "diaryFutureDateWarning": "Edytujesz przyszłą datę",
   "diaryLabel": "Dziennik",
-  "diaryMealKcalConsumedOfTarget": "{consumed} / {target} kcal",
-  "@diaryMealKcalConsumedOfTarget": {
-    "placeholders": {
-      "consumed": {
-        "type": "String"
-      },
-      "target": {
-        "type": "String"
-      }
-    }
-  },
   "diaryNutrientPanelDataDisclaimer": "Sumowane są tylko składniki odżywcze zapisane na zalogowanych posiłkach. Posiłek bez wartości nie wnosi nic do danego składnika — sumy mogą być więc zaniżone.",
   "diaryNutrientPanelTitle": "Dzisiejsze składniki odżywcze",
   "driPanelInfoTitle": "Spożycie referencyjne",
@@ -537,15 +525,12 @@
   "onboardingActivityQuestionSubtitle": "Jak aktywny jesteś? (bez treningów)",
   "onboardingAdultEquationNotice": "Cele kaloryczne są obliczane na podstawie równań referencyjnych dla dorosłych. Poniżej 19 lat skonsultuj wynik z lekarzem lub dietetykiem.",
   "onboardingBirthdayHint": "Wprowadź datę",
-  "onboardingBirthdayQuestionSubtitle": "Kiedy się urodziłeś?",
   "onboardingBlockedActivitySnack": "Wybierz poziom aktywności, aby kontynuować",
   "onboardingBlockedBodySnack": "Podaj prawidłowy wzrost i wagę, aby kontynuować",
   "onboardingBlockedDemoPolicySnack": "Zaakceptuj politykę prywatności, aby wypróbować demo",
   "onboardingBlockedGoalSnack": "Wybierz swój cel wagowy, aby kontynuować",
   "onboardingBlockedOverviewSnack": "Brakuje niektórych danych. Wróć i uzupełnij poprzednie kroki.",
   "onboardingBlockedPolicySnack": "Zaakceptuj politykę prywatności, aby kontynuować",
-  "onboardingBlockedProfileSnack": "Wybierz płeć i podaj datę urodzenia, aby kontynuować",
-  "onboardingEnterBirthdayLabel": "Data urodzenia",
   "onboardingGenderQuestionSubtitle": "Jaka jest Twoja płeć?",
   "onboardingGoalQuestionSubtitle": "Jaki jest Twój obecny cel wagowy?",
   "onboardingFoodSourcesEnabledCount": "Włączone: {enabled} z {total}",
@@ -1130,17 +1115,6 @@
   "customMealsMergeChooseSurvivorTitle": "Który zostaje?",
   "customMealsMergeContinueAction": "Kontynuuj",
   "customMealsMergeConfirmTitle": "Połączyć własne produkty?",
-  "customMealsMergeConfirmContent": "Spowoduje to zastąpienie wszystkich wpisów zarejestrowanych z {loser}, tak by pokazywały {winner}, oraz usunie {loser} z Twoich własnych produktów. Tej operacji nie można cofnąć.",
-  "@customMealsMergeConfirmContent": {
-    "placeholders": {
-      "loser": {
-        "type": "String"
-      },
-      "winner": {
-        "type": "String"
-      }
-    }
-  },
   "customMealsMergeConfirmAction": "Połącz",
   "customMealsMergeSuccessSnackbarOne": "Połączono — {winner} ma teraz 1 wpis.",
   "@customMealsMergeSuccessSnackbarOne": {
@@ -1236,22 +1210,6 @@
   "aiAssistProviderOwnServerLabel": "Twój własny serwer",
   "aiAssistEndpointFieldLabel": "Adres serwera",
   "aiAssistModelFieldLabel": "Nazwa modelu",
-  "aiAssistDisclosureOwnServerSecure": "Po zapisaniu adresu tekst wpisywany na ekranie dodawania wielu pozycji oraz każde zdjęcie, które każesz tam odczytać, jest wysyłany do {host} — serwera, który sam prowadzisz. Nie otrzymuje go żadna strona trzecia, a projekt nie ma relacji z tą maszyną i nie może niczego obiecać co do tego, co ona przechowuje. Połączenie jest szyfrowane.",
-  "@aiAssistDisclosureOwnServerSecure": {
-    "placeholders": {
-      "host": {
-        "type": "String"
-      }
-    }
-  },
-  "aiAssistDisclosureOwnServerPlaintext": "Po zapisaniu adresu tekst wpisywany na ekranie dodawania wielu pozycji oraz każde zdjęcie, które każesz tam odczytać, jest wysyłany do {host} — serwera, który sam prowadzisz. Nie otrzymuje go żadna strona trzecia, a projekt nie ma relacji z tą maszyną i nie może niczego obiecać co do tego, co ona przechowuje. Ten adres to zwykły HTTP, więc połączenie nie jest szyfrowane: wszystko w sieci między tym telefonem a tym serwerem może odczytać to, co jest wysyłane.",
-  "@aiAssistDisclosureOwnServerPlaintext": {
-    "placeholders": {
-      "host": {
-        "type": "String"
-      }
-    }
-  },
   "aiAssistEndpointInvalidLabel": "Podaj adres zaczynający się od http:// lub https://",
   "aiAssistModelRequiredLabel": "Podaj nazwę modelu, którego ma użyć ten serwer.",
   "aiAssistEndpointPublicPlaintextLabel": "Ten adres jest publiczny i nieszyfrowany, więc żądania do niego są odrzucane. Użyj https albo adresu prywatnego.",

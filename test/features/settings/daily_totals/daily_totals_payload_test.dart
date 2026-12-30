@@ -88,6 +88,25 @@ void main() {
     }
   });
 
+  test('macro goals set in grams stay: no workout raised them', () {
+    final sent = payload(
+      row: TrackedDayDBO(
+        day: DateTime(2026, 12, 24),
+        calorieGoal: 2500,
+        caloriesTracked: 0,
+        carbsGoal: 200,
+        fatGoal: 60,
+        proteinGoal: 140,
+        macroGoalsInGrams: true,
+      ),
+      importedWorkoutKcal: 500,
+    );
+    expect(sent['energy_goal_kcal'], 2000);
+    expect(sent['carbs_goal_g'], 200.0);
+    expect(sent['fat_goal_g'], 60.0);
+    expect(sent['protein_goal_g'], 140.0);
+  });
+
   test('never sends a negative goal', () {
     final sent = payload(
       row: totalsRow('2026-12-24', kcalGoal: 300),

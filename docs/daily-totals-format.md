@@ -51,7 +51,7 @@ raises a day's goals by the energy of a workout. For imported workouts this
 page's goals leave that out, because nothing read from those two leaves the
 phone. They are then lower than the ones the app shows. On such a day the macro
 goals are worked out from the remaining energy goal and your current macro
-split.
+split. Macro goals set in grams stay as they are.
 
 ## Store it by date: the last one replaces
 

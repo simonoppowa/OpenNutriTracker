@@ -39,6 +39,9 @@ class DeleteAllUserDataUsecase {
   /// depend on.
   final void Function()? _forgetTipRecord;
 
+  /// Switches off the profile's automatic export and gives up its folder,
+  /// leaving the exported file alone (#1356). Must not throw.
+  final Future<void> Function()? _stopAutoExport;
   /// Stops sending the profile's daily totals and removes the address and
   /// the secret from the platform keystore (#1674). Safe to call twice.
   final Future<void> Function()? _forgetDailyTotals;
@@ -49,10 +52,12 @@ class DeleteAllUserDataUsecase {
     this._aiCredentials, {
     CalorieWidgetStore? calorieWidgetStore,
     void Function()? forgetTipRecord,
+    Future<void> Function()? stopAutoExport,
     Future<void> Function()? forgetDailyTotals,
   }) : _calorieWidgetStore =
            calorieWidgetStore ?? HomeWidgetCalorieStore(),
        _forgetTipRecord = forgetTipRecord,
+       _stopAutoExport = stopAutoExport,
        _forgetDailyTotals = forgetDailyTotals;
 
   Future<void> deleteAll() => _wipe(keepShared: false);
@@ -74,6 +79,10 @@ class DeleteAllUserDataUsecase {
     // the reminder alive. #764 watched an 08:00 ping survive a delete-all,
     // where only uninstalling the app removed it.
     if (!keepShared) await _stopScheduledNotifications();
+
+    // Before the boxes too, or the emptied diary would replace the last
+    // export, which may be the only copy left.
+    await _stopAutoExport?.call();
 
     // Before the boxes as well, or the emptied days would still be sent. A
     // failure may not keep the data; the second call below reports it.
@@ -109,9 +118,16 @@ class DeleteAllUserDataUsecase {
         _hiveDBProvider.userBox.clear(),
         _hiveDBProvider.trackedDayBox.clear(),
         _hiveDBProvider.weightLogBox.clear(),
+        _hiveDBProvider.waistLogBox.clear(),
+        _hiveDBProvider.bodyFatLogBox.clear(),
         _hiveDBProvider.waterIntakeBox.clear(),
         _hiveDBProvider.fastingBox.clear(),
         _hiveDBProvider.favouriteMealBox.clear(),
+        _hiveDBProvider.hiddenRecentBox.clear(),
+        _hiveDBProvider.preparedFoodBox.clear(),
+        _hiveDBProvider.keptBarcodeBox.clear(),
+        _hiveDBProvider.customTrackerBox.clear(),
+        _hiveDBProvider.customTrackerEventBox.clear(),
       ]);
       await recordTrackedDayBoundary(ConfigDataSource(_hiveDBProvider));
     });

@@ -6,6 +6,8 @@ import 'package:opennutritracker/core/utils/notification_service.dart';
 import 'package:timezone/data/latest_all.dart' as tzdata;
 import 'package:timezone/timezone.dart' as tz;
 
+import '../helpers/fake_notification_platform.dart';
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   setUpAll(tzdata.initializeTimeZones);
@@ -46,6 +48,46 @@ void main() {
       }
     },
   );
+
+  group('areNotificationsBlocked', () {
+    late FakeNotificationPlatform platform;
+
+    setUp(() => platform = FakeNotificationPlatform());
+    tearDown(() => platform.uninstall());
+
+    for (final target in [TargetPlatform.android, TargetPlatform.iOS]) {
+      Future<bool> blocked(bool? Function() answer) {
+        platform
+          ..install(platform: target)
+          ..permissionCheck = answer;
+        return NotificationService().areNotificationsBlocked();
+      }
+
+      test('follows the answer of ${target.name}, without asking', () async {
+        expect(await blocked(() => true), isFalse);
+        expect(await blocked(() => false), isTrue);
+        expect(platform.permissionRequests, 0);
+      });
+
+      test('is false when ${target.name} has no answer or fails', () async {
+        expect(await blocked(() => null), isFalse);
+        expect(
+          await blocked(() => throw PlatformException(code: 'unavailable')),
+          isFalse,
+        );
+      });
+    }
+
+    test('is false on a platform the plugin does not cover', () async {
+      platform
+        ..install()
+        ..permissionGranted = false;
+      debugDefaultTargetPlatformOverride = TargetPlatform.fuchsia;
+
+      expect(await NotificationService().areNotificationsBlocked(), isFalse);
+      expect(platform.calls, isEmpty);
+    });
+  });
 
   group('the fasting alarm, which every profile shares', () {
     const timezoneChannel = MethodChannel('flutter_timezone');

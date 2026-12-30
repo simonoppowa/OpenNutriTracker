@@ -165,11 +165,22 @@ void main() {
     await h.until(() => receiver.bodies.length == 4);
     expect(receiver.dates.toSet(), {today});
 
+    for (final (index, change) in <Future<void> Function()>[
+      () => config.setConfigEnergyEquation('mifflinStJeor'),
+      () => config.setConfigFixedKcalGoal(1900),
+      () => config.setConfigWeekdayKcalTargets({1: 1500}),
+      () => config.setConfigMacroGoalsInGrams(true),
+      () => config.setConfigMacroGoalGrams(200, 140, 60),
+    ].indexed) {
+      await change();
+      await h.until(() => receiver.bodies.length == 5 + index);
+    }
+
     // Neither another setting nor the service's own state starts a delivery.
     await config.setConfigDisclaimer(true);
     await settle();
     await settle();
-    expect(receiver.bodies, hasLength(4));
+    expect(receiver.bodies, hasLength(9));
   });
 
   test(
@@ -530,18 +541,12 @@ void main() {
         h.db,
         _FakeSecureStorage(),
         ConfigDataSource(h.db),
-        sendDailyTotals: () => h.service.beforeProfileSwitch(),
+        beforeSwitch: () => h.service.beforeProfileSwitch(),
       );
     });
 
-    // Only the swap of the boxes: the repairs the use case runs afterwards
-    // need boxes these tests do not have.
     Future<void> switchTo(String id) async {
-      try {
-        await switcher.switchProfile(testProfile(id));
-      } on StateError {
-        // A box the harness does not provide.
-      }
+      await switcher.switchProfile(testProfile(id));
       expect(h.db.activeProfileId, id);
     }
 

@@ -279,14 +279,22 @@ class DailyTotalsService extends ChangeNotifier {
       );
   }
 
-  /// The settings that change what is sent for today.
-  static Object _settingsOf(ConfigDBO config) => (
+  /// The settings that change what is sent for today. As text, since two
+  /// lists or maps with the same entries are not equal.
+  static String _settingsOf(ConfigDBO config) => [
     ConfigEntity.fromConfigDBO(config).dayStartOffsetTotalMinutes,
+    config.energyEquation,
     config.userKcalAdjustment,
+    config.userFixedKcalGoal,
+    config.weekdayKcalTargets,
     config.userCarbGoalPct,
     config.userFatGoalPct,
     config.userProteinGoalPct,
-  );
+    config.userMacroGoalsInGrams,
+    config.userCarbGoalGrams,
+    config.userFatGoalGrams,
+    config.userProteinGoalGrams,
+  ].join('|');
 
   void _stopWatching() {
     for (final box in _boxes) {

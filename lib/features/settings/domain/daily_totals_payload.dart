@@ -15,7 +15,8 @@ import 'package:opennutritracker/core/utils/tracked_day_reconciler.dart';
 /// device. On such a day the macro goals are worked out from what is left with
 /// [macroSplit], the user's own percentages where set: a row does not tell
 /// whether its workouts were added at that split or at the default one, so
-/// neither can be taken out of it exactly.
+/// neither can be taken out of it exactly. Goals set in grams stay as they
+/// are: a workout does not raise them.
 Map<String, Object?> dailyTotalsPayload({
   required String day,
   required int dayStartMinutes,
@@ -30,8 +31,10 @@ Map<String, Object?> dailyTotalsPayload({
   final kcalGoal = _goal(
     row == null ? emptyDayGoals?.kcal : row.calorieGoal - imported,
   );
+  // Macro goals set in grams are not raised by a workout (#642).
+  final keepsMacros = imported == 0 || (row?.macroGoalsInGrams ?? false);
   double? macroGoal(double? stored, double Function(double kcal) ofKcal) =>
-      stored == null || imported == 0
+      stored == null || keepsMacros
       ? _goal(stored)
       : (kcalGoal == null ? null : ofKcal(kcalGoal));
 

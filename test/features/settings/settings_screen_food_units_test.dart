@@ -40,7 +40,7 @@ class _SettingsBloc extends Fake implements SettingsBloc {
   void add(SettingsEvent event) => _log.add(event.runtimeType.toString());
 
   @override
-  void setUsesImperialFoodUnits(bool usesImperial) =>
+  Future<void> setUsesImperialFoodUnits(bool usesImperial) async =>
       _log.add('setUsesImperialFoodUnits($usesImperial)');
 
   Future<void> dispose() => _controller.close();
