@@ -214,6 +214,14 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                 totalCarbsGoal: totalCarbsGoal,
                 totalFatsGoal: totalFatsGoal,
                 totalProteinsGoal: totalProteinsGoal,
+                intakes: [
+                  ...breakfastIntakeList,
+                  ...lunchIntakeList,
+                  ...dinnerIntakeList,
+                  ...snackIntakeList,
+                  for (final meal in extraMeals) ...meal.intakes,
+                ],
+                usesImperialUnits: usesImperialUnits,
               ),
               quickLog: Padding(
                 padding: const EdgeInsets.fromLTRB(
