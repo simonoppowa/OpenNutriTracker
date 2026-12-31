@@ -163,6 +163,7 @@ import 'package:opennutritracker/features/diary/presentation/bloc/diary_bloc.dar
 import 'package:opennutritracker/features/diary/presentation/bloc/period_summary_bloc.dart';
 import 'package:opennutritracker/features/diary_import/domain/usecase/import_diary_history_usecase.dart';
 import 'package:opennutritracker/features/diary_import/presentation/diary_import_cubit.dart';
+import 'package:opennutritracker/features/edit_meal/domain/usecase/read_nutrition_label_usecase.dart';
 import 'package:opennutritracker/features/edit_meal/presentation/bloc/edit_meal_bloc.dart';
 import 'package:opennutritracker/features/fasting/data/data_source/fasting_data_source.dart';
 import 'package:opennutritracker/features/fasting/data/repository/fasting_repository.dart';
@@ -1185,6 +1186,13 @@ void registerMealReaders() {
         selection,
         stillWanted: () => _aiStillWanted(selection),
       ),
+    ),
+  );
+  locator.registerLazySingleton<ReadNutritionLabelUseCase>(
+    () => ReadNutritionLabelUseCase(
+      locator<AiCredentialStorage>(),
+      locator<http.Client>(),
+      stillWanted: _aiStillWanted,
     ),
   );
   locator.registerLazySingleton<ReadMealPhotoUseCase>(

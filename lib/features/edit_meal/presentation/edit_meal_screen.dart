@@ -35,8 +35,10 @@ import 'package:opennutritracker/features/add_meal/presentation/log_tray.dart';
 import 'package:opennutritracker/features/add_meal/domain/entity/meal_entity.dart';
 import 'package:opennutritracker/features/add_meal/domain/entity/meal_nutriments_entity.dart';
 import 'package:opennutritracker/features/edit_meal/util/extra_nutrient.dart';
+import 'package:opennutritracker/features/edit_meal/domain/usecase/read_nutrition_label_usecase.dart';
 import 'package:opennutritracker/features/edit_meal/presentation/bloc/edit_meal_bloc.dart';
 import 'package:opennutritracker/features/edit_meal/presentation/widgets/default_meal_image.dart';
+import 'package:opennutritracker/features/edit_meal/presentation/widgets/label_scan_button.dart';
 import 'package:opennutritracker/features/edit_meal/presentation/widgets/salt_field.dart';
 import 'package:opennutritracker/features/edit_meal/util/nutrient_field_scaler.dart';
 import 'package:opennutritracker/features/home/presentation/bloc/home_bloc.dart';
@@ -322,6 +324,10 @@ class _EditMealScreenState extends State<EditMealScreen> {
           style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800),
         ),
         actions: [
+          // Only a custom meal's values are the user's to type, so only there
+          // is a label read into them.
+          if (_mealEntity.source == MealSourceEntity.custom)
+            LabelScanButton(onRead: _fillFromLabel),
           Padding(
             padding: const EdgeInsets.fromLTRB(Dimens.spacing16, 0, Dimens.spacing16, 0),
             child: Semantics(
@@ -572,6 +578,101 @@ class _EditMealScreenState extends State<EditMealScreen> {
       ),
     );
   }
+
+  /// Fills the form from a nutrition label: what the label printed replaces
+  /// the field, and everything else stays as typed. A barcode already in the
+  /// form stays too — the scanner read it, and reads it better than a model
+  /// reads a photo of one.
+  ///
+  /// A label prints per 100 g, so values switch the form to Advanced with
+  /// base quantity 100. A serving alone goes where the open form shows it.
+  void _fillFromLabel(NutritionLabelReading reading) {
+    final usesKj = Provider.of<EnergyUnitProvider>(
+      context,
+      listen: false,
+    ).usesKilojoules;
+    var filled = 0;
+    void put(TextEditingController controller, String? text) {
+      if (text == null) return;
+      controller.text = text;
+      filled++;
+    }
+
+    setState(() {
+      put(_nameTextController, reading.name);
+      put(_brandsTextController, reading.brand);
+      if (_barcodeTextController.text.trim().isEmpty) {
+        put(_barcodeTextController, reading.barcode);
+      }
+      if (reading.per100.isNotEmpty) _makeFieldsPer100();
+      final serving = reading.servingGrams;
+      if (serving != null) {
+        final simple = _usesSimpleForm;
+        final unit = simple ? _servingWeightUnit : selectedUnit ?? _units[2];
+        put(
+          simple
+              ? _servingWeightTextController
+              : _servingQuantityTextController,
+          _usesImperialUnits
+              ? _convertToImperial(serving.toString(), unit)
+              : _plain(serving),
+        );
+      }
+      for (final MapEntry(:key, :value) in reading.per100.entries) {
+        if (key == 'energyKcal') {
+          _showKcal(value, usesKj);
+          filled++;
+          continue;
+        }
+        final controller = _labelController(key);
+        if (controller == null) continue;
+        put(controller, _plain(value));
+        _nutrientScaler.hold(controller, value);
+      }
+    });
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(S.of(context).customMealLabelScanFilled(filled))),
+    );
+  }
+
+  /// Makes every nutrient field one for 100 g or ml, so a label's values can
+  /// stand beside typed ones. What was typed for another base quantity is
+  /// converted. Totals of a pack, or of a serving without a weight, are
+  /// cleared: beside the label's values they would read as per 100.
+  void _makeFieldsPer100() {
+    if (_usesSimpleForm) _enterAdvancedMode();
+    if (_isTotal || _advancedCountsServings) {
+      for (final controller in _nutrientControllers) {
+        controller.clear();
+        _nutrientScaler.hold(controller, null);
+      }
+    } else {
+      final base = _positive(_advancedBaseText) ?? 100;
+      _nutrientScaler.scale(_nutrientControllers, 100 / base);
+    }
+    _servingHasNoWeight = false;
+    _isTotal = false;
+    _baseQuantityTextController.text = '100';
+    _formMode = CustomMealFormMode.advanced;
+  }
+
+  /// The field a [nutritionLabelUnits] key fills, energy aside.
+  TextEditingController? _labelController(String key) => switch (key) {
+    'carbs' => _carbsTextController,
+    'fat' => _fatTextController,
+    'protein' => _proteinTextController,
+    'fiber' => _fiberTextController,
+    'saturatedFat' => _saturatedFatTextController,
+    'sugars' => _sugarsTextController,
+    'sodium' => _sodiumTextController,
+    'calcium' => _calciumTextController,
+    'iron' => _ironTextController,
+    'potassium' => _potassiumTextController,
+    'magnesium' => _magnesiumTextController,
+    'vitaminD' => _vitaminDTextController,
+    'vitaminB12' => _vitaminB12TextController,
+    _ => null,
+  };
 
   Widget _getLoadingContent() {
     return const Center(child: CircularProgressIndicator());
