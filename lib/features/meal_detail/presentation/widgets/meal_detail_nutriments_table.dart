@@ -3,6 +3,7 @@ import 'package:opennutritracker/core/presentation/widgets/app_card.dart';
 import 'package:opennutritracker/core/styles/app_palette.dart';
 import 'package:opennutritracker/core/styles/dimens.dart';
 import 'package:opennutritracker/core/utils/energy_display.dart';
+import 'package:opennutritracker/core/utils/energy_macros_visibility.dart';
 import 'package:opennutritracker/core/utils/extensions.dart';
 import 'package:opennutritracker/features/add_meal/domain/entity/meal_entity.dart';
 import 'package:opennutritracker/generated/l10n.dart';
@@ -18,6 +19,11 @@ class MealDetailNutrimentsTable extends StatelessWidget {
   final String? servingUnit;
   final bool showMicronutrients;
 
+  /// Shows what this many grams or millilitres hold instead of what 100 do:
+  /// a food already logged is looked at for what was eaten (#811). Takes the
+  /// place of [servingQuantity] and [servingUnit], which are then not used.
+  final double? totalForAmount;
+
   const MealDetailNutrimentsTable({
     super.key,
     required this.product,
@@ -25,6 +31,7 @@ class MealDetailNutrimentsTable extends StatelessWidget {
     this.servingQuantity,
     this.servingUnit,
     this.showMicronutrients = false,
+    this.totalForAmount,
   });
 
   @override
@@ -40,12 +47,19 @@ class MealDetailNutrimentsTable extends StatelessWidget {
             ?.copyWith(fontWeight: FontWeight.w700, color: palette.textMuted) ??
         const TextStyle();
 
-    final headerText = usesImperialUnits && servingQuantity != null
+    // One serving of a food without a weight is stored as 100 (#1751), so
+    // the per-100 values below are its totals.
+    final headerText = totalForAmount != null
+        ? S.of(context).mealNutrientsTotalLabel
+        : product.isCountedInServings
+        ? S.of(context).perServingLabel
+        : usesImperialUnits && servingQuantity != null
         ? "${S.of(context).perServingLabel} (${servingQuantity!.roundToPrecision(1)}${servingUnit ?? 'g/ml'})"
         : S.of(context).per100gmlLabel;
 
     final n = product.nutriments;
     final hasMicroData = n.hasMicronutrientData;
+    final showEnergyAndMacros = showsEnergyAndMacros(context);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -68,31 +82,35 @@ class MealDetailNutrimentsTable extends StatelessWidget {
             ),
             children: <TableRow>[
             _getNutrimentsTableRow("", headerText, textStyleBold),
+            if (showEnergyAndMacros) ...[
+              _getNutrimentsTableRow(
+                S.of(context).energyLabel,
+                n.energyKcal100 == null
+                    ? missingNutrientPlaceholder
+                    : EnergyDisplay.formatWithUnit(context,
+                        _scaleFromPer100(n.energyKcal100!.toDouble())),
+                textStyleNormal,
+              ),
+              _getNutrimentsTableRow(
+                S.of(context).fatLabel,
+                _formatValue(n.fat100, 'g'),
+                textStyleNormal,
+              ),
+            ],
             _getNutrimentsTableRow(
-              S.of(context).energyLabel,
-              n.energyKcal100 == null
-                  ? missingNutrientPlaceholder
-                  : EnergyDisplay.formatWithUnit(context,
-                      _adjustValueForServing(n.energyKcal100!.toDouble())),
-              textStyleNormal,
-            ),
-            _getNutrimentsTableRow(
-              S.of(context).fatLabel,
-              _formatValue(n.fat100, 'g'),
-              textStyleNormal,
-            ),
-            _getNutrimentsTableRow(
-              '   ${S.of(context).saturatedFatLabel}',
+              // Indented under a parent row, which is not there when hidden.
+              '${showEnergyAndMacros ? '   ' : ''}${S.of(context).saturatedFatLabel}',
               _formatValue(n.saturatedFat100, 'g'),
               textStyleNormal,
             ),
+            if (showEnergyAndMacros)
+              _getNutrimentsTableRow(
+                S.of(context).carbohydrateLabel,
+                _formatValue(n.carbohydrates100, 'g'),
+                textStyleNormal,
+              ),
             _getNutrimentsTableRow(
-              S.of(context).carbohydrateLabel,
-              _formatValue(n.carbohydrates100, 'g'),
-              textStyleNormal,
-            ),
-            _getNutrimentsTableRow(
-              '    ${S.of(context).sugarLabel}',
+              '${showEnergyAndMacros ? '    ' : ''}${S.of(context).sugarLabel}',
               _formatValue(n.sugars100, 'g'),
               textStyleNormal,
             ),
@@ -255,7 +273,11 @@ class MealDetailNutrimentsTable extends StatelessWidget {
     );
   }
 
-  double _adjustValueForServing(double value) {
+  double _scaleFromPer100(double value) {
+    final amount = totalForAmount;
+    // The order `IntakeEntity.totalKcal` multiplies in. Another one can round
+    // a half the other way and differ from the diary row by 1 kcal.
+    if (amount != null) return amount * (value / 100);
     if (!usesImperialUnits || servingQuantity == null) {
       return value;
     }
@@ -265,7 +287,7 @@ class MealDetailNutrimentsTable extends StatelessWidget {
 
   String _formatValue(double? valuePer100, String unit) {
     if (valuePer100 == null) return missingNutrientPlaceholder;
-    final adjusted = _adjustValueForServing(valuePer100);
+    final adjusted = _scaleFromPer100(valuePer100);
     return '${adjusted.roundToPrecision(2)}$unit';
   }
 

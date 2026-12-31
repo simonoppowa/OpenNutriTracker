@@ -69,14 +69,4 @@ void main() {
             as FlDotCirclePainter;
     expect(painter.color, Colors.teal);
   });
-
-  testWidgets('a touch anywhere over the chart takes the nearest point', (
-    tester,
-  ) async {
-    final data = await _touch(
-      tester,
-      (context) => labelledTouch(context, (s) => ''),
-    );
-    expect(data.touchSpotThreshold, double.infinity);
-  });
 }

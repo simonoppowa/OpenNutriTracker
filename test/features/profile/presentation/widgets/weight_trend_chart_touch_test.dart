@@ -119,6 +119,19 @@ void main() {
     expect(data.maxY, closeTo(80.1, 1e-9));
   });
 
+  testWidgets('the same weight off the half kilo still gets a labelled axis', (
+    tester,
+  ) async {
+    await _pumpChart(
+      tester,
+      entries: [
+        WeightLogEntity(date: DateTime(2026, 10, 20), weightKg: 80.2),
+        WeightLogEntity(date: DateTime(2026, 10, 21), weightKg: 80.2),
+      ],
+    );
+    expect(find.text('80.2'), findsOneWidget);
+  });
+
   testWidgets('large text widens the axes and thins the dates', (tester) async {
     final normal = await _pumpChart(tester, entries: _tenDays());
     final large = await _pumpChart(tester, entries: _tenDays(), textScale: 2);

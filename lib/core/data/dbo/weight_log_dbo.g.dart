@@ -20,19 +20,22 @@ class WeightLogDBOAdapter extends TypeAdapter<WeightLogDBO> {
       date: fields[0] as DateTime,
       weightKg: (fields[1] as num).toDouble(),
       note: fields[2] as String?,
+      loggedUtcOffsetMinutes: (fields[5] as num?)?.toInt(),
     );
   }
 
   @override
   void write(BinaryWriter writer, WeightLogDBO obj) {
     writer
-      ..writeByte(3)
+      ..writeByte(4)
       ..writeByte(0)
       ..write(obj.date)
       ..writeByte(1)
       ..write(obj.weightKg)
       ..writeByte(2)
-      ..write(obj.note);
+      ..write(obj.note)
+      ..writeByte(5)
+      ..write(obj.loggedUtcOffsetMinutes);
   }
 
   @override
@@ -51,9 +54,14 @@ class WeightLogDBOAdapter extends TypeAdapter<WeightLogDBO> {
 // **************************************************************************
 
 WeightLogDBO _$WeightLogDBOFromJson(Map<String, dynamic> json) => WeightLogDBO(
-  date: DateTime.parse(json['date'] as String),
+  date: LoggedTime.momentOfText(
+    WeightLogDBO._loggedAtText(json, 'date') as String,
+  ),
   weightKg: (json['weightKg'] as num).toDouble(),
   note: json['note'] as String?,
+  loggedUtcOffsetMinutes: LoggedTime.offsetOfText(
+    WeightLogDBO._loggedAtText(json, 'loggedUtcOffsetMinutes') as String,
+  ),
 );
 
 Map<String, dynamic> _$WeightLogDBOToJson(WeightLogDBO instance) =>

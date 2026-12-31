@@ -1,0 +1,26 @@
+# Takes the place of the real `mobile_scanner` in the F-Droid build, so it has
+# to carry that name. See README.md.
+name: mobile_scanner
+description: The part of mobile_scanner's API this app uses, on ZXing-C++.
+version: 7.4.1
+publish_to: none
+
+environment:
+  sdk: ">=3.11.0 <4.0.0"
+  flutter: ">=3.41.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+  # The camera under flutter_zxing: for the torch and the permission error.
+  camera: ">=0.11.0 <0.13.0"
+  # Exact: F-Droid resolves without a lockfile entry for it, and 4.x has not
+  # been shown to build reproducibly.
+  flutter_zxing: 3.1.1
+
+dev_dependencies:
+  camera_platform_interface: ^2.10.0
+  flutter_lints: ^6.0.0
+  flutter_test:
+    sdk: flutter
+  plugin_platform_interface: ^2.1.8

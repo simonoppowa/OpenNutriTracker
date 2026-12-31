@@ -67,7 +67,7 @@ void main() {
       expect(chips[1].selected, isTrue, reason: 'female should be selected');
     });
 
-    testWidgets('reflects initialBirthday in the date input field',
+    testWidgets('reflects the year of initialBirthday in the input field',
         (tester) async {
       final birthday = DateTime(1990, 6, 15);
       await tester.pumpWidget(wrap(OnboardingAboutYouPageBody(
@@ -76,9 +76,8 @@ void main() {
       )));
       await tester.pumpAndSettle();
 
-      // The displayed text is locale-formatted; just confirm the field is non-empty.
-      final dateField = tester.widget<TextFormField>(find.byType(TextFormField));
-      expect(dateField.controller?.text, isNotEmpty);
+      final yearField = tester.widget<TextFormField>(find.byType(TextFormField));
+      expect(yearField.controller?.text, '1990');
     });
   });
 

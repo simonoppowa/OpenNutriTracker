@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
-import 'package:horizontal_picker/horizontal_picker.dart';
 import 'package:opennutritracker/features/profile/presentation/utils/profile_picker_bounds.dart';
 import 'package:opennutritracker/features/profile/presentation/widgets/feet_inches_input.dart';
+import 'package:opennutritracker/features/profile/presentation/widgets/horizontal_picker.dart';
 import 'package:opennutritracker/generated/l10n.dart';
 
 class SetHeightDialog extends StatefulWidget {
@@ -36,10 +36,7 @@ class _SetHeightDialogState extends State<SetHeightDialog> {
   void _submit() {
     if (widget.usesImperialUnits) {
       final cm = _imperialCm;
-      if (cm == null) {
-        Navigator.of(context).pop();
-        return;
-      }
+      if (cm == null) return;
       Navigator.pop(context, cm);
     } else {
       final minHeight = minSelectableHeight(widget.userHeightCm, false);
@@ -52,27 +49,34 @@ class _SetHeightDialogState extends State<SetHeightDialog> {
   Widget build(BuildContext context) {
     final minHeight = minSelectableHeight(widget.userHeightCm, false);
     final maxHeight = maxSelectableHeight(widget.userHeightCm, false);
+    final invalid = widget.usesImperialUnits && _imperialCm == null;
 
     return AlertDialog(
       title: Text(S.of(context).selectHeightDialogLabel),
-      content: Wrap(
-        children: [
-          Column(
-            children: [
-              if (widget.usesImperialUnits)
-                FeetInchesInput(
-                  initialCm: widget.userHeightCm,
-                  identifierPrefix: 'set-height-dialog',
-                  autofocus: true,
-                  onChangedCm: (cm) => setState(() => _imperialCm = cm),
-                )
-              else
-                HorizontalPicker(
+      // Above the keyboard on a small phone there is no room for the error.
+      content: SingleChildScrollView(
+        child: Column(
+          children: [
+            if (widget.usesImperialUnits)
+              FeetInchesInput(
+                initialCm: widget.userHeightCm,
+                identifierPrefix: 'set-height-dialog',
+                autofocus: true,
+                errorText: invalid
+                    ? S.of(context).onboardingWrongHeightLabel
+                    : null,
+                onChangedCm: (cm) => setState(() => _imperialCm = cm),
+              )
+            else
+              Semantics(
+                identifier: 'set-height-dialog-picker',
+                child: HorizontalPicker(
+                  label: S.of(context).heightLabel,
+                  value: _pickerCm,
                   height: 100,
-                  backgroundColor: Colors.transparent,
                   minValue: minHeight,
                   maxValue: maxHeight,
-                  divisions: 400,
+                  divisions: heightDivisions(widget.userHeightCm, false),
                   suffix: S.of(context).cmLabel,
                   onChanged: (value) {
                     setState(() {
@@ -80,9 +84,9 @@ class _SetHeightDialogState extends State<SetHeightDialog> {
                     });
                   },
                 ),
-            ],
-          ),
-        ],
+              ),
+          ],
+        ),
       ),
       actions: <Widget>[
         TextButton(
@@ -92,7 +96,7 @@ class _SetHeightDialogState extends State<SetHeightDialog> {
           child: Text(S.of(context).dialogCancelLabel),
         ),
         TextButton(
-          onPressed: _submit,
+          onPressed: invalid ? null : _submit,
           child: Text(S.of(context).dialogOKLabel),
         ),
       ],

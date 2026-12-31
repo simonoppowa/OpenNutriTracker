@@ -16,7 +16,9 @@ library;
 
 import 'package:opennutritracker/features/meal_detail/presentation/bloc/meal_detail_bloc.dart';
 
-const _portionSeparator = '#';
+/// Parts the stored unit from what only the dropdown needs to know: a portion
+/// here, the whole package in `package_portion.dart`.
+const unitSuffixSeparator = '#';
 
 /// The dropdown value for the portion at [index].
 ///
@@ -24,7 +26,7 @@ const _portionSeparator = '#';
 /// the string it always did and nothing downstream can tell the difference.
 String portionUnit(int index) {
   final serving = UnitDropdownItem.serving.toString();
-  return index == 0 ? serving : '$serving$_portionSeparator$index';
+  return index == 0 ? serving : '$serving$unitSuffixSeparator$index';
 }
 
 /// Which portion [unit] names, or null when it names none.
@@ -34,7 +36,7 @@ String portionUnit(int index) {
 /// answer", not "the first one". [effectivePortionIndex] is the one that
 /// defaults.
 int? portionIndexOf(String unit) {
-  final at = unit.indexOf(_portionSeparator);
+  final at = unit.indexOf(unitSuffixSeparator);
   if (at < 0) return null;
   return int.tryParse(unit.substring(at + 1));
 }
@@ -57,6 +59,6 @@ bool isPortionUnit(String unit) =>
 /// separator passes through untouched, so this is safe to call on every unit
 /// rather than only the ones that might carry one.
 String storedUnit(String unit) {
-  final at = unit.indexOf(_portionSeparator);
+  final at = unit.indexOf(unitSuffixSeparator);
   return at < 0 ? unit : unit.substring(0, at);
 }

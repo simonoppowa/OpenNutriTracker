@@ -26,11 +26,24 @@ class IntakeEntity extends Equatable {
       id: intakeDBO.id,
       unit: intakeDBO.unit,
       amount: intakeDBO.amount,
-      type: IntakeTypeEntity.fromIntakeTypeDBO(intakeDBO.type),
+      type: IntakeTypeEntity.fromStored(
+        intakeDBO.type,
+        extraMeal: intakeDBO.extraMeal,
+      ),
       meal: MealEntity.fromMealDBO(intakeDBO.meal),
-      dateTime: intakeDBO.dateTime,
+      dateTime: intakeDBO.loggedDateTime,
     );
   }
+
+  /// True when this entry is a Quick Add without a weight (#705): its
+  /// totals are the values the user typed and there is no weight to show or
+  /// to scale them by.
+  ///
+  /// Only at the basis the meal was stored for. The same meal logged again
+  /// at another amount — from Recents, through its detail screen — has
+  /// scaled totals, so it shows and edits its amount like any other food.
+  bool get hasFixedTotals =>
+      meal.fixedTotals && amount == MealEntity.fixedTotalsBasis;
 
   double get totalKcal => amount * (meal.nutriments.energyPerUnit ?? 0);
 
