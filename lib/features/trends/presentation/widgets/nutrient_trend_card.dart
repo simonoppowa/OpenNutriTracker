@@ -3,6 +3,7 @@ import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:opennutritracker/core/presentation/widgets/app_card.dart';
+import 'package:opennutritracker/core/presentation/widgets/chart_touch.dart';
 import 'package:opennutritracker/core/presentation/widgets/nearest_day_line_chart.dart';
 import 'package:opennutritracker/core/styles/app_palette.dart';
 import 'package:opennutritracker/core/styles/dimens.dart';
@@ -180,7 +181,6 @@ class _NutrientTrendCardState extends State<NutrientTrendCard>
     double average,
   ) {
     final s = S.of(context);
-    final text = Theme.of(context).textTheme;
     final accent = Theme.of(context).colorScheme.primary;
     final dateFormat = DateFormat.MMMd(
       Localizations.localeOf(context).toLanguageTag(),
@@ -213,18 +213,9 @@ class _NutrientTrendCardState extends State<NutrientTrendCard>
         gridData: const FlGridData(show: false),
         borderData: FlBorderData(show: false),
         titlesData: const FlTitlesData(show: false),
-        lineTouchData: LineTouchData(
-          touchTooltipData: LineTouchTooltipData(
-            fitInsideHorizontally: true,
-            fitInsideVertically: true,
-            getTooltipItems: (spots) => [
-              for (final spot in spots)
-                LineTooltipItem(
-                  tooltip(spot.x.toInt()),
-                  text.labelMedium ?? const TextStyle(),
-                ),
-            ],
-          ),
+        lineTouchData: labelledTouch(
+          context,
+          (spot) => tooltip(spot.x.toInt()),
         ),
         // The average named below the chart, which gives the line its scale.
         extraLinesData: ExtraLinesData(

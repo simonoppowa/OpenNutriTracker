@@ -308,12 +308,13 @@ void main() {
     });
   }
 
-  testWidgets('nothing logged: every day reads 0 and the weight card has no '
-      'chart', (tester) async {
+  testWidgets('nothing logged: the cards say so instead of drawing a chart', (
+    tester,
+  ) async {
     await _pump(tester, loggedDaysAgo: []);
 
-    expect(find.byType(LineChart), findsNWidgets(2));
-    await _dragAcross(tester, _Chart.calories, hold: true);
-    await _dragAcross(tester, _Chart.water, hold: true);
+    expect(find.byType(LineChart), findsNothing);
+    expect(find.text(l10nEn.trendsNoCaloriesInRange), findsOneWidget);
+    expect(find.text(l10nEn.trendsNoWaterInRange), findsOneWidget);
   });
 }

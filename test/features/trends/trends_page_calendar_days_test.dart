@@ -17,6 +17,8 @@ import 'package:opennutritracker/features/trends/presentation/trends_page.dart';
 import 'package:opennutritracker/generated/l10n.dart';
 import 'package:provider/provider.dart';
 
+import '../../helpers/test_l10n.dart';
+
 // #1224: the Trends calorie and water cards plot one point per calendar day
 // and the streak card's week starts on the right calendar day, in every zone.
 //
@@ -174,9 +176,7 @@ void main() {
     await locator.reset();
   });
 
-  testWidgets('an empty range still plots a zero for every day', (
-    tester,
-  ) async {
+  testWidgets('an empty range says so and has no streak', (tester) async {
     DayBoundaryCalc.clock = () => DateTime(2026, 6, 15, 9);
     await _pump(
       tester,
@@ -192,8 +192,8 @@ void main() {
         waterGoalMl: _waterGoalMl,
       ),
     );
-    expect(_calorieYs(tester), List.filled(_windowDays, 0.0));
-    expect(_waterYs(tester), List.filled(_windowDays, 0.0));
+    expect(find.text(l10nEn.trendsNoCaloriesInRange), findsOneWidget);
+    expect(find.text(l10nEn.trendsNoWaterInRange), findsOneWidget);
     expect(find.text('0'), findsOneWidget, reason: 'no streak');
   });
 

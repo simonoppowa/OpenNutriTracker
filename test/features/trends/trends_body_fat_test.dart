@@ -26,6 +26,7 @@ import 'package:opennutritracker/generated/l10n.dart';
 import 'package:provider/provider.dart';
 
 import '../../fixture/user_entity_fixtures.dart';
+import '../../helpers/test_l10n.dart';
 
 class _NoTrackedDays extends Fake implements GetTrackedDayUsecase {
   @override
@@ -131,7 +132,7 @@ void main() {
     final bloc = buildBloc();
     locator.registerSingleton<TrendsBloc>(bloc);
     await pump(tester);
-    expect(find.byType(LineChart), findsWidgets);
+    expect(find.text(l10nEn.trendsCaloriesLabel), findsOneWidget);
     expect(find.byType(BodyFatCard), findsNothing);
 
     bodyFat.entries = [_reading(0, 22), _reading(3, 23)];
