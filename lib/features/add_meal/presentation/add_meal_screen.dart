@@ -1,5 +1,9 @@
+import 'dart:math';
+
+import 'package:auto_size_text/auto_size_text.dart';
 import 'package:flutter/material.dart';
 import 'package:logging/logging.dart';
+import 'package:opennutritracker/core/domain/usecase/hide_recent_meal_usecase.dart';
 import 'package:opennutritracker/core/presentation/widgets/empty_hint.dart';
 import 'package:opennutritracker/core/presentation/widgets/error_dialog.dart';
 import 'package:opennutritracker/core/styles/app_palette.dart';
@@ -9,6 +13,7 @@ import 'package:opennutritracker/core/utils/ai_credential_storage.dart';
 import 'package:opennutritracker/core/utils/locator.dart';
 import 'package:opennutritracker/core/utils/navigation_options.dart';
 import 'package:opennutritracker/core/utils/navigation_predicates.dart';
+import 'package:opennutritracker/core/utils/tracked_day_lock.dart';
 import 'package:opennutritracker/features/add_meal/data/repository/products_repository.dart';
 import 'package:opennutritracker/features/add_meal/domain/entity/meal_entity.dart';
 import 'package:opennutritracker/features/add_meal/presentation/add_meal_type.dart';
@@ -17,17 +22,21 @@ import 'package:opennutritracker/features/add_meal/presentation/screens/bulk_add
 import 'package:opennutritracker/features/add_meal/presentation/bloc/favourite_meal_bloc.dart';
 import 'package:opennutritracker/features/add_meal/presentation/bloc/food_bloc.dart';
 import 'package:opennutritracker/features/add_meal/presentation/bloc/recent_meal_bloc.dart';
+import 'package:opennutritracker/features/add_meal/presentation/bloc/recipe_meal_bloc.dart';
 import 'package:opennutritracker/features/add_meal/presentation/bloc/search_debounce.dart';
 import 'package:opennutritracker/features/add_meal/presentation/log_tray.dart';
 import 'package:opennutritracker/features/add_meal/presentation/widgets/log_tray_widgets.dart';
 import 'package:opennutritracker/features/add_meal/presentation/widgets/add_food_methods.dart';
+import 'package:opennutritracker/features/add_meal/presentation/widgets/create_custom_food_dialog.dart';
 import 'package:opennutritracker/features/add_meal/presentation/widgets/default_results_widget.dart';
 import 'package:opennutritracker/features/add_meal/presentation/widgets/meal_search_bar.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:opennutritracker/features/add_meal/presentation/widgets/no_results_widget.dart';
 import 'package:opennutritracker/features/add_meal/presentation/widgets/meal_item_card.dart';
 import 'package:opennutritracker/features/add_meal/presentation/widgets/partial_results_notice.dart';
+import 'package:opennutritracker/features/add_meal/presentation/widgets/quick_add_action.dart';
 import 'package:opennutritracker/features/add_meal/presentation/widgets/quick_add_bottom_sheet.dart';
+import 'package:opennutritracker/features/add_meal/presentation/widgets/remove_from_recent_dialog.dart';
 import 'package:opennutritracker/features/add_meal/presentation/bloc/products_bloc.dart';
 import 'package:opennutritracker/features/add_meal/util/meal_relevance_ranker.dart';
 import 'package:opennutritracker/features/diary/presentation/bloc/calendar_day_bloc.dart';
@@ -61,6 +70,12 @@ class _AddMealScreenState extends State<AddMealScreen> {
   late FavouriteMealBloc _favouriteMealBloc;
   late AddMealBloc _addMealBloc;
 
+  /// The Recipes source (#1284), made the first time it is picked: most
+  /// visits never open it, and it watches the recipe box while it lives.
+  RecipeMealBloc? _recipeMealBlocOrNull;
+  RecipeMealBloc get _recipeMealBloc =>
+      _recipeMealBlocOrNull ??= locator<RecipeMealBloc>();
+
   /// Whether the Describe tile's panel is open under the tiles.
   bool _describeOpen = false;
 
@@ -79,14 +94,13 @@ class _AddMealScreenState extends State<AddMealScreen> {
   final _quickAdding = <String>{};
 
   // Single smart search: one field, one results list, and source-filter chips.
-  // Opens on Recent (fast re-logging); typing searches Products by default,
-  // with Food / Recent a chip away.
+  // Opens on Recent (fast re-logging), which typing filters; "Search all"
+  // and the other chips are one tap away (#576).
   _SearchSource _source = _SearchSource.recent;
 
-  // #576: once the user explicitly taps the Recent chip, typing should keep
-  // filtering Recent instead of silently jumping to All (the default-Recent
-  // case still upgrades to All on first keystroke, matching existing
-  // behavior for someone who never touched the chips).
+  // #576: once the user explicitly taps the Recent chip, typing keeps
+  // filtering it even while there is nothing to filter, which is the one
+  // case where Recent as the opening default gives way to All.
   bool _stickOnRecent = false;
 
   @override
@@ -124,7 +138,10 @@ class _AddMealScreenState extends State<AddMealScreen> {
   @override
   void dispose() {
     _searchStringListener.dispose();
+    _productsBloc.close();
+    _foodBloc.close();
     _favouriteMealBloc.close();
+    _recipeMealBlocOrNull?.close();
     _addMealBloc.close();
     _logTray.dispose();
     super.dispose();
@@ -165,12 +182,13 @@ class _AddMealScreenState extends State<AddMealScreen> {
       appBar: AppBar(
         title: Text(_mealType.getTypeName(context)),
         actions: [
-          Semantics(
+          QuickAddAction(
             identifier: 'add-meal-quick-add',
-            child: TextButton(
-              onPressed: _onQuickAddPressed,
-              child: Text(S.of(context).quickAddCardLabel),
-            ),
+            title: _mealType.getTypeName(context),
+            barWidth:
+                MediaQuery.sizeOf(context).width -
+                MediaQuery.paddingOf(context).horizontal,
+            onPressed: _onQuickAddPressed,
           ),
           BlocBuilder<AddMealBloc, AddMealState>(
             bloc: _addMealBloc,
@@ -182,6 +200,7 @@ class _AddMealScreenState extends State<AddMealScreen> {
                     onPressed: () =>
                         _onCustomAddButtonPressed(state.usesImperialUnits),
                     icon: const Icon(Icons.add_circle_outline),
+                    tooltip: S.of(context).newCustomMealLabel,
                   ),
                 );
               }
@@ -316,6 +335,17 @@ class _AddMealScreenState extends State<AddMealScreen> {
     );
   }
 
+  /// About what the log button covers above the keyboard: its padding and
+  /// one line of text, which grows with the font. 0 while it is not there.
+  double _logButtonHeightAboveKeyboard(BuildContext context) {
+    if (_logTray.isEmpty || MediaQuery.viewInsetsOf(context).bottom == 0) {
+      return 0;
+    }
+    const lineHeight = 54.0;
+    final scaled = MediaQuery.textScalerOf(context).scale(lineHeight);
+    return Dimens.spacing8 + max(lineHeight, scaled) + Dimens.spacing16;
+  }
+
   void _onProductsRefreshButtonPressed() {
     _productsBloc.add(const RefreshProductsEvent());
   }
@@ -330,7 +360,9 @@ class _AddMealScreenState extends State<AddMealScreen> {
   }
 
   void _onRecentMealsRefreshButtonPressed() {
-    _recentMealBloc.add(const LoadRecentMealEvent(searchString: ""));
+    _recentMealBloc.add(
+      LoadRecentMealEvent(searchString: _searchStringListener.value.trim()),
+    );
   }
 
   void _onFavouritesRefreshButtonPressed() {
@@ -339,22 +371,46 @@ class _AddMealScreenState extends State<AddMealScreen> {
     );
   }
 
-  /// Resolves the source to search for a query: an empty query always returns
-  /// to Recent; a non-empty query searches Products by default, unless the user
-  /// has explicitly chosen Food. Keeps the chip selection and the results in sync.
-  /// Favourites is the exception — a chosen list the query filters, so typing
-  /// or clearing the field keeps the user on it.
+  void _onRecipesRefreshButtonPressed() {
+    _recipeMealBloc.add(
+      LoadRecipeMealEvent(searchString: _searchStringListener.value),
+    );
+  }
+
+  /// Resolves the source to search for a query: an empty query returns to
+  /// Recent, and typing keeps the selected source. Keeps the chip selection
+  /// and the results in sync. Two exceptions: Favourites and Recipes are
+  /// chosen lists, so clearing the field keeps the user on them too, and
+  /// Recent gives way to All when it has nothing to filter (see
+  /// [_recentHasNothingToFilter]).
   _SearchSource _resolveSource(String trimmed) {
     if (_source == _SearchSource.favourites) return _SearchSource.favourites;
+    if (_source == _SearchSource.recipes) return _SearchSource.recipes;
     if (trimmed.isEmpty) return _SearchSource.recent;
     if (_source == _SearchSource.recent) {
-      // Typing searches every source at once (All) by default — unless the
-      // user explicitly chose the Recent chip, in which case it stays put
-      // and filters recent history instead (#576).
-      return _stickOnRecent ? _SearchSource.recent : _SearchSource.all;
+      return _stickOnRecent || !_recentHasNothingToFilter
+          ? _SearchSource.recent
+          : _SearchSource.all;
     }
     // An explicit Products / Food choice narrows that merged list.
     return _source;
+  }
+
+  /// True when filtering Recent could only ever come up empty: nothing is
+  /// logged yet, or the history could not be read. A new user's first search
+  /// would otherwise be a "No results found" (#576).
+  bool get _recentHasNothingToFilter {
+    final state = _recentMealBloc.state;
+    return state is RecentMealFailedState ||
+        (state is RecentMealLoadedState && state.historyIsEmpty);
+  }
+
+  /// True when Recent lists nothing for a query long enough for All.
+  bool _recentHasNoMatch(String trimmed) {
+    final state = _recentMealBloc.state;
+    return trimmed.length >= minQueryLength &&
+        state is RecentMealLoadedState &&
+        state.recentMeals.isEmpty;
   }
 
   bool _searchesProducts(_SearchSource s) =>
@@ -364,10 +420,17 @@ class _AddMealScreenState extends State<AddMealScreen> {
 
   void _onSearchSubmit(String inputText) {
     final trimmed = inputText.trim();
-    final source = _resolveSource(trimmed);
+    var source = _resolveSource(trimmed);
+    // Search pressed on a query Recent has already come up empty for: the
+    // same answer again is no use, so it does what "Search all" does.
+    if (source == _SearchSource.recent && _recentHasNoMatch(trimmed)) {
+      source = _SearchSource.all;
+    }
     if (source != _source) setState(() => _source = source);
-    // A scannable barcode jumps straight to the scanner (product sources only).
-    if (_searchesProducts(source) && isValidBarcodeCheckDigit(trimmed)) {
+    // A scannable barcode jumps straight to the scanner. From Recent too: it
+    // is the source the screen opens on, and it matches names, not barcodes.
+    if ((_searchesProducts(source) || source == _SearchSource.recent) &&
+        isValidBarcodeCheckDigit(trimmed)) {
       Navigator.of(context).pushNamed(
         NavigationOptions.scannerRoute,
         arguments: ScannerScreenArguments(
@@ -386,10 +449,15 @@ class _AddMealScreenState extends State<AddMealScreen> {
       _foodBloc.add(LoadFoodEvent(searchString: inputText));
     }
     if (source == _SearchSource.recent) {
-      _recentMealBloc.add(LoadRecentMealEvent(searchString: inputText));
+      // Trimmed, as the other sources do it themselves: phone keyboards add
+      // a space after an accepted suggestion.
+      _recentMealBloc.add(LoadRecentMealEvent(searchString: trimmed));
     }
     if (source == _SearchSource.favourites) {
       _favouriteMealBloc.add(LoadFavouriteMealEvent(searchString: inputText));
+    }
+    if (source == _SearchSource.recipes) {
+      _recipeMealBloc.add(LoadRecipeMealEvent(searchString: inputText));
     }
   }
 
@@ -409,12 +477,13 @@ class _AddMealScreenState extends State<AddMealScreen> {
     if (source == _SearchSource.recent) {
       // Filters the history already in memory rather than re-reading the
       // whole intake box on every keystroke.
-      _recentMealBloc.add(
-        RecentMealSearchChangedEvent(searchString: inputText),
-      );
+      _recentMealBloc.add(RecentMealSearchChangedEvent(searchString: trimmed));
     }
     if (source == _SearchSource.favourites) {
       _favouriteMealBloc.add(LoadFavouriteMealEvent(searchString: inputText));
+    }
+    if (source == _SearchSource.recipes) {
+      _recipeMealBloc.add(LoadRecipeMealEvent(searchString: inputText));
     }
   }
 
@@ -431,15 +500,18 @@ class _AddMealScreenState extends State<AddMealScreen> {
       _foodBloc.add(LoadFoodEvent(searchString: query));
     }
     if (source == _SearchSource.recent) {
-      _recentMealBloc.add(LoadRecentMealEvent(searchString: query));
+      _recentMealBloc.add(LoadRecentMealEvent(searchString: query.trim()));
     }
     if (source == _SearchSource.favourites) {
       _favouriteMealBloc.add(LoadFavouriteMealEvent(searchString: query));
     }
+    if (source == _SearchSource.recipes) {
+      _recipeMealBloc.add(LoadRecipeMealEvent(searchString: query));
+    }
   }
 
-  // #576: "Search all" CTA on an empty filtered-Recent result — switches to
-  // the All chip without the user having to find and tap it themselves.
+  // #576: "Search all" CTA on a filtered-Recent result — switches to the All
+  // chip without the user having to find and tap it themselves.
   void _onSearchAllPressed() => _selectSource(_SearchSource.all);
 
   Widget _buildSourceChips(BuildContext context, AppPalette palette) {
@@ -466,6 +538,10 @@ class _AddMealScreenState extends State<AddMealScreen> {
                 S.of(context).favouritesLabel,
               ),
             ),
+            Semantics(
+              identifier: 'add-meal-source-recipes',
+              child: chip(_SearchSource.recipes, S.of(context).recipesLabel),
+            ),
             chip(_SearchSource.all, S.of(context).allItemsLabel),
             chip(_SearchSource.products, S.of(context).searchProductsPage),
             chip(_SearchSource.food, S.of(context).searchFoodPage),
@@ -478,8 +554,10 @@ class _AddMealScreenState extends State<AddMealScreen> {
   Widget _resultsHeader(BuildContext context, AppPalette palette) => Container(
     padding: const EdgeInsets.symmetric(vertical: Dimens.spacing4),
     alignment: Alignment.centerLeft,
-    child: Text(
+    // One line at any font size: a second one takes the space of the results.
+    child: AutoSizeText(
       S.of(context).searchResultsLabel,
+      maxLines: 1,
       style: Theme.of(context).textTheme.titleMedium?.copyWith(
         fontWeight: FontWeight.w700,
         color: palette.textMuted,
@@ -568,7 +646,19 @@ class _AddMealScreenState extends State<AddMealScreen> {
                       final foods = fs is FoodLoadedState
                           ? fs.food
                           : const <MealEntity>[];
-                      final merged = mergeAndRankMeals(products, foods, query);
+                      // What the user has logged ranks above the rest of
+                      // the page, as in each source's own list (#576).
+                      final merged = mergeAndRankMeals(
+                        products,
+                        foods,
+                        query,
+                        recentlyLogged: {
+                          if (ps is ProductsLoadedState)
+                            ...ps.recentlyLoggedKeys,
+                          if (fs is FoodLoadedState) ...fs.recentlyLoggedKeys,
+                        },
+                        genericFirst: true,
+                      );
                       final imperial = ps is ProductsLoadedState
                           ? ps.usesImperialUnits
                           : (fs is FoodLoadedState
@@ -666,7 +756,11 @@ class _AddMealScreenState extends State<AddMealScreen> {
                 if (state is ProductsInitial) {
                   return _productsPending(state, query)
                       ? _pendingSpinner
-                      : const DefaultsResultsWidget();
+                      : const Flexible(
+                          child: SingleChildScrollView(
+                            child: DefaultsResultsWidget(),
+                          ),
+                        );
                 } else if (state is ProductsLoadingState) {
                   return _pendingSpinner;
                 } else if (state is ProductsLoadedState) {
@@ -704,9 +798,11 @@ class _AddMealScreenState extends State<AddMealScreen> {
                     ),
                   );
                 } else if (state is ProductsFailedState) {
-                  return ErrorDialog(
-                    errorText: S.of(context).errorFetchingProductData,
-                    onRefreshPressed: _onProductsRefreshButtonPressed,
+                  return Flexible(
+                    child: ErrorDialog(
+                      errorText: S.of(context).errorFetchingProductData,
+                      onRefreshPressed: _onProductsRefreshButtonPressed,
+                    ),
                   );
                 }
                 return const SizedBox();
@@ -724,7 +820,11 @@ class _AddMealScreenState extends State<AddMealScreen> {
                 if (state is FoodInitial) {
                   return _foodPending(state, query)
                       ? _pendingSpinner
-                      : const DefaultsResultsWidget();
+                      : const Flexible(
+                          child: SingleChildScrollView(
+                            child: DefaultsResultsWidget(),
+                          ),
+                        );
                 } else if (state is FoodLoadingState) {
                   return _pendingSpinner;
                 } else if (state is FoodLoadedState) {
@@ -761,9 +861,11 @@ class _AddMealScreenState extends State<AddMealScreen> {
                     ),
                   );
                 } else if (state is FoodFailedState) {
-                  return ErrorDialog(
-                    errorText: S.of(context).errorFetchingProductData,
-                    onRefreshPressed: _onFoodRefreshButtonPressed,
+                  return Flexible(
+                    child: ErrorDialog(
+                      errorText: S.of(context).errorFetchingProductData,
+                      onRefreshPressed: _onFoodRefreshButtonPressed,
+                    ),
                   );
                 }
                 return const SizedBox();
@@ -773,6 +875,8 @@ class _AddMealScreenState extends State<AddMealScreen> {
         );
       case _SearchSource.favourites:
         return _buildFavouriteResults(context, query);
+      case _SearchSource.recipes:
+        return _buildRecipeResults(context, query);
       case _SearchSource.recent:
         return BlocBuilder<RecentMealBloc, RecentMealState>(
           bloc: _recentMealBloc,
@@ -786,16 +890,40 @@ class _AddMealScreenState extends State<AddMealScreen> {
                 child: CircularProgressIndicator(),
               );
             } else if (state is RecentMealLoadedState) {
+              // All skips queries below minQueryLength, so only offer it
+              // once the query is long enough to actually search.
+              final onSearchAll = query.trim().length >= minQueryLength
+                  ? _onSearchAllPressed
+                  : null;
               if (state.recentMeals.isNotEmpty) {
                 return Semantics(
                   identifier: 'add-meal-recent-list',
                   container: true,
                   child: ListView.builder(
-                    itemCount: state.recentMeals.length,
+                    // The keyboard lies over the list (see build), so its
+                    // end has to scroll clear of it, and of the log button
+                    // that stands on the keyboard while the list has items.
+                    padding: EdgeInsets.only(
+                      bottom:
+                          MediaQuery.viewInsetsOf(context).bottom +
+                          _logButtonHeightAboveKeyboard(context),
+                    ),
+                    itemCount:
+                        state.recentMeals.length +
+                        (onSearchAll == null ? 0 : 1),
                     itemBuilder: (context, index) {
+                      if (index == state.recentMeals.length) {
+                        return _searchAllRow(onSearchAll!);
+                      }
+                      final meal = state.recentMeals[index];
                       return _mealCard(
-                        state.recentMeals[index],
+                        meal,
                         state.usesImperialUnits,
+                        // Nothing of this profile's stands behind a shared
+                        // food, so there is nothing to remove (#1198).
+                        onLongPress: state.sharedMeals.contains(meal)
+                            ? null
+                            : () => _onRecentMealLongPressed(meal),
                       );
                     },
                   ),
@@ -815,12 +943,7 @@ class _AddMealScreenState extends State<AddMealScreen> {
                 onScanBarcode: _onBarcodeIconPressed,
                 onCreateCustomFood: () =>
                     _onCustomAddButtonPressed(state.usesImperialUnits),
-                // All skips queries below minQueryLength, so only offer it
-                // once the query is long enough to actually search.
-                onSearchAll:
-                    _stickOnRecent && query.trim().length >= minQueryLength
-                    ? _onSearchAllPressed
-                    : null,
+                onSearchAll: onSearchAll,
               );
             } else if (state is RecentMealFailedState) {
               return ErrorDialog(
@@ -833,6 +956,22 @@ class _AddMealScreenState extends State<AddMealScreen> {
         );
     }
   }
+
+  /// The way on from recent matches that are not the food being looked for:
+  /// without it, a short list looks like all there is (#576).
+  Widget _searchAllRow(VoidCallback onPressed) => Padding(
+    padding: const EdgeInsets.symmetric(vertical: Dimens.spacing8),
+    child: Center(
+      child: Semantics(
+        identifier: 'add-meal-recent-search-all',
+        child: OutlinedButton.icon(
+          onPressed: onPressed,
+          icon: const Icon(Icons.manage_search_rounded),
+          label: Text(S.of(context).noResultsSearchAll),
+        ),
+      ),
+    ),
+  );
 
   Widget _buildFavouriteResults(BuildContext context, String query) {
     return BlocBuilder<FavouriteMealBloc, FavouriteMealState>(
@@ -885,6 +1024,65 @@ class _AddMealScreenState extends State<AddMealScreen> {
     );
   }
 
+  /// Every saved recipe, A to Z (#1284); the query filters it. A row is the
+  /// same card search shows, so tapping it opens the same detail page.
+  Widget _buildRecipeResults(BuildContext context, String query) {
+    return BlocBuilder<RecipeMealBloc, RecipeMealState>(
+      bloc: _recipeMealBloc,
+      builder: (context, state) {
+        if (state is RecipeMealInitial) {
+          _recipeMealBloc.add(LoadRecipeMealEvent(searchString: query));
+          return const SizedBox();
+        } else if (state is RecipeMealLoadingState) {
+          return const Padding(
+            padding: EdgeInsets.only(top: 32),
+            child: CircularProgressIndicator(),
+          );
+        } else if (state is RecipeMealLoadedState) {
+          if (state.recipes.isNotEmpty) {
+            return Semantics(
+              identifier: 'add-meal-recipes-list',
+              container: true,
+              child: ListView.builder(
+                // Clear of the keyboard and the log button, as in Recently.
+                padding: EdgeInsets.only(
+                  bottom:
+                      MediaQuery.viewInsetsOf(context).bottom +
+                      _logButtonHeightAboveKeyboard(context),
+                ),
+                itemCount: state.recipes.length,
+                itemBuilder: (context, index) =>
+                    _mealCard(state.recipes[index], state.usesImperialUnits),
+              ),
+            );
+          }
+          if (query.trim().isEmpty) {
+            // Scrollable for the same reason as the empty Recent hint.
+            return SingleChildScrollView(
+              child: EmptyHint(
+                icon: Icons.menu_book_rounded,
+                title: S.of(context).recipesEmptyLabel,
+                subtitle: S.of(context).recipesEmptyHint,
+              ),
+            );
+          }
+          return NoResultsWidget(
+            onScanBarcode: _onBarcodeIconPressed,
+            onCreateCustomFood: () =>
+                _onCustomAddButtonPressed(state.usesImperialUnits),
+          );
+        } else if (state is RecipeMealFailedState) {
+          return ErrorDialog(
+            errorText: S.of(context).recipesLoadErrorLabel,
+            onRefreshPressed: _onRecipesRefreshButtonPressed,
+            retryIdentifier: 'add-meal-recipes-retry',
+          );
+        }
+        return const SizedBox();
+      },
+    );
+  }
+
   void _onBarcodeIconPressed() {
     Navigator.of(context).pushNamed(
       NavigationOptions.scannerRoute,
@@ -898,14 +1096,44 @@ class _AddMealScreenState extends State<AddMealScreen> {
 
   /// A search result, wired to this screen's list: opening it adds there,
   /// and its + adds the default amount without opening it.
-  Widget _mealCard(MealEntity meal, bool usesImperialUnits) => MealItemCard(
+  Widget _mealCard(
+    MealEntity meal,
+    bool usesImperialUnits, {
+    VoidCallback? onLongPress,
+  }) => MealItemCard(
     day: _day,
     mealEntity: meal,
     addMealType: _mealType,
     usesImperialUnits: usesImperialUnits,
     logTray: _logTray,
     onQuickAdd: () => _onQuickAddToTray(meal, usesImperialUnits),
+    onLongPress: onLongPress,
   );
+
+  /// #1198: a long press on a Recently row offers to take the food off the
+  /// list, the way a long press on a diary entry offers to delete it. Only
+  /// the row goes — see [HideRecentMealUsecase].
+  Future<void> _onRecentMealLongPressed(MealEntity meal) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => const RemoveFromRecentDialog(),
+    );
+    if (confirmed != true || !mounted) return;
+    try {
+      await locator<HideRecentMealUsecase>().hide(meal);
+    } catch (e, stackTrace) {
+      _log.severe('Removing a food from Recently failed', e, stackTrace);
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(S.of(context).recentRemoveFailedLabel)),
+      );
+      return;
+    }
+    if (!mounted) return;
+    _recentMealBloc.add(
+      LoadRecentMealEvent(searchString: _searchStringListener.value),
+    );
+  }
 
   Future<void> _onQuickAddToTray(
     MealEntity meal,
@@ -1000,19 +1228,29 @@ class _AddMealScreenState extends State<AddMealScreen> {
     setState(() => _logging = true);
     final mealDetailBloc = locator<MealDetailBloc>();
     final type = _mealType.getIntakeType();
+    final messenger = ScaffoldMessenger.of(context);
+    final s = S.of(context);
     final written = <LogTrayItem>[];
+    // One stamp for the whole list: `addIntake` takes its own per item, so
+    // after a switch the items left would go to the other profile.
+    final startedOn = ProfileStamp.now();
+    var profileChanged = false;
     try {
       // Sequential, not concurrent: the tracked-day totals are a
       // read-modify-write, and overlapping writes would lose updates.
       for (final item in _logTray.items) {
-        await mealDetailBloc.addIntake(
-          context,
-          item.unit,
-          item.amount.toString(),
-          type,
-          item.meal,
-          _day,
-        );
+        if (!startedOn.isCurrent ||
+            !await mealDetailBloc.addIntake(
+              context,
+              item.unit,
+              item.amount.toString(),
+              type,
+              item.meal,
+              _day,
+            )) {
+          profileChanged = true;
+          break;
+        }
         written.add(item);
       }
     } catch (e, stackTrace) {
@@ -1028,6 +1266,18 @@ class _AddMealScreenState extends State<AddMealScreen> {
       return;
     } finally {
       _refreshLoggedDays(written.length);
+    }
+    if (profileChanged) {
+      // Said even if the switch has already replaced this screen.
+      messenger
+        ..removeCurrentSnackBar()
+        ..showSnackBar(
+          SnackBar(content: Text(s.infoIntakeProfileChangedLabel)),
+        );
+      if (!mounted) return;
+      _logTray.removeAll(written);
+      setState(() => _logging = false);
+      return;
     }
     if (!mounted) return;
     _logTray.clear();
@@ -1099,40 +1349,18 @@ class _AddMealScreenState extends State<AddMealScreen> {
   }
 
   void _onQuickAddPressed() {
-    showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      showDragHandle: true,
-      builder: (sheetContext) => QuickAddBottomSheet(
-        intakeType: _mealType.getIntakeType(),
-        day: _day,
-        logTray: _logTray,
-      ),
+    showQuickAddBottomSheet(
+      context,
+      intakeType: _mealType.getIntakeType(),
+      day: _day,
+      logTray: _logTray,
     );
   }
 
   void _onCustomAddButtonPressed(bool usesImperialUnits) {
-    showDialog(
-      context: context,
-      builder: (context) {
-        return AlertDialog(
-          title: Text(S.of(context).createCustomDialogTitle),
-          content: Text(S.of(context).createCustomDialogContent),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.of(context).pop(), // close dialog
-              child: Text(S.of(context).dialogCancelLabel),
-            ),
-            TextButton(
-              onPressed: () {
-                Navigator.of(context).pop(); // Close dialog
-                _openEditMealScreen(usesImperialUnits);
-              },
-              child: Text(S.of(context).buttonYesLabel),
-            ),
-          ],
-        );
-      },
+    showCreateCustomFoodDialog(
+      context,
+      onConfirm: () => _openEditMealScreen(usesImperialUnits),
     );
   }
 
@@ -1157,4 +1385,4 @@ class AddMealScreenArguments {
   AddMealScreenArguments(this.mealType, this.day);
 }
 
-enum _SearchSource { recent, favourites, all, products, food }
+enum _SearchSource { recent, favourites, recipes, all, products, food }

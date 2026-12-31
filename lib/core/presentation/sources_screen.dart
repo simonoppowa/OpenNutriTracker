@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:opennutritracker/core/domain/entity/energy_equation_entity.dart';
 import 'package:opennutritracker/core/presentation/widgets/app_card.dart';
 import 'package:opennutritracker/core/styles/dimens.dart';
 import 'package:opennutritracker/core/utils/url_const.dart';
@@ -22,11 +23,22 @@ class SourcesScreen extends StatelessWidget {
         description: l10n.sourcesEnergyDescription,
         sources: const [
           _SourceLink(
-            citation:
-                'Institute of Medicine (2005). Dietary Reference Intakes for '
-                'Energy, Carbohydrate, Fiber, Fat, Fatty Acids, Cholesterol, '
-                'Protein, and Amino Acids. National Academies Press.',
+            citation: EnergyEquationEntity.citationIom2005,
             url: URLConst.sourceEnergyIomDriURL,
+          ),
+        ],
+      ),
+      _SourceEntry(
+        title: l10n.sourcesEnergyMifflinTitle,
+        description: l10n.sourcesEnergyMifflinDescription,
+        sources: const [
+          _SourceLink(
+            citation: EnergyEquationEntity.citationMifflin1990,
+            url: URLConst.sourceEnergyMifflin1990URL,
+          ),
+          _SourceLink(
+            citation: EnergyEquationEntity.citationEfsa2013,
+            url: URLConst.sourceEnergyEfsa2013URL,
           ),
         ],
       ),
@@ -52,6 +64,21 @@ class SourcesScreen extends StatelessWidget {
                 'Prevention of Chronic Diseases. WHO Technical Report '
                 'Series 916.',
             url: URLConst.sourceMacrosWhoTrs916URL,
+          ),
+          _SourceLink(
+            citation:
+                'Institute of Medicine (2005). Dietary Reference Intakes for '
+                'Energy, Carbohydrate, Fiber, Fat, Fatty Acids, Cholesterol, '
+                'Protein, and Amino Acids, Chapter 11: Macronutrients and '
+                'Healthful Diets.',
+            url: URLConst.sourceEnergyIomDriURL,
+          ),
+          _SourceLink(
+            citation:
+                'Feinman RD, et al. (2015). Dietary carbohydrate restriction '
+                'as the first approach in diabetes management: critical '
+                'review and evidence base. Nutrition 31(1), 1–13.',
+            url: URLConst.sourceMacrosFeinman2015URL,
           ),
         ],
       ),

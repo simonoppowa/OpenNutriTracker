@@ -47,9 +47,15 @@ class _FakeAddWeightLogUsecase extends Fake implements AddWeightLogUsecase {
   final List<WeightLogEntity> entries = [];
 
   @override
-  Future<void> addEntry(WeightLogEntity entry) async {
-    entries.add(entry);
+  Future<void> changeWeight(DateTime day, double weightKg) async {
+    entries.add(WeightLogEntity(date: day, weightKg: weightKg));
   }
+
+  @override
+  Future<void> putBackOnFailure(
+    DateTime day,
+    Future<void> Function() save,
+  ) => save();
 }
 
 class _FakeGetUserUsecase extends Fake implements GetUserUsecase {
