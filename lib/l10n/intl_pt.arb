@@ -1943,12 +1943,13 @@
     }
   },
   "customMealLabelScanNothingRead": "Nenhuma etiqueta de nutrição pode ser lida nessa foto. Experimente outra foto ou digite os valores.",
-  "customMealLabelScanFilled": "(count, plural, =1{Preencheu 1 valor do rótulo. Verifique-o antes de salvar.} other{Preencheu {count} valores do rótulo. Verifique-os antes de salvar.}}",
+  "customMealLabelScanFilled": "(conta, plural, =1{Filled 1 valor do rótulo. Verifique-o antes de salvar.} outros valores{Filled {count} da etiqueta. Verifique-os antes de salvar.}}",
   "@customMealLabelScanFilled": {
     "placeholders": {
       "count": {
         "type": "int"
       }
     }
-  }
+  },
+  "customMealLabelScanButton": "Leia rótulo de nutrição"
 }
