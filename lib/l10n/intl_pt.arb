@@ -1932,5 +1932,23 @@
   "calorieWidgetHiddenHint": "Escondido em Configurações",
   "@calorieWidgetHiddenHint": {
     "description": "Calorie widget text in place of the figures while 'Show calories and macros' is off in Settings."
+  },
+  "leftoverLabel": "Restante",
+  "customMealLabelScanDisclosure": "A foto da etiqueta é enviada para {destination} para ler os valores impressos nele. Nada é estimado: um valor que não pode ser lido permanece vazio. OpenNutriTracker não mantém nenhuma cópia da foto.",
+  "@customMealLabelScanDisclosure": {
+    "placeholders": {
+      "destination": {
+        "type": "String"
+      }
+    }
+  },
+  "customMealLabelScanNothingRead": "Nenhuma etiqueta de nutrição pode ser lida nessa foto. Experimente outra foto ou digite os valores.",
+  "customMealLabelScanFilled": "(count, plural, =1{Preencheu 1 valor do rótulo. Verifique-o antes de salvar.} other{Preencheu {count} valores do rótulo. Verifique-os antes de salvar.}}",
+  "@customMealLabelScanFilled": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
   }
 }
