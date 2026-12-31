@@ -26,7 +26,8 @@ class HealthDisclosureDialog extends StatelessWidget {
 
   const HealthDisclosureDialog({super.key}) : export = false;
 
-  /// The nutrition export's disclosure: what is written rather than read.
+  /// The nutrition export's disclosure: what is written rather than read, and
+  /// that the health store holds it from then on.
   const HealthDisclosureDialog.export({super.key}) : export = true;
 
   @override
@@ -68,7 +69,7 @@ class HealthDisclosureDialog extends StatelessWidget {
     s.healthSyncDisclosureBody(healthPlatformName),
     if (healthStoreReadsBodyFat)
       s.healthSyncDisclosureBodyFatAddendum(healthPlatformName),
-    s.healthSyncDisclosureFooter(healthPlatformName),
+    s.healthSyncImportDisclosureFooter(healthPlatformName),
   ].join('\n\n');
 
   String _exportBody(S s) => [

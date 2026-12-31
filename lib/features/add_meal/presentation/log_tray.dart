@@ -1,10 +1,13 @@
 import 'package:flutter/widgets.dart';
 import 'package:opennutritracker/core/utils/energy_display.dart';
+import 'package:opennutritracker/core/utils/extensions.dart';
 import 'package:opennutritracker/features/add_meal/domain/entity/meal_entity.dart';
 import 'package:opennutritracker/features/add_meal/util/portion_label.dart';
 import 'package:opennutritracker/features/add_meal/util/portion_unit.dart';
 import 'package:opennutritracker/features/meal_detail/presentation/bloc/meal_detail_bloc.dart';
+import 'package:opennutritracker/features/meal_detail/util/default_amount.dart';
 import 'package:opennutritracker/features/meal_detail/util/meal_quantity_converter.dart';
+import 'package:opennutritracker/features/meal_detail/util/package_portion.dart';
 import 'package:opennutritracker/generated/l10n.dart';
 
 /// One food waiting on the add-food screen's "To log" list.
@@ -24,12 +27,24 @@ class LogTrayItem {
   /// the converted [amount] cannot reproduce it.
   final String amountLabel;
 
+  /// The amount and unit as picked on the detail screen — 2 and `serving`,
+  /// 150 and `g` — so tapping the row reopens that screen with them and the
+  /// amount can still be changed before logging. Null on an entry with no
+  /// food behind it to reopen (Quick add).
+  final double? quantity;
+  final String? selectedUnit;
+
   const LogTrayItem({
     required this.meal,
     required this.unit,
     required this.amount,
     required this.amountLabel,
+    this.quantity,
+    this.selectedUnit,
   });
+
+  /// True when tapping the row can reopen the food with its amount.
+  bool get canChangeAmount => quantity != null && selectedUnit != null;
 
   /// Energy for this amount, or 0 when the food carries none.
   double get kcal => amount * (meal.nutriments.energyPerUnit ?? 0);
@@ -85,6 +100,19 @@ class LogTray extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Puts [updated] where [old] is — by identity, so of two helpings of one
+  /// food only the one being edited changes. Adds [updated] when [old] is no
+  /// longer on the list, so a changed amount is never silently dropped.
+  void replace(LogTrayItem old, LogTrayItem updated) {
+    final index = _items.indexWhere((item) => identical(item, old));
+    if (index < 0) {
+      _items.add(updated);
+    } else {
+      _items[index] = updated;
+    }
+    notifyListeners();
+  }
+
   void removeAt(int index) {
     _items.removeAt(index);
     notifyListeners();
@@ -108,9 +136,8 @@ class LogTray extends ChangeNotifier {
 /// The amount the + on a search result adds without asking: the same
 /// default the detail screen opens with, so a quick add and an untouched
 /// detail screen put the same thing on the list.
+/// ([defaultAmountOf]).
 ///
-/// One serving where the food has one the app can scale, unless the user
-/// prefers raw units (#1126); otherwise 100 g/ml, or 1 oz/fl oz in imperial.
 /// Null when the food lacks the values the detail screen requires before it
 /// lets anything be added — the caller opens that screen instead, so the
 /// user sees why.
@@ -120,38 +147,20 @@ LogTrayItem? defaultLogTrayItem(
   required bool usesImperialUnits,
   required bool defaultToRawFoodUnits,
 }) {
-  final n = meal.nutriments;
-  if (n.energyKcal100 == null ||
-      n.carbohydrates100 == null ||
-      n.fat100 == null ||
-      n.proteins100 == null) {
-    return null;
-  }
+  if (meal.missingRequiredNutrients.isNotEmpty) return null;
 
-  final String unit;
-  final double quantity;
-  if (meal.scalableServingQuantity != null && !defaultToRawFoodUnits) {
-    unit = UnitDropdownItem.serving.toString();
-    quantity = 1;
-  } else {
-    if (meal.isLiquid) {
-      unit = usesImperialUnits
-          ? UnitDropdownItem.flOz.toString()
-          : UnitDropdownItem.ml.toString();
-    } else if (meal.isSolid) {
-      unit = usesImperialUnits
-          ? UnitDropdownItem.oz.toString()
-          : UnitDropdownItem.g.toString();
-    } else {
-      unit = UnitDropdownItem.gml.toString();
-    }
-    quantity = usesImperialUnits ? 1 : 100;
-  }
+  final (:unit, :quantity) = defaultAmountOf(
+    meal,
+    usesImperialUnits: usesImperialUnits,
+    defaultToRawFoodUnits: defaultToRawFoodUnits,
+  );
   return LogTrayItem(
     meal: meal,
     unit: storedUnit(unit),
     amount: convertQuantityToBaseUnit(quantity, unit, meal),
     amountLabel: logTrayAmountLabel(context, quantity, unit, meal),
+    quantity: quantity,
+    selectedUnit: unit,
   );
 }
 
@@ -161,7 +170,9 @@ String logTrayAmountLabel(
   double quantity,
   String unit,
   MealEntity meal,
-) => '${_formatQuantity(quantity)} ${logTrayUnitLabel(context, unit, meal)}';
+) => isPackageUnit(unit)
+    ? '${quantity.toQuantityText()} ${S.of(context).measureUnitPackage(quantity)}'
+    : '${quantity.toQuantityText()} ${logTrayUnitLabel(context, unit, meal)}';
 
 /// The word for [unit] on [meal]: a fixed unit, or the food's own name for
 /// its portion when that name is in the reader's language (#966).
@@ -199,10 +210,3 @@ String logTrayUnitLabel(BuildContext context, String unit, MealEntity meal) {
 /// The energy of [item] as the rest of the app writes it — kcal or kJ.
 String logTrayKcalLabel(BuildContext context, double kcal) =>
     EnergyDisplay.formatWithUnit(context, kcal);
-
-String _formatQuantity(double value) {
-  final rounded = (value * 100).round() / 100;
-  return rounded == rounded.roundToDouble()
-      ? rounded.toStringAsFixed(0)
-      : rounded.toString();
-}

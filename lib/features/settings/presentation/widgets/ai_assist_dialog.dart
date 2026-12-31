@@ -2,10 +2,12 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:logging/logging.dart';
 import 'package:opennutritracker/core/presentation/ai_assist_summary.dart';
 import 'package:opennutritracker/core/utils/ai_credential_storage.dart';
 import 'package:opennutritracker/core/utils/ai_model_catalogue.dart';
 import 'package:opennutritracker/core/utils/ai_model_list_api.dart';
+import 'package:opennutritracker/core/utils/api_key_input.dart';
 import 'package:opennutritracker/core/utils/plaintext_destination_guard.dart';
 import 'package:opennutritracker/features/add_meal/domain/usecase/probe_ai_endpoint_usecase.dart';
 import 'package:opennutritracker/features/add_meal/domain/usecase/run_ai_endpoint_probe_usecase.dart';
@@ -114,6 +116,8 @@ class AiAssistDialog extends StatefulWidget {
 }
 
 class _AiAssistDialogState extends State<AiAssistDialog> {
+  static final _log = Logger('AiAssistDialog');
+
   final _apiKeyController = TextEditingController();
   final _endpointController = TextEditingController();
   final _modelController = TextEditingController();
@@ -126,10 +130,16 @@ class _AiAssistDialogState extends State<AiAssistDialog> {
   /// Where a refused OK sends the user. #1364: the refusal sat below the
   /// fold with the keyboard up, so OK looked like it did nothing.
   final _modelFocus = FocusNode();
+  final _keyFocus = FocusNode();
   final _endpointFieldKey = GlobalKey();
   final _modelFieldKey = GlobalKey();
+  final _keyFieldKey = GlobalKey();
 
   bool _loading = true;
+
+  /// The keystore could not be read, so there is no form to show. [_loading]
+  /// stays set with it, which keeps OK away.
+  bool _loadFailed = false;
   bool _changed = false;
 
   AiProvider _provider = AiProvider.anthropic;
@@ -185,6 +195,10 @@ class _AiAssistDialogState extends State<AiAssistDialog> {
   /// answered".
   String? _endpointError;
   String? _modelError;
+
+  /// A typed key that cannot be sent, such as two halves with a space
+  /// between them (#1253). Never holds or quotes the key itself.
+  String? _keyError;
 
   /// What the server last said it has, or **null when nothing has been
   /// asked** — which is the state this dialog opens in and stays in until the
@@ -272,7 +286,7 @@ class _AiAssistDialogState extends State<AiAssistDialog> {
     // the device *and when*. A fourth provider whose address is on the user's
     // own LAN does not get to quietly break that from a screen they may have
     // opened to change the theme. #738.
-    _load();
+    _loadOrSaySo();
     _endpointFocus.addListener(_onEndpointFocusChanged);
   }
 
@@ -299,6 +313,8 @@ class _AiAssistDialogState extends State<AiAssistDialog> {
       fieldContext = _modelFieldKey.currentContext;
     } else if (_endpointError != null && _endpointFocus.hasFocus) {
       fieldContext = _endpointFieldKey.currentContext;
+    } else if (_keyError != null && _keyFocus.hasFocus) {
+      fieldContext = _keyFieldKey.currentContext;
     } else {
       return false;
     }
@@ -323,6 +339,7 @@ class _AiAssistDialogState extends State<AiAssistDialog> {
     _endpointFocus.removeListener(_onEndpointFocusChanged);
     _endpointFocus.dispose();
     _modelFocus.dispose();
+    _keyFocus.dispose();
     _ownedModelList?.close();
     super.dispose();
   }
@@ -335,6 +352,28 @@ class _AiAssistDialogState extends State<AiAssistDialog> {
   /// are free to land in either order — and the loser used to win, repainting
   /// the dialog with the provider the user had already moved off.
   int _loadGeneration = 0;
+
+  /// [_load], or a message in place of the form when the keystore will not
+  /// answer. Without it the dialog showed its spinner for good.
+  Future<void> _loadOrSaySo() async {
+    var generation = _loadGeneration;
+    try {
+      // What Cancel puts back. A form without it could switch the provider
+      // with no way to undo that (#848).
+      await _providerOnOpen;
+      final load = _load();
+      generation = _loadGeneration;
+      await load;
+    } catch (e) {
+      _log.severe('Could not read the AI settings: ${e.runtimeType}');
+      // A newer read is out, and its answer is the one to show.
+      if (!mounted || generation != _loadGeneration) return;
+      setState(() {
+        _loading = true;
+        _loadFailed = true;
+      });
+    }
+  }
 
   /// Reads everything for whichever provider is active. Called again after a
   /// provider switch, because every field below the selector belongs to the
@@ -403,6 +442,7 @@ class _AiAssistDialogState extends State<AiAssistDialog> {
       _probe = probe;
       _probing = running != null;
       _loading = false;
+      _loadFailed = false;
     });
     if (running != null) unawaited(_showWhenItLands(provider, running));
   }
@@ -494,7 +534,7 @@ class _AiAssistDialogState extends State<AiAssistDialog> {
           (bound != null &&
               AiCredentialStorage.resolveEndpoint(address) != null &&
               !AiCredentialStorage.sameServer(bound, address))) {
-        _apiKeyController.clear();
+        _discardTypedKey();
         _typedKeyServer = null;
       }
       _endpointError = null;
@@ -506,9 +546,18 @@ class _AiAssistDialogState extends State<AiAssistDialog> {
     });
   }
 
+  /// Empties the key field, and its refusal with it: a refusal over an empty
+  /// field describes a key that is no longer there (#1253). Callers rebuild,
+  /// either inside `setState` or through the [_load] that follows.
+  void _discardTypedKey() {
+    _apiKeyController.clear();
+    _keyError = null;
+  }
+
   /// A key typed with an address in the field belongs to that server; one
   /// typed before there is an address binds to the first one it is sent to.
   void _keyTyped(String key) {
+    if (_keyError != null) setState(() => _keyError = null);
     final address = _endpointController.text.trim();
     _typedKeyServer =
         key.trim().isEmpty ||
@@ -625,11 +674,18 @@ class _AiAssistDialogState extends State<AiAssistDialog> {
     // falling back to the stored key sent a Gemini user's Google key to it
     // as a bearer, before any save and even if the dialog was then cancelled
     // (#1257).
-    final typedKey = _apiKeyController.text.trim();
+    //
+    // A typed key that cannot be sent goes nowhere rather than being swapped
+    // for the stored one: the user is mid-way through replacing it. The field
+    // says so, because a server that wants a key refuses the request made
+    // without one, and that sentence can only blame the address.
+    final typedKey = cleanApiKey(_apiKeyController.text);
     if (typedKey.isNotEmpty) _typedKeyServer ??= typed;
+    final malformed = typedKey.isNotEmpty && !isWellFormedApiKey(typedKey);
+    if (malformed) setState(() => _keyError = s.aiAssistKeyMalformedLabel);
     final apiKey = typedKey.isNotEmpty
-        ? typedKey
-        : await widget.storage.apiKeyForServer(typed, provider: provider);
+        ? (malformed ? null : typedKey)
+        : await _storedKeyFor(typed, provider);
     // Checked before sending as well as after: a lookup superseded while the
     // key was being read would otherwise still carry it to an address the
     // user has already moved on from.
@@ -656,15 +712,26 @@ class _AiAssistDialogState extends State<AiAssistDialog> {
     });
   }
 
+  /// The stored key for [endpoint], or null when it cannot be read: the
+  /// server is then asked without one, as after a key that cannot be sent.
+  Future<String?> _storedKeyFor(String endpoint, AiProvider provider) async {
+    try {
+      return await widget.storage.apiKeyForServer(endpoint, provider: provider);
+    } catch (e) {
+      _log.severe('Could not read the stored key: ${e.runtimeType}');
+      return null;
+    }
+  }
+
   Future<void> _selectProvider(AiProvider provider) async {
     if (provider == _provider) return;
     // Written before the reload so the reload sees the new active provider.
     // Selecting one with no key is allowed: the feature goes quietly
     // unavailable, which is a setting rather than a fault.
     await widget.storage.setActiveProvider(provider);
-    _apiKeyController.clear();
+    _discardTypedKey();
     _changed = true;
-    await _load();
+    await _loadOrSaySo();
   }
 
   /// The write names the provider explicitly, so it always lands in the right
@@ -723,12 +790,32 @@ class _AiAssistDialogState extends State<AiAssistDialog> {
   /// called, so a second back press arriving during the restore finds this
   /// already on its way out and does not pop the screen underneath as well.
   Future<void> _cancel() async {
-    await widget.storage.restoreActiveProviderTag(await _providerOnOpen);
+    try {
+      await widget.storage.restoreActiveProviderTag(await _providerOnOpen);
+    } catch (e) {
+      // Leaves anyway: this dialog has no other way out. An unread tag is
+      // never written back as null, which would delete the stored choice.
+      _log.severe('Could not put the AI provider back: ${e.runtimeType}');
+    }
     if (!mounted || ModalRoute.of(context)?.isCurrent == false) return;
     Navigator.of(context).pop(_changed);
   }
 
+  /// Set while a save runs, so a second tap on OK does nothing. A save that
+  /// fails lets the user try again.
+  bool _saving = false;
+
   Future<void> _save() async {
+    if (_saving) return;
+    _saving = true;
+    try {
+      await _saveAndClose();
+    } finally {
+      _saving = false;
+    }
+  }
+
+  Future<void> _saveAndClose() async {
     final s = S.of(context);
     // Read before the first `await`, because the check below is started after
     // one and `context` may no longer be usable by then.
@@ -740,6 +827,17 @@ class _AiAssistDialogState extends State<AiAssistDialog> {
     final provider = _provider;
     var changed = _changed;
     var probe = false;
+
+    // First, because nothing may be written before every refusal has had its
+    // say. An empty field is not a refusal: it means "keep what is stored".
+    // No prefix is asked for — Google's newer keys start `AQ.` (#1253) — and
+    // the message never repeats the key, which this dialog keeps masked.
+    final typed = cleanApiKey(_apiKeyController.text);
+    if (typed.isNotEmpty && !isWellFormedApiKey(typed)) {
+      setState(() => _keyError = s.aiAssistKeyMalformedLabel);
+      _revealRefusal(_keyFieldKey, _keyFocus);
+      return;
+    }
 
     if (provider == AiProvider.ownServer) {
       // The address is this provider's credential, and the model is part of
@@ -783,7 +881,10 @@ class _AiAssistDialogState extends State<AiAssistDialog> {
             _endpointError = endpointError;
             _modelError = modelError;
           });
-          _revealRefusal(endpointError != null);
+          _revealRefusal(
+            endpointError != null ? _endpointFieldKey : _modelFieldKey,
+            endpointError != null ? _endpointFocus : _modelFocus,
+          );
           return;
         }
 
@@ -827,7 +928,6 @@ class _AiAssistDialogState extends State<AiAssistDialog> {
       }
     }
 
-    final typed = _apiKeyController.text.trim();
     if (typed.isNotEmpty) {
       // The own-server branch above has already asked, and asking is
       // idempotent: it returns true without a screen once the agreement is on
@@ -842,16 +942,17 @@ class _AiAssistDialogState extends State<AiAssistDialog> {
       unawaited(runner.start(provider, localeCode: localeCode));
     }
 
-    if (!mounted) return;
+    // Back or Cancel during the save has closed the dialog already, and it
+    // stays mounted while it fades out: another pop would close the screen
+    // below it.
+    if (!mounted || ModalRoute.of(context)?.isCurrent == false) return;
     Navigator.of(context).pop(changed);
   }
 
   /// Brings a refused field into view and puts the cursor in it, once the
   /// error text has been laid out. #1364: the dialog is taller than a phone,
   /// so a refusal rendered below the fold made OK look dead.
-  void _revealRefusal(bool onEndpoint) {
-    final key = onEndpoint ? _endpointFieldKey : _modelFieldKey;
-    final focus = onEndpoint ? _endpointFocus : _modelFocus;
+  void _revealRefusal(GlobalKey key, FocusNode focus) {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       final fieldContext = key.currentContext;
       if (!mounted || fieldContext == null) return;
@@ -898,7 +999,7 @@ class _AiAssistDialogState extends State<AiAssistDialog> {
       typedEndpoint: _endpointController.text,
     );
     if (!agreed) {
-      if (mounted) _apiKeyController.clear();
+      if (mounted) setState(_discardTypedKey);
       return false;
     }
     // Written only once the answer is yes, so a dismissed screen leaves no
@@ -914,9 +1015,9 @@ class _AiAssistDialogState extends State<AiAssistDialog> {
   Future<void> _remove() async {
     await widget.storage.clear(provider: _provider);
     if (!mounted) return;
-    _apiKeyController.clear();
+    _discardTypedKey();
     _changed = true;
-    await _load();
+    await _loadOrSaySo();
   }
 
   /// The flag itself is not per provider, so the *write* is safe whoever is
@@ -1017,6 +1118,9 @@ class _AiAssistDialogState extends State<AiAssistDialog> {
   }
 
   Widget _buildDialog(BuildContext context, S s, ThemeData theme) {
+    final keyFieldName = s.aiAssistKeyFieldLabel(
+      _providerName(context, _provider),
+    );
     return AlertDialog(
       // The Experimental marker is deliberately *not* appended here. At a 2x
       // text scale on a 320px phone it makes this title tall enough to squeeze
@@ -1024,7 +1128,9 @@ class _AiAssistDialogState extends State<AiAssistDialog> {
       // model-row test pins. Nothing is lost: the tile that opens this dialog
       // carries the badge, and the note below states what it means.
       title: Text(s.settingsAiAssistLabel),
-      content: _loading
+      content: _loadFailed
+          ? SingleChildScrollView(child: Text(s.aiAssistLoadFailedLabel))
+          : _loading
           ? const SizedBox(
               height: 64,
               child: Center(child: CircularProgressIndicator()),
@@ -1160,18 +1266,37 @@ class _AiAssistDialogState extends State<AiAssistDialog> {
                         ),
                       ),
                       const SizedBox(height: 8),
+                      // The field's name is drawn above it, where it wraps:
+                      // as labelText it stays on one line, and at twice the
+                      // font size "OpenRouter API key" was cut off. The
+                      // field carries the name as its semantics label, so
+                      // this copy is left out and a screen reader reads it
+                      // once.
+                      ExcludeSemantics(
+                        child: Padding(
+                          padding: const EdgeInsets.only(bottom: 4),
+                          child: Text(
+                            keyFieldName,
+                            style: theme.textTheme.labelLarge?.copyWith(
+                              color: theme.colorScheme.primary,
+                            ),
+                          ),
+                        ),
+                      ),
                       Semantics(
                         identifier: 'ai-assist-key-field',
+                        label: keyFieldName,
                         child: TextField(
+                          key: _keyFieldKey,
                           controller: _apiKeyController,
+                          focusNode: _keyFocus,
                           onChanged: _keyTyped,
                           autocorrect: false,
                           enableSuggestions: false,
                           obscureText: true,
                           decoration: InputDecoration(
-                            labelText: s.aiAssistKeyFieldLabel(
-                              _providerName(context, _provider),
-                            ),
+                            errorText: _keyError,
+                            errorMaxLines: 4,
                             border: const OutlineInputBorder(),
                           ),
                         ),
@@ -1233,7 +1358,7 @@ class _AiAssistDialogState extends State<AiAssistDialog> {
                     // are true whichever provider is chosen.
                     Text(
                       '${aiDisclosureFor(s, provider: _provider, typedEndpoint: _endpointController.text)}'
-                      '\n\n${s.aiAssistDisclosureCommon}',
+                      '\n\n${s.aiAssistDisclosureShared}',
                       style: theme.textTheme.bodySmall,
                     ),
                     const SizedBox(height: 12),
@@ -1396,6 +1521,7 @@ class _AiAssistDialogState extends State<AiAssistDialog> {
         switch (_rowStateFor(_probe.text)) {
           _ProbeRowState.passed => s.aiAssistProbePassedLabel,
           _ProbeRowState.failed => s.aiAssistProbeTextFailedLabel,
+          _ProbeRowState.cutOff => s.aiAssistProbeCutOffLabel,
           _ProbeRowState.noAnswer => s.aiAssistProbeNoAnswerLabel,
           _ProbeRowState.neverChecked => s.aiAssistProbeUnknownLabel,
         },
@@ -1410,6 +1536,7 @@ class _AiAssistDialogState extends State<AiAssistDialog> {
         switch (_rowStateFor(_probe.photo)) {
           _ProbeRowState.passed => s.aiAssistProbePassedLabel,
           _ProbeRowState.failed => s.aiAssistProbePhotoFailedLabel,
+          _ProbeRowState.cutOff => s.aiAssistProbeCutOffLabel,
           _ProbeRowState.noAnswer => s.aiAssistProbeNoAnswerLabel,
           _ProbeRowState.neverChecked => s.aiAssistProbeUnknownLabel,
         },
@@ -1451,6 +1578,7 @@ class _AiAssistDialogState extends State<AiAssistDialog> {
   _ProbeRowState _rowStateFor(AiCapability capability) => switch (capability) {
     AiCapability.passed => _ProbeRowState.passed,
     AiCapability.failed => _ProbeRowState.failed,
+    AiCapability.cutOff => _ProbeRowState.cutOff,
     AiCapability.unknown => _probe.checked
         ? _ProbeRowState.noAnswer
         : _ProbeRowState.neverChecked,
@@ -1473,7 +1601,7 @@ class _AiAssistDialogState extends State<AiAssistDialog> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Icon(
-          // **Never `failed`'s icon for the two inconclusive states.** "We
+          // **Never `failed`'s icon for the inconclusive states.** "We
           // have not asked" and "we asked and it cannot" are different
           // states, and the first is not an error: nothing went wrong, there
           // is nothing to dismiss, and the answer is the button below rather
@@ -1484,16 +1612,18 @@ class _AiAssistDialogState extends State<AiAssistDialog> {
             _ProbeRowState.passed => Icons.check_circle_outline_rounded,
             _ProbeRowState.failed => Icons.error_outline_rounded,
             _ProbeRowState.noAnswer => Icons.sync_problem_rounded,
+            _ProbeRowState.cutOff => Icons.content_cut_rounded,
             _ProbeRowState.neverChecked => Icons.help_outline_rounded,
           },
           size: 18,
-          // A different shape *and* a different weight for the two
+          // A different shape *and* a different weight for the
           // inconclusive rows, so "we asked and got nothing" is not one
           // glyph's difference away from "nobody has asked" at a glance.
           color: switch (state) {
             _ProbeRowState.passed => theme.colorScheme.primary,
             _ProbeRowState.failed => theme.colorScheme.error,
-            _ProbeRowState.noAnswer => theme.colorScheme.onSurface,
+            _ProbeRowState.noAnswer ||
+            _ProbeRowState.cutOff => theme.colorScheme.onSurface,
             _ProbeRowState.neverChecked => theme.colorScheme.onSurfaceVariant,
           },
         ),
@@ -1753,13 +1883,12 @@ class _AiAssistDialogState extends State<AiAssistDialog> {
   }
 }
 
-/// The four sentences one capability row can carry, over three stored values.
+/// The five sentences one capability row can carry, over four stored values.
 ///
-/// [AiCapability] deliberately has three members and keeps them (#850 is a
-/// rendering bug, not a state-model one). This is where the extra distinction
-/// lives, because it is only a distinction *in front of a user*: nothing
-/// downstream — not the camera gate, not the storage merge — treats a check
-/// that learned nothing differently from one that never ran.
+/// #850 split [AiCapability.unknown] here and not in what is stored, because
+/// it is only a distinction *in front of a user*: nothing downstream — not the
+/// camera gate, not the storage merge — treats a check that learned nothing
+/// differently from one that never ran.
 enum _ProbeRowState {
   /// The endpoint answered with items.
   passed,
@@ -1770,6 +1899,11 @@ enum _ProbeRowState {
   /// A check ran against this destination and came back with no verdict.
   /// Almost always a timeout, and the four minutes were real.
   noAnswer,
+
+  /// The model reached the cap on its reply before it answered (#1723).
+  /// Stored, unlike [noAnswer]: only the check knows it, and the dialog reads
+  /// its answer back from storage.
+  cutOff,
 
   /// Nothing has ever been asked.
   neverChecked,

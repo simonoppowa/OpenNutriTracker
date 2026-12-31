@@ -145,11 +145,12 @@ void main() {
   }
 
   group('Health Connect permissions', () {
-    test('exercise and total calories are declared', () {
+    test('exercise and calories are declared', () {
       // The workout import needs the session, and the calories that give an
       // imported workout its kcal. Without these the feature cannot work.
       expect(declared, contains('READ_EXERCISE'));
       expect(declared, contains('READ_TOTAL_CALORIES_BURNED'));
+      expect(declared, contains('READ_ACTIVE_CALORIES_BURNED'));
     });
 
     test('the three permissions Play refused are not declared', () {
@@ -168,7 +169,7 @@ void main() {
       );
     });
 
-    test('no health permission is declared beyond those four', () {
+    test('no health permission is declared beyond those five', () {
       // Catches a new read added here without the declaration form being
       // updated to match. A plugin merging one in never reaches this set —
       // that is the separate plugin test below.
@@ -177,6 +178,7 @@ void main() {
         {
           'READ_EXERCISE',
           'READ_TOTAL_CALORIES_BURNED',
+          'READ_ACTIVE_CALORIES_BURNED',
           'WRITE_NUTRITION',
           'WRITE_HYDRATION',
         },
@@ -250,7 +252,7 @@ void main() {
         .where((file) => file.path.endsWith('AndroidManifest.xml'))
         .toList();
 
-    test('declares those four health permissions and no others', () {
+    test('declares those five health permissions and no others', () {
       // Not a failure: the Android build is not a precondition for the unit
       // suite, and `linux-checks` never runs one. Silence would be, though —
       // a skipped guard that reads as a passing one is the failure mode this
@@ -274,6 +276,7 @@ void main() {
           {
             'READ_EXERCISE',
             'READ_TOTAL_CALORIES_BURNED',
+            'READ_ACTIVE_CALORIES_BURNED',
             'WRITE_NUTRITION',
             'WRITE_HYDRATION',
           },

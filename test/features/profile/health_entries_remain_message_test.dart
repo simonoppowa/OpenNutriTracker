@@ -92,7 +92,10 @@ class _FakeProfileSwitchCoordinator extends Fake
 
 class _FakeBox<T> extends Fake implements Box<T> {
   @override
-  Future<int> clear() async => 0;
+  Map<dynamic, T> toMap() => {};
+
+  @override
+  Future<void> deleteAll(Iterable<dynamic> keys) async {}
 }
 
 class _FakeHiveDBProvider extends Fake implements HiveDBProvider {

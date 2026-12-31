@@ -19,16 +19,14 @@ class GoalSuggestionEntity {
   final UserGoalSelectionEntity goal;
   final GoalSuggestionBasis basis;
 
-  /// Set for [GoalSuggestionBasis.bmi] so the page can quote the number and
-  /// the band it falls in.
+  /// Set for [GoalSuggestionBasis.bmi] so the page can quote the number.
+  /// The name of the band is left out on purpose (#1753).
   final double? bmi;
-  final UserNutritionalStatus? nutritionalStatus;
 
   const GoalSuggestionEntity({
     required this.goal,
     required this.basis,
     this.bmi,
-    this.nutritionalStatus,
   });
 
   /// Distance from the target within which the goal reads as "maintain"
@@ -82,7 +80,6 @@ class GoalSuggestionEntity {
       goal: goal,
       basis: GoalSuggestionBasis.bmi,
       bmi: bmi,
-      nutritionalStatus: status,
     );
   }
 }

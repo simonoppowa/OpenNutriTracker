@@ -10,7 +10,10 @@ import 'package:opennutritracker/core/utils/ai_credential_storage.dart';
 import 'package:opennutritracker/core/utils/daily_reminder_scheduler.dart';
 import 'package:opennutritracker/core/utils/hive_db_provider.dart';
 import 'package:opennutritracker/core/utils/locator.dart';
+import 'package:opennutritracker/core/utils/notification_service.dart';
 import 'package:opennutritracker/core/utils/widget/calorie_widget_writer.dart';
+import 'package:opennutritracker/features/settings/domain/auto_export_service.dart';
+import 'package:opennutritracker/features/settings/domain/daily_totals_service.dart';
 
 class _FakeExport extends Fake implements ExportDiaryToHealthUsecase {
   final cleared = <String>[];
@@ -55,16 +58,47 @@ class _FakeCredentials extends Fake implements AiCredentialStorage {}
 
 class _FakeWidgetStore extends Fake implements CalorieWidgetStore {}
 
-/// Both use cases also work without the health store, so one the app forgets
-/// to wire up would fail no other test and leave the entries behind.
+class _FakeNotifications extends Fake implements NotificationService {}
+
+class _FakeAutoExport extends Fake implements AutoExportService {
+  final List<String> stopped;
+
+  _FakeAutoExport(this.stopped);
+
+  @override
+  Future<void> forgetActiveProfile() async => stopped.add('export active');
+
+  @override
+  Future<void> forgetProfile(ProfileEntity profile) async =>
+      stopped.add('export ${profile.id}');
+}
+
+class _FakeDailyTotals extends Fake implements DailyTotalsService {
+  final List<String> stopped;
+
+  _FakeDailyTotals(this.stopped);
+
+  @override
+  Future<void> turnOff() async => stopped.add('totals active');
+
+  @override
+  Future<void> forgetProfile(ProfileEntity profile) async =>
+      stopped.add('totals ${profile.id}');
+}
+
+/// Both use cases also work without the health store, the automatic export
+/// and the daily totals, so one the app forgets to wire up would fail no other
+/// test and leave the entries behind.
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   late GetIt getIt;
   late _FakeExport export;
+  late List<String> stopped;
 
   setUp(() {
     getIt = GetIt.asNewInstance();
     export = _FakeExport();
+    stopped = [];
     getIt
       ..registerSingleton<ExportDiaryToHealthUsecase>(export)
       ..registerSingleton<HiveDBProvider>(_FakeProvider())
@@ -72,7 +106,10 @@ void main() {
       ..registerSingleton<SwitchProfileUsecase>(_FakeSwitch())
       ..registerSingleton<DailyReminderScheduler>(_FakeReminders())
       ..registerSingleton<AiCredentialStorage>(_FakeCredentials())
-      ..registerSingleton<CalorieWidgetStore>(_FakeWidgetStore());
+      ..registerSingleton<CalorieWidgetStore>(_FakeWidgetStore())
+      ..registerSingleton<NotificationService>(_FakeNotifications())
+      ..registerSingleton<AutoExportService>(_FakeAutoExport(stopped))
+      ..registerSingleton<DailyTotalsService>(_FakeDailyTotals(stopped));
     registerDeletionUsecases(getIt);
   });
 
@@ -80,6 +117,7 @@ void main() {
     final profile = _FakeProfiles().getAllProfiles().last;
     expect(await getIt<DeleteProfileUsecase>().deleteProfile(profile), isFalse);
     expect(export.cleared, ['b']);
+    expect(stopped, ['totals b', 'export b']);
   });
 
   test('a reset clears what the active profile exported', () async {
@@ -89,5 +127,6 @@ void main() {
       throwsA(isA<UnimplementedError>()),
     );
     expect(export.cleared, ['a']);
+    expect(stopped, ['export active', 'totals active']);
   });
 }

@@ -5,13 +5,13 @@ import 'package:logging/logging.dart';
 import 'package:meta/meta.dart';
 import 'package:opennutritracker/core/data/data_source/health/health_export_records.dart';
 import 'package:opennutritracker/core/data/data_source/health/health_service.dart';
+import 'package:opennutritracker/core/data/dbo/intake_type_dbo.dart';
 import 'package:opennutritracker/core/data/repository/config_repository.dart';
 import 'package:opennutritracker/core/data/repository/health_export_repository.dart';
 import 'package:opennutritracker/core/data/repository/intake_repository.dart';
 import 'package:opennutritracker/core/data/repository/water_intake_repository.dart';
 import 'package:opennutritracker/core/domain/entity/config_entity.dart';
 import 'package:opennutritracker/core/domain/entity/intake_entity.dart';
-import 'package:opennutritracker/core/domain/entity/intake_type_entity.dart';
 import 'package:opennutritracker/core/domain/entity/water_intake_entity.dart';
 import 'package:opennutritracker/core/utils/calc/day_boundary_calc.dart';
 import 'package:opennutritracker/core/utils/answer_within.dart';
@@ -28,12 +28,13 @@ import 'package:opennutritracker/core/utils/id_generator.dart';
 /// platform.
 class ExportDiaryToHealthUsecase {
   /// Where a date-only entry — one added from the diary calendar — is placed
-  /// within its day.
+  /// within its day. By stored type: an extra meal the user named (#1562) is
+  /// a snack to the health store, which has no such meal.
   static const _slotTime = {
-    IntakeTypeEntity.breakfast: Duration(hours: 8),
-    IntakeTypeEntity.lunch: Duration(hours: 12, minutes: 30),
-    IntakeTypeEntity.dinner: Duration(hours: 19),
-    IntakeTypeEntity.snack: Duration(hours: 16),
+    IntakeTypeDBO.breakfast: Duration(hours: 8),
+    IntakeTypeDBO.lunch: Duration(hours: 12, minutes: 30),
+    IntakeTypeDBO.dinner: Duration(hours: 19),
+    IntakeTypeDBO.snack: Duration(hours: 16),
   };
 
   /// How long a profile's removal waits for the health store before going
@@ -142,6 +143,38 @@ class ExportDiaryToHealthUsecase {
   /// How a pass went is for its own callers to hear, not for the next one.
   static Future<void> _settled(Future<Object> run) =>
       run.then((_) {}, onError: (_) {});
+
+  /// Puts the recent days down to be written again, for an export that is
+  /// being switched on: while it was off the user may have deleted the entries
+  /// in the health app, and nothing on record here tells.
+  Future<void> rewriteRecentDays() async {
+    // The pass in flight holds its own copy of the records and would write
+    // over the marks.
+    for (var running = _running; running != null; running = _running) {
+      await _settled(running);
+    }
+    // Under the lock for the reason [_distrustWhenFree] gives.
+    await _run(
+      _hiveDBProvider.activeProfileId,
+      withTrackedDayLock(_distrustRecentDays),
+    );
+  }
+
+  Future<bool> _distrustRecentDays() async {
+    final config = await _configRepository.getConfig();
+    final offset = config.dayStartOffsetTotalMinutes;
+    final cutoff = _firstDayOfBackfill(clock(), offset);
+    final marks = <String, String>{};
+    for (final MapEntry(key: day, :value)
+        in config.healthExportedDays.entries) {
+      if (_isEmpty(value) || DateTime.parse(day).isBefore(cutoff)) continue;
+      // Its window stays on record: it may still have to be cleared there.
+      final (from, to) = _recordedWindow(day, value, offset);
+      marks[day] = _pendingRecord(_ownersOf(value), _tag(from, to));
+    }
+    await _configRepository.setConfigHealthExportedDays(marks);
+    return true;
+  }
 
   /// Removes from the health store what [profileId] exported, for a profile
   /// about to be reset or deleted. The entries would otherwise outlive the
@@ -389,23 +422,21 @@ class ExportDiaryToHealthUsecase {
       }
     }
 
-    // Recent days, plus any day the store may still hold something for.
+    // Recent days, plus any day the store may still hold something for. Newest
+    // first: once the store's request quota is spent every further day is
+    // refused, and today must not be one of those.
     final now = clock();
-    final cutoff = DayBoundaryCalc.logicalDayOfMinutes(
-      now,
-      offset,
-    ).subtract(const Duration(days: ConfigEntity.healthExportBackfillDays));
+    final cutoff = _firstDayOfBackfill(now, offset);
     final days = {
       for (final day in {...intakesByDay.keys, ...waterByDay.keys})
         if (!DateTime.parse(day).isBefore(cutoff)) day,
       ...records.keys,
       ...movedOnto.keys,
-    }.toList()..sort();
+    }.toList()..sort((a, b) => b.compareTo(a));
 
     var written = 0;
-    // A day the store refuses (a value out of its range, say) is skipped,
-    // not fatal: days run oldest first, so stopping at it would hold back
-    // every newer day, today included, until it aged out of the backfill.
+    // A day the store refuses is skipped, not fatal: stopping at it would
+    // hold back every day after it.
     // Its fingerprint is not saved, so it is retried next run, and the pass
     // still throws at the end so "Export now" reports it.
     (Object, StackTrace)? refusal;
@@ -447,7 +478,9 @@ class ExportDiaryToHealthUsecase {
       ].where((meal) => !meal.time.isAfter(now)).toList();
       final water = [
         for (final entry in waterByDay[day] ?? const <WaterIntakeEntity>[])
-          if (!entry.dateTime.isAfter(now))
+          if (!entry.dateTime.isAfter(now) &&
+              entry.amountMl >= 0 &&
+              entry.amountMl <= _maxWaterMl)
             ExportedWater(
               time: _clamp(entry.dateTime, from, to),
               millilitres: entry.amountMl,
@@ -598,6 +631,12 @@ class ExportDiaryToHealthUsecase {
     return written;
   }
 
+  static DateTime _firstDayOfBackfill(DateTime now, int offsetMinutes) =>
+      DayBoundaryCalc.logicalDayOfMinutes(
+        now,
+        offsetMinutes,
+      ).subtract(const Duration(days: ConfigEntity.healthExportBackfillDays));
+
   static String _pendingRecord(Set<String> owners, String tag) =>
       '${owners.join('|')}/$_pending@$tag';
 
@@ -692,36 +731,54 @@ class ExportDiaryToHealthUsecase {
 
   static ExportedMeal _meal(IntakeEntity intake, DateTime from, DateTime to) {
     final nutriments = intake.meal.nutriments;
-    double? perIntake(double? per100, [double unitsPerGram = 1]) =>
-        per100 == null
+    double? perIntake(
+      double? per100, {
+      double unitsPerGram = 1,
+      double max = _maxNutrientGram,
+    }) => per100 == null
         ? null
-        : _finite(intake.amount * per100 / 100 / unitsPerGram);
+        : _inRange(intake.amount * per100 / 100 / unitsPerGram, max);
     final logged = intake.dateTime;
     final time = DayBoundaryCalc.isDayLabel(logged)
         ? DateTime(
             logged.year,
             logged.month,
             logged.day,
-          ).add(_slotTime[intake.type]!)
+          ).add(_slotTime[intake.type.storedType]!)
         : logged;
     return ExportedMeal(
-      slot: ExportedMealSlot.values.byName(intake.type.name),
+      slot: ExportedMealSlot.values.byName(intake.type.storedType.name),
       time: _clamp(time, from, to),
       name: intake.meal.name,
       // Not the intake's totals, which count an unknown value as 0: the
       // store would then hold a figure the food never gave.
-      energyKcal: perIntake(nutriments.energyKcal100),
+      energyKcal: perIntake(nutriments.energyKcal100, max: _maxEnergyKcal),
       carbsGram: perIntake(nutriments.carbohydrates100),
       proteinGram: perIntake(nutriments.proteins100),
       fatGram: perIntake(nutriments.fat100),
       fiberGram: perIntake(nutriments.fiber100),
       sugarGram: perIntake(nutriments.sugars100),
       saturatedFatGram: perIntake(nutriments.saturatedFat100),
-      sodiumGram: perIntake(nutriments.sodium100, 1000), // stored in mg
+      sodiumGram: perIntake(
+        nutriments.sodium100,
+        unitsPerGram: 1000, // stored in mg
+        max: _maxSodiumGram,
+      ),
     );
   }
 
-  static double? _finite(double value) => value.isFinite ? value : null;
+  /// What Health Connect takes for one record (`NutritionRecord` and
+  /// `HydrationRecord` of connect-client 1.2.0-alpha02). A value outside
+  /// refuses the whole record, and with it the rest of its day.
+  static const _maxEnergyKcal = 100000.0;
+  static const _maxNutrientGram = 100000.0;
+  static const _maxSodiumGram = 100.0;
+  static const _maxWaterMl = 100000;
+
+  /// Null, as for a value the food does not give, when [value] is not a
+  /// figure the store can hold.
+  static double? _inRange(double value, double max) =>
+      value.isFinite && value >= 0 && value <= max ? value : null;
 
   static DateTime _clamp(DateTime time, DateTime from, DateTime to) {
     if (time.isBefore(from)) return from;

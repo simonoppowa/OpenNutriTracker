@@ -10,17 +10,17 @@ WHAT IT DOES
 • Trends: current and best day-streak, calories against your goal line, daily macro averages, water intake, and weight against target, over 7, 30 and 90 days, or up to ten years.
 • Custom meals with photo, brand and barcode, and reusable recipes with a photo and their own ingredient picker.
 • Quick add for when you already know roughly what you ate — a title plus kcal, straight to the meal.
-• Activities from a categorised catalogue, or custom ones with direct kcal entry. Finished workouts can be imported from Apple Health, and your meals and water exported to it — both off by default, and everything stays on your device.
+• Activities from a categorised catalogue, or custom ones with direct kcal entry. Finished workouts can be imported from Apple Health, and your meals and water exported to it. Both are off by default, and imported workouts stay on your device.
 • A water tracker, an optional intermittent-fasting timer, and a weight history that can taper your calorie goal as you approach target.
 • kcal or kJ, switched globally, and sixteen colour themes.
 • Export your diary, activities, tracked days and recipes as a JSON zip you can re-import, or as flat CSVs for a spreadsheet.
 
 AI MEAL ASSISTANCE, IF YOU WANT IT
 
-Experimental and off by default. Describe a meal in one line, or photograph it, and have several items resolved at once. It needs your own API key for Anthropic, OpenAI or OpenRouter, or just the address of a server you run — the project never sees either. The model reads language, not nutrition: every calorie still comes from the food databases.
+Experimental and off by default. Describe a meal in one line, or photograph it, and have several items resolved at once. It needs your own API key for Anthropic, OpenAI or OpenRouter, or just the address of a server you run — the project never sees either. Calories come from the food databases. If they do not have a food, the model can estimate it. The estimate is marked and logged only if you accept it.
 
 PRIVACY
 
 No account, no sign-in, no analytics, no ads. Your diary, profile, weight, custom meals and recipes are stored on your device in AES-256 encrypted databases; photos you attach are ordinary image files beside them. Food search sends the search term and your language code to rank results. Crash reporting is opt-in.
 
-OpenNutriTracker is not a medical device and does not diagnose, treat, cure, or prevent any medical condition. Figures are estimates from public databases and published equations. Always consult a healthcare professional for medical advice, diagnosis, or treatment.
+OpenNutriTracker is not a medical device and does not diagnose, treat, cure, or prevent any medical condition. Figures are estimates from public databases, published equations and, where marked, an AI model. Always consult a healthcare professional for medical advice, diagnosis, or treatment.

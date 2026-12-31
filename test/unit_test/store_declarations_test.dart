@@ -20,6 +20,9 @@ void main() {
   final listing = File(
     'fastlane/metadata/android/en-US/full_description.txt',
   ).readAsStringSync();
+  final androidManifest = File(
+    'android/app/src/main/AndroidManifest.xml',
+  ).readAsStringSync();
 
   String? valueFor(String key) => RegExp(
     '<key>$key</key>\\s*<string>(.*?)</string>',
@@ -273,6 +276,34 @@ void main() {
     });
   });
 
+  group('the nutrition export', () {
+    // Once written, the entries are the health store's: it may sync them, and
+    // other apps may read them. So no text may say that they stay put (#103).
+    for (final (store, text) in [
+      ('Play', listing),
+      (
+        'App Store',
+        File('fastlane/metadata/ios/en-US/description.txt').readAsStringSync(),
+      ),
+    ]) {
+      test('$store names it, off by default, without a promise about where '
+          'its entries stay', () {
+        final sentences = text
+            .split(RegExp(r'(?<=[.])\s+'))
+            .where((sentence) => sentence.contains(RegExp('Health')))
+            .join(' ');
+        expect(text, contains(RegExp('meals and water (exported )?to it')));
+        expect(text, contains('Both are off by default'));
+        expect(sentences, isNot(contains('everything stays')));
+      });
+    }
+
+    test('the README makes no such promise either', () {
+      final readme = File('README.md').readAsStringSync();
+      expect(readme, isNot(contains('everything stays on your device')));
+    });
+  });
+
   group('Play listing', () {
     // Play rejects a longer description outright. Nothing in the repo or in
     // CI checks it, and `upload_to_play_store` runs with
@@ -313,6 +344,25 @@ void main() {
     test('does not claim that all data is encrypted', () {
       expect(listing, isNot(contains('All data is AES-encrypted')));
       expect(listing, contains('AES-256 encrypted databases'));
+    });
+  });
+
+  group('Android manifest', () {
+    // RECORD_AUDIO on its own makes Play infer `android.hardware.microphone`
+    // as a required feature, and 2.7.0 lost 13 supported devices (mostly
+    // tablets) that way. Voice input is optional, so the feature must be
+    // declared as not required for as long as the permission is.
+    test('does not require a microphone', () {
+      expect(
+        androidManifest,
+        contains('android.permission.RECORD_AUDIO'),
+        reason: 'drop this test along with the permission',
+      );
+      final microphone = RegExp(
+        r'<uses-feature\s+android:name="android\.hardware\.microphone"'
+        r'\s+android:required="(\w+)"\s*/>',
+      ).allMatches(androidManifest).map((m) => m.group(1)).toList();
+      expect(microphone, ['false']);
     });
   });
 }

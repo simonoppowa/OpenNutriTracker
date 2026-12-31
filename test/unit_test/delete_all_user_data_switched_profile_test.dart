@@ -80,17 +80,20 @@ void main() {
         .setMockMethodCallHandler(pathProvider, null);
   });
 
-  DeleteAllUserDataUsecase usecase(Future<bool> Function(String) clear) =>
-      DeleteAllUserDataUsecase(
-        provider,
-        DailyReminderScheduler(
-          ConfigRepository(ConfigDataSource(provider)),
-          _SilentNotificationService(),
-        ),
-        AiCredentialStorage(_FakeStorage()),
-        calorieWidgetStore: widgetStore,
-        clearHealthExport: clear,
-      );
+  DeleteAllUserDataUsecase usecase(
+    Future<bool> Function(String) clear, {
+    Future<void> Function()? forgetDailyTotals,
+  }) => DeleteAllUserDataUsecase(
+    provider,
+    DailyReminderScheduler(
+      ConfigRepository(ConfigDataSource(provider)),
+      _SilentNotificationService(),
+    ),
+    AiCredentialStorage(_FakeStorage()),
+    calorieWidgetStore: widgetStore,
+    clearHealthExport: clear,
+    forgetDailyTotals: forgetDailyTotals,
+  );
 
   test('a switch while the export is cleared does not move the wipe to the '
       'profile switched to', () async {
@@ -111,6 +114,37 @@ void main() {
     await provider.switchProfile('a', '');
     expect(provider.trackedDayBox.isEmpty, isTrue);
     expect(provider.configBox.isEmpty, isTrue);
+  });
+
+  test('a switch while the export is cleared does not stop the daily totals '
+      'of the profile switched to', () async {
+    final stoppedOn = <String>[];
+    await usecase(
+      (_) async {
+        await provider.switchProfile('b', 'b');
+        return true;
+      },
+      forgetDailyTotals: () async => stoppedOn.add(provider.activeProfileId),
+    ).deleteAll();
+
+    expect(stoppedOn, ['a']);
+  });
+
+  test('a secret that stayed behind is reported after a switch too, with the '
+      'profile wiped', () async {
+    await expectLater(
+      usecase(
+        (_) async {
+          await provider.switchProfile('b', 'b');
+          return true;
+        },
+        forgetDailyTotals: () async => throw StateError('no keystore'),
+      ).deleteAll(),
+      throwsStateError,
+    );
+
+    await provider.switchProfile('a', '');
+    expect(provider.trackedDayBox.isEmpty, isTrue);
   });
 
   test('a wipe without a switch leaves the other profile alone', () async {

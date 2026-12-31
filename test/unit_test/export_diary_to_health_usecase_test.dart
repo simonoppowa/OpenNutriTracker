@@ -41,6 +41,10 @@ class _FakeHealthService extends Fake implements HealthService {
   final replaced = <_Replaced>[];
   bool refuse = false;
 
+  /// Refuses a meal or a drink Health Connect's record classes do, after the
+  /// day was cleared, as the real one does.
+  bool enforcesLimits = false;
+
   Future<void> Function()? permissionsAsked;
 
   /// While set, no call is answered. Each still takes effect, all of it,
@@ -108,6 +112,31 @@ class _FakeHealthService extends Fake implements HealthService {
     );
     await onReplace?.call();
     if (failAfterClear) throw StateError('refused after the clear');
+    if (enforcesLimits) {
+      for (final meal in meals) {
+        for (final (value, max) in [
+          (meal.energyKcal, 100000),
+          (meal.carbsGram, 100000),
+          (meal.proteinGram, 100000),
+          (meal.fatGram, 100000),
+          (meal.fiberGram, 100000),
+          (meal.sugarGram, 100000),
+          (meal.saturatedFatGram, 100000),
+          (meal.sodiumGram, 100),
+        ]) {
+          if (value != null && !(value >= 0 && value <= max)) {
+            throw StateError('$value is out of range');
+          }
+        }
+        held.add(meal);
+      }
+      for (final drink in water) {
+        if (drink.millilitres < 0 || drink.millilitres > 100000) {
+          throw StateError('${drink.millilitres} ml is out of range');
+        }
+      }
+      return;
+    }
     held.addAll(meals);
   }
 
@@ -269,12 +298,12 @@ void main() {
       expect(await usecase.exportNow(), 2);
 
       final days = healthService.replaced;
-      expect(days.map((day) => day.from).toList(), [yesterday, today]);
+      expect(days.map((day) => day.from).toList(), [today, yesterday]);
       expect(days.map((day) => day.to).toList(), [
-        today,
         DateTime(2026, 5, 24),
+        today,
       ]);
-      final lunch = days[1].meals.singleWhere(
+      final lunch = days[0].meals.singleWhere(
         (meal) => meal.slot == ExportedMealSlot.lunch,
       );
       expect(lunch.time, now);
@@ -282,11 +311,11 @@ void main() {
       expect(lunch.energyKcal, closeTo(380, 0.001));
       expect(lunch.fiberGram, closeTo(10, 0.001));
       expect(lunch.sodiumGram, closeTo(0.006, 0.000001));
-      expect(days[1].water.single.millilitres, 250);
-      expect(days[0].water, isEmpty);
+      expect(days[0].water.single.millilitres, 250);
+      expect(days[1].water, isEmpty);
 
       final config = await configDataSource.getConfig();
-      expect(config.healthExportedDays!.keys, ['2026-05-22', '2026-05-23']);
+      expect(config.healthExportedDays!.keys, ['2026-05-23', '2026-05-22']);
       expect(config.healthLastExportAt, now);
     },
   );
@@ -301,16 +330,148 @@ void main() {
 
     await usecase.exportNow();
 
-    final quick = healthService.replaced.last.meals.single;
+    final quick = healthService.replaced.first.meals.single;
     expect(quick.energyKcal, closeTo(100, 0.001));
     expect(quick.fatGram, 0);
     expect(quick.carbsGram, isNull);
     expect(quick.proteinGram, isNull);
     expect(quick.hasNutrients, isTrue);
-    final unknown = healthService.replaced.first.meals.single;
+    final unknown = healthService.replaced.last.meals.single;
     expect(unknown.energyKcal, isNull);
     expect(unknown.fatGram, isNull);
     expect(unknown.hasNutrients, isFalse);
+  });
+
+  /// [_oats] with [nutriments] in place of its own.
+  MealEntity food(MealNutrimentsEntity nutriments) => MealEntity(
+    code: 'typo',
+    name: 'Typo',
+    url: null,
+    mealQuantity: null,
+    mealUnit: 'g',
+    servingQuantity: null,
+    servingUnit: 'g',
+    servingSize: null,
+    nutriments: nutriments,
+    source: MealSourceEntity.custom,
+  );
+
+  test('a figure the health store cannot hold is left out, and costs neither '
+      'its meal nor the rest of the day', () async {
+    healthService.enforcesLimits = true;
+    await intakeRepository.addIntake(
+      _intake(id: 'a', at: today.add(const Duration(hours: 8))),
+    );
+    // 500 g of sodium per 100 g, typed as grams where milligrams belong,
+    // next to a negative value and an impossible amount of energy.
+    await intakeRepository.addIntake(
+      _intake(
+        id: 'typo',
+        at: today.add(const Duration(hours: 9)),
+        meal: food(
+          const MealNutrimentsEntity(
+            energyKcal100: 300000,
+            carbohydrates100: -3,
+            fat100: 7,
+            proteins100: double.infinity,
+            sugars100: 1,
+            saturatedFat100: 300000,
+            fiber100: double.nan,
+            sodium100: 500000,
+          ),
+        ),
+      ),
+    );
+    await intakeRepository.addIntake(
+      _intake(id: 'b', at: today.add(const Duration(hours: 10))),
+    );
+    await waterRepository.addEntry(
+      WaterIntakeEntity(id: 'w', dateTime: now, amountMl: 250),
+    );
+
+    expect(await usecase.exportNow(), 1);
+
+    expect(healthService.held, hasLength(3));
+    expect(healthService.replaced.single.water, hasLength(1));
+    final typo = healthService.held.singleWhere((meal) => meal.name == 'Typo');
+    expect(typo.energyKcal, isNull);
+    expect(typo.carbsGram, isNull);
+    expect(typo.proteinGram, isNull);
+    expect(typo.fiberGram, isNull);
+    expect(typo.saturatedFatGram, isNull);
+    expect(typo.sodiumGram, isNull);
+    expect(typo.fatGram, closeTo(3.5, 0.001));
+    expect(typo.sugarGram, closeTo(0.5, 0.001));
+    expect(await usecase.exportNow(), 0);
+  });
+
+  test('a figure at the limit of the health store is kept', () async {
+    healthService.enforcesLimits = true;
+    await intakeRepository.addIntake(
+      _intake(
+        id: 'limit',
+        at: now,
+        amount: 100,
+        meal: food(
+          const MealNutrimentsEntity(
+            energyKcal100: 100000,
+            carbohydrates100: 100000,
+            fat100: 0,
+            proteins100: 100000,
+            sugars100: 100000,
+            saturatedFat100: 100000,
+            fiber100: 100000,
+            sodium100: 100000,
+          ),
+        ),
+      ),
+    );
+
+    expect(await usecase.exportNow(), 1);
+    final meal = healthService.held.single;
+    expect(meal.energyKcal, 100000);
+    expect(meal.carbsGram, 100000);
+    expect(meal.fatGram, 0);
+    expect(meal.sodiumGram, 100);
+  });
+
+  test('water the health store cannot hold does not cost the day', () async {
+    healthService.enforcesLimits = true;
+    for (final (index, amount) in [-250, 100001, 100000, 250].indexed) {
+      await waterRepository.addEntry(
+        WaterIntakeEntity(id: '$index', dateTime: now, amountMl: amount),
+      );
+    }
+
+    expect(await usecase.exportNow(), 1);
+    expect([
+      for (final water in healthService.replaced.single.water)
+        water.millilitres,
+    ], unorderedEquals([100000, 250]));
+  });
+
+  test('an extra meal the user named is exported as a snack (#1562)', () async {
+    final extra = IntakeTypeEntity.extra('Second breakfast');
+    await intakeRepository.addIntake(_intake(id: 'a', at: now, type: extra));
+    // Added from the calendar, so it has a date and no time.
+    await intakeRepository.addIntake(
+      _intake(id: 'b', at: DateTime.utc(2026, 5, 22), type: extra),
+    );
+    await intakeRepository.addIntake(
+      _intake(id: 'c', at: yesterdayMorning, type: IntakeTypeEntity.breakfast),
+    );
+
+    expect(await usecase.exportNow(), 2);
+
+    expect(healthService.heldTimes, [
+      yesterdayMorning,
+      yesterday.add(const Duration(hours: 16)),
+      now,
+    ]);
+    expect(
+      healthService.held.where((meal) => meal.slot == ExportedMealSlot.snack),
+      hasLength(2),
+    );
   });
 
   test('an unchanged diary costs no platform call', () async {
@@ -360,7 +521,7 @@ void main() {
       usecase.exportNow(),
       throwsA(isA<HealthExportPermissionException>()),
     );
-    expect(healthService.heldTimes, [now]);
+    expect(healthService.heldTimes, [yesterdayMorning]);
   });
 
   test('a missing grant stops a move before the old window goes', () async {
@@ -593,14 +754,95 @@ void main() {
 
     expect(await usecase.exportNow(), 1);
     expect(healthService.replaced, hasLength(1));
-    expect(healthService.replaced.single.from, yesterday);
+    expect(healthService.replaced.single.from, today);
 
     // The day already written is on record, so switching back on writes
     // only the one the pass never reached.
     healthService.onReplace = null;
     await configDataSource.setConfigHealthExportEnabled(true);
     expect(await usecase.exportNow(), 1);
-    expect(healthService.replaced.last.from, today);
+    expect(healthService.replaced.last.from, yesterday);
+  });
+
+  group('switching the export back on', () {
+    Future<void> switchOffThenOn() async {
+      await configDataSource.setConfigHealthExportEnabled(false);
+      await usecase.rewriteRecentDays();
+      await configDataSource.setConfigHealthExportEnabled(true);
+    }
+
+    test('writes the recent days again, as the user may have deleted them in '
+        'the health app', () async {
+      await intakeRepository.addIntake(_intake(id: 'a', at: now));
+      await intakeRepository.addIntake(_intake(id: 'c', at: yesterdayMorning));
+      await usecase.exportNow();
+      healthService.held.clear();
+
+      await switchOffThenOn();
+
+      expect(await usecase.exportNow(), 2);
+      expect(healthService.heldTimes, [yesterdayMorning, now]);
+      expect(await usecase.exportNow(), 0);
+    });
+
+    test('leaves days past the backfill and days it cleared alone', () async {
+      final aged = DateTime(2026, 4, 1, 9);
+      await intakeRepository.addIntake(_intake(id: 'aged', at: aged));
+      ExportDiaryToHealthUsecase.clock = () => DateTime(2026, 4, 2, 12);
+      await usecase.exportNow();
+      ExportDiaryToHealthUsecase.clock = () => now;
+      final cleared = _intake(id: 'c', at: yesterdayMorning);
+      await intakeRepository.addIntake(cleared);
+      await usecase.exportNow();
+      await intakeRepository.deleteIntake(cleared);
+      await usecase.exportNow();
+      final before = (await configDataSource.getConfig()).healthExportedDays;
+
+      await switchOffThenOn();
+
+      expect((await configDataSource.getConfig()).healthExportedDays, before);
+      expect(await usecase.exportNow(), 0);
+    });
+
+    test('still clears the window a day was written in before the boundary '
+        'moved', () async {
+      final early = yesterday.add(const Duration(hours: 1));
+      await intakeRepository.addIntake(_intake(id: 'early', at: early));
+      await usecase.exportNow();
+      await configDataSource.setConfigDayStartOffset(4, 0);
+
+      await switchOffThenOn();
+      await usecase.exportNow();
+
+      expect(healthService.heldTimes, [early]);
+    });
+
+    test('waits for the pass in flight, which would write over its '
+        'marks', () async {
+      await intakeRepository.addIntake(_intake(id: 'a', at: now));
+      final gate = Completer<void>();
+      healthService.onReplace = () => gate.future;
+      final running = usecase.exportNow();
+      await pumpEventQueue();
+      var marked = false;
+      final marking = usecase.rewriteRecentDays().then((_) => marked = true);
+      await pumpEventQueue();
+      expect(marked, isFalse);
+
+      gate.complete();
+      await running;
+      await marking;
+      healthService.onReplace = null;
+      expect(await usecase.exportNow(), 1);
+    });
+
+    test('has nothing to do for a first export', () async {
+      await usecase.rewriteRecentDays();
+      expect(
+        (await configDataSource.getConfig()).healthExportedDays ?? const {},
+        isEmpty,
+      );
+    });
   });
 
   test('a refused day is retried on the next run', () async {
@@ -616,19 +858,19 @@ void main() {
   test('a refused day does not hold back the days after it', () async {
     await intakeRepository.addIntake(_intake(id: 'a', at: now));
     await intakeRepository.addIntake(_intake(id: 'c', at: yesterdayMorning));
-    // Days are written oldest first, so yesterday is refused before today
+    // Days are written newest first, so today is refused before yesterday
     // is reached.
-    healthService.refuseFrom = yesterday;
+    healthService.refuseFrom = today;
 
     await expectLater(usecase.exportNow(), throwsStateError);
-    expect([for (final r in healthService.replaced) r.from], [today]);
+    expect([for (final r in healthService.replaced) r.from], [yesterday]);
     // The pass did not finish cleanly, so it is not reported as the last
     // export.
     expect((await configDataSource.getConfig()).healthLastExportAt, isNull);
 
     healthService.refuseFrom = null;
     expect(await usecase.exportNow(), 1);
-    expect(healthService.replaced.last.from, yesterday);
+    expect(healthService.replaced.last.from, today);
   });
 
   test(
@@ -742,6 +984,23 @@ void main() {
     expect(healthService.heldTimes, times.reversed);
     healthService.budget = null;
     expect(await usecase.exportNow(), 0);
+  });
+
+  test('a meal logged today is written before the request quota is spent on '
+      'older days', () async {
+    for (var i = 1; i <= 20; i++) {
+      await intakeRepository.addIntake(
+        _intake(id: '$i', at: DateTime(2026, 5, 23 - i, 9)),
+      );
+    }
+    await usecase.exportNow();
+
+    await configDataSource.setConfigDayStartOffset(4, 0);
+    await intakeRepository.addIntake(_intake(id: 'today', at: now));
+    healthService.budget = 10;
+    await expectLater(usecase.exportNow(), throwsStateError);
+
+    expect(healthService.heldTimes, contains(now));
   });
 
   test('a move cut short at any call ends up complete', () async {
@@ -879,15 +1138,12 @@ void main() {
       await usecase.exportNow();
 
       // Weeks later the boundary goes back to midnight, moving it to 2 April.
-      // The old window is cleared and 1 April written empty, then the export
-      // is switched off before 2 April is reached.
+      // The old window is cleared, then the export is switched off before
+      // 2 April is written.
       ExportDiaryToHealthUsecase.clock = () => now;
       await configDataSource.setConfigDayStartOffset(0, 0);
-      var calls = 0;
       healthService.onReplace = () async {
-        if (++calls == 2) {
-          await configDataSource.setConfigHealthExportEnabled(false);
-        }
+        await configDataSource.setConfigHealthExportEnabled(false);
       };
       await usecase.exportNow();
       expect(healthService.held, isEmpty);

@@ -24,6 +24,17 @@ Widget _app(AiProvider provider, {String endpoint = 'http://192.168.1.5:11434'})
 
 void main() {
   group('what the consent screen promises about sending (#985)', () {
+    // Tall enough to build the whole list: a note below the fold is not
+    // built, which would fail the first test here and hollow out the second.
+    setUp(() {
+      final view = TestWidgetsFlutterBinding.ensureInitialized()
+          .platformDispatcher
+          .implicitView!;
+      view.physicalSize = const Size(800, 2000);
+      view.devicePixelRatio = 1;
+      addTearDown(view.reset);
+    });
+
     // The screen used to tell every user "nothing is sent until you use the
     // feature". For a server they run that was false three times over: the
     // address field's model-list request fires on focus loss — before this
@@ -38,7 +49,28 @@ void main() {
       await tester.pumpWidget(_app(AiProvider.ownServer));
       await tester.pumpAndSettle();
 
-      expect(find.text(l10nEn.aiConsentOwnServerCheckNote), findsOneWidget);
+      // Below the fold on the test's short screen, but above the button that
+      // agrees, so nobody can agree without scrolling past it.
+      final note = find.text(l10nEn.aiConsentOwnServerCheckNote);
+      await tester.scrollUntilVisible(note, 100);
+      expect(note, findsOneWidget);
+    });
+
+    testWidgets('a hosted API is not called a server the user runs', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        _app(AiProvider.ownServer, endpoint: 'https://api.mistral.ai/v1'),
+      );
+      await tester.pumpAndSettle();
+
+      expect(
+        find.text(
+          l10nEn.aiAssistDisclosureServerAddressSecure('api.mistral.ai'),
+        ),
+        findsOneWidget,
+      );
+      expect(find.textContaining('No third party'), findsNothing);
     });
 
     testWidgets('a hosted provider is not — it would be false for them', (

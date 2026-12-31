@@ -2,7 +2,9 @@ import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:opennutritracker/core/domain/entity/body_weight_unit_entity.dart';
+import 'package:opennutritracker/core/presentation/widgets/chart_touch.dart';
 import 'package:opennutritracker/core/domain/entity/weight_log_entity.dart';
+import 'package:opennutritracker/core/presentation/widgets/nearest_day_line_chart.dart';
 import 'package:opennutritracker/core/utils/calc/calendar_day_calc.dart';
 import 'package:opennutritracker/core/utils/calc/unit_calc.dart';
 import 'package:opennutritracker/core/utils/calc/weight_moving_average.dart';
@@ -28,6 +30,11 @@ class WeightTrendChart extends StatelessWidget {
   /// trend too far (#1119).
   final int? movingAverageWindowDays;
 
+  /// Switches the screen to its "All" range. When readings exist but the
+  /// window holds too few of them to draw, the empty state offers this as a
+  /// button (#1749). Null hides it, for a screen already showing everything.
+  final VoidCallback? onShowAll;
+
   /// The clock "today" is read from. The window's DST behaviour depends on
   /// which dates it spans, so a test that reads the real clock only proves
   /// something for a few weeks a year; tests pin this and restore it.
@@ -50,6 +57,7 @@ class WeightTrendChart extends StatelessWidget {
     this.windowDays = 30,
     this.chartHeight = 220,
     this.movingAverageWindowDays = 7,
+    this.onShowAll,
   });
 
   /// Converts a stored kg value to the chart's y-axis unit.
@@ -99,18 +107,40 @@ class WeightTrendChart extends StatelessWidget {
           ..sort((a, b) => a.date.compareTo(b.date));
 
     if (inWindow.length < 2) {
+      // Readings exist but the window is too short to show them: asking for
+      // more would read as if the history had been lost (#1749).
+      final hasTrendOutsideWindow =
+          entries.where((e) => !e.date.isAfter(today)).length >= 2;
       return Padding(
         key: const Key('weightHistoryChartEmptyState'),
         padding: const EdgeInsets.fromLTRB(24, 24, 24, 16),
-        child: SizedBox(
-          height: chartHeight,
+        // At least the chart's height, so the card keeps its size, but taller
+        // when a long translation or large text needs it.
+        child: ConstrainedBox(
+          constraints: BoxConstraints(minHeight: chartHeight),
           child: Center(
-            child: Text(
-              S.of(context).weightHistoryChartEmptyState,
-              textAlign: TextAlign.center,
-              style: theme.textTheme.bodyMedium?.copyWith(
-                color: theme.colorScheme.onSurfaceVariant,
-              ),
+            heightFactor: 1,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  hasTrendOutsideWindow
+                      ? S.of(context).weightHistoryChartRangeEmptyState
+                      : S.of(context).weightHistoryChartEmptyState,
+                  textAlign: TextAlign.center,
+                  style: theme.textTheme.bodyMedium?.copyWith(
+                    color: theme.colorScheme.onSurfaceVariant,
+                  ),
+                ),
+                if (hasTrendOutsideWindow && onShowAll != null)
+                  Semantics(
+                    identifier: 'weight-chart-show-all',
+                    child: TextButton(
+                      onPressed: onShowAll,
+                      child: Text(S.of(context).allItemsLabel),
+                    ),
+                  ),
+              ],
             ),
           ),
         ),
@@ -145,8 +175,9 @@ class WeightTrendChart extends StatelessWidget {
     final minY = rangeSpots.map((s) => s.y).reduce((a, b) => a < b ? a : b);
     final maxY = rangeSpots.map((s) => s.y).reduce((a, b) => a > b ? a : b);
     // Pad so points don't sit on the edges. When all weights are identical we
-    // still need a non-zero range or fl_chart throws.
-    final yPadding = ((maxY - minY) * 0.15).clamp(0.5, 5.0);
+    // still need a non-zero range or fl_chart throws. The floor is small so
+    // a week's few tenths of change still fill the chart.
+    final yPadding = ((maxY - minY) * 0.15).clamp(0.1, 5.0);
 
     final targetY = targetWeightKg == null ? null : _toChartY(targetWeightKg!);
     // Only draw the dashed reference when the target sits within (or just
@@ -159,8 +190,19 @@ class WeightTrendChart extends StatelessWidget {
 
     final localeTag = Localizations.localeOf(context).toLanguageTag();
     final dateFormat = DateFormat.MMMd(localeTag);
-    // ~5 evenly spaced date labels regardless of window length.
-    final labelInterval = (windowDays / 5)
+    // Read here: the tooltip is built outside this build.
+    final l10n = S.of(context);
+    final unitLabel = switch (bodyWeightUnit) {
+      BodyWeightUnit.kg => l10n.kgLabel,
+      BodyWeightUnit.lb => l10n.lbsLabel,
+      BodyWeightUnit.st => l10n.stLabel,
+    };
+    // At large text the axes widen to fit their labels ("87.5", not "87."
+    // over "5") and the dates thin out so they don't overlap.
+    final textScale = MediaQuery.textScalerOf(context).scale(1);
+    // ~5 evenly spaced date labels regardless of window length (3 at large
+    // text).
+    final labelInterval = (windowDays / (textScale >= 1.5 ? 3 : 5))
         .ceilToDouble()
         .clamp(1.0, double.infinity)
         .toDouble();
@@ -177,8 +219,14 @@ class WeightTrendChart extends StatelessWidget {
     // 77–103: 27 labels in under 200 px), so step the interval up through
     // multiples of the base until the labels fit the plot's height. Every
     // multiple keeps the ticks on values the chosen decimals print exactly.
-    final baseYInterval = yAxisDecimals == 1 ? 0.5 : 1.0;
     final yRange = (maxY + yPadding) - (minY - yPadding);
+    // Under one unit in all, half-unit ticks can miss the plot altogether
+    // (80.2 kg every day spans 80.1–80.3), so tenths are used there.
+    final baseYInterval = yRange < 1
+        ? 0.1
+        : yAxisDecimals == 1
+        ? 0.5
+        : 1.0;
     final maxYLabels =
         (chartHeight - _bottomTitlesReservedSize) / _minYLabelSpacing;
     final yAxisInterval = [1, 2, 5, 10, 20, 50]
@@ -193,7 +241,7 @@ class WeightTrendChart extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(16, 16, 24, 16),
       child: SizedBox(
         height: chartHeight,
-        child: LineChart(
+        child: NearestDayLineChart(
           LineChartData(
             minX: 0,
             maxX: (windowDays - 1).toDouble(),
@@ -201,6 +249,19 @@ class WeightTrendChart extends StatelessWidget {
             maxY: maxY + yPadding,
             gridData: const FlGridData(show: false),
             borderData: FlBorderData(show: false),
+            // Each number says which series it is, at one decimal, with its
+            // unit: fl_chart's default printed the moving average unrounded
+            // ("95.13333333333337") and unlabelled beside the weigh-in.
+            lineTouchData: labelledTouch(context, (s) {
+              final weight = s.y.toStringAsFixed(1);
+              return s.barIndex == 0
+                  ? l10n.weightChartWeighedTooltip(weight, unitLabel)
+                  : l10n.weightChartAverageTooltip(
+                      movingAverageWindowDays ?? 0,
+                      weight,
+                      unitLabel,
+                    );
+            }),
             titlesData: FlTitlesData(
               topTitles: const AxisTitles(
                 sideTitles: SideTitles(showTitles: false),
@@ -211,7 +272,7 @@ class WeightTrendChart extends StatelessWidget {
               leftTitles: AxisTitles(
                 sideTitles: SideTitles(
                   showTitles: true,
-                  reservedSize: 40,
+                  reservedSize: 40 * textScale,
                   interval: yAxisInterval,
                   // The padded bounds sit off the tick grid, and fl_chart
                   // labels them by default: 62–65.8 kg pads up to 66.37,
@@ -227,7 +288,7 @@ class WeightTrendChart extends StatelessWidget {
               bottomTitles: AxisTitles(
                 sideTitles: SideTitles(
                   showTitles: true,
-                  reservedSize: _bottomTitlesReservedSize,
+                  reservedSize: _bottomTitlesReservedSize * textScale,
                   interval: labelInterval,
                   getTitlesWidget: (value, meta) {
                     final day = dayAt(value.toInt());
