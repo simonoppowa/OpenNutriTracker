@@ -259,10 +259,7 @@ class HiveDBProvider extends ChangeNotifier {
     // (#7 on UserDBO) was missing, causing every save with a non-null
     // hormone profile to throw, which the previous broken async chains
     // swallowed silently. Result: profile reset to null on app relaunch.
-    if (!_adaptersRegistered) {
-      Hive.registerAdapters();
-      _adaptersRegistered = true;
-    }
+    _registerAdapters();
 
     await _checkNoOtherProcessHoldsABox();
     profileBox = await _openEncryptedBox(profileBoxName);
@@ -581,6 +578,61 @@ class HiveDBProvider extends ChangeNotifier {
         await Hive.deleteBoxFromDisk(boxNameFor(base, boxSuffix));
       }
     });
+  }
+
+  static void _registerAdapters() {
+    if (_adaptersRegistered) return;
+    Hive.registerAdapters();
+    _adaptersRegistered = true;
+  }
+
+  // Lower case, as Hive names the files.
+  static final _boxFileNames = [
+    ...perProfileBoxNames,
+    profileBoxName,
+    cachedOffMealBoxName,
+    cachedOffMealTimestampsBoxName,
+    appConfigBoxName,
+    customMealBoxName,
+    recipeBoxName,
+    customActivityTemplateBoxName,
+  ].map((name) => name.toLowerCase()).toList(growable: false);
+
+  /// Whether [encryptionKey] opens every box file with data in [directory],
+  /// and there is at least one. Works on copies in memory, so a wrong key
+  /// cannot touch the files. Any doubt counts as no: a key accepted for only
+  /// some of the boxes would go on to write into the others.
+  static Future<bool> opensExistingBoxes(
+    Uint8List encryptionKey,
+    Directory directory,
+  ) async {
+    _registerAdapters();
+    final cipher = HiveAesCipher(encryptionKey);
+    var opened = false;
+    await for (final entity in directory.list(followLinks: false)) {
+      if (entity is! File) continue;
+      final fileName = entity.uri.pathSegments.last.toLowerCase();
+      if (!fileName.endsWith('.hive')) continue;
+      final name = fileName.substring(0, fileName.length - '.hive'.length);
+      if (!_boxFileNames.any((b) => name == b || name.startsWith('${b}_'))) {
+        continue;
+      }
+      final bytes = await entity.readAsBytes();
+      if (bytes.isEmpty) continue;
+      try {
+        final box = await Hive.openBox<dynamic>(
+          'keycheck_$name',
+          bytes: bytes,
+          encryptionCipher: cipher,
+          crashRecovery: false,
+        );
+        await box.close();
+      } catch (_) {
+        return false;
+      }
+      opened = true;
+    }
+    return opened;
   }
 
   static List<int> generateNewHiveEncryptionKey() => Hive.generateSecureKey();
