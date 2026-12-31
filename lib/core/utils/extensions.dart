@@ -68,6 +68,14 @@ extension Round on double {
     int fac = pow(10, n).toInt();
     return (this * fac).round() / fac;
   }
+
+  /// The number as an amount on screen: two decimals at most, "42" for 42.0.
+  String toQuantityText() {
+    final rounded = roundToPrecision(2);
+    return rounded == rounded.roundToDouble()
+        ? rounded.toStringAsFixed(0)
+        : rounded.toString();
+  }
 }
 
 extension DisplayDouble on double? {

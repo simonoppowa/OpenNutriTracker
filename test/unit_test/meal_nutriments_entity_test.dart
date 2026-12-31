@@ -8,7 +8,83 @@ import 'package:opennutritracker/features/add_meal/domain/entity/meal_nutriments
 FDCFoodNutrimentDTO _fdc(int id, double amount) =>
     FDCFoodNutrimentDTO(nutrientId: id, amount: amount);
 
+/// Every nutrient 0 except [field], which is [value].
+MealNutrimentsEntity _zeroExcept(String field, double? value) {
+  double? of(String name) => name == field ? value : 0;
+  return MealNutrimentsEntity(
+    energyKcal100: of('energyKcal100'),
+    carbohydrates100: of('carbohydrates100'),
+    fat100: of('fat100'),
+    proteins100: of('proteins100'),
+    sugars100: of('sugars100'),
+    saturatedFat100: of('saturatedFat100'),
+    fiber100: of('fiber100'),
+    monounsaturatedFat100: of('monounsaturatedFat100'),
+    polyunsaturatedFat100: of('polyunsaturatedFat100'),
+    transFat100: of('transFat100'),
+    cholesterol100: of('cholesterol100'),
+    sodium100: of('sodium100'),
+    potassium100: of('potassium100'),
+    magnesium100: of('magnesium100'),
+    calcium100: of('calcium100'),
+    iron100: of('iron100'),
+    zinc100: of('zinc100'),
+    phosphorus100: of('phosphorus100'),
+    vitaminA100: of('vitaminA100'),
+    vitaminC100: of('vitaminC100'),
+    vitaminD100: of('vitaminD100'),
+    vitaminB6100: of('vitaminB6100'),
+    vitaminB12100: of('vitaminB12100'),
+    niacin100: of('niacin100'),
+  );
+}
+
+const _fields = [
+  'energyKcal100',
+  'carbohydrates100',
+  'fat100',
+  'proteins100',
+  'sugars100',
+  'saturatedFat100',
+  'fiber100',
+  'monounsaturatedFat100',
+  'polyunsaturatedFat100',
+  'transFat100',
+  'cholesterol100',
+  'sodium100',
+  'potassium100',
+  'magnesium100',
+  'calcium100',
+  'iron100',
+  'zinc100',
+  'phosphorus100',
+  'vitaminA100',
+  'vitaminC100',
+  'vitaminD100',
+  'vitaminB6100',
+  'vitaminB12100',
+  'niacin100',
+];
+
 void main() {
+  group('MealNutrimentsEntity ==', () {
+    test('the same values are equal', () {
+      final a = _zeroExcept('sodium100', 400);
+      final b = _zeroExcept('sodium100', 400);
+      expect(a, b);
+      expect(a.hashCode, b.hashCode);
+      expect(MealNutrimentsEntity.empty(), MealNutrimentsEntity.empty());
+    });
+
+    for (final field in _fields) {
+      test('$field: another value, and unknown against 0, differ', () {
+        final zero = _zeroExcept(field, 0);
+        expect(_zeroExcept(field, 1), isNot(zero));
+        expect(_zeroExcept(field, null), isNot(zero));
+      });
+    }
+  });
+
   group('MealNutrimentsEntity.fromFDCNutriments', () {
     test('maps core macros correctly', () {
       final entity = MealNutrimentsEntity.fromFDCNutriments([

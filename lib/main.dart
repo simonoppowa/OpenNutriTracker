@@ -8,6 +8,7 @@ import 'package:logging/logging.dart';
 import 'package:opennutritracker/core/data/data_source/remote_search_cache_data_source.dart';
 import 'package:opennutritracker/core/data/data_source/user_data_source.dart';
 import 'package:opennutritracker/core/data/repository/config_repository.dart';
+import 'package:opennutritracker/core/data/repository/intake_repository.dart';
 import 'package:opennutritracker/core/domain/entity/app_theme_entity.dart';
 import 'package:opennutritracker/core/l10n/app_locales.dart';
 import 'package:opennutritracker/core/presentation/main_screen.dart';
@@ -15,19 +16,26 @@ import 'package:opennutritracker/core/presentation/splash_screen.dart';
 import 'package:opennutritracker/core/presentation/storage_recovery_app.dart';
 import 'package:opennutritracker/core/presentation/widgets/image_full_screen.dart';
 import 'package:opennutritracker/core/presentation/widgets/keyboard_dismisser.dart';
+import 'package:opennutritracker/core/styles/accent_colors.dart';
 import 'package:opennutritracker/core/styles/app_palette.dart';
 import 'package:opennutritracker/core/styles/app_theme.dart';
 import 'package:opennutritracker/core/utils/app_locale_service.dart';
 import 'package:opennutritracker/core/utils/app_locale_sync.dart';
 import 'package:opennutritracker/core/utils/daily_reminder_scheduler.dart';
+import 'package:opennutritracker/core/utils/data_files_copy.dart';
 import 'package:opennutritracker/core/utils/widget/calorie_widget_writer.dart';
 import 'package:opennutritracker/core/utils/env.dart';
+import 'package:opennutritracker/core/utils/hive_db_provider.dart';
 import 'package:opennutritracker/core/utils/hive_storage_integrity_exception.dart';
+import 'package:opennutritracker/core/utils/profile_bootstrap.dart';
 import 'package:opennutritracker/core/utils/ai_credential_storage.dart';
 import 'package:opennutritracker/core/utils/locator.dart';
 import 'package:opennutritracker/core/utils/logger_config.dart';
 import 'package:opennutritracker/core/utils/sentry_config.dart';
+import 'package:opennutritracker/core/utils/startup_failure.dart';
 import 'package:opennutritracker/core/utils/navigation_options.dart';
+import 'package:opennutritracker/core/utils/compact_layout_provider.dart';
+import 'package:opennutritracker/core/utils/energy_macros_visibility.dart';
 import 'package:opennutritracker/core/utils/energy_unit_provider.dart';
 import 'package:opennutritracker/core/utils/locale_provider.dart';
 import 'package:opennutritracker/core/utils/theme_mode_provider.dart';
@@ -35,22 +43,35 @@ import 'package:opennutritracker/features/activity_detail/activity_detail_screen
 import 'package:opennutritracker/features/add_meal/presentation/add_meal_screen.dart';
 import 'package:opennutritracker/features/add_meal/presentation/screens/bulk_add_screen.dart';
 import 'package:opennutritracker/features/add_activity/presentation/add_activity_screen.dart';
+import 'package:opennutritracker/features/custom_trackers/presentation/manage_custom_trackers_screen.dart';
+import 'package:opennutritracker/features/add_activity/presentation/describe_activity_screen.dart';
+import 'package:opennutritracker/features/diary/presentation/period_summary_screen.dart';
 import 'package:opennutritracker/features/edit_meal/presentation/edit_meal_screen.dart';
 import 'package:opennutritracker/features/onboarding/onboarding_screen.dart';
 import 'package:opennutritracker/features/fasting/presentation/fasting_screen.dart';
 import 'package:opennutritracker/features/profile/presentation/screens/manage_profiles_screen.dart';
+import 'package:opennutritracker/features/profile/presentation/waist_history_screen.dart';
+import 'package:opennutritracker/features/profile/presentation/body_fat_history_screen.dart';
 import 'package:opennutritracker/features/profile/presentation/weight_history_screen.dart';
+import 'package:opennutritracker/features/profile/presentation/utils/profile_switch_coordinator.dart';
 import 'package:opennutritracker/features/recipes/presentation/screens/import_recipe_scanner_screen.dart';
+import 'package:opennutritracker/features/recipes/presentation/screens/recipe_file_import_screen.dart';
+import 'package:opennutritracker/features/recipes/presentation/screens/recipe_import_review_screen.dart';
 import 'package:opennutritracker/features/recipes/presentation/screens/recipe_builder_screen.dart';
 import 'package:opennutritracker/features/recipes/presentation/screens/recipe_detail_screen.dart';
 import 'package:opennutritracker/features/recipes/presentation/screens/recipes_page.dart';
 import 'package:opennutritracker/features/home/presentation/screens/import_activity_scanner_screen.dart';
 import 'package:opennutritracker/features/home/presentation/screens/import_meal_scanner_screen.dart';
 import 'package:opennutritracker/features/scanner/scanner_screen.dart';
+import 'package:opennutritracker/features/kept_barcodes/presentation/kept_barcodes_screen.dart';
 import 'package:opennutritracker/features/meal_detail/meal_detail_screen.dart';
+import 'package:opennutritracker/features/settings/domain/auto_export_service.dart';
+import 'package:opennutritracker/features/settings/domain/daily_totals_service.dart';
 import 'package:opennutritracker/features/settings/presentation/bloc/settings_bloc.dart';
 import 'package:opennutritracker/features/settings/presentation/bloc/tip_jar_cubit.dart';
 import 'package:opennutritracker/features/settings/presentation/widgets/accent_colour_screen.dart';
+import 'package:opennutritracker/features/settings/presentation/widgets/auto_export_screen.dart';
+import 'package:opennutritracker/features/settings/presentation/widgets/daily_totals_screen.dart';
 import 'package:opennutritracker/features/settings/presentation/widgets/health_sync_screen.dart';
 import 'package:opennutritracker/features/settings/settings_screen.dart';
 import 'package:opennutritracker/generated/l10n.dart';
@@ -73,10 +94,48 @@ Future<void> main() async {
   await _bootstrapApp();
 }
 
-Future<void> _bootstrapApp() async {
+/// Ends on the app or on a screen that says why not, never on neither.
+/// [locatorReady] is true for a retry after a start that got past the locator:
+/// that one holds services which already run, so it is not filled again.
+/// [noProfileOpen] is why a failed profile switch left the running app without
+/// a profile: it goes straight to the screen, whose Retry opens one again.
+/// [profileReady] stays false until that one is open and repaired.
+Future<void> _bootstrapApp({
+  bool locatorReady = false,
+  bool profileReady = true,
+  AsyncError? noProfileOpen,
+}) async {
   final log = Logger('main');
   try {
-    await initLocator();
+    if (noProfileOpen != null) {
+      Error.throwWithStackTrace(noProfileOpen.error, noProfileOpen.stackTrace);
+    }
+    if (!locatorReady) {
+      // A start that stopped inside initLocator left registrations behind.
+      await locator.reset();
+      await initLocator(
+        // In this zone, not in that of the switch, which holds a lock.
+        onNoProfileOpen: Zone.current.bindBinaryCallbackGuarded(
+          (Object error, StackTrace stackTrace) => unawaited(
+            _bootstrapApp(
+              locatorReady: true,
+              profileReady: false,
+              noProfileOpen: AsyncError(error, stackTrace),
+            ),
+          ),
+        ),
+      );
+      locatorReady = true;
+    } else if (!profileReady) {
+      await bootstrapActiveProfile(locator(), locator());
+      // The recovery screen may have dropped damaged entries.
+      await prepareActiveProfile();
+      profileReady = true;
+      if (await locator<UserDataSource>().hasUserData()) {
+        ProfileSwitchCoordinator.reloadTabBlocs();
+      }
+    }
+    await _startApp();
   } on HiveStorageIntegrityException catch (error, stackTrace) {
     // Consent (and thus Sentry) lives in the encrypted Config Hive box, so it
     // cannot be read on this path. Keep diagnostics local and preserve the
@@ -87,9 +146,45 @@ Future<void> _bootstrapApp() async {
       error,
       stackTrace,
     );
-    runApp(StorageRecoveryApp(errorCode: error.code, onRetry: _bootstrapApp));
-    return;
+    final backupFolders = await HiveDBProvider.repairBackupFolders();
+    runApp(
+      StorageRecoveryApp(
+        errorCode: error.code,
+        backupFolders: backupFolders,
+        onRetry: () => _bootstrapApp(
+          locatorReady: locatorReady,
+          profileReady: profileReady,
+        ),
+        onSaveFiles: DataFilesCopy(errorCode: error.code).save,
+        damagedBoxes: error.damagedBoxes,
+        onRecover: error.recover,
+      ),
+    );
+  } catch (error, stackTrace) {
+    final failure = StartupFailure.of(error);
+    // Only the type: the text of an error can quote stored values.
+    log.severe(
+      'Start failed (code=${failure.code}, ${error.runtimeType}). '
+      'Not reporting to Sentry.',
+      error,
+      stackTrace,
+    );
+    runApp(
+      StorageRecoveryApp(
+        errorCode: failure.code,
+        startupFailure: failure,
+        onRetry: () => _bootstrapApp(
+          locatorReady: locatorReady,
+          profileReady: profileReady,
+        ),
+      ),
+    );
   }
+}
+
+/// Everything between a filled locator and the first frame.
+Future<void> _startApp() async {
+  final log = Logger('main');
 
   // Finish tip purchases an earlier run left open, and on Google Play
   // consume leftover tips, before anything else can buy one (#1536).
@@ -97,6 +192,12 @@ Future<void> _bootstrapApp() async {
   // while the app was in the background.
   unawaited(locator<TipJarCubit>().start());
   locator<TipJarCubit>().watchAppResumes();
+
+  // Resumes an automatic export the last run did not get to (#1356).
+  if (AutoExportService.isSupported) locator<AutoExportService>().start();
+  // Sends daily totals the last run did not get to, if the user set an
+  // address for them (#1674).
+  locator<DailyTotalsService>().start();
 
   // Drop cached remote-search results that haven't been touched in 90
   // days. Done once per app start; no need to schedule a recurring task.
@@ -139,24 +240,35 @@ Future<void> _bootstrapApp() async {
   // Not awaited: it queues on the scheduler at once, so Settings still runs
   // after it, but start-up never waits on (or fails with) the plugin.
   unawaited(_refreshDailyReminder(savedLocale));
+  // Again after travelling, once the app is back in the foreground.
+  locator<DailyReminderScheduler>().watchAppResumes();
+  // #538: logging food can leave the next reminder out, and deleting it can
+  // bring that reminder back.
+  locator<IntakeRepository>().listen(
+    locator<DailyReminderScheduler>().foodChanged,
+  );
   final hasAcceptedAnonymousData = await configRepo
       .getConfigHasAcceptedAnonymousData();
   final savedAppTheme = await configRepo.getConfigAppTheme();
   final savedUsesKilojoules = config.usesKilojoules;
   final savedUseMaterialYou = config.useMaterialYou;
   final savedAccentColor = config.accentColor;
+  final savedShowEnergyAndMacros = config.showEnergyAndMacros;
+  final savedCompactLayout = config.compactLayout;
 
   // If the user has accepted anonymous data collection, run the app with
   // sentry enabled, else run without it
   if (kReleaseMode && hasAcceptedAnonymousData) {
     log.info('Starting App with Sentry enabled ...');
-    _runAppWithSentryReporting(
+    await _runAppWithSentryReporting(
       isUserInitialized,
       savedAppTheme,
       savedLocale,
       savedUsesKilojoules,
       savedUseMaterialYou,
       savedAccentColor,
+      showEnergyAndMacros: savedShowEnergyAndMacros,
+      compactLayout: savedCompactLayout,
     );
   } else {
     log.info('Starting App ...');
@@ -167,18 +279,22 @@ Future<void> _bootstrapApp() async {
       savedUsesKilojoules,
       savedUseMaterialYou,
       savedAccentColor,
+      showEnergyAndMacros: savedShowEnergyAndMacros,
+      compactLayout: savedCompactLayout,
     );
   }
 }
 
-void _runAppWithSentryReporting(
+Future<void> _runAppWithSentryReporting(
   bool isUserInitialized,
   AppThemeEntity savedAppTheme,
   Locale? savedLocale,
   bool savedUsesKilojoules,
   bool savedUseMaterialYou,
-  int? savedAccentColor,
-) async {
+  int? savedAccentColor, {
+  required bool showEnergyAndMacros,
+  required bool compactLayout,
+}) async {
   await SentryFlutter.init(
     (options) => configureSentryOptions(options, dsn: Env.sentryDns),
     appRunner: () => runAppWithChangeNotifiers(
@@ -188,6 +304,8 @@ void _runAppWithSentryReporting(
       savedUsesKilojoules,
       savedUseMaterialYou,
       savedAccentColor,
+      showEnergyAndMacros: showEnergyAndMacros,
+      compactLayout: compactLayout,
     ),
   );
 }
@@ -198,8 +316,11 @@ void runAppWithChangeNotifiers(
   Locale? savedLocale,
   bool savedUsesKilojoules,
   bool savedUseMaterialYou,
-  int? savedAccentColor,
-) => runApp(
+  int? savedAccentColor, {
+  // Required, so no caller can start the app with hidden figures showing.
+  required bool showEnergyAndMacros,
+  required bool compactLayout,
+}) => runApp(
   MultiProvider(
     providers: [
       ChangeNotifierProvider(
@@ -219,6 +340,13 @@ void runAppWithChangeNotifiers(
       ),
       ChangeNotifierProvider(
         create: (_) => EnergyUnitProvider(usesKilojoules: savedUsesKilojoules),
+      ),
+      ChangeNotifierProvider(
+        create: (_) =>
+            EnergyMacrosVisibilityProvider(shown: showEnergyAndMacros),
+      ),
+      ChangeNotifierProvider(
+        create: (_) => CompactLayoutProvider(isCompact: compactLayout),
       ),
     ],
     child: OpenNutriTrackerApp(userInitialized: userInitialized),
@@ -349,9 +477,12 @@ class _OpenNutriTrackerAppState extends State<OpenNutriTrackerApp>
           light = light.withAccent(lightDynamic.harmonized().primary);
           dark = dark.withAccent(darkDynamic.harmonized().primary);
         } else if (accentColor != null) {
-          final seed = Color(accentColor);
-          light = light.withAccent(seed);
-          dark = dark.withAccent(seed);
+          light = light.withAccent(
+            resolveAccentColor(accentColor, Brightness.light),
+          );
+          dark = dark.withAccent(
+            resolveAccentColor(accentColor, Brightness.dark),
+          );
         }
         return _buildMaterialApp(context, light, dark);
       },
@@ -391,6 +522,10 @@ class _OpenNutriTrackerAppState extends State<OpenNutriTrackerApp>
         NavigationOptions.accentColourRoute: (context) =>
             const AccentColourScreen(),
         NavigationOptions.healthSyncRoute: (context) => const HealthSyncScreen(),
+        NavigationOptions.autoExportRoute: (context) =>
+            AutoExportScreen(service: locator<AutoExportService>()),
+        NavigationOptions.dailyTotalsRoute: (context) =>
+            DailyTotalsScreen(service: locator<DailyTotalsService>()),
         NavigationOptions.addMealRoute: (context) => const AddMealScreen(),
         NavigationOptions.bulkAddRoute: (context) => const BulkAddScreen(),
         NavigationOptions.scannerRoute: (context) => const ScannerScreen(),
@@ -399,6 +534,8 @@ class _OpenNutriTrackerAppState extends State<OpenNutriTrackerApp>
         NavigationOptions.editMealRoute: (context) => const EditMealScreen(),
         NavigationOptions.addActivityRoute: (context) =>
             const AddActivityScreen(),
+        NavigationOptions.describeActivityRoute: (context) =>
+            const DescribeActivityScreen(),
         NavigationOptions.activityDetailRoute: (context) =>
             const ActivityDetailScreen(),
         NavigationOptions.imageFullScreenRoute: (context) =>
@@ -414,11 +551,25 @@ class _OpenNutriTrackerAppState extends State<OpenNutriTrackerApp>
             const RecipeDetailScreen(),
         NavigationOptions.importRecipeScannerRoute: (context) =>
             const ImportRecipeScannerScreen(),
+        NavigationOptions.recipeFileImportRoute: (context) =>
+            const RecipeFileImportScreen(),
+        NavigationOptions.recipeImportReviewRoute: (context) =>
+            const RecipeImportReviewScreen(),
         NavigationOptions.weightHistoryRoute: (context) =>
             const WeightHistoryScreen(),
+        NavigationOptions.waistHistoryRoute: (context) =>
+            const WaistHistoryScreen(),
+        NavigationOptions.bodyFatHistoryRoute: (context) =>
+            const BodyFatHistoryScreen(),
         NavigationOptions.fastingRoute: (context) => const FastingScreen(),
+        NavigationOptions.keptBarcodesRoute: (context) =>
+            const KeptBarcodesScreen(),
+        NavigationOptions.manageCustomTrackersRoute: (context) =>
+            const ManageCustomTrackersScreen(),
         NavigationOptions.manageProfilesRoute: (context) =>
             const ManageProfilesScreen(),
+        NavigationOptions.periodSummaryRoute: (context) =>
+            const PeriodSummaryScreen(),
       },
     );
   }

@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
-import 'package:horizontal_picker/horizontal_picker.dart';
 import 'package:opennutritracker/core/domain/entity/body_weight_unit_entity.dart';
 import 'package:opennutritracker/core/utils/calc/unit_calc.dart';
 import 'package:opennutritracker/features/profile/presentation/utils/profile_picker_bounds.dart';
 import 'package:opennutritracker/features/profile/presentation/widgets/body_weight_input.dart';
+import 'package:opennutritracker/features/profile/presentation/widgets/horizontal_picker.dart';
 import 'package:opennutritracker/generated/l10n.dart';
 
 class SetWeightDialog extends StatefulWidget {
@@ -39,9 +39,8 @@ class _SetWeightDialogState extends State<SetWeightDialog> {
   // used for stones; for kg / lb only when [_typedLast] is set.
   double? _stKg;
 
-  // For kg / lb the ruler takes a drag that screen-reader users cannot make,
-  // so a typed field sits under it. The field follows the ruler; whichever
-  // was moved last is the value saved.
+  // For kg / lb a typed field sits under the ruler. It follows the ruler;
+  // whichever was moved last is the value saved.
   bool _typedLast = false;
 
   // Date-only (midnight) so it never sits after the date-only lastDate bound.
@@ -104,7 +103,10 @@ class _SetWeightDialogState extends State<SetWeightDialog> {
     } else {
       final display = clampWeightSelection(
         _pickerDisplayWeight,
-        minSelectableWeight(_pickerDisplayWeight, widget.unit == BodyWeightUnit.lb),
+        minSelectableWeight(
+          _pickerDisplayWeight,
+          widget.unit == BodyWeightUnit.lb,
+        ),
       );
       kg = _pickerWeightToKg(display);
     }
@@ -142,18 +144,22 @@ class _SetWeightDialogState extends State<SetWeightDialog> {
                   onChangedKg: (kg) => setState(() => _stKg = kg),
                 )
               else
-                // The typed field below says the weight; the ruler is dimmed
-                // while a typed weight is the one that will be saved.
-                ExcludeSemantics(
-                  child: Opacity(
-                    opacity: _typedLast ? 0.38 : 1,
+                // Dimmed while the typed weight below is the one saved.
+                Opacity(
+                  opacity: _typedLast ? 0.38 : 1,
+                  child: Semantics(
+                    identifier: 'set-weight-dialog-picker',
                     child: HorizontalPicker(
+                      label: S.of(context).weightLabel,
+                      value: _pickerDisplayWeight,
                       height: 100,
-                      backgroundColor: Colors.transparent,
                       minValue: minWeight,
                       maxValue: maxWeight,
-                      initialPosition: InitialPosition.center,
-                      divisions: 1000, // Supports decimal values (#244)
+                      // Supports decimal values (#244)
+                      divisions: weightDivisions(
+                        _pickerDisplayWeight,
+                        isImperial,
+                      ),
                       suffix: isImperial
                           ? S.of(context).lbsLabel
                           : S.of(context).kgLabel,
@@ -187,8 +193,11 @@ class _SetWeightDialogState extends State<SetWeightDialog> {
                   identifier: 'weight-date-picker',
                   child: OutlinedButton.icon(
                     icon: const Icon(Icons.calendar_today_rounded, size: 18),
-                    label: Text(MaterialLocalizations.of(context)
-                        .formatMediumDate(_selectedDate)),
+                    label: Text(
+                      MaterialLocalizations.of(
+                        context,
+                      ).formatMediumDate(_selectedDate),
+                    ),
                     onPressed: _pickDate,
                   ),
                 ),

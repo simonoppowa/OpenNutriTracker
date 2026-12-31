@@ -201,7 +201,13 @@ void main() {
       // the food's own record — so the provenance guarantee is unchanged.
       // Kept exact rather than loosened to "contains no macros", because
       // exact is what caught this addition and has to catch the next one.
-      unorderedEquals(['query', 'quantity', 'unit', 'portion']),
+      unorderedEquals([
+        'query',
+        'user_query',
+        'quantity',
+        'unit',
+        'portion',
+      ]),
     );
   });
 
@@ -284,6 +290,107 @@ void main() {
           ),
         ),
       );
+    });
+  });
+
+  group('a reply cut off before the tool call (#1723)', () {
+    String cutOff(String finishReason, {Object? toolCalls}) => jsonEncode({
+      'choices': [
+        {
+          'finish_reason': finishReason,
+          'message': {'content': 'Let me look', 'tool_calls': ?toolCalls},
+        },
+      ],
+    });
+
+    Matcher failsAs(MealInterpreterFailure failure) => throwsA(
+      isA<MealInterpreterException>().having(
+        (e) => e.failure,
+        'failure',
+        failure,
+      ),
+    );
+
+    test('ran out of budget, which is not refusing the tool', () async {
+      for (final reason in ['length', 'model_length']) {
+        for (final toolCalls in [null, <Object>[]]) {
+          await expectLater(
+            send(
+              apiFor(
+                FakeClient(body: cutOff(reason, toolCalls: toolCalls)),
+                timeoutFailure: MealInterpreterFailure.timeout,
+              ),
+            ),
+            failsAs(MealInterpreterFailure.cutOff),
+            reason: '$reason, $toolCalls',
+          );
+        }
+      }
+    });
+
+    test('and is said where running out of time is transient too', () async {
+      // OpenRouter. `transient` told its user to check a connection that had
+      // just delivered the reply.
+      await expectLater(
+        send(apiFor(FakeClient(body: cutOff('length')))),
+        failsAs(MealInterpreterFailure.cutOff),
+      );
+    });
+
+    test('a blocked photo says nothing about the model', () async {
+      // `unsupported` would take the camera away over one picture.
+      await expectLater(
+        send(apiFor(FakeClient(body: cutOff('content_filter')))),
+        failsAs(MealInterpreterFailure.rejected),
+      );
+    });
+
+    test('a finished reply in prose is still a refusal of the tool', () async {
+      await expectLater(
+        send(
+          apiFor(
+            FakeClient(body: cutOff('stop')),
+            timeoutFailure: MealInterpreterFailure.timeout,
+          ),
+        ),
+        failsAs(MealInterpreterFailure.unsupported),
+      );
+    });
+
+    test('cut off inside the tool call is no connection problem', () async {
+      // Half the arguments, and what a server that mends them hands over.
+      // The cap is the same next time, so neither is worth trying again.
+      for (final arguments in ['{"items":[{"query":"eg', '', '{}']) {
+        final reply = jsonDecode(replyWith('egg')) as Map<String, dynamic>;
+        final choice = (reply['choices'] as List).first as Map;
+        choice['message']['tool_calls'][0]['function']['arguments'] = arguments;
+
+        await expectLater(
+          send(apiFor(FakeClient(body: jsonEncode(reply)))),
+          failsAs(MealInterpreterFailure.transient),
+          reason: 'not cut off: $arguments',
+        );
+
+        choice['finish_reason'] = 'length';
+        await expectLater(
+          send(apiFor(FakeClient(body: jsonEncode(reply)))),
+          failsAs(MealInterpreterFailure.cutOff),
+          reason: arguments,
+        );
+      }
+    });
+
+    test('a tool call that made it out whole is used', () async {
+      final reply = jsonDecode(replyWith('egg')) as Map<String, dynamic>;
+      (reply['choices'] as List).first['finish_reason'] = 'length';
+
+      final result = await apiFor(FakeClient(body: jsonEncode(reply)))
+          .requestItems(
+            content: const MealTextContent('two eggs'),
+            system: 'system',
+          );
+
+      expect(result.items.single.query, 'egg');
     });
   });
 

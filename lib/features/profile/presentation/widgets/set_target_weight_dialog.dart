@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
-import 'package:horizontal_picker/horizontal_picker.dart';
 import 'package:opennutritracker/core/domain/entity/body_weight_unit_entity.dart';
 import 'package:opennutritracker/core/utils/calc/unit_calc.dart';
 import 'package:opennutritracker/features/profile/presentation/utils/profile_picker_bounds.dart';
 import 'package:opennutritracker/features/profile/presentation/widgets/body_weight_input.dart';
+import 'package:opennutritracker/features/profile/presentation/widgets/horizontal_picker.dart';
 import 'package:opennutritracker/generated/l10n.dart';
 
 /// Outcome of [SetTargetWeightDialog]. The dialog has three exits:
@@ -24,9 +24,7 @@ class TargetWeightDialogResult {
   final bool clear;
 
   const TargetWeightDialogResult.value(this.value) : clear = false;
-  const TargetWeightDialogResult.cleared()
-      : value = null,
-        clear = true;
+  const TargetWeightDialogResult.cleared() : value = null, clear = true;
 }
 
 class SetTargetWeightDialog extends StatefulWidget {
@@ -59,9 +57,9 @@ class _SetTargetWeightDialogState extends State<SetTargetWeightDialog> {
   // for stones; for kg / lb only when [_typedLast] is set.
   double? _stKg;
 
-  // For kg / lb the ruler takes a drag that screen-reader users cannot make,
-  // and a target far off takes many flings, so a typed field sits under it.
-  // The field follows the ruler; whichever was moved last is the value saved.
+  // For kg / lb a typed field sits under the ruler, as a target far off takes
+  // many flings. It follows the ruler; whichever was moved last is the value
+  // saved.
   bool _typedLast = false;
 
   @override
@@ -139,18 +137,21 @@ class _SetTargetWeightDialogState extends State<SetTargetWeightDialog> {
                   onChangedKg: (kg) => setState(() => _stKg = kg),
                 )
               else
-                // The typed field below says the weight; the ruler is dimmed
-                // while a typed weight is the one that will be saved.
-                ExcludeSemantics(
-                  child: Opacity(
-                    opacity: _typedLast ? 0.38 : 1,
+                // Dimmed while the typed weight below is the one saved.
+                Opacity(
+                  opacity: _typedLast ? 0.38 : 1,
+                  child: Semantics(
+                    identifier: 'set-target-weight-dialog-picker',
                     child: HorizontalPicker(
+                      label: S.of(context).profileTargetWeightLabel,
+                      value: _pickerDisplayWeight,
                       height: 100,
-                      backgroundColor: Colors.transparent,
                       minValue: minWeight,
                       maxValue: maxWeight,
-                      initialPosition: InitialPosition.center,
-                      divisions: 1000,
+                      divisions: weightDivisions(
+                        _pickerDisplayWeight,
+                        isImperial,
+                      ),
                       suffix: isImperial
                           ? S.of(context).lbsLabel
                           : S.of(context).kgLabel,
@@ -185,9 +186,9 @@ class _SetTargetWeightDialogState extends State<SetTargetWeightDialog> {
       actions: <Widget>[
         if (widget.hasExistingTarget)
           TextButton(
-            onPressed: () => Navigator.of(context).pop(
-              const TargetWeightDialogResult.cleared(),
-            ),
+            onPressed: () => Navigator.of(
+              context,
+            ).pop(const TargetWeightDialogResult.cleared()),
             child: Text(S.of(context).profileTargetWeightClearAction),
           ),
         TextButton(

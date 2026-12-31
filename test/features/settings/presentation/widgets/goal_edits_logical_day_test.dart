@@ -3,7 +3,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:opennutritracker/core/data/data_source/remote_search_cache_data_source.dart';
 import 'package:opennutritracker/core/domain/entity/app_theme_entity.dart';
 import 'package:opennutritracker/core/domain/entity/config_entity.dart';
-import 'package:opennutritracker/core/domain/entity/tracked_day_entity.dart';
 import 'package:opennutritracker/core/domain/entity/user_entity.dart';
 import 'package:opennutritracker/core/domain/usecase/add_config_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/add_tracked_day_usecase.dart';
@@ -13,6 +12,7 @@ import 'package:opennutritracker/core/domain/usecase/get_macro_goal_usecase.dart
 import 'package:opennutritracker/core/domain/usecase/get_tracked_day_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/set_day_boundary_usecase.dart';
 import 'package:opennutritracker/core/utils/calc/day_boundary_calc.dart';
+import 'package:opennutritracker/core/utils/calc/macro_calc.dart';
 import 'package:opennutritracker/core/utils/energy_unit_provider.dart';
 import 'package:opennutritracker/core/utils/locator.dart';
 import 'package:opennutritracker/features/diary/presentation/bloc/calendar_day_bloc.dart';
@@ -57,9 +57,9 @@ class _FakeSettingsBloc extends Fake implements SettingsBloc {
       trackedDayUpdates.add(day);
 
   @override
-  Future<TrackedDayEntity?> getTodayTrackedDay(DateTime day) async {
+  Future<Map<String, double>> getNutrientGoalsToEdit(DateTime day) async {
     trackedDayReads.add(day);
-    return null;
+    return const {};
   }
 
   @override
@@ -82,6 +82,12 @@ class _FakeSettingsBloc extends Fake implements SettingsBloc {
   Future<double> getKcalAdjustment() async => 0;
 
   @override
+  Future<double?> getFixedKcalGoal() async => null;
+
+  @override
+  Future<void> setFixedKcalGoal(double? kcal) async {}
+
+  @override
   Future<void> setKcalAdjustment(double kcalAdjustment) async {}
 
   @override
@@ -92,6 +98,13 @@ class _FakeSettingsBloc extends Fake implements SettingsBloc {
 
   @override
   Future<double?> getUserFatGoalPct() async => 0.25;
+
+  @override
+  Future<({bool inGrams, MacroGrams? grams})> getMacroGramGoals() async =>
+      (inGrams: false, grams: null);
+
+  @override
+  Future<double> getKcalGoalWithoutActivities() async => 2000;
 
   @override
   Future<void> setMacroGoals(

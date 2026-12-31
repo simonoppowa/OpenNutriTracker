@@ -4,6 +4,24 @@ import 'package:opennutritracker/core/utils/widget/calorie_widget_snapshot.dart'
 
 void main() {
   group('CalorieWidgetSnapshot.fromHome', () {
+    test('hidden figures are not in what is written (#1312)', () {
+      CalorieWidgetSnapshot snapshot({required bool hidden}) =>
+          CalorieWidgetSnapshot.fromHome(
+            consumedKcal: 777,
+            goalKcal: 2222,
+            offsetMinutes: 0,
+            figuresHidden: hidden,
+          );
+
+      expect(snapshot(hidden: false).toJson()['consumed'], 777);
+
+      final json = snapshot(hidden: true).toJson();
+      expect(json['hasData'], isFalse);
+      expect(json['consumed'], 0);
+      expect(json['goal'], 0);
+      expect(json.keys, isNot(contains('macros')));
+    });
+
     test('maps supplied intake and goal to rounded kilocalories', () {
       final snapshot = CalorieWidgetSnapshot.fromHome(
         consumedKcal: 180.4,
@@ -127,6 +145,27 @@ void main() {
       );
 
       expect(snapshot.nextBoundary(), DateTime(2026, 9, 23, 4, 0));
+    });
+
+    test('the boundary is a clock time when the clocks change', () {
+      // Both 2026 changes in Berlin; a plain day in other zones.
+      for (final (now, end) in [
+        (DateTime(2026, 10, 25, 1), DateTime(2026, 10, 25, 4)),
+        (DateTime(2026, 3, 29, 1), DateTime(2026, 3, 29, 4)),
+      ]) {
+        final snapshot = CalorieWidgetSnapshot.fromHome(
+          consumedKcal: 100,
+          goalKcal: 2000,
+          offsetMinutes: 4 * 60,
+          now: now,
+        );
+        expect(snapshot.nextBoundary(), end);
+        expect(snapshot.isCurrentAt(end), isFalse);
+        expect(
+          snapshot.isCurrentAt(end.subtract(const Duration(seconds: 1))),
+          isTrue,
+        );
+      }
     });
 
     test('isCurrentAt follows DayBoundaryCalc for the stored offset', () {

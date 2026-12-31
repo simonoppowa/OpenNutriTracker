@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:opennutritracker/core/domain/entity/app_theme_entity.dart';
 import 'package:opennutritracker/core/presentation/widgets/section_group.dart';
 import 'package:opennutritracker/core/presentation/ai_assist_summary.dart';
+import 'package:opennutritracker/core/presentation/widgets/accent_preset_tooltip.dart';
 import 'package:opennutritracker/core/presentation/widgets/badged_title.dart';
 import 'package:opennutritracker/core/utils/ai_credential_storage.dart';
 import 'package:opennutritracker/features/add_meal/domain/usecase/run_ai_endpoint_probe_usecase.dart';
@@ -17,9 +18,9 @@ import 'package:provider/provider.dart';
 
 /// Onboarding "Other options" page: app theme, the food databases used by
 /// search, the daily logging reminder, and AI meal assistance. Everything
-/// here is optional — the page is pre-filled with the defaults (system theme,
-/// all sources on, no reminder, no AI key) and can be skipped by tapping next;
-/// each choice can be revisited later in Settings.
+/// here is optional — the page is pre-filled (on a first run with the system
+/// theme, no reminder and no AI key) and can be skipped by tapping next; each
+/// choice can be revisited later in Settings.
 ///
 /// **AI meal assistance is the one row that does not follow the page's staging
 /// model**, and deliberately. Every other control publishes to the bloc and is
@@ -185,39 +186,61 @@ class _OnboardingOtherOptionsPageBodyState
     final materialYouSelected = _useMaterialYou && _accentColor == null;
     return SizedBox(
       height: 44,
-      child: ListView(
-        scrollDirection: Axis.horizontal,
-        children: [
-          if (isAndroid)
-            Padding(
-              padding: const EdgeInsets.only(right: 8.0),
-              child: Tooltip(
-                message: S.of(context).settingsMaterialYouTitle,
-                child: _swatch(
-                  context,
-                  color: Theme.of(context).colorScheme.primaryContainer,
-                  selected: materialYouSelected,
-                  onTap: _onMaterialYouSelected,
-                  child: Icon(
-                    Icons.auto_awesome_rounded,
-                    size: 20,
-                    color: Theme.of(context).colorScheme.onPrimaryContainer,
+      child: Semantics(
+        identifier: 'onboarding-accent-list',
+        container: true,
+        child: ListView(
+          scrollDirection: Axis.horizontal,
+          children: [
+            if (isAndroid)
+              Padding(
+                padding: const EdgeInsets.only(right: 8.0),
+                child: Tooltip(
+                  message: S.of(context).settingsMaterialYouTitle,
+                  child: _swatch(
+                    context,
+                    color: Theme.of(context).colorScheme.primaryContainer,
+                    selected: materialYouSelected,
+                    onTap: _onMaterialYouSelected,
+                    child: Icon(
+                      Icons.auto_awesome_rounded,
+                      size: 20,
+                      color: Theme.of(context).colorScheme.onPrimaryContainer,
+                    ),
                   ),
                 ),
               ),
-            ),
-          for (final color in accentPresetColors)
-            Padding(
-              padding: const EdgeInsets.only(right: 8.0),
-              child: _swatch(
-                context,
-                color: color,
-                selected: !materialYouSelected &&
-                    _accentColor == color.toARGB32(),
-                onTap: () => _onAccentColorSelected(color),
+            for (final color in accentPresetColors)
+              Padding(
+                padding: const EdgeInsets.only(right: 8.0),
+                child: _presetSwatch(
+                  context,
+                  color,
+                  selected: !materialYouSelected &&
+                      _accentColor == color.toARGB32(),
+                ),
               ),
-            ),
-        ],
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _presetSwatch(
+    BuildContext context,
+    Color preset, {
+    required bool selected,
+  }) {
+    return AccentPresetTooltip(
+      preset: preset,
+      child: _swatch(
+        context,
+        color: resolveAccentColor(
+          preset.toARGB32(),
+          Theme.of(context).brightness,
+        ),
+        selected: selected,
+        onTap: () => _onAccentColorSelected(preset),
       ),
     );
   }
@@ -406,15 +429,15 @@ class _OnboardingOtherOptionsPageBodyState
   /// while closed, which is the only thing most users need from it.
   Widget _buildFoodSourcesTile(BuildContext context) {
     final s = S.of(context);
-    // Open Food Facts is always searched and has no switch, so it counts
-    // towards both sides of the summary.
-    const alwaysOnCount = 1;
-    final enabled =
-        alwaysOnCount +
-        SPConst.settingsSelectableFoodSources
-            .where((source) => _foodSourceToggles[source] ?? true)
-            .length;
-    final total = alwaysOnCount + SPConst.settingsSelectableFoodSources.length;
+    // Open Food Facts has its own switch (#946) and counts like any other.
+    const sources = [
+      OFFConst.offSourceCode,
+      ...SPConst.settingsSelectableFoodSources,
+    ];
+    final enabled = sources
+        .where((source) => _foodSourceToggles[source] ?? true)
+        .length;
+    final total = sources.length;
 
     return Semantics(
       identifier: 'onboarding-food-sources',
@@ -427,12 +450,16 @@ class _OnboardingOtherOptionsPageBodyState
         ),
         subtitle: Text(s.onboardingFoodSourcesEnabledCount(enabled, total)),
         children: [
-          SwitchListTile(
-            dense: true,
-            title: const Text(OFFConst.offSourceName),
-            subtitle: Text(s.foodSourcesAlwaysEnabledLabel),
-            value: true,
-            onChanged: null,
+          Semantics(
+            identifier: 'onboarding-food-source-${OFFConst.offSourceCode}',
+            child: SwitchListTile(
+              dense: true,
+              title: const Text(OFFConst.offSourceName),
+              subtitle: Text(s.foodSourcesOffSubtitle),
+              value: _foodSourceToggles[OFFConst.offSourceCode] ?? true,
+              onChanged: (value) =>
+                  _onSourceToggled(OFFConst.offSourceCode, value),
+            ),
           ),
           for (final sourceCode in SPConst.settingsSelectableFoodSources)
             Semantics(

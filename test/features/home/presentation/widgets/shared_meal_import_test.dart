@@ -15,13 +15,19 @@ import 'package:opennutritracker/core/domain/usecase/get_config_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/save_recipe_usecase.dart';
 import 'package:opennutritracker/core/utils/energy_unit_provider.dart';
 import 'package:opennutritracker/core/utils/locator.dart';
+import 'package:opennutritracker/core/utils/tracked_day_lock.dart';
+import 'package:opennutritracker/core/utils/vertical_list_popup_menu_selections.dart';
 import 'package:opennutritracker/features/add_meal/domain/entity/meal_entity.dart';
 import 'package:opennutritracker/features/add_meal/domain/entity/meal_nutriments_entity.dart';
+import 'package:opennutritracker/features/add_meal/domain/meal_estimate.dart';
 import 'package:opennutritracker/features/add_meal/presentation/add_meal_type.dart';
+import 'package:opennutritracker/features/add_meal/util/estimated_meal.dart';
+import 'package:opennutritracker/features/add_meal/util/meal_text_parser.dart';
 import 'package:opennutritracker/features/diary/presentation/bloc/calendar_day_bloc.dart';
 import 'package:opennutritracker/features/diary/presentation/bloc/diary_bloc.dart';
 import 'package:opennutritracker/features/home/domain/entity/shared_meal_payload.dart';
 import 'package:opennutritracker/features/home/presentation/bloc/home_bloc.dart';
+import 'package:opennutritracker/features/home/presentation/widgets/intake_vertical_list.dart';
 import 'package:opennutritracker/features/home/presentation/widgets/shared_meal_import_dialogs.dart';
 import 'package:opennutritracker/features/home/presentation/widgets/shared_meal_importer.dart';
 import 'package:opennutritracker/features/meal_detail/presentation/bloc/meal_detail_bloc.dart';
@@ -133,14 +139,23 @@ class _Intakes extends Fake implements MealDetailBloc {
   final meals = <MealEntity>[];
   final amounts = <String>[];
   final units = <String>[];
+  final days = <DateTime>[];
   Completer<void>? firstWrite;
+  int? failAt;
   @override
-  Future<void> addIntake(BuildContext context, String unit, String amountText,
+  Future<bool> addIntake(BuildContext context, String unit, String amountText,
       IntakeTypeEntity type, MealEntity meal, DateTime day) async {
-    meals.add(meal);
-    amounts.add(amountText);
-    units.add(unit);
-    if (meals.length == 1 && firstWrite != null) await firstWrite!.future;
+    if (failAt == meals.length) throw StateError('write failed');
+    // Under the lock, as the real bloc writes: a profile switch can drop it.
+    final written = await withTrackedDayLockOnProfile(() async {
+      meals.add(meal);
+      amounts.add(amountText);
+      units.add(unit);
+      days.add(day);
+      if (meals.length == 1 && firstWrite != null) await firstWrite!.future;
+      return true;
+    });
+    return written ?? false;
   }
 }
 
@@ -150,6 +165,11 @@ class _Config extends Fake implements GetConfigUsecase {
   Future<ConfigEntity> getConfig() async =>
       ConfigEntity(true, true, false, AppThemeEntity.system,
           usesImperialFoodUnits: imperial);
+}
+
+class _UnreadableConfig extends Fake implements GetConfigUsecase {
+  @override
+  Future<ConfigEntity> getConfig() async => throw StateError('box closed');
 }
 
 class _Recipes extends Fake implements SaveRecipeUseCase {
@@ -343,10 +363,14 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  // What the import last answered; true makes the caller say "Meal imported".
+  bool? imported;
+  setUp(() => imported = null);
+
   Future<void> start(WidgetTester tester, SharedMealPayload value) async {
     await tester.pumpWidget(app(Builder(
         builder: (context) => TextButton(
-              onPressed: () => SharedMealImporter(
+              onPressed: () async => imported = await SharedMealImporter(
                       context,
                       IntakeTypeEntity.dinner,
                       AddMealType.dinnerType,
@@ -367,6 +391,22 @@ void main() {
           const SharedMealOffRef(barcode: 'ok', amount: 113.398, unit: 'oz')
         ]));
     expect(find.text('4 oz'), findsOneWidget);
+  });
+
+  testWidgets('Unreadable settings do not stop an import; it reads in metric',
+      (tester) async {
+    locator.unregister<GetConfigUsecase>();
+    locator.registerSingleton<GetConfigUsecase>(_UnreadableConfig());
+    await start(
+        tester,
+        payload(refs: [
+          const SharedMealOffRef(barcode: 'ok', amount: 113.398, unit: 'oz')
+        ]));
+    expect(find.text('113.4 g'), findsOneWidget);
+    await tester.tap(find.text(l10nEn.importAction));
+    await tester.pumpAndSettle();
+    expect(intakes.amounts, ['90.0', '90.0', '113.4']);
+    expect(imported, true);
   });
 
   for (final imperial in [false, true]) {
@@ -402,6 +442,76 @@ void main() {
       expect(meals.saved.map((m) => m.mealUnit), ['g', 'ml']);
     });
   }
+
+  testWidgets('A code pasted into a Home section is logged with the time of '
+      'the paste, not of the last build (#1218)', (tester) async {
+    await tester.pumpWidget(
+      app(
+        IntakeVerticalList(
+          day: DateTime(2026, 1, 1, 8),
+          title: 'Dinner',
+          listIcon: Icons.dinner_dining_outlined,
+          addMealType: AddMealType.dinnerType,
+          intakeList: const [],
+          usesImperialUnits: false,
+          onDeleteIntakeCallback: (_, _) {},
+        ),
+      ),
+    );
+    await tester.tap(
+      find.byType(PopupMenuButton<VerticalListPopupMenuSelections>),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(l10nEn.pasteCodeLabel));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), payload().toJsonString());
+    final before = DateTime.now();
+    await tester.tap(find.text(l10nEn.sharedMealParseLabel));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(l10nEn.importAction));
+    await tester.pumpAndSettle();
+
+    expect(intakes.days, hasLength(2));
+    for (final day in intakes.days) {
+      expect(day.isBefore(before), isFalse, reason: '$day');
+    }
+  });
+
+  testWidgets('An AI estimate is marked, logged, and not kept as a custom food',
+      (tester) async {
+    final estimate = estimatedMeal(
+      const ParsedMealItem(query: 'kottu roti', quantity: 2, unit: null),
+      const MealEstimate(kcal: 520, carbs: 60, fat: 20, protein: 25),
+    );
+    await start(
+        tester,
+        SharedMealPayload(
+          version: 2,
+          offRefs: const [],
+          items: [
+            item('Bread'),
+            SharedMealItem.fromIntakeEntity(IntakeEntity(
+              id: 'e',
+              unit: 'serving',
+              amount: 200,
+              type: IntakeTypeEntity.dinner,
+              meal: estimate,
+              dateTime: DateTime(2026, 1, 1),
+            )),
+          ],
+          recipes: const [],
+        ));
+    // Only the estimate carries the mark.
+    expect(find.text(l10nEn.aiEstimateLabel), findsOneWidget);
+    expect(find.text('2 ${l10nEn.measureUnitServing(2)}'), findsOneWidget);
+    expect(find.text('520 kcal'), findsOneWidget);
+
+    await tester.tap(find.text(l10nEn.importAction));
+    await tester.pumpAndSettle();
+    expect(intakes.meals.map((m) => m.source),
+        [MealSourceEntity.custom, MealSourceEntity.aiEstimate]);
+    expect(meals.saved.map((m) => m.name), ['Bread']);
+  });
 
   testWidgets('Cancelling preview saves no meals, recipes or intakes',
       (tester) async {
@@ -442,6 +552,100 @@ void main() {
     expect(intakes.units, ['g', 'g', 'g']);
     expect(meals.saved.length, 2);
     expect(barcode.calls, ['ok']);
+    expect(home.refreshes, 1);
+  });
+
+  testWidgets('A profile switch before the first item imports nothing',
+      (tester) async {
+    await start(tester, payload());
+    final otherWrite = Completer<void>();
+    final writing = withTrackedDayLock(() => otherWrite.future);
+    final switching = withProfileSwitchLock(() async {});
+    await tester.tap(find.text(l10nEn.importAction));
+    await tester.pump();
+    otherWrite.complete();
+    await tester.pumpAndSettle();
+    await writing;
+    await switching;
+    // Bread used to be written to the profile switched to.
+    expect(intakes.meals, isEmpty);
+    expect(meals.saved.map((m) => m.name), ['Sardines']);
+    expect(imported, false);
+    expect(find.text(l10nEn.infoIntakeProfileChangedLabel), findsOneWidget);
+  });
+
+  testWidgets('An import started during a profile switch saves nothing',
+      (tester) async {
+    await start(tester, payload(recipes: [recipeItem()]));
+    final release = Completer<void>();
+    final switching = withProfileSwitchLock(() => release.future);
+    await tester.tap(find.text(l10nEn.importAction));
+    await tester.pump();
+    release.complete();
+    await tester.pumpAndSettle();
+    await switching;
+    expect(intakes.meals, isEmpty);
+    expect(meals.saved, isEmpty);
+    expect(recipes.saved, isEmpty);
+    expect(home.refreshes, 0);
+    expect(imported, false);
+    expect(find.text(l10nEn.infoIntakeProfileChangedLabel), findsOneWidget);
+  });
+
+  testWidgets('A profile switch between two items stops the import',
+      (tester) async {
+    intakes.firstWrite = Completer<void>();
+    await start(tester, payload());
+    await tester.tap(find.text(l10nEn.importAction));
+    await tester.pump();
+    final switching = withProfileSwitchLock(() async {});
+    intakes.firstWrite!.complete();
+    await tester.pumpAndSettle();
+    await switching;
+    expect(intakes.meals.map((m) => m.name), ['Sardines']);
+    expect(meals.saved.map((m) => m.name), ['Sardines'],
+        reason: 'Bread is not saved to the other profile either');
+    expect(home.refreshes, 1);
+    expect(imported, false);
+    expect(find.text(l10nEn.infoIntakeProfileChangedLabel), findsOneWidget);
+    expect(find.byType(SharedMealPreviewDialog), findsNothing);
+  });
+
+  testWidgets('A failure halfway offers only what was not stored',
+      (tester) async {
+    intakes.failAt = 1;
+    await start(tester, payload());
+    await tester.tap(find.text(l10nEn.importAction));
+    await tester.pumpAndSettle();
+    expect(intakes.meals.map((m) => m.name), ['Sardines']);
+    expect(home.refreshes, 1);
+    expect(imported, isNull, reason: 'still being decided');
+    final preview = find.byType(SharedMealPreviewDialog);
+    Finder shown(String text) =>
+        find.descendant(of: preview, matching: find.text(text));
+    expect(shown(l10nEn.infoIntakeNotSavedLabel), findsOneWidget);
+    expect(shown('Bread'), findsOneWidget);
+    expect(shown('Sardines'), findsNothing);
+
+    intakes.failAt = null;
+    await tester.tap(find.text(l10nEn.importAction));
+    await tester.pumpAndSettle();
+    expect(intakes.meals.map((m) => m.name), ['Sardines', 'Bread']);
+    expect(home.refreshes, 2);
+    expect(imported, true);
+    expect(preview, findsNothing);
+  });
+
+  testWidgets('Cancelling after a failure halfway does not claim an import',
+      (tester) async {
+    intakes.failAt = 1;
+    await start(tester, payload());
+    await tester.tap(find.text(l10nEn.importAction));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(l10nEn.dialogCancelLabel));
+    await tester.pumpAndSettle();
+    expect(imported, false);
+    expect(intakes.meals.map((m) => m.name), ['Sardines']);
     expect(home.refreshes, 1);
   });
 
