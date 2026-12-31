@@ -1,148 +1,111 @@
 {
-  "@clearOffCacheSubtitle": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      },
-      "size": {
-        "type": "String"
-      }
-    }
-  },
-  "@csvImportPartialLabel": {
-    "placeholders": {
-      "imported": {
-        "type": "int"
-      },
-      "skipped": {
-        "type": "int"
-      }
-    }
-  },
-  "@csvImportSuccessLabel": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
-  "@deleteSelectedRecipesConfirmTitle": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
-  "@driPanelReferenceLabel": {
-    "placeholders": {
-      "value": {
-        "type": "String"
-      }
-    }
-  },
-  "@diaryMealKcalConsumedOfTarget": {
-    "placeholders": {
-      "consumed": {
-        "type": "String"
-      },
-      "target": {
-        "type": "String"
-      }
-    }
-  },
-  "@importActivityConfirmTitle": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
-  "@importMealConfirmContent": {
-    "placeholders": {
-      "mealType": {
-        "type": "String"
-      }
-    }
-  },
-  "@importMealConfirmTitle": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
-  "@importOffFetchFailedLabel": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
-  "@importRecipeConfirmContent": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
-  "@profileTargetWeightToGo": {
-    "placeholders": {
-      "value": {
-        "type": "String"
-      }
-    }
-  },
-  "@recipeIngredientCountLabel": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
-  "@selectionCountLabel": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
-  "activityExample": "es. corsa, bicicletta, yoga ...",
+  "activityExample": "es. corsa, ciclismo, yoga ...",
   "activityLabel": "Attività",
   "addItemLabel": "Aggiungi nuovo alimento:",
   "addLabel": "Aggiungi",
-  "additionalInfoLabelCompendium2011": "Informazioni fornite\ndal\n'2024 Compendium\ndelle Attività Fisiche'",
+  "additionalInfoLabelCompendium2011": "Informazioni fornite\ndal\n'Compendium\ndelle Attività Fisiche 2024'",
   "additionalInfoLabelCustom": "Alimento personalizzato",
   "additionalInfoLabelFDC": "Maggiori informazioni su\nFoodData Central",
   "additionalInfoLabelSource": "Maggiori informazioni su\n{sourceName}",
-  "foodSourcesAlwaysEnabledLabel": "Sempre attivo",
-  "foodSourcesHelpText": "I risultati di ricerca provengono da questi database alimentari. Open Food Facts alimenta la ricerca di prodotti e codici a barre ed è sempre attivo.",
   "machineTranslatedNameHint": "Nome tradotto automaticamente",
   "measureUnitBar": "{count, plural, one{barretta} other{barrette}}",
-  "@measureUnitBar": {"placeholders": {"count": {"type": "num"}}},
+  "@measureUnitBar": {
+    "placeholders": {
+      "count": {
+        "type": "num"
+      }
+    }
+  },
   "measureUnitBottle": "{count, plural, one{bottiglia} other{bottiglie}}",
-  "@measureUnitBottle": {"placeholders": {"count": {"type": "num"}}},
+  "@measureUnitBottle": {
+    "placeholders": {
+      "count": {
+        "type": "num"
+      }
+    }
+  },
   "measureUnitCan": "{count, plural, one{lattina} other{lattine}}",
-  "@measureUnitCan": {"placeholders": {"count": {"type": "num"}}},
+  "@measureUnitCan": {
+    "placeholders": {
+      "count": {
+        "type": "num"
+      }
+    }
+  },
   "measureUnitCup": "{count, plural, one{tazza} other{tazze}}",
-  "@measureUnitCup": {"placeholders": {"count": {"type": "num"}}},
+  "@measureUnitCup": {
+    "placeholders": {
+      "count": {
+        "type": "num"
+      }
+    }
+  },
   "measureUnitEgg": "{count, plural, one{uovo} other{uova}}",
-  "@measureUnitEgg": {"placeholders": {"count": {"type": "num"}}},
+  "@measureUnitEgg": {
+    "placeholders": {
+      "count": {
+        "type": "num"
+      }
+    }
+  },
   "measureUnitPackage": "{count, plural, one{confezione} other{confezioni}}",
-  "@measureUnitPackage": {"placeholders": {"count": {"type": "num"}}},
+  "@measureUnitPackage": {
+    "placeholders": {
+      "count": {
+        "type": "num"
+      }
+    }
+  },
   "measureUnitPiece": "{count, plural, one{pezzo} other{pezzi}}",
-  "@measureUnitPiece": {"placeholders": {"count": {"type": "num"}}},
+  "@measureUnitPiece": {
+    "placeholders": {
+      "count": {
+        "type": "num"
+      }
+    }
+  },
   "measureUnitPortion": "{count, plural, one{porzione} other{porzioni}}",
-  "@measureUnitPortion": {"placeholders": {"count": {"type": "num"}}},
+  "@measureUnitPortion": {
+    "placeholders": {
+      "count": {
+        "type": "num"
+      }
+    }
+  },
   "measureUnitServing": "{count, plural, one{porzione} other{porzioni}}",
-  "@measureUnitServing": {"placeholders": {"count": {"type": "num"}}},
+  "@measureUnitServing": {
+    "placeholders": {
+      "count": {
+        "type": "num"
+      }
+    }
+  },
   "measureUnitSlice": "{count, plural, one{fetta} other{fette}}",
-  "@measureUnitSlice": {"placeholders": {"count": {"type": "num"}}},
+  "@measureUnitSlice": {
+    "placeholders": {
+      "count": {
+        "type": "num"
+      }
+    }
+  },
   "measureUnitTablespoon": "{count, plural, one{cucchiaio} other{cucchiai}}",
-  "@measureUnitTablespoon": {"placeholders": {"count": {"type": "num"}}},
+  "@measureUnitTablespoon": {
+    "placeholders": {
+      "count": {
+        "type": "num"
+      }
+    }
+  },
   "measureUnitTeaspoon": "{count, plural, one{cucchiaino} other{cucchiaini}}",
-  "@measureUnitTeaspoon": {"placeholders": {"count": {"type": "num"}}},
+  "@measureUnitTeaspoon": {
+    "placeholders": {
+      "count": {
+        "type": "num"
+      }
+    }
+  },
   "settingsFoodSourcesLabel": "Database alimentari",
-  "settingsFoodSourcesSubtitle": "Scegli da dove provengono i risultati di ricerca",
+  "settingsFoodSourcesSubtitle": "Scegli da dove provengono i risultati delle ricerche alimentari",
   "onboardingOtherOptionsLabel": "Altre opzioni",
   "onboardingOtherOptionsSubtitle": "Personalizza l'app — potrai cambiare tutto in seguito nelle impostazioni",
   "additionalInfoLabelOFF": "Maggiori informazioni su\nOpenFoodFacts",
@@ -150,14 +113,13 @@
   "additionalInfoLabelUnknown": "Alimento sconosciuto",
   "ageLabel": "Età",
   "allItemsLabel": "Tutti",
-  "alphaVersionName": "[Alpha]",
+  "alphaVersionName": "[Alfa]",
   "appDescription": "OpenNutriTracker è un tracker di calorie e nutrienti gratuito e open-source che rispetta la tua privacy.",
   "appLicenseLabel": "Licenza GPL-3.0",
   "appTitle": "OpenNutriTracker",
   "appVersionName": "Versione {versionNumber}",
   "barcodeInvalidEan13CheckDigit": "Questo codice a barre a 13 cifre sembra digitato male, l'ultima cifra non corrisponde alle altre",
   "baseQuantityLabel": "Valori nutrizionali per",
-  "betaVersionName": "[Beta]",
   "bmiInfo": "L'Indice di Massa Corporea (BMI) è un indice per classificare sovrappeso e obesità negli adulti. È definito come peso in chilogrammi diviso per l'altezza in metri al quadrato (kg/m²).\n\nIl BMI non differenzia tra massa grassa e muscolare e può essere fuorviante per alcune persone.",
   "bmiInfoClassificationSection": "Classificazione OMS",
   "bmiInfoFormulaSection": "Formula",
@@ -166,7 +128,7 @@
   "breakfastExample": "es. cereali, latte, caffè ...",
   "breakfastLabel": "Colazione",
   "burnedLabel": "bruciate",
-  "buttonNextLabel": "AVANTI",
+  "buttonNextLabel": "PROSSIMA",
   "buttonResetLabel": "Resetta",
   "buttonSaveLabel": "Salva",
   "buttonStartLabel": "INIZIA",
@@ -192,6 +154,16 @@
   "clearOffCacheConfirmTitle": "Svuotare la cache?",
   "clearOffCacheLabel": "Svuota cache",
   "clearOffCacheSubtitle": "{count} elementi · {size}",
+  "@clearOffCacheSubtitle": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "size": {
+        "type": "String"
+      }
+    }
+  },
   "cmLabel": "cm",
   "codeCopiedLabel": "Codice copiato",
   "copyCodeLabel": "Copia codice",
@@ -206,7 +178,24 @@
   "csvImportContributeOffPrefix": "Hai un codice a barre? Contribuisci il prodotto a Open Food Facts:",
   "csvImportErrorLabel": "Impossibile leggere il file CSV. Controlla il formato e riprova.",
   "csvImportPartialLabel": "Importati {imported} pasti; {skipped} righe ignorate per dati non validi.",
+  "@csvImportPartialLabel": {
+    "placeholders": {
+      "imported": {
+        "type": "int"
+      },
+      "skipped": {
+        "type": "int"
+      }
+    }
+  },
   "csvImportSuccessLabel": "Importati {count} pasti.",
+  "@csvImportSuccessLabel": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "customActivityDescription": "Inserisci direttamente le calorie bruciate, per allenamenti non in elenco o letture da un fitness tracker",
   "customActivityDescriptionKj": "Inserisci direttamente i kilojoule bruciati, per allenamenti non in elenco o letture da un fitness tracker",
   "customActivityKcalHint": "es. 250",
@@ -234,18 +223,21 @@
       }
     }
   },
-  "customMealsDeleteConfirmContent": "Tutte le voci del diario che utilizzano questo pasto verranno rimosse.",
   "customMealsDeleteConfirmTitle": "Eliminare il pasto personalizzato?",
   "customMealsEmptyLabel": "Nessun pasto personalizzato salvato.",
   "dailyKcalAdjustmentLabel": "Regolazione kcal giornaliere:",
   "dailyKjAdjustmentLabel": "Regolazione kJ giornalieri:",
-  "dataCollectionLabel": "Invia segnalazioni di arresto anonime per aiutarci a correggere i bug. Non vengono inclusi diario alimentare, peso o dati personali.",
+  "dataCollectionLabel": "Invia segnalazioni di arresto per aiutarci a correggere i bug. Non vengono inclusi diario alimentare o peso.",
   "deleteAllLabel": "Elimina tutto",
-  "settingsDeleteAllDataLabel": "Elimina tutti i miei dati",
-  "settingsDeleteAllDataSubtitle": "Profilo, pasti, attività e cronologia del peso",
-  "settingsDeleteAllDataConfirmTitle": "Eliminare tutti i tuoi dati?",
-  "settingsDeleteAllDataConfirmContent": "Questa operazione rimuove in modo permanente da questo dispositivo il tuo profilo, i pasti, le attività, la cronologia del peso e tutte le ricette personalizzate. I database di Open Food Facts e USDA Food Data Central non vengono modificati. L'operazione non può essere annullata.",
-  "settingsDeleteAllDataConfirmAction": "Elimina tutto",
+  "settingsDeleteAllDataLabel": "Reimposta i dati del profilo",
+  "settingsDeleteAllDataSubtitle": "Profilo, pasti, attività, cronologia del peso e digiuni",
+  "settingsDeleteAllDataConfirmTitle": "Reimpostare i dati del profilo?",
+  "settingsDeleteAllDataConfirmContent": "Questa operazione rimuove il tuo profilo, i pasti, le attività, la cronologia del peso e i digiuni, solo per il profilo corrente. Rimuove anche l'eventuale chiave API e l'indirizzo del server delle funzioni IA, condivisi da tutti i profili su questo dispositivo. I contenuti condivisi (pasti personalizzati, ricette, modelli di attività) e i cataloghi Open Food Facts e USDA Food Data Central non vengono modificati. L'operazione non può essere annullata.",
+  "policyChangeNoticeTitle": "Abbiamo aggiornato l’informativa sulla privacy",
+  "policyChangeNoticeBody": "Non è cambiato nulla in ciò che fa l’app. È cambiato quanto te ne diciamo.\n\nI servizi che hanno sempre ricevuto le tue ricerche ora sono indicati per nome. C’è una nuova sezione sui dati sanitari, per l’importazione degli allenamenti che puoi attivare. E ora dichiariamo la posizione approssimativa che il nostro backend di ricerca alimenti registra insieme a una richiesta e conserva per 24 ore.\n\nIl tuo diario resta sul tuo dispositivo, come sempre.",
+  "policyChangeNoticeReadAction": "Leggi l’informativa",
+  "policyChangeNoticeDismissAction": "Ho capito",
+  "settingsDeleteAllDataConfirmAction": "Reimposta profilo",
   "lowKcalWarningTitle": "Questo obiettivo giornaliero è piuttosto basso",
   "lowKcalWarningBody": "Gli adulti non dovrebbero assumere meno di {threshold} kcal al giorno per periodi prolungati senza una guida medica. Valuta di parlare con un professionista sanitario prima di mantenere un obiettivo così basso.",
   "@lowKcalWarningBody": {
@@ -257,6 +249,13 @@
   },
   "lowKcalWarningViewDisclaimer": "Mostra avviso",
   "deleteSelectedRecipesConfirmTitle": "Eliminare {count} ricetta/e?",
+  "@deleteSelectedRecipesConfirmTitle": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "deleteTimeDialogContent": "Vuoi eliminare l'alimento selezionato?",
   "deleteTimeDialogPluralContent": "Vuoi eliminare tutti gli elementi di questo pasto?",
   "deleteTimeDialogPluralTitle": "Eliminare gli elementi?",
@@ -267,13 +266,19 @@
   "dialogOKLabel": "OK",
   "diaryFutureDateWarning": "Stai modificando una data futura",
   "diaryLabel": "Diario",
-  "diaryMealKcalConsumedOfTarget": "{consumed} / {target} kcal",
   "diaryNutrientPanelDataDisclaimer": "Vengono sommati solo i nutrienti registrati sui pasti che hai inserito. Un pasto senza un valore non contribuisce a quel nutriente — i totali potrebbero quindi essere sottostimati.",
   "diaryNutrientPanelTitle": "Nutrienti di oggi",
   "driPanelInfoTitle": "Apporto di riferimento",
   "driPanelInfoBody": "Questi valori di riferimento provengono dai Dietary Reference Intakes dell'IOM per adulti e variano in base a età e genere. Sono un riferimento, non un obiettivo — le tue esigenze possono essere diverse.",
   "driPanelInfoLinkLabel": "Fonte: IOM Dietary Reference Intakes",
   "driPanelReferenceLabel": "rif. {value}",
+  "@driPanelReferenceLabel": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
   "diarySortByCarbs": "Carboidrati (dal più alto al più basso)",
   "diarySortByFat": "Grassi (dal più alto al più basso)",
   "diarySortByKcal": "Calorie (dal più alto al più basso)",
@@ -285,6 +290,7 @@
   "discardChangesConfirmLabel": "Annulla",
   "discardChangesContent": "Le modifiche non salvate andranno perse.",
   "discardChangesTitle": "Annullare le modifiche?",
+  "disclaimerAcknowledgeLabel": "Ho capito",
   "disclaimerText": "OpenNutriTracker non è un'applicazione medica. Tutti i dati forniti non sono validati e dovrebbero essere utilizzati con cautela. Mantieni uno stile di vita sano e consulta un professionista se hai problemi. L'uso durante malattie, gravidanza o allattamento non è raccomandato. Per le fonti sottoposte a peer review di ogni calcolo, tocca l'icona informativa nella schermata Home o Profilo.",
   "downloadSampleCsvAction": "Pasti di esempio (csv)",
   "downloadSampleJsonAction": "Pasti di esempio (json)",
@@ -312,6 +318,8 @@
   "exportImportCsvRecipesNote": "Il CSV conserva attività, registro pasti e giorni tracciati. Le ricette e le foto allegate restano solo nel JSON — passa a JSON se vuoi includerle nel backup.",
   "exportImportDescription": "Puoi esportare i dati dell'app in un file zip e importarli successivamente. Utile per backup o trasferimento su un altro dispositivo.\n\nL'app non utilizza servizi cloud per memorizzare i tuoi dati.",
   "exportImportErrorLabel": "Errore di esportazione / importazione",
+  "exportImportErrorUnreadableLabel": "Impossibile leggere il file selezionato. Scegli il backup .zip esportato da OpenNutriTracker.",
+  "exportImportErrorWriteFailedLabel": "Impossibile salvare il file nella posizione scelta. Prova una cartella diversa.",
   "exportImportSuccessLabel": "Esportazione / Importazione riuscita",
   "fatLabel": "grassi",
   "fatLabelShort": "g",
@@ -350,19 +358,54 @@
   "importAction": "Importa",
   "importActivityConfirmContent": "Queste attività verranno aggiunte a oggi.",
   "importActivityConfirmTitle": "Importare {count} attività?",
+  "@importActivityConfirmTitle": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "importActivityLabel": "Importa allenamento condiviso",
   "importActivitySuccessLabel": "Allenamento importato",
   "importCustomFoodDataDescription": "Importa i tuoi pasti da un file CSV o incollando JSON. Scarica un esempio per vedere la forma attesa e i campi obbligatori.",
   "importCustomFoodDataLabel": "Importa dati alimentari personalizzati",
   "importMealConfirmContent": "Questi elementi verranno aggiunti a {mealType}.",
+  "@importMealConfirmContent": {
+    "placeholders": {
+      "mealType": {
+        "type": "String"
+      }
+    }
+  },
   "importMealConfirmTitle": "Importare {count} voci?",
+  "@importMealConfirmTitle": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "importMealErrorLabel": "Codice QR non valido",
   "importMealLabel": "Importa pasto condiviso",
   "importMealSuccessLabel": "Pasto importato",
   "importMealsCsvAction": "Importa pasti (csv)",
   "importMealsJsonAction": "Importa pasti (json)",
   "importOffFetchFailedLabel": "{count} elemento/i non è stato possibile recuperare da OpenFoodFacts.",
+  "@importOffFetchFailedLabel": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "importRecipeConfirmContent": "Importare questa ricetta con {count} ingrediente(i)?",
+  "@importRecipeConfirmContent": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "importRecipeErrorLabel": "Impossibile leggere il codice della ricetta",
   "importRecipeLabel": "Importa ricetta",
   "importRecipeSuccessLabel": "Ricetta importata",
@@ -448,6 +491,9 @@
   "noActivityRecentlyAddedLabel": "Nessuna attività aggiunta di recente",
   "noMealsRecentlyAddedLabel": "Nessun pasto aggiunto di recente",
   "noResultsFound": "Nessun risultato trovato",
+  "noResultsSubtitle": "Nessun alimento corrisponde a questa ricerca. Prova un altro nome, scansiona il codice a barre o creane uno personalizzato.",
+  "noResultsScanBarcode": "Scansiona codice a barre",
+  "noResultsCreateCustomFood": "Crea alimento personalizzato",
   "notAvailableLabel": "N/D",
   "nothingAddedLabel": "Niente aggiunto",
   "notificationsDailyReminderBody": "Non dimenticare di registrare i tuoi pasti oggi!",
@@ -475,14 +521,30 @@
   "nutritionalStatusUnderweight": "Sottopeso",
   "offDisclaimer": "I dati forniti da questa app provengono dal database Open Food Facts. Non è possibile garantire l'accuratezza, la completezza o l'affidabilità delle informazioni fornite. I dati sono forniti \"così come sono\" e la fonte originale (Open Food Facts) non è responsabile per eventuali danni derivanti dall'uso dei dati.",
   "onboardingActivityQuestionSubtitle": "Quanto sei attivo? (senza allenamenti)",
+  "onboardingAdultEquationNotice": "Gli obiettivi calorici sono calcolati con equazioni di riferimento per adulti. Sotto i 19 anni, verifica il risultato con un medico o un dietista.",
   "onboardingBirthdayHint": "Inserisci data",
-  "onboardingBirthdayQuestionSubtitle": "Quando è il tuo compleanno?",
-  "onboardingEnterBirthdayLabel": "Data di nascita",
+  "onboardingBlockedActivitySnack": "Seleziona il tuo livello di attività per continuare",
+  "onboardingBlockedBodySnack": "Inserisci un'altezza e un peso validi per continuare",
+  "onboardingBlockedDemoPolicySnack": "Accetta l'informativa sulla privacy per provare la demo",
+  "onboardingBlockedGoalSnack": "Seleziona il tuo obiettivo di peso per continuare",
+  "onboardingBlockedOverviewSnack": "Mancano alcuni dati. Torna indietro e completa i passaggi precedenti.",
+  "onboardingBlockedPolicySnack": "Accetta l'informativa sulla privacy per continuare",
   "onboardingGenderQuestionSubtitle": "Qual è il tuo sesso?",
   "onboardingGoalQuestionSubtitle": "Qual è il tuo obiettivo di peso attuale?",
+  "onboardingFoodSourcesEnabledCount": "{enabled} di {total} attivi",
+  "onboardingGoalSuggestedBadge": "Consigliato",
+  "onboardingGoalSuggestionTarget": "In base al peso obiettivo che hai inserito.",
   "onboardingHeightExampleHintCm": "es. 170",
   "onboardingHeightExampleHintFt": "es. 5.8",
   "onboardingHeightQuestionSubtitle": "Qual è la tua altezza attuale?",
+  "onboardingHealthyRangeApply": "Usa {weight}",
+  "onboardingHealthyRangeLabel": "Intervallo sano per {height}: {range}",
+  "onboardingHealthyRangeSource": "OMS, BMI 18,5–24,9",
+  "onboardingImplausibleChange": "Modifica",
+  "onboardingImplausibleHeightBody": "{value} è un'altezza insolita. Mantenerla?",
+  "onboardingImplausibleKeep": "Mantieni",
+  "onboardingImplausibleTitle": "Ricontrolla questo valore",
+  "onboardingImplausibleWeightBody": "{value} è un peso insolito. Mantenerlo?",
   "onboardingIntroDescription": "Per iniziare, l'app ha bisogno di alcune informazioni su di te per calcolare il tuo obiettivo calorico giornaliero.\nTutte le informazioni su di te sono memorizzate in modo sicuro sul tuo dispositivo.",
   "onboardingIntroSourcesLinkLabel": "Consulta le fonti dei nostri calcoli medici",
   "onboardingTryDemoLabel": "Prova la demo",
@@ -508,7 +570,7 @@
   "ozUnit": "oz",
   "paActiveVideoGames": "videogiochi attivi",
   "paActiveVideoGamesDesc": "Wii Sports, Dance Dance Revolution, generale",
-  "paAmericanFootballGeneral": "football americano",
+  "paAmericanFootballGeneral": "Football americano",
   "paAmericanFootballGeneralDesc": "touch, flag, generale",
   "paArcheryGeneral": "tiro con l'arco",
   "paArcheryGeneralDesc": "non per caccia",
@@ -564,7 +626,7 @@
   "paDartsWallDesc": "da muro o da giardino",
   "paDivingGeneral": "immersioni",
   "paDivingGeneralDesc": "apnea, subacquea, generale",
-  "paDivingSpringboardPlatform": "tuffi",
+  "paDivingSpringboardPlatform": "Tuffi (da piattaforma)",
   "paDivingSpringboardPlatformDesc": "trampolino o piattaforma",
   "paFencing": "scherma",
   "paFencingDesc": "generale",
@@ -695,7 +757,6 @@
   "paTaiChiQiGongGeneralDesc": "generale",
   "paTennisGeneral": "tennis",
   "paTennisGeneralDesc": "generale",
-  "paTrackField": "atletica leggera",
   "paTrackField1Desc": "(es. peso, disco, martello)",
   "paTrackField2Desc": "(es. salto in alto, salto in lungo, triplo salto, giavellotto, salto con l'asta)",
   "paTrackField3Desc": "(es. steeplechase, ostacoli)",
@@ -745,6 +806,13 @@
   "profileTargetWeightNotSetLabel": "Non impostato",
   "profileTargetWeightReached": "Hai raggiunto il tuo obiettivo",
   "profileTargetWeightToGo": "{value} al tuo obiettivo",
+  "@profileTargetWeightToGo": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
   "profileWeightHistoryTitle": "Cronologia del peso",
   "proteinLabel": "proteine",
   "proteinLabelShort": "p",
@@ -773,6 +841,13 @@
   "recipeImageTakePhoto": "Scatta una foto",
   "recipeIngredientAmountLabel": "Quantità",
   "recipeIngredientCountLabel": "{count} ingrediente/i",
+  "@recipeIngredientCountLabel": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "recipeIngredientUnitLabel": "Unità",
   "recipeIngredientsLabel": "Ingredienti",
   "recipeInvalidTotalWeightLabel": "Il peso totale deve essere maggiore di zero",
@@ -791,7 +866,6 @@
   "recipeServingsCountLabel": "Porzioni (opzionale)",
   "recipeTagsHelper": "Separati da virgola, es. \"colazione, vegano\"",
   "recipeTagsLabel": "Tag",
-  "recipeTotalWeightHelper": "Predefinito come somma degli ingredienti. I liquidi sono approssimati a 1 ml ≈ 1 g.",
   "recipeTotalWeightLabel": "Peso totale (g)",
   "recipesEmptyHint": "Crea un pasto da più ingredienti e riutilizzalo come qualsiasi altro alimento.",
   "recipesEmptyLabel": "Nessuna ricetta ancora",
@@ -818,7 +892,14 @@
   "selectPalCategoryLabel": "Seleziona livello di attività",
   "selectWeightDialogLabel": "Seleziona peso",
   "selectionCountLabel": "{count} selezionati",
-  "sendAnonymousUserData": "Invia dati di utilizzo anonimi",
+  "@selectionCountLabel": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "sendCrashReports": "Invia segnalazioni di arresto",
   "servingLabel": "Porzione",
   "servingSizeLabelImperial": "Una porzione (oz/fl oz)",
   "servingSizeLabelMetric": "Una porzione",
@@ -939,8 +1020,6 @@
   "settingsVolumeLabel": "Volume",
   "shareActivityLabel": "Condividi allenamento",
   "shareCodeLabel": "Condividi codice",
-  "shareJsonImportContent": "Questi pasti verranno aggiunti al tuo diario.",
-  "shareJsonImportErrorLabel": "Impossibile leggere il JSON condiviso. Verificare che corrisponda al formato previsto.",
   "shareMealLabel": "Condividi pasto",
   "shareRecipeLabel": "Condividi ricetta",
   "snackExample": "es. mela, gelato, cioccolato ...",
@@ -962,6 +1041,7 @@
   "sourcesOpenSourceLabel": "Apri la fonte",
   "sourcesScreenIntro": "OpenNutriTracker utilizza per ogni calcolo metodologie consolidate e sottoposte a peer review. I riferimenti seguenti rimandano alle fonti originali, così puoi verificare ogni numero in autonomia.",
   "sugarLabel": "zuccheri",
+  "suggestedLabel": "Suggerito",
   "suppliedLabel": "assunte",
   "transFatLabel": "grassi trans",
   "unitLabel": "Unità",
@@ -1032,29 +1112,32 @@
   "customMealsMergeChooseSurvivorTitle": "Quale rimane?",
   "customMealsMergeContinueAction": "Continua",
   "customMealsMergeConfirmTitle": "Unire gli alimenti personalizzati?",
-  "customMealsMergeConfirmContent": "Tutte le voci registrate con {loser} verranno sostituite e mostrate come {winner}, e {loser} sarà rimosso dai tuoi alimenti personalizzati. Questa operazione non può essere annullata.",
-  "@customMealsMergeConfirmContent": {
-    "placeholders": {
-      "loser": { "type": "String" },
-      "winner": { "type": "String" }
-    }
-  },
   "customMealsMergeConfirmAction": "Unisci",
   "customMealsMergeSuccessSnackbarOne": "Unito — {winner} ora ha 1 voce registrata.",
   "@customMealsMergeSuccessSnackbarOne": {
-    "placeholders": { "winner": { "type": "String" } }
+    "placeholders": {
+      "winner": {
+        "type": "String"
+      }
+    }
   },
   "customMealsMergeSuccessSnackbarOther": "Unito — {winner} ora ha {count} voci registrate.",
   "@customMealsMergeSuccessSnackbarOther": {
     "placeholders": {
-      "count": { "type": "int" },
-      "winner": { "type": "String" }
+      "count": {
+        "type": "int"
+      },
+      "winner": {
+        "type": "String"
+      }
     }
   },
   "fastingHomeChipBody": "Digiuno · {remaining} rimanenti",
   "@fastingHomeChipBody": {
     "placeholders": {
-      "remaining": { "type": "String" }
+      "remaining": {
+        "type": "String"
+      }
     }
   },
   "fastingNotificationChannelName": "Timer del digiuno",
@@ -1084,5 +1167,232 @@
   "quickAddActivityAddedSnack": "Attività aggiunta",
   "quickAddActivityNameLabel": "Nome (facoltativo)",
   "scannerLockOrientationTooltip": "Blocca in verticale",
-  "scannerUnlockOrientationTooltip": "Consenti rotazione"
+  "scannerUnlockOrientationTooltip": "Consenti rotazione",
+  "bulkAddTitle": "Aggiungi più alimenti",
+  "bulkAddInputHint": "2 uova, 100g pane tostato, caffè nero",
+  "bulkAddParseLabel": "Cerca alimenti",
+  "bulkAddSubmitLabel": "Registra {count} alimenti",
+  "bulkAddNoMatchLabel": "Nessuna corrispondenza per questo alimento",
+  "bulkAddUncertainLabel": "Verifica questa corrispondenza",
+  "bulkAddSkipLabel": "Salta",
+  "bulkAddIncludeLabel": "Includi",
+  "bulkAddChooseFoodLabel": "Scegli un altro alimento",
+  "bulkAddNothingToLogLabel": "Niente da registrare",
+  "bulkAddSearchFailedLabel": "Ricerca degli alimenti non riuscita",
+  "bulkAddCheckAmountLabel": "Controlla l'unità di questa quantità",
+  "bulkAddDefaultAmountLabel": "Quantità non indicata",
+  "bulkAddErrorInvalidName": "Voce {number}: nome dell'alimento non valido",
+  "bulkAddErrorQuantityTooSmall": "Voce {number}: la quantità deve essere maggiore di 0",
+  "bulkAddErrorQuantityTooLarge": "Voce {number}: la quantità non può superare {bound}",
+  "bulkAddRowQuantityInvalid": "Inserisci un numero con al massimo due decimali",
+  "bulkAddRowQuantityTooSmall": "La quantità deve essere maggiore di 0",
+  "bulkAddRowQuantityTooLarge": "La quantità non può superare {bound}",
+  "settingsAiAssistLabel": "Assistenza AI",
+  "settingsAiAssistNotConfiguredLabel": "Disattivata — nessuna chiave salvata",
+  "settingsAiAssistOnLabel": "Attiva",
+  "settingsAiAssistPausedLabel": "In pausa — chiave salvata",
+  "settingsAiAssistEnabledLabel": "Usa l'assistenza AI",
+  "aiAssistExperimentalLabel": "Sperimentale",
+  "aiAssistExperimentalNote": "Questa funzione può cambiare o essere rimossa, e i fornitori e i modelli offerti possono cambiare con essa.",
+  "aiConsentTitle": "Prima di attivarlo",
+  "bulkAddModelHintLabel": "Un modello può leggerlo per te",
+  "bulkAddModelHintKeyLabel": "Con la tua chiave API",
+  "aiConsentChangeProviderNote": "Puoi cambiare fornitore in seguito. Le condizioni di ciascun fornitore sono nelle impostazioni e non viene inviato nulla di ciò che digiti o fotografi finché non usi la funzione.",
+  "aiConsentOwnServerCheckNote": "Quando salvi l'indirizzo del tuo server, l'app gli chiede anche quali modelli offre ed esegue un'unica verifica della configurazione — una riga di esempio fissa e una nostra foto di esempio, mai nulla di tuo.",
+  "aiConsentAgreeLabel": "HO CAPITO",
+  "aiAssistDisclosureAnthropic": "Con una chiave salvata, il testo che digiti nella schermata di aggiunta multipla — e ogni foto che scegli di far leggere lì — viene inviato ad Anthropic. Le foto vengono inviate solo per quella singola richiesta e mai salvate.",
+  "aiAssistDisclosureOpenRouter": "Con una chiave salvata, il testo che digiti nella schermata di aggiunta multipla — e ogni foto che scegli di far leggere lì — viene inviato a OpenRouter, che lo inoltra al fornitore del modello scelto. A ogni richiesta OpenRouter trasmette inoltre a quel fornitore un identificativo di account, e questo non può essere disattivato. I tuoi contenuti non vengono conservati oltre l'instradamento della richiesta, salvo quanto necessario per il rilevamento degli abusi, la sicurezza, la fatturazione o gli obblighi di legge. Il fornitore che serve il tuo modello conserva quanto riceve secondo le proprie politiche.",
+  "aiAssistDisclosureOpenAI": "Con una chiave salvata, il testo che digiti nella schermata di aggiunta multipla — e ogni foto che scegli di far leggere lì — viene inviato a OpenAI. OpenAI conserva quanto invii fino a 30 giorni per il rilevamento degli abusi, e più a lungo se lo richiede la legge o se è ragionevolmente necessario per proteggere i propri servizi o terzi da danni.",
+  "aiAssistProviderOwnServerLabel": "Il tuo server",
+  "aiAssistEndpointFieldLabel": "Indirizzo del server",
+  "aiAssistModelFieldLabel": "Nome del modello",
+  "aiAssistEndpointInvalidLabel": "Inserisci un indirizzo che inizi con http:// o https://",
+  "aiAssistModelRequiredLabel": "Indica il nome del modello che questo server deve usare.",
+  "aiAssistEndpointPublicPlaintextLabel": "Questo indirizzo è pubblico e non cifrato, quindi le richieste verso di esso vengono rifiutate. Usa https o un indirizzo privato.",
+  "aiAssistProbeSectionLabel": "Verifica della configurazione",
+  "aiAssistProbeRunningLabel": "Verifica del server in corso. I due controlli vengono eseguiti uno dopo l'altro, quindi può richiedere fino a {minutes, plural, one{un minuto} other{{minutes} minuti}}: puoi chiudere questa finestra, la risposta sarà qui quando torni.",
+  "aiAssistProbeCheckLabel": "Verifica il server",
+  "aiAssistProbeTextLabel": "Testo del pasto",
+  "aiAssistProbePhotoLabel": "Foto",
+  "aiAssistProbePassedLabel": "Verificato: questo server ha risposto con degli elementi.",
+  "aiAssistProbeUnknownLabel": "Non ancora verificato.",
+  "aiAssistProbeNoAnswerLabel": "Verificato: non è arrivata alcuna risposta, quindi non si è appreso nulla su questo server. Riprova quando è acceso e raggiungibile.",
+  "aiAssistProbeTextFailedLabel": "Verificato: questo modello non ha restituito alcun elemento. I pasti scritti vengono comunque letti dall'analizzatore offline e puoi provarci lo stesso.",
+  "aiAssistProbePhotoFailedLabel": "Verificato: questo modello non ha restituito alcun elemento per una foto, quindi la lettura delle foto non viene offerta per questo server.",
+  "aiAssistLoadModelsLabel": "Carica i modelli",
+  "aiAssistPickModelLabel": "Scegli un modello",
+  "aiAssistModelsUnreachableLabel": "Non è stato possibile raggiungere {host}. Potrebbe essere in sospensione, su un'altra rete o dietro una VPN spenta: scrivi invece il nome del modello.",
+  "aiAssistModelsEmptyLabel": "{host} ha risposto e non elenca alcun modello. Scrivi il nome del modello.",
+  "aiAssistModelsRejectedLabel": "{host} ha risposto, ma non con un elenco di modelli. Controlla l'indirizzo, oppure scrivi il nome del modello.",
+  "aiAssistModelsInsecureLabel": "Non è stato inviato nulla: quell'indirizzo è pubblico e non cifrato. Usa https, oppure scrivi il nome del modello.",
+  "aiAssistProviderLabel": "Fornitore",
+  "aiAssistModelLabel": "Modello",
+  "aiAssistServedByLabel": "Fornito da {provider}",
+  "aiAssistModelRecommendedLabel": "Consigliato",
+  "aiAssistModelCheaperLabel": "Più economico, ma meno affidabile con foto di bassa qualità",
+  "aiAssistModelMoreItemsLabel": "Elenca più voci da una foto",
+  "aiAssistModelCheapestLabel": "Il più economico dell'elenco",
+  "aiAssistNoKeyForProviderLabel": "Nessuna chiave salvata per questo fornitore.",
+  "aiAssistKeyFieldLabel": "Chiave API {provider}",
+  "aiAssistKeySavedLabel": "Chiave salvata",
+  "aiAssistRemoveKeyLabel": "Rimuovi chiave",
+  "bulkAddReadByModelLabel": "Letto dall'AI — controlla ogni riga",
+  "bulkAddModelKeyRejectedLabel": "IA non usata: la tua chiave API è stata rifiutata.",
+  "bulkAddModelUnsupportedLabel": "IA non usata: il modello scelto non è utilizzabile.",
+  "bulkAddModelNoCreditLabel": "L'IA non è stata eseguita: il credito del tuo account provider è esaurito.",
+  "bulkAddModelInsecureServerLabel": "L'IA non è stata eseguita: indirizzo pubblico e non cifrato.",
+  "bulkAddModelTimedOutLabel": "L'IA non è stata eseguita: il tuo server non ha risposto in tempo.",
+  "bulkAddWaitElapsedLabel": "In attesa del tuo server · {seconds} s",
+  "bulkAddWaitModelLoadingLabel": "Il tuo server potrebbe star caricando il modello. La prima richiesta dopo un po' di tempo può richiedere uno o due minuti: è normale.",
+  "bulkAddWaitCancelLabel": "Annulla",
+  "bulkAddPhotoLabel": "Leggi una foto",
+  "bulkAddPhotoDisclosureCommon": "OpenNutriTracker non ne conserva alcuna copia e la foto non finisce mai nelle tue esportazioni.",
+  "bulkAddPhotoDisclosureAnthropic": "La foto viene inviata ad Anthropic per riconoscere gli alimenti che contiene.",
+  "bulkAddPhotoDisclosureOpenRouter": "La foto viene inviata a OpenRouter, che la inoltra a {provider} per riconoscere gli alimenti che contiene.",
+  "bulkAddPhotoDisclosureOpenAI": "La foto viene inviata a OpenAI per riconoscere gli alimenti che contiene. OpenAI la conserva fino a 30 giorni per il rilevamento degli abusi, e più a lungo se lo richiede la legge o se è ragionevolmente necessario per proteggere i propri servizi o terzi da danni.",
+  "bulkAddPhotoDisclosureOwnServer": "La foto viene inviata a {host} per riconoscere gli alimenti che contiene.",
+  "bulkAddReadFromPhotoLabel": "Letto da una foto — controlla ogni alimento e quantità",
+  "bulkAddPhotoUnavailableLabel": "Attiva l'assistenza AI ai pasti nelle impostazioni per leggere le foto",
+  "bulkAddPhotoKeyRejectedLabel": "La tua chiave API è stata rifiutata. Controllala nelle impostazioni.",
+  "bulkAddPhotoCameraFailedLabel": "Impossibile aprire la fotocamera. Controlla l'autorizzazione della fotocamera e riprova.",
+  "bulkAddPhotoFailedLabel": "Impossibile leggere la foto. Controlla la connessione e riprova.",
+  "bulkAddPhotoUnreadableLabel": "Impossibile usare quell'immagine. Prova un'altra foto.",
+  "bulkAddPhotoUnsupportedLabel": "Questo modello non può leggere le foto. Scegline un altro nelle impostazioni o digita le voci.",
+  "bulkAddPhotoNoCreditLabel": "Impossibile pagare questa richiesta: il credito del tuo account provider è esaurito. Ricaricalo presso il provider, oppure inserisci gli alimenti manualmente.",
+  "bulkAddPhotoNoFoodLabel": "Nessun alimento riconosciuto in questa foto. Prova un'altra foto o digita le voci.",
+  "settingsHealthSyncSubtitle": "Importa gli allenamenti",
+  "healthSyncAutoImportLabel": "Importa automaticamente gli allenamenti da {platform}",
+  "healthSyncKcalMultiplierLabel": "Credito calorico degli allenamenti",
+  "healthSyncKcalMultiplierSubtitle": "Il corpo di solito compensa l’attività fisica bruciando meno calorie nel resto della giornata. Con il 100% ogni caloria dell’allenamento viene accreditata sull’obiettivo giornaliero.",
+  "healthSyncKcalMultiplierValueLabel": "{percent}%",
+  "healthSyncSuggestedLabel": "Consigliato per te: {percent}%",
+  "healthSyncImportNowLabel": "Importa ora",
+  "healthSyncLastImportLabel": "Ultima importazione: {time}",
+  "healthSyncNeverImportedLabel": "Nessun allenamento importato finora",
+  "healthSyncImportedCountLabel": "{count, plural, =0{Nessun nuovo allenamento} one{1 allenamento importato} other{{count} allenamenti importati}}",
+  "healthSyncPermissionDeniedLabel": "Accesso a {platform} non concesso. Consenti a OpenNutriTracker di leggere gli allenamenti per importarli.",
+  "healthSyncDisclosureTitle": "Importare gli allenamenti da {platform}?",
+  "healthSyncDisclosureBody": "OpenNutriTracker leggerà i tuoi allenamenti conclusi da {platform} — tipo, quando si sono svolti, quanto sono durati e l'energia che riportano.\n\nGli allenamenti vengono inseriti nel diario come attività che puoi modificare o eliminare; l'energia riportata aumenta l'obiettivo calorico di quel giorno di una quota che scegli tu.",
+  "healthSyncDisclosureBodyFatAddendum": "OpenNutriTracker leggerà anche l'ultima percentuale di massa grassa registrata su {platform}. Il dato sulla massa grassa serve a suggerire quale debba essere quella quota.",
+  "healthSyncDisclosureFooter": "Nulla viene riscritto su {platform} e nulla viene inviato altrove: resta su questo dispositivo.\n\nPuoi disattivarlo in qualsiasi momento, e da quel momento non viene letto altro.",
+  "healthSyncDisclosureContinueAction": "Continua",
+  "healthSyncUnavailableLabel": "I dati sulla salute non sono disponibili su questo dispositivo. L’importazione degli allenamenti richiede Health Connect su Android o Apple Health su iOS.",
+  "sourcesEnergyCompensationTitle": "Credito calorico degli allenamenti",
+  "sourcesEnergyCompensationDescription": "Gli allenamenti importati vengono accreditati con un’energia inferiore a quella riportata dal dispositivo. Le persone compensano l’attività fisica bruciando meno calorie nel resto della giornata: in media circa il 28%, di più con una massa grassa elevata. Il valore consigliato deriva da questa ricerca e puoi modificarlo in Impostazioni → Sincronizzazione salute. L’energia è quella riportata dall’app o dal dispositivo che ha registrato l’allenamento, non è calcolata con la formula MET dell’app.",
+  "settingsDefaultToRawFoodUnitsLabel": "Predefinito per peso o volume, non per porzione",
+  "settingsDefaultToRawFoodUnitsSubtitle": "Quando un cibo ha una porzione, registralo per peso o volume. Puoi comunque scegliere le porzioni dal menù a cascata delle unità.",
+  "addToSectionLabel": "Aggiungi a {section}",
+  "@addToSectionLabel": {
+    "description": "Screen reader label of the plus at the foot of a meal or activity list, e.g. 'Add to Breakfast'.",
+    "placeholders": {
+      "section": {
+        "type": "String"
+      }
+    }
+  },
+  "calorieWidgetAccessibilityLabel": "{consumed} su {goal} kilocalorie",
+  "@calorieWidgetAccessibilityLabel": {
+    "description": "Spoken by VoiceOver for the iOS home-screen calorie widget.",
+    "placeholders": {
+      "consumed": {
+        "type": "String"
+      },
+      "goal": {
+        "type": "String"
+      }
+    }
+  },
+  "calorieWidgetDescription": "Calorie assunte oggi e il tuo obiettivo.",
+  "@calorieWidgetDescription": {
+    "description": "Subtitle of the calorie widget in the iOS widget gallery."
+  },
+  "calorieWidgetGoalLabel": "di {goal}",
+  "@calorieWidgetGoalLabel": {
+    "description": "Shown under the kcal eaten inside the calorie widget's progress ring, e.g. 'of 2000'.",
+    "placeholders": {
+      "goal": {
+        "type": "String"
+      }
+    }
+  },
+  "calorieWidgetOpenAppHint": "Apri l'app",
+  "@calorieWidgetOpenAppHint": {
+    "description": "Calorie widget placeholder, shown until the app has written today's figures."
+  },
+  "errorLoadingFavourites": "Errore durante il caricamento dei preferiti",
+  "favouriteAddTooltip": "Aggiungi ai preferiti",
+  "favouriteRemoveTooltip": "Rimuovi dai preferiti",
+  "favouritesEmptySubtitle": "Tocca la stella su qualsiasi cibo o pasto per tenerlo lì, pronto ad essere registrato.",
+  "favouritesEmptyTitle": "Nessun preferito aggiunto",
+  "favouritesLabel": "Preferiti",
+  "sharedMealParseLabel": "Interpreta",
+  "sharedMealInvalidCodeLabel": "Inserisci un codice di pasto condiviso valido.",
+  "sharedMealUnnamedLabel": "Cibo senza nome",
+  "sharedMealUnavailableLabel": "Non disponibile — questo elemento verrà saltato.",
+  "sharedMealTotalLabel": "Totale",
+  "sharedMealPartialTotalLabel": "Totale (incompleto)",
+  "hourShortLabel": "ore",
+  "@hourShortLabel": {
+    "description": "Short unit after a number of hours, e.g. '4 h', read by a screen reader on the day boundary slider."
+  },
+  "minuteShortLabel": "min",
+  "@minuteShortLabel": {
+    "description": "Short unit after a duration of activity in minutes, e.g. '30 min'."
+  },
+  "missingProductInfoFields": "Mancanti: {fields}",
+  "@missingProductInfoFields": {
+    "description": "Under the missing-information warning on the food detail screen; names the required values the food lacks. {fields} is a comma-separated list of the nutrient labels, e.g. 'Missing: fat, protein'.",
+    "placeholders": {
+      "fields": {
+        "type": "String",
+        "example": "fat, protein"
+      }
+    }
+  },
+  "noResultsSearchAll": "Cerca tutti",
+  "partialResultsNotice": "Una fonte dei cibi non ha risposto. Alcuni risultati potrebbero essere assenti.",
+  "partialResultsAllSourcesDownNotice": "Nessuna fonte di cibo online ha risposto. Mostro solo i cibi salvati.",
+  "onboardingPageProgressSemantic": "Pagina {current} di {total}",
+  "@onboardingPageProgressSemantic": {
+    "placeholders": {
+      "current": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "onboardingMacrosChangeLaterHint": "Puoi modificare successivamente queste scelte in Impostazioni → {category} → {item}.",
+  "@onboardingMacrosChangeLaterHint": {
+    "description": "Under the macro gram targets on the onboarding overview. Says the values are not edited here and where they can be changed. {category} is the Settings group name and {item} the row name, both filled in from their own strings.",
+    "placeholders": {
+      "category": {
+        "type": "String",
+        "example": "Goals & nutrition"
+      },
+      "item": {
+        "type": "String",
+        "example": "Macro split"
+      }
+    }
+  },
+  "paCalisthenicsVigorous": "calisthenics (intenso)",
+  "paCalisthenicsVigorousDesc": "sforzo intenso (es. push-ups, sit-ups, pull-ups, jumping jacks, burpees)",
+  "paCircuitTraining": "circuito d'allenamento",
+  "paCircuitTrainingDesc": "includendo kettlebells, movimento aerobico con breve riposo, intensità alta",
+  "paTrackField1": "atletica leggera (lanci)",
+  "paTrackField2": "atletica leggera (salti e lancio del giavellotto)",
+  "paYoga": "yoga",
+  "recipeTotalWeightCalculatedHelper": "Calcolato dagli ingredienti. Liquidi approssimati con 1 ml ≈ 1 g.",
+  "recipeTotalWeightManualHelper": "Inserito manualmente, quindi modificare gli ingredienti non lo cambierà.",
+  "settingsKjAdjustmentLabel": "Regolazione giornaliera kJ",
+  "settingsShowAiFeaturesLabel": "Mostra funzionalità AI",
+  "@settingsShowAiFeaturesLabel": {
+    "description": "Settings switch (#1518). Off hides Snap meal, the AI badges and AI meal assistance, and stops anything being sent to an AI model."
+  },
+  "settingsShowAiFeaturesSubtitle": "Snap meal e aiuto pasto con AI. Quando è disattivato, nulla viene mandato al modello AI.",
+  "shareCodeErrorLabel": "Impossibile condividere il codice. Prova di nuovo o copialo.",
+  "shareFoodLabel": "Condividi cibo",
+  "shareQrTooLargeLabel": "Questo codice è troppo grande per un immagine QR. Copia o condividi il codice come testo."
 }

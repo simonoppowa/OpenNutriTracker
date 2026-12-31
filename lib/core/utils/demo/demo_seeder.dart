@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:flutter/services.dart' show rootBundle;
 import 'package:logging/logging.dart';
 import 'package:opennutritracker/core/data/dbo/intake_dbo.dart';
@@ -25,23 +26,26 @@ import 'package:opennutritracker/core/domain/usecase/add_user_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/delete_all_user_data_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_profiles_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/update_profile_usecase.dart';
+import 'package:opennutritracker/core/utils/calc/calendar_day_calc.dart';
 import 'package:opennutritracker/core/utils/calc/calorie_goal_calc.dart';
 import 'package:opennutritracker/core/utils/calc/macro_calc.dart';
 import 'package:opennutritracker/core/utils/calc/met_calc.dart';
 import 'package:opennutritracker/core/utils/demo/demo_content.dart';
+import 'package:opennutritracker/core/utils/demo/demo_profile_name.dart';
+import 'package:opennutritracker/core/utils/demo/demo_shared_content.dart';
 import 'package:opennutritracker/core/utils/demo/unsplash_attribution.dart';
 import 'package:opennutritracker/core/utils/hive_db_provider.dart';
 import 'package:opennutritracker/core/utils/id_generator.dart';
 import 'package:opennutritracker/core/utils/locator.dart';
+import 'package:opennutritracker/core/utils/notification_service.dart';
 import 'package:opennutritracker/core/utils/user_image_storage.dart';
+import 'package:opennutritracker/core/utils/url_const.dart';
 import 'package:opennutritracker/features/fasting/data/repository/fasting_repository.dart';
 import 'package:opennutritracker/features/fasting/domain/entity/fasting_session_entity.dart';
 import 'package:opennutritracker/features/fasting/domain/usecase/acknowledge_fasting_warning_usecase.dart';
 import 'package:path_provider/path_provider.dart';
 
 final _log = Logger('DemoSeeder');
-
-const _demoProfileName = 'Alex Demo';
 
 /// What varies between the exhaustive dev QA fixture and the shorter,
 /// always-on-track dataset shown to a prospective user who taps "try it
@@ -122,9 +126,9 @@ Future<void> seedDemoData(DemoSeedOptions options) async {
   await locator<AcknowledgeFastingWarningUseCase>()();
 
   // Hand-picked Unsplash photos, reused across every day's intake entries
-  // — see unsplash_attribution.dart for why these are hardcoded URLs
+  // — see unsplash_attribution.dart for why these are hardcoded photo ids
   // rather than a live search.
-  final foods = buildDemoFoods();
+  final foods = await buildDemoFoods();
   await _setupActiveProfile();
 
   // Base (activity-free) goal, computed once — recomputing per day via the
@@ -136,6 +140,8 @@ Future<void> seedDemoData(DemoSeedOptions options) async {
     0,
     kcalUserAdjustment: config.userKcalAdjustment,
     caloriesTaperEnabled: user.caloriesTaperEnabled,
+    fixedKcalGoal: config.userFixedKcalGoal,
+    energyEquation: config.energyEquation,
   );
   final baseCarbsGoal = MacroCalc.getTotalCarbsGoal(
     baseKcalGoal,
@@ -156,7 +162,9 @@ Future<void> seedDemoData(DemoSeedOptions options) async {
   final waterIntakeDBOs = <WaterIntakeDBO>[];
 
   for (var daysAgo = options.daysOfHistory - 1; daysAgo >= 0; daysAgo--) {
-    final day = startOfToday.subtract(Duration(days: daysAgo));
+    // Calendar days, like the user-facing write sites: a `Duration` lands an
+    // hour off midnight across a DST transition (#1224).
+    final day = CalendarDayCalc.addDays(startOfToday, -daysAgo);
 
     // Activity on roughly half of all days, always including today so the
     // Home screen has something to show immediately after seeding.
@@ -192,10 +200,8 @@ Future<void> seedDemoData(DemoSeedOptions options) async {
 
     // The most recent [guaranteedStreakDays] are always on-track,
     // guaranteeing a current streak of that length (Trends' "current"
-    // streak is the run ending today, within whichever window chip is
-    // selected — the default 7d chip only ever looks at 7 days, so a
-    // longer guaranteed run only shows once the 30d/90d/All chip is
-    // picked). Beyond that, each day has a [missedDayProbability] chance
+    // streak is the run ending today, whichever window chip is
+    // selected). Beyond that, each day has a [missedDayProbability] chance
     // of missing the goal outright (an over- or under-shoot well past the
     // "on track" tolerance) — zero for the onboarding fixture, so every
     // day lands on-track by construction. The boundary day is always
@@ -264,12 +270,14 @@ Future<void> seedDemoData(DemoSeedOptions options) async {
     );
   }
 
-  await locator<IntakeRepository>().addAllIntakeDBOs(intakeDBOs);
-  await locator<UserActivityRepository>().addAllUserActivityDBOs(activityDBOs);
+  await locator<IntakeRepository>().upsertAllIntakeDBOs(intakeDBOs);
+  await locator<UserActivityRepository>().upsertAllUserActivityDBOs(
+    activityDBOs,
+  );
   await locator<TrackedDayRepository>().addAllTrackedDays(trackedDayDBOs);
   await locator<WaterIntakeRepository>().addAllEntries(waterIntakeDBOs);
   await locator<WeightLogRepository>().addAllEntries(
-    _buildWeightLog(startOfToday, user.weightKG, options),
+    buildDemoWeightLog(startOfToday, user.weightKG, options),
   );
 
   final fastingRepository = locator<FastingRepository>();
@@ -288,24 +296,53 @@ Future<void> seedDemoData(DemoSeedOptions options) async {
   // consent must not silently ride along from a previous profile).
   final addConfig = locator<AddConfigUsecase>();
   await addConfig.setConfigHasAcceptedPolicy(true);
+  // Same reasoning as the onboarding bloc: this user has just read the
+  // current policy, so they are not who the change notice is for. Without
+  // this, Try Demo lands on Home and immediately reports a change (#887).
+  await addConfig.setConfigPolicyNoticeRevisionSeen(URLConst.policyRevision);
   await addConfig.setConfigHasAcceptedAnonymousData(false);
   await addConfig.setConfigIsDemoData(true);
 
   _log.info('Demo data seeded.');
 }
 
-/// Wipes the active profile's tracked data plus the demo-only shared
-/// content a seed writes (custom meals, recipes, activity templates —
-/// see [HiveDBProvider]'s doc comment on why those live outside
-/// [DeleteAllUserDataUsecase]'s per-profile clear). Shared by
-/// [seedDemoData]'s own pre-reseed wipe and [exitDemoMode] so the two
-/// can't drift apart.
+/// Wipes the active profile's tracked data plus the samples a seed put in
+/// the libraries every profile shares (recipes, activity templates — see
+/// [removeSampleContent]). Shared by [seedDemoData]'s own pre-reseed wipe
+/// and [exitDemoMode] so the two can't drift apart.
+///
+/// The AI credentials, the daily reminder and the "you left a tip" line belong
+/// to every profile, and nothing on the way in or out of the demo says they
+/// would go, so they stay while there is another profile. On its own, the demo
+/// profile is reset in full: onboarding comes next, and whoever sets the
+/// profile up must not inherit a working key (#892).
+///
+/// The samples go first: the profile's wipe clears the demo flag, and with
+/// it the banner that would let the user retry if the rest failed.
 Future<void> _wipeActiveProfileAndDemoContent() async {
-  await locator<DeleteAllUserDataUsecase>().deleteAll();
-  final hiveDBProvider = locator<HiveDBProvider>();
-  await hiveDBProvider.customMealBox.clear();
-  await hiveDBProvider.recipeBox.clear();
-  await hiveDBProvider.customActivityTemplateBox.clear();
+  await removeSampleContent(locator<HiveDBProvider>());
+  final wipe = locator<DeleteAllUserDataUsecase>();
+  if (locator<GetProfilesUsecase>().getProfiles().length > 1) {
+    await _cancelFastingAlarm();
+    await wipe.clearActiveProfile();
+  } else {
+    await wipe.deleteAll();
+  }
+}
+
+/// Cancels the alarm for a fast of the active profile, which is about to be
+/// wiped; opening the sample fast sets one. The app has a single fasting
+/// alarm, so one set for another profile's fast is left alone. A failure must
+/// not stop the wipe.
+Future<void> _cancelFastingAlarm() async {
+  try {
+    final sessions = await locator<FastingRepository>().allSessions();
+    await locator<NotificationService>().cancelFastingCompleteOf({
+      for (final session in sessions) session.id,
+    });
+  } catch (error, stackTrace) {
+    _log.warning('Could not cancel the fasting alarm', error, stackTrace);
+  }
 }
 
 /// Called when the user taps "Set up your profile" on the demo-mode
@@ -314,12 +351,12 @@ Future<void> _wipeActiveProfileAndDemoContent() async {
 /// activity-template libraries and the profile registry untouched, since
 /// for its usual caller (Settings' "delete all my data") those are shared
 /// across profiles and profile identity isn't part of "my data" to begin
-/// with. But demo mode reuses the single active profile rather than a
-/// separate one, so *everything* [seedDemoData] wrote — content libraries
-/// included — is demo-only and needs to go, and the profile's demo name
-/// and photo need to fall back to the same blank slate
-/// `bootstrapActiveProfile` creates on first run, so a subsequent real
-/// onboarding starts from nothing.
+/// with. The samples [seedDemoData] added to those libraries need to go as
+/// well, but only the samples: the rest belongs to the other profiles, or
+/// was made by the user during the demo. The profile's demo name and photo
+/// need to fall back to the same blank slate `bootstrapActiveProfile`
+/// creates on first run, so a subsequent real onboarding starts from
+/// nothing.
 Future<void> exitDemoMode() async {
   final active = locator<GetProfilesUsecase>().getActiveProfile();
 
@@ -356,7 +393,9 @@ UserEntity _demoUser(DateTime startOfToday) => UserEntity(
 /// The one hand-picked Unsplash portrait used for the demo profile's
 /// avatar (see unsplash_attribution.dart) — bundled at
 /// [assets/demo/alex_demo_avatar.jpg] so Try Demo needs no network for
-/// the headshot. Meal thumbnails still hotlink curated Unsplash CDN URLs.
+/// the headshot. Meal thumbnails are bundled the same way under
+/// `assets/demo/meals/` and copied in by `_importMealPhoto` in
+/// demo_content.dart.
 const _profilePhotoId = '1651684215020-f7a5b6610f23';
 const _profileAvatarAsset = 'assets/demo/alex_demo_avatar.jpg';
 
@@ -403,7 +442,7 @@ Future<void> _setupActiveProfile() async {
   await locator<UpdateProfileUsecase>().updateProfile(
     ProfileEntity(
       id: active.id,
-      name: _demoProfileName,
+      name: demoProfileName,
       createdAt: active.createdAt,
       boxSuffix: active.boxSuffix,
       imagePath: imagePath ?? active.imagePath,
@@ -417,7 +456,8 @@ Future<void> _setupActiveProfile() async {
 /// [DemoSeedOptions.startWeightKg] down to the user's current weight, with
 /// randomised jitter so the chart doesn't look like a perfectly straight
 /// or perfectly formulaic line.
-List<WeightLogDBO> _buildWeightLog(
+@visibleForTesting
+List<WeightLogDBO> buildDemoWeightLog(
   DateTime startOfToday,
   double currentWeightKg,
   DemoSeedOptions options,
@@ -435,7 +475,7 @@ List<WeightLogDBO> _buildWeightLog(
     entries.add(
       WeightLogDBO.fromWeightLogEntity(
         WeightLogEntity(
-          date: startOfToday.subtract(Duration(days: daysAgo)),
+          date: CalendarDayCalc.addDays(startOfToday, -daysAgo),
           weightKg: double.parse((trendWeight + jitter).toStringAsFixed(1)),
         ),
       ),

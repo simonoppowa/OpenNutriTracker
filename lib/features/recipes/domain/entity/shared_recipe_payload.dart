@@ -4,6 +4,7 @@ import 'dart:io' show gzip;
 import 'package:opennutritracker/core/domain/entity/recipe_entity.dart';
 import 'package:opennutritracker/core/domain/entity/recipe_ingredient_entity.dart';
 import 'package:opennutritracker/core/utils/id_generator.dart';
+import 'package:opennutritracker/core/utils/strict_import_values.dart';
 import 'package:opennutritracker/features/add_meal/domain/entity/meal_entity.dart';
 import 'package:opennutritracker/features/add_meal/domain/entity/meal_nutriments_entity.dart';
 
@@ -22,12 +23,29 @@ num? _compact(double? v) {
   return double.parse(v.toStringAsFixed(1));
 }
 
+// Two decimals, as many as the amount field takes: at one, 0.25 kg arrived
+// as 0.3 kg.
+num _compactAmount(double v) =>
+    v == v.truncateToDouble() ? v.toInt() : double.parse(v.toStringAsFixed(2));
+
 double? _toDouble(dynamic v) => (v as num?)?.toDouble();
+
+/// Element [index] of a shared food's array as a database code
+/// (`MealEntity.backendSource`), or null when the payload has none. A code
+/// this version does not know is kept, so a later version can name it.
+String? sharedBackendSourceAt(List<dynamic> a, int index) {
+  final value = a.length > index ? a[index] : null;
+  return value is String && value.trim().isNotEmpty ? value : null;
+}
 
 /// Compact array form of one recipe ingredient. Field order:
 ///   [name, brands, amount, unit, convertedG,
 ///    kcal/100, carbs/100, fat/100, protein/100,
-///    sugars/100, satFat/100, fiber/100, thumbUrl]
+///    sugars/100, satFat/100, fiber/100, thumbUrl, counted?,
+///    backendSource?]
+///
+/// `backendSource` is there only for a food whose database is known. Appended
+/// without a version bump: older versions ignore it.
 ///
 /// Extended micros (vitamins/minerals) are intentionally excluded from the
 /// QR payload to keep the encoded size within QR capacity. Recipients
@@ -48,6 +66,12 @@ class SharedRecipeIngredient {
   final double? fiber100;
   final String? thumbnailImageUrl;
 
+  /// A food without the weight of a serving (`MealEntity.isCountedInServings`).
+  final bool countedInServings;
+
+  /// See [MealEntity.backendSource].
+  final String? backendSource;
+
   const SharedRecipeIngredient({
     required this.name,
     required this.brands,
@@ -62,6 +86,8 @@ class SharedRecipeIngredient {
     required this.saturatedFat100,
     required this.fiber100,
     required this.thumbnailImageUrl,
+    this.countedInServings = false,
+    this.backendSource,
   });
 
   factory SharedRecipeIngredient.fromIngredient(RecipeIngredientEntity i) {
@@ -80,6 +106,10 @@ class SharedRecipeIngredient {
       saturatedFat100: n.saturatedFat100,
       fiber100: n.fiber100,
       thumbnailImageUrl: i.snapshotMeal.thumbnailImageUrl,
+      countedInServings: i.snapshotMeal.isCountedInServings,
+      backendSource: i.snapshotMeal.source == MealSourceEntity.fdc
+          ? i.snapshotMeal.backendSource
+          : null,
     );
   }
 
@@ -100,13 +130,15 @@ class SharedRecipeIngredient {
       saturatedFat100: atNum(10)?.toDouble(),
       fiber100: atNum(11)?.toDouble(),
       thumbnailImageUrl: atStr(12),
+      countedInServings: a.length > 13 && a[13] == 1,
+      backendSource: sharedBackendSourceAt(a, 14),
     );
   }
 
   List<dynamic> toArray() => [
         name,
         brands,
-        _compact(amount),
+        _compactAmount(amount),
         unit,
         _compact(convertedAmountG),
         _compact(energyKcal100),
@@ -117,33 +149,50 @@ class SharedRecipeIngredient {
         _compact(saturatedFat100),
         _compact(fiber100),
         thumbnailImageUrl,
+        // Only for such a food; older versions ignore it (#1751).
+        if (countedInServings) 1 else if (backendSource != null) 0,
+        ?backendSource,
       ];
 
   RecipeIngredientEntity toIngredient() {
-    return RecipeIngredientEntity(
-      snapshotMeal: MealEntity(
-        code: IdGenerator.getUniqueID(),
-        name: name,
-        brands: brands,
-        thumbnailImageUrl: thumbnailImageUrl,
-        mainImageUrl: null,
-        url: null,
-        mealQuantity: null,
-        mealUnit: null,
-        servingQuantity: null,
-        servingUnit: null,
-        servingSize: null,
-        nutriments: MealNutrimentsEntity(
-          energyKcal100: energyKcal100,
-          carbohydrates100: carbohydrates100,
-          fat100: fat100,
-          proteins100: proteins100,
-          sugars100: sugars100,
-          saturatedFat100: saturatedFat100,
-          fiber100: fiber100,
-        ),
-        source: MealSourceEntity.custom,
+    // The payload has no serving size, but its numbers give the weight.
+    final servingWeightG = RecipeIngredientEntity.servingWeightOf(
+      amount: amount,
+      unit: unit,
+      convertedAmountG: convertedAmountG,
+    );
+    final meal = MealEntity(
+      // Its own id, also for a food from a database: this copy has no
+      // vitamins, minerals or serving size and may have been edited by the
+      // sender, so it must not stand in for the receiver's own copy.
+      code: IdGenerator.getUniqueID(),
+      name: name,
+      brands: brands,
+      thumbnailImageUrl: thumbnailImageUrl,
+      mainImageUrl: null,
+      url: null,
+      mealQuantity: null,
+      mealUnit: null,
+      servingQuantity: servingWeightG,
+      servingUnit: servingWeightG == null ? null : 'g/ml',
+      servingSize: null,
+      nutriments: MealNutrimentsEntity(
+        energyKcal100: energyKcal100,
+        carbohydrates100: carbohydrates100,
+        fat100: fat100,
+        proteins100: proteins100,
+        sugars100: sugars100,
+        saturatedFat100: saturatedFat100,
+        fiber100: fiber100,
       ),
+      // Only a food of this source gets its database named and linked.
+      source: backendSource == null
+          ? MealSourceEntity.custom
+          : MealSourceEntity.fdc,
+      backendSource: backendSource,
+    );
+    return RecipeIngredientEntity(
+      snapshotMeal: countedInServings ? meal.asCountedInServings() : meal,
       amount: amount,
       unit: unit,
       convertedAmountG: convertedAmountG,
@@ -154,7 +203,16 @@ class SharedRecipeIngredient {
 /// Wire format (top-level array — compact, version-stamped):
 ///   [version, name, description, servingsCount, totalWeightG,
 ///    [aggregated kcal, c, f, p, sg, sf, fb],
-///    [ingredients...]]
+///    [ingredients...],
+///    totalWeightOverridden]
+///
+/// `totalWeightOverridden` (`1` when the sender typed the total weight in,
+/// `0` when it is the ingredient sum) was appended in place, without a
+/// version bump (#1194): readers take elements by index and ignore any past
+/// the ones they know, so older app versions still read these payloads, and
+/// bumping the version would have made them reject every new share. Payloads
+/// from before it end at the ingredients; see [totalWeightOverridden] for how
+/// those are read.
 class SharedRecipePayload {
   static const int _currentVersion = 1;
 
@@ -178,6 +236,9 @@ class SharedRecipePayload {
   final double? saturatedFat100;
   final double? fiber100;
   final List<SharedRecipeIngredient> ingredients;
+  // The sender's own answer to [totalWeightOverridden]; null when the
+  // payload predates the field.
+  final bool? totalWeightOverrideFlag;
 
   const SharedRecipePayload({
     required this.version,
@@ -193,6 +254,7 @@ class SharedRecipePayload {
     required this.saturatedFat100,
     required this.fiber100,
     required this.ingredients,
+    this.totalWeightOverrideFlag,
   });
 
   factory SharedRecipePayload.fromRecipe(RecipeEntity recipe) {
@@ -212,6 +274,11 @@ class SharedRecipePayload {
       fiber100: n.fiber100,
       ingredients:
           recipe.ingredients.map(SharedRecipeIngredient.fromIngredient).toList(),
+      // Nothing is rounded yet, so this can be exact: a total nobody typed
+      // was stored as this same sum by ComputeRecipeNutritionUseCase.
+      totalWeightOverrideFlag: recipe.totalWeightG !=
+          recipe.ingredients
+              .fold<double>(0, (sum, i) => sum + i.convertedAmountG),
     );
   }
 
@@ -234,7 +301,7 @@ class SharedRecipePayload {
         jsonString = input;
       }
 
-      final decoded = jsonDecode(jsonString);
+      final decoded = StrictImportValues.decodeJson(jsonString);
       if (decoded is! List) {
         throw SharedRecipeParseException('Invalid payload format');
       }
@@ -256,6 +323,7 @@ class SharedRecipePayload {
 
     final aggregated = decoded[5] as List<dynamic>;
     final rawIngredients = decoded[6] as List<dynamic>;
+    final rawOverride = decoded.length > 7 ? decoded[7] : null;
 
     return SharedRecipePayload(
       version: version,
@@ -273,6 +341,7 @@ class SharedRecipePayload {
       ingredients: rawIngredients
           .map((e) => SharedRecipeIngredient.fromArray(e as List<dynamic>))
           .toList(),
+      totalWeightOverrideFlag: rawOverride is num ? rawOverride != 0 : null,
     );
   }
 
@@ -295,6 +364,7 @@ class SharedRecipePayload {
         _compact(fiber100),
       ],
       ingredients.map((i) => i.toArray()).toList(),
+      if (totalWeightOverrideFlag != null) totalWeightOverrideFlag! ? 1 : 0,
     ];
   }
 
@@ -303,11 +373,29 @@ class SharedRecipePayload {
     return base64Url.encode(gzip.encode(utf8.encode(json)));
   }
 
+  /// Whether the sender typed the total weight in rather than leaving it as
+  /// the ingredient sum; saving without saying so would replace it with the
+  /// sum. Current senders state it in the payload (#1194). For a payload
+  /// from before that, it is read off the numbers: an untouched total *is*
+  /// the ingredient sum, up to the 0.05 g that [_compact]'s one-decimal
+  /// rounding can move each of those values, so anything further apart was
+  /// entered by hand. A hand-entered total inside that slack (299.9 g
+  /// against a 300 g sum) can't be told apart from rounding and is lost.
+  bool get totalWeightOverridden {
+    final flag = totalWeightOverrideFlag;
+    if (flag != null) return flag;
+    final ingredientSumG =
+        ingredients.fold<double>(0, (sum, i) => sum + i.convertedAmountG);
+    final roundingSlackG = 0.05 * (ingredients.length + 1);
+    return (totalWeightG - ingredientSumG).abs() > roundingSlackG;
+  }
+
   /// Builds a fresh RecipeEntity from this payload. Caller is responsible
   /// for persisting via SaveRecipeUseCase, which re-aggregates nutrition
   /// from the ingredients (the aggregated values in the payload are
   /// transmitted for display purposes during the import-confirm step but
-  /// are recomputed on save).
+  /// are recomputed on save) — passing [totalWeightOverridden], or a
+  /// hand-entered total weight is recomputed away too.
   RecipeEntity toRecipeEntity() {
     final now = DateTime.now();
     return RecipeEntity(

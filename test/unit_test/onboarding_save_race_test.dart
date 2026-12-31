@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:ui';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:opennutritracker/core/data/repository/config_repository.dart';
@@ -9,9 +10,15 @@ import 'package:opennutritracker/core/domain/entity/user_entity.dart';
 import 'package:opennutritracker/core/domain/entity/user_gender_entity.dart';
 import 'package:opennutritracker/core/domain/entity/user_pal_entity.dart';
 import 'package:opennutritracker/core/domain/entity/user_weight_goal_entity.dart';
+import 'package:opennutritracker/core/domain/entity/weight_log_entity.dart';
 import 'package:opennutritracker/core/domain/usecase/add_config_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/add_user_usecase.dart';
+import 'package:opennutritracker/core/domain/usecase/get_config_usecase.dart';
+import 'package:opennutritracker/core/utils/daily_reminder_scheduler.dart';
+import 'package:opennutritracker/core/utils/notification_service.dart';
 import 'package:opennutritracker/features/onboarding/presentation/bloc/onboarding_bloc.dart';
+
+import '../helpers/recording_add_weight_log_usecase.dart';
 
 /// Fake repository whose every write returns a Future controlled by an
 /// external Completer. Lets us assert that `OnboardingBloc.saveOnboardingData`
@@ -77,15 +84,28 @@ class _FakeConfigRepository implements ConfigRepository {
   @override
   Future<void> setIsDemoData(bool _) async {}
 
+  // Stamped alongside the policy acceptance, so someone onboarding now is
+  // never told the document they just read has changed (#887). Written after
+  // the race under test, resolves immediately.
+  @override
+  Future<void> setConfigPolicyNoticeRevisionSeen(int _) async {}
+
   @override
   noSuchMethod(Invocation invocation) =>
       throw UnimplementedError(invocation.memberName.toString());
+}
+
+/// The reminder is left off in this test, which cancels it; nothing to do.
+class _NoNotifications extends NotificationService {
+  @override
+  Future<void> cancelDailyReminder() async {}
 }
 
 void main() {
   group('OnboardingBloc.saveOnboardingData await chain', () {
     late _FakeUserRepository userRepo;
     late _FakeConfigRepository configRepo;
+    late RecordingAddWeightLogUsecase weightLog;
     late OnboardingBloc bloc;
 
     setUp(() {
@@ -94,6 +114,9 @@ void main() {
       bloc = OnboardingBloc(
         AddUserUsecase(userRepo),
         AddConfigUsecase(configRepo),
+        GetConfigUsecase(configRepo),
+        weightLog = RecordingAddWeightLogUsecase(),
+        DailyReminderScheduler(configRepo, _NoNotifications()),
       );
     });
 
@@ -127,6 +150,7 @@ void main() {
           appTheme: AppThemeEntity.system,
           foodSourceToggles: const {},
           dailyReminderEnabled: false,
+          reminderLocale: const Locale('en'),
           useMaterialYou: true,
           accentColor: null,
         );
@@ -159,5 +183,34 @@ void main() {
         expect(resolved, isTrue);
       },
     );
+
+    test('the onboarding weight starts the weight history (#1367)', () async {
+      // Without it, Weight history opened empty on a profile that plainly
+      // had a weight, and Add entry offered a made-up 70 kg.
+      userRepo.writeCompleter.complete();
+      configRepo.anonCompleter.complete();
+
+      await bloc.saveOnboardingData(
+        makeUser()..weightKG = 65,
+        false,
+        false,
+        BodyWeightUnit.kg,
+        false,
+        appTheme: AppThemeEntity.system,
+        foodSourceToggles: const {},
+        dailyReminderEnabled: false,
+        reminderLocale: const Locale('en'),
+        useMaterialYou: true,
+        accentColor: null,
+      );
+
+      final now = DateTime.now();
+      expect(weightLog.entries, [
+        WeightLogEntity(
+          date: DateTime(now.year, now.month, now.day),
+          weightKg: 65,
+        ),
+      ]);
+    });
   });
 }

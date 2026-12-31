@@ -1,1 +1,10 @@
-enum VerticalListPopupMenuSelections { onCopy, onDelete, onShare, onImport }
+enum VerticalListPopupMenuSelections {
+  onCopy,
+  onCopyToMeal,
+  onDelete,
+  onShare,
+  onCreateRecipe,
+  onImport,
+  onImportCode,
+  onSelect,
+}

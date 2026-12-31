@@ -1,111 +1,4 @@
 {
-  "@clearOffCacheSubtitle": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      },
-      "size": {
-        "type": "String"
-      }
-    }
-  },
-  "@csvImportPartialLabel": {
-    "placeholders": {
-      "imported": {
-        "type": "int"
-      },
-      "skipped": {
-        "type": "int"
-      }
-    }
-  },
-  "@csvImportSuccessLabel": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
-  "@deleteSelectedRecipesConfirmTitle": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
-  "@driPanelReferenceLabel": {
-    "placeholders": {
-      "value": {
-        "type": "String"
-      }
-    }
-  },
-  "@diaryMealKcalConsumedOfTarget": {
-    "placeholders": {
-      "consumed": {
-        "type": "String"
-      },
-      "target": {
-        "type": "String"
-      }
-    }
-  },
-  "@importActivityConfirmTitle": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
-  "@importMealConfirmContent": {
-    "placeholders": {
-      "mealType": {
-        "type": "String"
-      }
-    }
-  },
-  "@importMealConfirmTitle": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
-  "@importOffFetchFailedLabel": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
-  "@importRecipeConfirmContent": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
-  "@profileTargetWeightToGo": {
-    "placeholders": {
-      "value": {
-        "type": "String"
-      }
-    }
-  },
-  "@recipeIngredientCountLabel": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
-  "@selectionCountLabel": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
   "activityExample": "např. běh, cyklistika, jóga ...",
   "activityLabel": "Activita",
   "addItemLabel": "Přidat nový záznam:",
@@ -114,33 +7,103 @@
   "additionalInfoLabelCustom": "Vlastní jídlo",
   "additionalInfoLabelFDC": "Více informadcí na\nFoodData Central",
   "additionalInfoLabelSource": "Více informací na\n{sourceName}",
-  "foodSourcesAlwaysEnabledLabel": "Vždy zapnuto",
-  "foodSourcesHelpText": "Výsledky vyhledávání pocházejí z těchto databází potravin. Open Food Facts pohání vyhledávání produktů a čárových kódů a je vždy zapnutá.",
   "machineTranslatedNameHint": "Název byl přeložen automaticky",
   "measureUnitBar": "{count, plural, one{tyčinka} few{tyčinky} other{tyčinek}}",
-  "@measureUnitBar": {"placeholders": {"count": {"type": "num"}}},
+  "@measureUnitBar": {
+    "placeholders": {
+      "count": {
+        "type": "num"
+      }
+    }
+  },
   "measureUnitBottle": "{count, plural, one{láhev} few{láhve} other{lahví}}",
-  "@measureUnitBottle": {"placeholders": {"count": {"type": "num"}}},
+  "@measureUnitBottle": {
+    "placeholders": {
+      "count": {
+        "type": "num"
+      }
+    }
+  },
   "measureUnitCan": "{count, plural, one{plechovka} few{plechovky} other{plechovek}}",
-  "@measureUnitCan": {"placeholders": {"count": {"type": "num"}}},
+  "@measureUnitCan": {
+    "placeholders": {
+      "count": {
+        "type": "num"
+      }
+    }
+  },
   "measureUnitCup": "{count, plural, one{šálek} few{šálky} other{šálků}}",
-  "@measureUnitCup": {"placeholders": {"count": {"type": "num"}}},
+  "@measureUnitCup": {
+    "placeholders": {
+      "count": {
+        "type": "num"
+      }
+    }
+  },
   "measureUnitEgg": "{count, plural, one{vejce} few{vejce} other{vajec}}",
-  "@measureUnitEgg": {"placeholders": {"count": {"type": "num"}}},
+  "@measureUnitEgg": {
+    "placeholders": {
+      "count": {
+        "type": "num"
+      }
+    }
+  },
   "measureUnitPackage": "{count, plural, one{balení} few{balení} other{balení}}",
-  "@measureUnitPackage": {"placeholders": {"count": {"type": "num"}}},
+  "@measureUnitPackage": {
+    "placeholders": {
+      "count": {
+        "type": "num"
+      }
+    }
+  },
   "measureUnitPiece": "{count, plural, one{kus} few{kusy} other{kusů}}",
-  "@measureUnitPiece": {"placeholders": {"count": {"type": "num"}}},
+  "@measureUnitPiece": {
+    "placeholders": {
+      "count": {
+        "type": "num"
+      }
+    }
+  },
   "measureUnitPortion": "{count, plural, one{porce} few{porce} other{porcí}}",
-  "@measureUnitPortion": {"placeholders": {"count": {"type": "num"}}},
+  "@measureUnitPortion": {
+    "placeholders": {
+      "count": {
+        "type": "num"
+      }
+    }
+  },
   "measureUnitServing": "{count, plural, one{porce} few{porce} other{porcí}}",
-  "@measureUnitServing": {"placeholders": {"count": {"type": "num"}}},
+  "@measureUnitServing": {
+    "placeholders": {
+      "count": {
+        "type": "num"
+      }
+    }
+  },
   "measureUnitSlice": "{count, plural, one{plátek} few{plátky} other{plátků}}",
-  "@measureUnitSlice": {"placeholders": {"count": {"type": "num"}}},
+  "@measureUnitSlice": {
+    "placeholders": {
+      "count": {
+        "type": "num"
+      }
+    }
+  },
   "measureUnitTablespoon": "{count, plural, one{lžíce} few{lžíce} other{lžic}}",
-  "@measureUnitTablespoon": {"placeholders": {"count": {"type": "num"}}},
+  "@measureUnitTablespoon": {
+    "placeholders": {
+      "count": {
+        "type": "num"
+      }
+    }
+  },
   "measureUnitTeaspoon": "{count, plural, one{lžička} few{lžičky} other{lžiček}}",
-  "@measureUnitTeaspoon": {"placeholders": {"count": {"type": "num"}}},
+  "@measureUnitTeaspoon": {
+    "placeholders": {
+      "count": {
+        "type": "num"
+      }
+    }
+  },
   "settingsFoodSourcesLabel": "Databáze potravin",
   "settingsFoodSourcesSubtitle": "Vyberte, odkud pocházejí výsledky vyhledávání",
   "onboardingOtherOptionsLabel": "Další možnosti",
@@ -157,7 +120,6 @@
   "appVersionName": "Verze {versionNumber}",
   "barcodeInvalidEan13CheckDigit": "Tento 13místný čárový kód vypadá překlepnutě: poslední číslice nesouhlasí s ostatními",
   "baseQuantityLabel": "Výživové hodnoty na",
-  "betaVersionName": "[Beta]",
   "bmiInfo": "Body Mass Index (BMI) je výpočet pro klasifikaci nadváhy a obezity u dospělých. Je definován jako hmotnost v kilogramech vydělená druhou mocninou výšky v metrech (kg/m²).\n\nBMI nerozlišuje mezi tukovou tkání a svalovou hmotou a může být chybně interpretován u některých jedinců.",
   "bmiInfoClassificationSection": "Klasifikace WHO",
   "bmiInfoFormulaSection": "Vzorec",
@@ -192,6 +154,16 @@
   "clearOffCacheConfirmTitle": "Vymazat mezipaměť?",
   "clearOffCacheLabel": "Vymazat mezipaměť",
   "clearOffCacheSubtitle": "{count} položek · {size}",
+  "@clearOffCacheSubtitle": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "size": {
+        "type": "String"
+      }
+    }
+  },
   "cmLabel": "cm",
   "codeCopiedLabel": "Kód zkopírován",
   "copyCodeLabel": "Kopírovat kód",
@@ -206,7 +178,24 @@
   "csvImportContributeOffPrefix": "Máte čárový kód? Přispějte produktem do Open Food Facts:",
   "csvImportErrorLabel": "Nelze přečíst CSV soubor. Zkontrolujte formát a zkuste znovu.",
   "csvImportPartialLabel": "Importováno {imported} jídel; {skipped} řádků přeskočeno kvůli neplatným datům.",
+  "@csvImportPartialLabel": {
+    "placeholders": {
+      "imported": {
+        "type": "int"
+      },
+      "skipped": {
+        "type": "int"
+      }
+    }
+  },
   "csvImportSuccessLabel": "Importováno {count} jídel.",
+  "@csvImportSuccessLabel": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "customActivityDescription": "Zadejte spálené kalorie přímo, pro tréninky, které nejsou na seznamu, nebo hodnoty z fitness náramku",
   "customActivityDescriptionKj": "Zadejte spálené kilojouly přímo, pro tréninky, které nejsou na seznamu, nebo hodnoty z fitness náramku",
   "customActivityKcalHint": "např. 250",
@@ -234,18 +223,21 @@
       }
     }
   },
-  "customMealsDeleteConfirmContent": "Všechny záznamy v deníku používající toto jídlo budou také odstraněny.",
   "customMealsDeleteConfirmTitle": "Smazat vlastní jídlo?",
   "customMealsEmptyLabel": "Zatím žádná vlastní jídla uložena.",
   "dailyKcalAdjustmentLabel": "Úprava denního kalorického příjmu:",
   "dailyKjAdjustmentLabel": "Úprava denního příjmu (kJ):",
-  "dataCollectionLabel": "Odesílat anonymní hlášení o pádech, abychom mohli opravovat chyby. Neodesílají se žádné záznamy o jídle, hmotnosti ani osobní údaje.",
+  "dataCollectionLabel": "Odesílat hlášení o pádech, abychom mohli opravovat chyby. Neodesílají se žádné záznamy o jídle ani hmotnosti.",
   "deleteAllLabel": "Smazat vše",
-  "settingsDeleteAllDataLabel": "Smazat všechna moje data",
-  "settingsDeleteAllDataSubtitle": "Profil, jídla, aktivity a historii hmotnosti",
-  "settingsDeleteAllDataConfirmTitle": "Smazat všechna vaše data?",
-  "settingsDeleteAllDataConfirmContent": "Tato akce trvale odstraní z tohoto zařízení váš profil, jídla, aktivity, historii hmotnosti a všechny vlastní recepty. Databáze Open Food Facts a USDA Food Data Central tím nejsou dotčeny. Akci nelze vrátit zpět.",
-  "settingsDeleteAllDataConfirmAction": "Smazat vše",
+  "settingsDeleteAllDataLabel": "Resetovat data profilu",
+  "settingsDeleteAllDataSubtitle": "Profil, jídla, aktivity, historii hmotnosti a půsty",
+  "settingsDeleteAllDataConfirmTitle": "Resetovat data profilu?",
+  "settingsDeleteAllDataConfirmContent": "Tato akce odstraní váš profil, jídla, aktivity, historii hmotnosti a půsty – pouze pro aktuální profil. Odstraní také případný API klíč a adresu serveru pro funkce AI, které sdílejí všechny profily v tomto zařízení. Sdílený obsah (vlastní jídla, recepty, šablony aktivit) ani katalogy Open Food Facts a USDA Food Data Central nejsou dotčeny. Akci nelze vrátit zpět.",
+  "policyChangeNoticeTitle": "Aktualizovali jsme zásady ochrany osobních údajů",
+  "policyChangeNoticeBody": "Na tom, co aplikace dělá, se nic nezměnilo. Změnilo se, kolik ti o tom říkáme.\n\nSlužby, které tvá vyhledávání dostávaly odjakživa, jsou nyní uvedeny jménem. Přibyla nová část o zdravotních údajích pro import tréninků, který si můžeš zapnout. A nově uvádíme přibližnou polohu, kterou náš backend pro vyhledávání potravin zaznamenává k požadavku a uchovává 24 hodin.\n\nTvůj deník zůstává v tvém zařízení, jako vždy.",
+  "policyChangeNoticeReadAction": "Přečíst zásady",
+  "policyChangeNoticeDismissAction": "Rozumím",
+  "settingsDeleteAllDataConfirmAction": "Resetovat profil",
   "lowKcalWarningTitle": "Tento denní cíl je poměrně nízký",
   "lowKcalWarningBody": "Dospělí by bez lékařského dohledu neměli dlouhodobě přijímat méně než {threshold} kcal denně. Zvažte, prosím, konzultaci se zdravotníkem, než u tak nízkého cíle zůstanete.",
   "@lowKcalWarningBody": {
@@ -257,6 +249,13 @@
   },
   "lowKcalWarningViewDisclaimer": "Zobrazit upozornění",
   "deleteSelectedRecipesConfirmTitle": "Smazat {count} recept(ů)?",
+  "@deleteSelectedRecipesConfirmTitle": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "deleteTimeDialogContent": "Přejete si vymazat označený záznam?",
   "deleteTimeDialogPluralContent": "Přejete si vymazat všechny položky vybraného pokrmu?",
   "deleteTimeDialogPluralTitle": "Smazat položky?",
@@ -267,13 +266,19 @@
   "dialogOKLabel": "OK",
   "diaryFutureDateWarning": "Upravujete datum v budoucnosti",
   "diaryLabel": "Diář",
-  "diaryMealKcalConsumedOfTarget": "{consumed} / {target} kcal",
   "diaryNutrientPanelDataDisclaimer": "Sčítají se zde pouze živiny, které jsou u zaznamenaných jídel zachyceny. Jídlo bez hodnoty k dané živině nepřispěje — součty proto mohou být podhodnocené.",
   "diaryNutrientPanelTitle": "Dnešní živiny",
   "driPanelInfoTitle": "Referenční příjem",
   "driPanelInfoBody": "Tyto referenční hodnoty pocházejí z doporučených dietních příjmů IOM pro dospělé a liší se podle věku a pohlaví. Jde o orientační údaj, nikoli o cíl — tvoje vlastní potřeby se mohou lišit.",
   "driPanelInfoLinkLabel": "Zdroj: IOM Dietary Reference Intakes",
   "driPanelReferenceLabel": "ref. {value}",
+  "@driPanelReferenceLabel": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
   "diarySortByCarbs": "Sacharidy (sestupně)",
   "diarySortByFat": "Tuky (sestupně)",
   "diarySortByKcal": "Kalorie (sestupně)",
@@ -285,6 +290,7 @@
   "discardChangesConfirmLabel": "Zahodit",
   "discardChangesContent": "Vaše neuložené změny budou ztraceny.",
   "discardChangesTitle": "Zahodit změny?",
+  "disclaimerAcknowledgeLabel": "Rozumím",
   "disclaimerText": "OpenNutriTracker není aplikace pro lékařské účely. Doporučené hodnoty nejsou validovány a měly by být použity opatrně za použití selského rozumu. Dodržujte prosím obecné zásady zdravého životního stylu a kontaktujte lékaře v případě zdravotních problémů. Používání aplikace se nedoporučuje během nemoci, těhotenství či kojení. Recenzované zdroje ke každému výpočtu najdete přes ikonu informací na obrazovce Domů nebo Profil.",
   "downloadSampleCsvAction": "Vzorová jídla (csv)",
   "downloadSampleJsonAction": "Vzorová jídla (json)",
@@ -312,6 +318,8 @@
   "exportImportCsvRecipesNote": "CSV obsahuje aktivitu, deník jídla a zaznamenané dny. Recepty a připojené fotky se ukládají jen do JSON — přepni na JSON, pokud je chceš mít v záloze.",
   "exportImportDescription": "Můžete uložit data z aplikace do .zip archívu a později je znovu importovat. To je užitečné, pokud potřebujete data zálohovat, nebo přenést na jiné zařízení.\n\nAplikace pro ukládání dat nepoužívá žádné cloudové služby.",
   "exportImportErrorLabel": "Export / Import selhal",
+  "exportImportErrorUnreadableLabel": "Vybraný soubor se nepodařilo přečíst. Vyberte zálohu .zip, kterou OpenNutriTracker exportoval.",
+  "exportImportErrorWriteFailedLabel": "Soubor se nepodařilo uložit do vybraného umístění. Zkuste jinou složku.",
   "exportImportSuccessLabel": "Export / Import byl úspěšný",
   "fatLabel": "tuky",
   "fatLabelShort": "t",
@@ -350,19 +358,54 @@
   "importAction": "Import",
   "importActivityConfirmContent": "Tyto aktivity budou přidány do dneška.",
   "importActivityConfirmTitle": "Importovat {count} aktivit?",
+  "@importActivityConfirmTitle": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "importActivityLabel": "Importovat sdílený trénink",
   "importActivitySuccessLabel": "Trénink importován",
   "importCustomFoodDataDescription": "Importujte vlastní jídla z CSV souboru nebo vložením JSON. Stáhněte si ukázku, abyste viděli očekávaný tvar a povinná pole.",
   "importCustomFoodDataLabel": "Importovat vlastní data potravin",
   "importMealConfirmContent": "Tyto položky budou přidány do {mealType}.",
+  "@importMealConfirmContent": {
+    "placeholders": {
+      "mealType": {
+        "type": "String"
+      }
+    }
+  },
   "importMealConfirmTitle": "Importovat {count} položek?",
+  "@importMealConfirmTitle": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "importMealErrorLabel": "Neplatný QR kód",
   "importMealLabel": "Importovat sdílené jídlo",
   "importMealSuccessLabel": "Jídlo importováno",
   "importMealsCsvAction": "Importovat jídla (csv)",
   "importMealsJsonAction": "Importovat jídla (json)",
   "importOffFetchFailedLabel": "{count} položek nebylo možné načíst z OpenFoodFacts.",
+  "@importOffFetchFailedLabel": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "importRecipeConfirmContent": "Importovat tento recept s {count} ingrediencí(emi)?",
+  "@importRecipeConfirmContent": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "importRecipeErrorLabel": "Nepodařilo se zpracovat kód receptu",
   "importRecipeLabel": "Importovat recept",
   "importRecipeSuccessLabel": "Recept importován",
@@ -448,6 +491,9 @@
   "noActivityRecentlyAddedLabel": "Žádné aktivity dosud nezadány",
   "noMealsRecentlyAddedLabel": "Žádné pokrmy dosud nezadány",
   "noResultsFound": "Nenalezeny žádné výsledky",
+  "noResultsSubtitle": "Tomuto hledání neodpovídá žádná potravina. Zkuste jiný název, naskenujte čárový kód nebo si vytvořte vlastní.",
+  "noResultsScanBarcode": "Naskenovat čárový kód",
+  "noResultsCreateCustomFood": "Vytvořit vlastní potravinu",
   "notAvailableLabel": "neuvedeno",
   "nothingAddedLabel": "Nezadáno",
   "notificationsDailyReminderBody": "Nezapomeňte si dnes zaznamenat svá jídla!",
@@ -475,14 +521,30 @@
   "nutritionalStatusUnderweight": "Podváha",
   "offDisclaimer": "Data poskytnutá aplikací jsou získána z databáze Open Food Facts. Nelze garantovat jejich přesnost, kompletnost nebo spolehlivost. Data jsou poskytována bez záruky a jejich původní poskytovatel (Open Food Facts) není zodpovědný za jakékoliv újmy vzniklé jejich používáním.",
   "onboardingActivityQuestionSubtitle": "Jak aktivně žijete? (Obecně - proteď prosím neberte v úvahu konkrétní cvičení.)",
+  "onboardingAdultEquationNotice": "Kalorické cíle se počítají podle referenčních rovnic pro dospělé. Do 19 let výsledek konzultujte s lékařem nebo nutričním terapeutem.",
   "onboardingBirthdayHint": "Vložte datum",
-  "onboardingBirthdayQuestionSubtitle": "Kdy jste se narodil(a)?",
-  "onboardingEnterBirthdayLabel": "Datum narození",
+  "onboardingBlockedActivitySnack": "Pro pokračování vyberte svou úroveň aktivity",
+  "onboardingBlockedBodySnack": "Pro pokračování zadejte platnou výšku a hmotnost",
+  "onboardingBlockedDemoPolicySnack": "Pro vyzkoušení ukázky přijměte zásady ochrany soukromí",
+  "onboardingBlockedGoalSnack": "Pro pokračování vyberte svůj váhový cíl",
+  "onboardingBlockedOverviewSnack": "Některé údaje chybí. Vraťte se a dokončete předchozí kroky.",
+  "onboardingBlockedPolicySnack": "Pro pokračování přijměte zásady ochrany soukromí",
   "onboardingGenderQuestionSubtitle": "Jaké je Vaše pohlaví?",
   "onboardingGoalQuestionSubtitle": "Jaký je Váš cíl ohledně hmotnosti?",
+  "onboardingFoodSourcesEnabledCount": "Aktivní: {enabled} z {total}",
+  "onboardingGoalSuggestedBadge": "Doporučeno",
+  "onboardingGoalSuggestionTarget": "Podle cílové hmotnosti, kterou jste zadali.",
   "onboardingHeightExampleHintCm": "např. 170",
   "onboardingHeightExampleHintFt": "např. 5.8",
   "onboardingHeightQuestionSubtitle": "Jaká je Vaše výška?",
+  "onboardingHealthyRangeApply": "Použít {weight}",
+  "onboardingHealthyRangeLabel": "Zdravé rozmezí pro {height}: {range}",
+  "onboardingHealthyRangeSource": "WHO, BMI 18,5–24,9",
+  "onboardingImplausibleChange": "Změnit",
+  "onboardingImplausibleHeightBody": "{value} je neobvyklá výška. Ponechat?",
+  "onboardingImplausibleKeep": "Ponechat",
+  "onboardingImplausibleTitle": "Zkontrolujte tuto hodnotu",
+  "onboardingImplausibleWeightBody": "{value} je neobvyklá hmotnost. Ponechat?",
   "onboardingIntroDescription": "Než začnete, aplikace o Vás potřebuje zadat několik údajů, aby mohla spočítat Váš denní kalorický cíl.\nVeškeré osobní údaje jsou bezpečně uloženy pouze ve Vašem zařízení.",
   "onboardingIntroSourcesLinkLabel": "Přečíst zdroje našich zdravotních výpočtů",
   "onboardingTryDemoLabel": "Vyzkoušet demo",
@@ -695,7 +757,6 @@
   "paTaiChiQiGongGeneralDesc": "obecné",
   "paTennisGeneral": "tenis",
   "paTennisGeneralDesc": "obecný",
-  "paTrackField": "lehká atletika",
   "paTrackField1Desc": "(např. střelba, hod diskem, hod kladivem)",
   "paTrackField2Desc": "(např. skok do výšky, skok do dálky, trojskok, hod oštěpem, skok o tyči)",
   "paTrackField3Desc": "(např. dostihy, překážkový běh)",
@@ -745,6 +806,13 @@
   "profileTargetWeightNotSetLabel": "Nenastaveno",
   "profileTargetWeightReached": "Dosáhli jste svého cíle",
   "profileTargetWeightToGo": "Zbývá {value} do cíle",
+  "@profileTargetWeightToGo": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
   "profileWeightHistoryTitle": "Historie hmotnosti",
   "proteinLabel": "bílkoviny",
   "proteinLabelShort": "b",
@@ -773,6 +841,13 @@
   "recipeImageTakePhoto": "Pořídit fotku",
   "recipeIngredientAmountLabel": "Množství",
   "recipeIngredientCountLabel": "{count} ingredience(í)",
+  "@recipeIngredientCountLabel": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "recipeIngredientUnitLabel": "Jednotka",
   "recipeIngredientsLabel": "Ingredience",
   "recipeInvalidTotalWeightLabel": "Celková hmotnost musí být větší než nula",
@@ -791,7 +866,6 @@
   "recipeServingsCountLabel": "Porce (volitelné)",
   "recipeTagsHelper": "Oddělené čárkou, např. \"snídaně, veganské\"",
   "recipeTagsLabel": "Štítky",
-  "recipeTotalWeightHelper": "Výchozí hodnotou je součet ingrediencí. Tekutiny jsou přibližně 1 ml ≈ 1 g.",
   "recipeTotalWeightLabel": "Celková hmotnost (g)",
   "recipesEmptyHint": "Vytvořte jídlo z více ingrediencí a používejte ho jako jakoukoli jinou potravinu.",
   "recipesEmptyLabel": "Zatím žádné recepty",
@@ -818,7 +892,14 @@
   "selectPalCategoryLabel": "Zvolte úroveň vašich aktivit",
   "selectWeightDialogLabel": "Zadejte hmotnost",
   "selectionCountLabel": "Vybráno: {count}",
-  "sendAnonymousUserData": "Odesílat anonymní data o používání aplikace",
+  "@selectionCountLabel": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "sendCrashReports": "Odesílat hlášení o pádech",
   "servingLabel": "Porce",
   "servingSizeLabelImperial": "Jedna porce (oz/fl oz)",
   "servingSizeLabelMetric": "Jedna porce",
@@ -939,8 +1020,6 @@
   "settingsVolumeLabel": "Objem",
   "shareActivityLabel": "Sdílet trénink",
   "shareCodeLabel": "Sdílet kód",
-  "shareJsonImportContent": "Tyto pokrmy budou přidány do vašeho deníku.",
-  "shareJsonImportErrorLabel": "Sdílený JSON nelze přečíst. Zkontroluj, zda odpovídá očekávanému formátu.",
   "shareMealLabel": "Sdílet jídlo",
   "shareRecipeLabel": "Sdílet recept",
   "snackExample": "např. jablko, zmrzlina, čokoláda...",
@@ -962,6 +1041,7 @@
   "sourcesOpenSourceLabel": "Otevřít zdroj",
   "sourcesScreenIntro": "OpenNutriTracker používá pro každý zobrazený výpočet zavedené, recenzované metody. Následující odkazy vedou na původní zdroje, takže si můžeš každé číslo sám ověřit.",
   "sugarLabel": "cukry",
+  "suggestedLabel": "Navrženo",
   "suppliedLabel": "přijato",
   "transFatLabel": "trans tuky",
   "unitLabel": "Jednotka",
@@ -1032,29 +1112,32 @@
   "customMealsMergeChooseSurvivorTitle": "Která zůstane?",
   "customMealsMergeContinueAction": "Pokračovat",
   "customMealsMergeConfirmTitle": "Sloučit vlastní potraviny?",
-  "customMealsMergeConfirmContent": "Tímto se všechny záznamy zapsané s {loser} nahradí, aby se zobrazovaly jako {winner}, a {loser} bude odstraněna z vašich vlastních potravin. Tuto akci nelze vrátit zpět.",
-  "@customMealsMergeConfirmContent": {
-    "placeholders": {
-      "loser": { "type": "String" },
-      "winner": { "type": "String" }
-    }
-  },
   "customMealsMergeConfirmAction": "Sloučit",
   "customMealsMergeSuccessSnackbarOne": "Sloučeno — {winner} má nyní 1 záznam.",
   "@customMealsMergeSuccessSnackbarOne": {
-    "placeholders": { "winner": { "type": "String" } }
+    "placeholders": {
+      "winner": {
+        "type": "String"
+      }
+    }
   },
   "customMealsMergeSuccessSnackbarOther": "Sloučeno — {winner} má nyní {count} záznamů.",
   "@customMealsMergeSuccessSnackbarOther": {
     "placeholders": {
-      "count": { "type": "int" },
-      "winner": { "type": "String" }
+      "count": {
+        "type": "int"
+      },
+      "winner": {
+        "type": "String"
+      }
     }
   },
   "fastingHomeChipBody": "Půst · zbývá {remaining}",
   "@fastingHomeChipBody": {
     "placeholders": {
-      "remaining": { "type": "String" }
+      "remaining": {
+        "type": "String"
+      }
     }
   },
   "fastingNotificationChannelName": "Časovač půstu",
@@ -1084,5 +1167,116 @@
   "quickAddActivityAddedSnack": "Aktivita přidána",
   "quickAddActivityNameLabel": "Název (volitelné)",
   "scannerLockOrientationTooltip": "Uzamknout na výšku",
-  "scannerUnlockOrientationTooltip": "Povolit otáčení"
+  "scannerUnlockOrientationTooltip": "Povolit otáčení",
+  "bulkAddTitle": "Přidat více položek",
+  "bulkAddInputHint": "2 vejce, 100g toustový chléb, černá káva",
+  "bulkAddParseLabel": "Najít potraviny",
+  "bulkAddSubmitLabel": "Zaznamenat {count} položek",
+  "bulkAddNoMatchLabel": "Pro tuto položku nebyla nalezena shoda",
+  "bulkAddUncertainLabel": "Zkontrolujte shodu",
+  "bulkAddSkipLabel": "Přeskočit",
+  "bulkAddIncludeLabel": "Zahrnout",
+  "bulkAddChooseFoodLabel": "Vybrat jinou potravinu",
+  "bulkAddNothingToLogLabel": "Zatím není co zaznamenat",
+  "bulkAddSearchFailedLabel": "Vyhledávání potravin selhalo",
+  "bulkAddCheckAmountLabel": "Zkontrolujte jednotku množství",
+  "bulkAddDefaultAmountLabel": "Množství neuvedeno",
+  "bulkAddErrorInvalidName": "Položka {number}: neplatný název potraviny",
+  "bulkAddErrorQuantityTooSmall": "Položka {number}: množství musí být větší než 0",
+  "bulkAddErrorQuantityTooLarge": "Položka {number}: množství smí být nejvýše {bound}",
+  "bulkAddRowQuantityInvalid": "Zadejte číslo nejvýše se dvěma desetinnými místy",
+  "bulkAddRowQuantityTooSmall": "Množství musí být větší než 0",
+  "bulkAddRowQuantityTooLarge": "Množství smí být nejvýše {bound}",
+  "settingsAiAssistLabel": "Asistence AI",
+  "settingsAiAssistNotConfiguredLabel": "Vypnuto — klíč není uložen",
+  "settingsAiAssistOnLabel": "Zapnuto",
+  "settingsAiAssistPausedLabel": "Pozastaveno — klíč uložen",
+  "settingsAiAssistEnabledLabel": "Používat asistenci AI",
+  "aiAssistExperimentalLabel": "Experimentální",
+  "aiAssistExperimentalNote": "Tato funkce se může změnit nebo být odstraněna a nabídka poskytovatelů a modelů se může změnit s ní.",
+  "aiConsentTitle": "Než to zapneš",
+  "bulkAddModelHintLabel": "Model to za tebe může přečíst",
+  "bulkAddModelHintKeyLabel": "S vlastním API klíčem",
+  "aiConsentChangeProviderNote": "Poskytovatele můžeš později změnit. Podmínky každého poskytovatele najdeš v nastavení a nic z toho, co napíšeš nebo vyfotíš, se neodesílá, dokud funkci nepoužiješ.",
+  "aiConsentOwnServerCheckNote": "Uložením adresy se na tvůj server zároveň odešle dotaz na modely, které nabízí, a proběhne jedna kontrola nastavení — pošle se při ní pevně daný ukázkový řádek a naše vzorová fotka, nikdy nic tvého.",
+  "aiConsentAgreeLabel": "ROZUMÍM",
+  "aiAssistDisclosureAnthropic": "S uloženým klíčem se text, který zadáte na obrazovce hromadného přidávání — a každá fotka, kterou tam necháte přečíst — odesílá společnosti Anthropic. Fotky se odesílají pouze pro tento jeden požadavek a nikdy se neukládají.",
+  "aiAssistDisclosureOpenRouter": "S uloženým klíčem se text, který zadáte na obrazovce hromadného přidávání — a každá fotka, kterou tam necháte přečíst — odesílá do OpenRouteru, který jej předá poskytovateli vámi zvoleného modelu. OpenRouter navíc při každém požadavku předává tomuto poskytovateli identifikátor účtu a to nelze vypnout. Váš obsah neuchovává déle, než je nutné pro směrování požadavku, s výjimkou toho, co je nezbytné pro detekci zneužití, bezpečnost, fakturaci nebo plnění právních povinností. Poskytovatel, který obsluhuje váš model, uchovává přijaté údaje podle vlastních zásad.",
+  "aiAssistDisclosureOpenAI": "S uloženým klíčem se text, který zadáte na obrazovce hromadného přidávání — a každá fotka, kterou tam necháte přečíst — odesílá společnosti OpenAI. OpenAI uchovává odeslaný obsah až 30 dní kvůli detekci zneužití, a déle, pokud to vyžaduje zákon nebo je to přiměřeně nezbytné k ochraně jejích služeb či třetích stran před újmou.",
+  "aiAssistProviderOwnServerLabel": "Váš vlastní server",
+  "aiAssistEndpointFieldLabel": "Adresa serveru",
+  "aiAssistModelFieldLabel": "Název modelu",
+  "aiAssistEndpointInvalidLabel": "Zadejte adresu začínající na http:// nebo https://",
+  "aiAssistModelRequiredLabel": "Zadejte název modelu, který má tento server použít.",
+  "aiAssistEndpointPublicPlaintextLabel": "Tato adresa je veřejná a nešifrovaná, proto jsou požadavky na ni odmítány. Použijte https nebo privátní adresu.",
+  "aiAssistProbeSectionLabel": "Kontrola nastavení",
+  "aiAssistProbeRunningLabel": "Probíhá kontrola serveru. Obě kontroly běží po sobě, takže to může trvat až {minutes, plural, one{minutu} few{{minutes} minuty} other{{minutes} minut}} – toto okno můžete zavřít, odpověď tu bude, až se vrátíte.",
+  "aiAssistProbeCheckLabel": "Zkontrolovat server",
+  "aiAssistProbeTextLabel": "Text jídla",
+  "aiAssistProbePhotoLabel": "Fotky",
+  "aiAssistProbePassedLabel": "Zkontrolováno – tento server vrátil položky.",
+  "aiAssistProbeUnknownLabel": "Zatím nezkontrolováno.",
+  "aiAssistProbeNoAnswerLabel": "Zkontrolováno – nepřišla žádná odpověď, takže se o tomto serveru nic nezjistilo. Zkuste to znovu, až bude vzhůru a dostupný.",
+  "aiAssistProbeTextFailedLabel": "Zkontrolováno – tento model nevrátil žádné položky. Napsaná jídla stále čte offline analyzátor a můžete to zkusit i tak.",
+  "aiAssistProbePhotoFailedLabel": "Zkontrolováno – tento model nevrátil u fotky žádné položky, proto se čtení fotek pro tento server nenabízí.",
+  "aiAssistLoadModelsLabel": "Načíst modely",
+  "aiAssistPickModelLabel": "Vyberte model",
+  "aiAssistModelsUnreachableLabel": "Server {host} nebyl dostupný. Možná spí, je v jiné síti nebo za vypnutou VPN – zadejte místo toho název modelu.",
+  "aiAssistModelsEmptyLabel": "Server {host} odpověděl a neuvádí žádné modely. Zadejte název modelu.",
+  "aiAssistModelsRejectedLabel": "Server {host} odpověděl, ale ne seznamem modelů. Zkontrolujte adresu, nebo zadejte název modelu.",
+  "aiAssistModelsInsecureLabel": "Nic nebylo odesláno: tato adresa je veřejná a nešifrovaná. Použijte https, nebo zadejte název modelu.",
+  "aiAssistProviderLabel": "Poskytovatel",
+  "aiAssistModelLabel": "Model",
+  "aiAssistServedByLabel": "Poskytuje {provider}",
+  "aiAssistModelRecommendedLabel": "Doporučeno",
+  "aiAssistModelCheaperLabel": "Levnější, ale slabší u fotek nízké kvality",
+  "aiAssistModelMoreItemsLabel": "Z fotky vypíše více položek",
+  "aiAssistModelCheapestLabel": "Nejlevnější v tomto seznamu",
+  "aiAssistNoKeyForProviderLabel": "Pro tohoto poskytovatele není uložen žádný klíč.",
+  "aiAssistKeyFieldLabel": "API klíč {provider}",
+  "aiAssistKeySavedLabel": "Klíč uložen",
+  "aiAssistRemoveKeyLabel": "Odebrat klíč",
+  "bulkAddReadByModelLabel": "Přečteno AI — zkontrolujte každý řádek",
+  "bulkAddModelKeyRejectedLabel": "AI se nepoužila: Váš API klíč byl odmítnut.",
+  "bulkAddModelUnsupportedLabel": "AI se nepoužila: Vybraný model nebylo možné použít.",
+  "bulkAddModelNoCreditLabel": "AI se nespustila: na účtu u poskytovatele nemáte kredit.",
+  "bulkAddModelInsecureServerLabel": "AI se nespustila: adresa je veřejná a nešifrovaná.",
+  "bulkAddModelTimedOutLabel": "AI se nespustila: váš server neodpověděl včas.",
+  "bulkAddWaitElapsedLabel": "Čekání na váš server · {seconds} s",
+  "bulkAddWaitModelLoadingLabel": "Váš server pravděpodobně právě načítá svůj model. První požadavek po delší pauze může trvat minutu až dvě – to je normální.",
+  "bulkAddWaitCancelLabel": "Zrušit",
+  "bulkAddPhotoLabel": "Načíst fotku",
+  "bulkAddPhotoDisclosureCommon": "OpenNutriTracker si neponechává vlastní kopii a fotka se nikdy nedostane do vašich exportů.",
+  "bulkAddPhotoDisclosureAnthropic": "Fotka se odešle společnosti Anthropic, aby rozpoznala potraviny na ní.",
+  "bulkAddPhotoDisclosureOpenRouter": "Fotka se odešle do OpenRouteru, který ji předá poskytovateli {provider}, aby rozpoznal potraviny na ní.",
+  "bulkAddPhotoDisclosureOpenAI": "Fotka se odešle společnosti OpenAI, aby rozpoznala potraviny na ní. OpenAI ji uchovává až 30 dní kvůli detekci zneužití, a déle, pokud to vyžaduje zákon nebo je to přiměřeně nezbytné k ochraně jejích služeb či třetích stran před újmou.",
+  "bulkAddPhotoDisclosureOwnServer": "Fotka se odešle na adresu {host}, aby se rozpoznaly potraviny na ní.",
+  "bulkAddReadFromPhotoLabel": "Přečteno z fotky — zkontrolujte každou potravinu i množství",
+  "bulkAddPhotoUnavailableLabel": "Chcete-li načítat fotky, zapněte v nastavení AI asistenci pro jídla",
+  "bulkAddPhotoKeyRejectedLabel": "Váš API klíč byl odmítnut. Zkontrolujte jej v nastavení.",
+  "bulkAddPhotoCameraFailedLabel": "Kameru se nepodařilo otevřít. Zkontrolujte oprávnění ke kameře a zkuste to znovu.",
+  "bulkAddPhotoFailedLabel": "Fotku se nepodařilo načíst. Zkontrolujte připojení a zkuste to znovu.",
+  "bulkAddPhotoUnreadableLabel": "Tento obrázek nelze použít. Zkuste jinou fotku.",
+  "bulkAddPhotoUnsupportedLabel": "Tento model neumí číst fotky. Vyberte v nastavení jiný nebo položky zadejte ručně.",
+  "bulkAddPhotoNoCreditLabel": "Tento požadavek nešlo zaplatit: na účtu u poskytovatele nemáte kredit. Dobijte ho u poskytovatele, nebo položky zadejte ručně.",
+  "bulkAddPhotoNoFoodLabel": "Na této fotce nebyly rozpoznány žádné potraviny. Zkuste jinou fotku nebo položky zadejte ručně.",
+  "settingsHealthSyncSubtitle": "Importovat tréninky",
+  "healthSyncAutoImportLabel": "Automaticky importovat tréninky z {platform}",
+  "healthSyncKcalMultiplierLabel": "Započítání kalorií z tréninku",
+  "healthSyncKcalMultiplierSubtitle": "Tělo obvykle cvičení kompenzuje tím, že po zbytek dne spálí méně kalorií. Hodnota 100 % započítá do denního cíle každou kalorii z tréninku.",
+  "healthSyncKcalMultiplierValueLabel": "{percent} %",
+  "healthSyncSuggestedLabel": "Doporučeno pro tebe: {percent} %",
+  "healthSyncImportNowLabel": "Importovat nyní",
+  "healthSyncLastImportLabel": "Poslední import: {time}",
+  "healthSyncNeverImportedLabel": "Zatím nebyly importovány žádné tréninky",
+  "healthSyncImportedCountLabel": "{count, plural, =0{Žádné nové tréninky} one{Importován 1 trénink} few{Importovány {count} tréninky} many{Importováno {count} tréninku} other{Importováno {count} tréninků}}",
+  "healthSyncPermissionDeniedLabel": "Přístup k {platform} nebyl udělen. Povol aplikaci OpenNutriTracker číst tréninky, aby je mohla importovat.",
+  "healthSyncDisclosureTitle": "Importovat tréninky z {platform}?",
+  "healthSyncDisclosureBody": "OpenNutriTracker načte tvoje dokončené tréninky z {platform} — jejich typ, kdy proběhly, jak dlouho trvaly a energii, kterou uvádějí.\n\nTréninky se do deníku ukládají jako aktivity, které můžeš upravit nebo smazat; uvedená energie zvýší kalorický cíl daného dne o podíl, který si zvolíš.",
+  "healthSyncDisclosureBodyFatAddendum": "OpenNutriTracker také načte naposledy uložený podíl tělesného tuku z {platform}. Údaj o tělesném tuku slouží k návrhu tohoto podílu.",
+  "healthSyncDisclosureFooter": "Do {platform} se nic nezapisuje a nic se nikam neodesílá — vše zůstává v tomto zařízení.\n\nKdykoli to můžeš vypnout; tím se další načítání zastaví.",
+  "healthSyncDisclosureContinueAction": "Pokračovat",
+  "healthSyncUnavailableLabel": "Zdravotní data nejsou na tomto zařízení dostupná. Import tréninků vyžaduje Health Connect v Androidu nebo Apple Health v iOS.",
+  "sourcesEnergyCompensationTitle": "Započítání kalorií z tréninku",
+  "sourcesEnergyCompensationDescription": "Importované tréninky se započítávají s nižší energií, než jakou hlásí zařízení. Lidé cvičení kompenzují tím, že po zbytek dne spálí méně kalorií – v průměru asi 28 %, při vyšším podílu tělesného tuku více. Doporučená hodnota vychází z tohoto výzkumu a lze ji změnit v Nastavení → Synchronizace zdravotních dat. Samotnou energii hlásí aplikace nebo zařízení, které trénink zaznamenalo; nepočítá se vzorcem MET v aplikaci."
 }

@@ -1,142 +1,4 @@
 {
-  "@clearOffCacheSubtitle": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      },
-      "size": {
-        "type": "String"
-      }
-    }
-  },
-  "@csvImportPartialLabel": {
-    "placeholders": {
-      "imported": {
-        "type": "int"
-      },
-      "skipped": {
-        "type": "int"
-      }
-    }
-  },
-  "@csvImportSuccessLabel": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
-  "@deleteSelectedRecipesConfirmTitle": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
-  "@driPanelReferenceLabel": {
-    "placeholders": {
-      "value": {
-        "type": "String"
-      }
-    }
-  },
-  "@diaryMealKcalConsumedOfTarget": {
-    "placeholders": {
-      "consumed": {
-        "type": "String"
-      },
-      "target": {
-        "type": "String"
-      }
-    }
-  },
-  "@importActivityConfirmTitle": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
-  "@importMealConfirmContent": {
-    "placeholders": {
-      "mealType": {
-        "type": "String"
-      }
-    }
-  },
-  "@importMealConfirmTitle": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
-  "@importOffFetchFailedLabel": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
-  "@importRecipeConfirmContent": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
-  "@mealNutrientsPerQtyLabel": {
-    "placeholders": {
-      "qty": {
-        "type": "String"
-      },
-      "unit": {
-        "type": "String"
-      }
-    }
-  },
-  "@profileTargetWeightToGo": {
-    "placeholders": {
-      "value": {
-        "type": "String"
-      }
-    }
-  },
-  "@recipeIngredientCountLabel": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
-  "@selectionCountLabel": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
-  "@settingsNotificationsTimeLabel": {
-    "placeholders": {
-      "time": {
-        "type": "String"
-      }
-    }
-  },
-  "@weeklyWeightGoalKgPerWeek": {
-    "placeholders": {
-      "rate": {
-        "type": "String"
-      }
-    }
-  },
-  "@weeklyWeightGoalLbsPerWeek": {
-    "placeholders": {
-      "rate": {
-        "type": "String"
-      }
-    }
-  },
   "activityExample": "ör. koşu, bisiklet, yoga ...",
   "activityLabel": "Aktivite",
   "addItemLabel": "Yeni Öğe Ekle:",
@@ -145,33 +7,103 @@
   "additionalInfoLabelCustom": "Özel Yemek Öğesi",
   "additionalInfoLabelFDC": "Daha Fazla Bilgi\nFoodData Central'da",
   "additionalInfoLabelSource": "Daha fazla bilgi:\n{sourceName}",
-  "foodSourcesAlwaysEnabledLabel": "Her zaman etkin",
-  "foodSourcesHelpText": "Arama sonuçları bu gıda veritabanlarından gelir. Open Food Facts, ürün ve barkod aramasını sağlar ve her zaman etkindir.",
   "machineTranslatedNameHint": "Ad otomatik olarak çevrildi",
   "measureUnitBar": "{count, plural, other{bar}}",
-  "@measureUnitBar": {"placeholders": {"count": {"type": "num"}}},
+  "@measureUnitBar": {
+    "placeholders": {
+      "count": {
+        "type": "num"
+      }
+    }
+  },
   "measureUnitBottle": "{count, plural, other{şişe}}",
-  "@measureUnitBottle": {"placeholders": {"count": {"type": "num"}}},
+  "@measureUnitBottle": {
+    "placeholders": {
+      "count": {
+        "type": "num"
+      }
+    }
+  },
   "measureUnitCan": "{count, plural, other{kutu}}",
-  "@measureUnitCan": {"placeholders": {"count": {"type": "num"}}},
+  "@measureUnitCan": {
+    "placeholders": {
+      "count": {
+        "type": "num"
+      }
+    }
+  },
   "measureUnitCup": "{count, plural, other{fincan}}",
-  "@measureUnitCup": {"placeholders": {"count": {"type": "num"}}},
+  "@measureUnitCup": {
+    "placeholders": {
+      "count": {
+        "type": "num"
+      }
+    }
+  },
   "measureUnitEgg": "{count, plural, other{yumurta}}",
-  "@measureUnitEgg": {"placeholders": {"count": {"type": "num"}}},
+  "@measureUnitEgg": {
+    "placeholders": {
+      "count": {
+        "type": "num"
+      }
+    }
+  },
   "measureUnitPackage": "{count, plural, other{paket}}",
-  "@measureUnitPackage": {"placeholders": {"count": {"type": "num"}}},
+  "@measureUnitPackage": {
+    "placeholders": {
+      "count": {
+        "type": "num"
+      }
+    }
+  },
   "measureUnitPiece": "{count, plural, other{parça}}",
-  "@measureUnitPiece": {"placeholders": {"count": {"type": "num"}}},
+  "@measureUnitPiece": {
+    "placeholders": {
+      "count": {
+        "type": "num"
+      }
+    }
+  },
   "measureUnitPortion": "{count, plural, other{porsiyon}}",
-  "@measureUnitPortion": {"placeholders": {"count": {"type": "num"}}},
+  "@measureUnitPortion": {
+    "placeholders": {
+      "count": {
+        "type": "num"
+      }
+    }
+  },
   "measureUnitServing": "{count, plural, other{porsiyon}}",
-  "@measureUnitServing": {"placeholders": {"count": {"type": "num"}}},
+  "@measureUnitServing": {
+    "placeholders": {
+      "count": {
+        "type": "num"
+      }
+    }
+  },
   "measureUnitSlice": "{count, plural, other{dilim}}",
-  "@measureUnitSlice": {"placeholders": {"count": {"type": "num"}}},
+  "@measureUnitSlice": {
+    "placeholders": {
+      "count": {
+        "type": "num"
+      }
+    }
+  },
   "measureUnitTablespoon": "{count, plural, other{yemek kaşığı}}",
-  "@measureUnitTablespoon": {"placeholders": {"count": {"type": "num"}}},
+  "@measureUnitTablespoon": {
+    "placeholders": {
+      "count": {
+        "type": "num"
+      }
+    }
+  },
   "measureUnitTeaspoon": "{count, plural, other{çay kaşığı}}",
-  "@measureUnitTeaspoon": {"placeholders": {"count": {"type": "num"}}},
+  "@measureUnitTeaspoon": {
+    "placeholders": {
+      "count": {
+        "type": "num"
+      }
+    }
+  },
   "settingsFoodSourcesLabel": "Gıda veritabanları",
   "settingsFoodSourcesSubtitle": "Arama sonuçlarının kaynağını seçin",
   "onboardingOtherOptionsLabel": "Diğer seçenekler",
@@ -188,7 +120,6 @@
   "appVersionName": "Versiyon {versionNumber}",
   "barcodeInvalidEan13CheckDigit": "Bu 13 haneli barkod yanlış girilmiş gibi: son hane diğerleriyle uyuşmuyor",
   "baseQuantityLabel": "Besin değeri başına",
-  "betaVersionName": "[Beta]",
   "bmiInfo": "Vücut Kitle İndeksi (BMI), yetişkinlerde aşırı kiloyu ve obeziteyi sınıflandırmak için kullanılan bir indekstir. Kilogram cinsinden ağırlığın, metre cinsinden boyun karesine bölünmesiyle tanımlanır (kg/m²).\n\nBMI, yağ ve kas kütlesi arasında ayrım yapmaz ve bazı bireyler için yanıltıcı olabilir.",
   "bmiInfoClassificationSection": "DSÖ sınıflandırması",
   "bmiInfoFormulaSection": "Formül",
@@ -223,6 +154,16 @@
   "clearOffCacheConfirmTitle": "Önbelleği temizle?",
   "clearOffCacheLabel": "Önbelleği temizle",
   "clearOffCacheSubtitle": "{count} öğe · {size}",
+  "@clearOffCacheSubtitle": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "size": {
+        "type": "String"
+      }
+    }
+  },
   "cmLabel": "cm",
   "codeCopiedLabel": "Kod kopyalandı",
   "copyCodeLabel": "Kodu kopyala",
@@ -237,7 +178,24 @@
   "csvImportContributeOffPrefix": "Barkod var mı? Ürünü Open Food Facts'e katkıda bulunun:",
   "csvImportErrorLabel": "CSV dosyası okunamadı. Biçimi kontrol edin ve tekrar deneyin.",
   "csvImportPartialLabel": "{imported} öğün içe aktarıldı; geçersiz veri nedeniyle {skipped} satır atlandı.",
+  "@csvImportPartialLabel": {
+    "placeholders": {
+      "imported": {
+        "type": "int"
+      },
+      "skipped": {
+        "type": "int"
+      }
+    }
+  },
   "csvImportSuccessLabel": "{count} öğün içe aktarıldı.",
+  "@csvImportSuccessLabel": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "customActivityDescription": "Listede olmayan antrenmanlar veya bir fitness takip cihazından okumalar için yakılan kaloriyi doğrudan girin",
   "customActivityDescriptionKj": "Listede olmayan antrenmanlar veya bir fitness takip cihazından okumalar için yakılan kilojulleri doğrudan girin",
   "customActivityKcalHint": "örn. 250",
@@ -265,18 +223,21 @@
       }
     }
   },
-  "customMealsDeleteConfirmContent": "Bu yemeği kullanan tüm günlük girişleri de kaldırılacak.",
   "customMealsDeleteConfirmTitle": "Özel yemek silinsin mi?",
   "customMealsEmptyLabel": "Henüz özel yemek kaydedilmedi.",
   "dailyKcalAdjustmentLabel": "Günlük Kcal ayarı:",
   "dailyKjAdjustmentLabel": "Günlük kJ ayarı:",
-  "dataCollectionLabel": "Hataların düzeltilmesine yardımcı olmak için anonim çökme raporları gönderin. Yemek günlüğü, kilo veya kişisel veriler dahil edilmez.",
+  "dataCollectionLabel": "Hataların düzeltilmesine yardımcı olmak için çökme raporları gönderin. Yemek günlüğü veya kilo bilgileri dahil edilmez.",
   "deleteAllLabel": "Tümünü sil",
-  "settingsDeleteAllDataLabel": "Tüm verilerimi sil",
-  "settingsDeleteAllDataSubtitle": "Profil, öğünler, aktiviteler ve kilo geçmişi",
-  "settingsDeleteAllDataConfirmTitle": "Tüm verileriniz silinsin mi?",
-  "settingsDeleteAllDataConfirmContent": "Bu işlem profilinizi, öğünlerinizi, aktivitelerinizi, kilo geçmişinizi ve tüm özel tariflerinizi bu cihazdan kalıcı olarak siler. Open Food Facts ve USDA Food Data Central veritabanları bundan etkilenmez. Bu işlem geri alınamaz.",
-  "settingsDeleteAllDataConfirmAction": "Hepsini sil",
+  "settingsDeleteAllDataLabel": "Profil verilerini sıfırla",
+  "settingsDeleteAllDataSubtitle": "Profil, öğünler, aktiviteler, kilo geçmişi ve oruç kayıtları",
+  "settingsDeleteAllDataConfirmTitle": "Profil verileri sıfırlansın mı?",
+  "settingsDeleteAllDataConfirmContent": "Bu işlem profilinizi, öğünlerinizi, aktivitelerinizi, kilo geçmişinizi ve oruç kayıtlarınızı yalnızca geçerli profil için siler. Ayrıca yapay zekâ özelliklerine ait API anahtarını ve sunucu adresini de siler; bunlar bu cihazdaki tüm profiller tarafından paylaşılır. Paylaşılan içerik (özel öğünler, tarifler, aktivite şablonları) ve Open Food Facts ile USDA Food Data Central katalogları bundan etkilenmez. Bu işlem geri alınamaz.",
+  "policyChangeNoticeTitle": "Gizlilik politikasını güncelledik",
+  "policyChangeNoticeBody": "Uygulamanın yaptığı işte hiçbir şey değişmedi. Değişen, bunun ne kadarını sana anlattığımız.\n\nAramalarını en başından beri alan hizmetler artık adlarıyla belirtiliyor. Açabileceğin antrenman içe aktarma özelliği için sağlık verilerine dair yeni bir bölüm var. Ayrıca besin arama sunucumuzun bir istekle birlikte kaydettiği ve 24 saat sakladığı yaklaşık konumu artık açıkça belirtiyoruz.\n\nGünlüğün her zamanki gibi cihazında kalıyor.",
+  "policyChangeNoticeReadAction": "Politikayı oku",
+  "policyChangeNoticeDismissAction": "Anladım",
+  "settingsDeleteAllDataConfirmAction": "Profili sıfırla",
   "lowKcalWarningTitle": "Bu günlük hedef oldukça düşük",
   "lowKcalWarningBody": "Yetişkinler tıbbi gözetim olmadan uzun süreyle günde {threshold} kcal'nin altında beslenmemelidir. Bu kadar düşük bir hedefte kalmadan önce lütfen bir sağlık uzmanına danışmayı düşün.",
   "@lowKcalWarningBody": {
@@ -288,6 +249,13 @@
   },
   "lowKcalWarningViewDisclaimer": "Sorumluluk reddini görüntüle",
   "deleteSelectedRecipesConfirmTitle": "{count} tarif silinsin mi?",
+  "@deleteSelectedRecipesConfirmTitle": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "deleteTimeDialogContent": "Seçilen öğeyi silmek istiyor musunuz?",
   "deleteTimeDialogPluralContent": "Bu öğüne ait tüm girdileri silmek istiyor musunuz?",
   "deleteTimeDialogPluralTitle": "Girdiler silinsin mi?",
@@ -298,13 +266,19 @@
   "dialogOKLabel": "TAMAM",
   "diaryFutureDateWarning": "Gelecekteki bir tarihi düzenliyorsunuz",
   "diaryLabel": "Günlük",
-  "diaryMealKcalConsumedOfTarget": "{consumed} / {target} kcal",
   "diaryNutrientPanelDataDisclaimer": "Yalnızca kaydettiğin öğünlerde takip edilen besinler burada toplanır. Bir değeri eksik olan öğün o besine katkıda bulunmaz — bu nedenle toplamlar olduğundan az görünebilir.",
   "diaryNutrientPanelTitle": "Bugünün besinleri",
   "driPanelInfoTitle": "Referans alım",
   "driPanelInfoBody": "Bu referans değerler, yetişkinler için IOM Diyet Referans Alımları'ndan gelir ve yaşa ile cinsiyete göre değişir. Bir hedef değil, bir referans noktasıdır — kendi ihtiyaçların farklı olabilir.",
   "driPanelInfoLinkLabel": "Kaynak: IOM Dietary Reference Intakes",
   "driPanelReferenceLabel": "ref. {value}",
+  "@driPanelReferenceLabel": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
   "diarySortByCarbs": "Karbonhidrat (çoktan aza)",
   "diarySortByFat": "Yağ (çoktan aza)",
   "diarySortByKcal": "Kalori (çoktan aza)",
@@ -316,6 +290,7 @@
   "discardChangesConfirmLabel": "Vazgeç",
   "discardChangesContent": "Kaydedilmemiş değişiklikleriniz kaybolacak.",
   "discardChangesTitle": "Değişiklikler iptal edilsin mi?",
+  "disclaimerAcknowledgeLabel": "Anladım",
   "disclaimerText": "OpenNutriTracker bir tıbbi uygulama değildir. Sağlanan tüm veriler doğrulanmamıştır ve dikkatle kullanılmalıdır. Lütfen sağlıklı bir yaşam tarzı sürdürün ve herhangi bir sorununuz varsa bir profesyonele danışın. Hastalık, hamilelik veya emzirme döneminde kullanımı önerilmez.\n\n\nUygulama hala geliştirme aşamasındadır. Hatalar, aksaklıklar ve çökmeler meydana gelebilir.\n\nHer hesaplamanın hakemli kaynaklarına Ana Sayfa veya Profil ekranındaki bilgi simgesine dokunarak ulaşabilirsin.",
   "downloadSampleCsvAction": "Örnek yemekler (csv)",
   "downloadSampleJsonAction": "Örnek yemekler (json)",
@@ -343,6 +318,8 @@
   "exportImportCsvRecipesNote": "CSV; etkinliklerinizi, öğün günlüğünüzü ve takip edilen günleri saklar. Tarifler ve eklediğiniz fotoğraflar yalnızca JSON'da yer alır — yedeklemenizde olmalarını isterseniz JSON'a geçin.",
   "exportImportDescription": "Uygulama verilerini bir zip dosyasına dışa aktarabilir ve daha sonra içe aktarabilirsiniz. Bu, verilerinizi yedeklemek veya başka bir cihaza aktarmak istiyorsanız kullanışlıdır.\n\nUygulama, verilerinizi saklamak için herhangi bir bulut hizmeti kullanmaz.",
   "exportImportErrorLabel": "Dışa Aktarma / İçe Aktarma hatası",
+  "exportImportErrorUnreadableLabel": "Seçilen dosya okunamadı. OpenNutriTracker'ın dışa aktardığı .zip yedeğini seçin.",
+  "exportImportErrorWriteFailedLabel": "Dosya seçilen konuma kaydedilemedi. Farklı bir klasör deneyin.",
   "exportImportSuccessLabel": "Dışa Aktarma / İçe Aktarma başarılı",
   "fatLabel": "yağ",
   "fatLabelShort": "y",
@@ -381,19 +358,54 @@
   "importAction": "İçe Aktar",
   "importActivityConfirmContent": "Bu aktiviteler bugüne eklenecek.",
   "importActivityConfirmTitle": "{count} aktivite içe aktarılsın mı?",
+  "@importActivityConfirmTitle": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "importActivityLabel": "Paylaşılan antrenmanı içe aktar",
   "importActivitySuccessLabel": "Antrenman içe aktarıldı",
   "importCustomFoodDataDescription": "Kendi yemeklerinizi bir CSV dosyasından veya JSON yapıştırarak içe aktarın. Beklenen şekli ve zorunlu alanları görmek için bir örnek indirin.",
   "importCustomFoodDataLabel": "Özel Gıda Verilerini İçe Aktar",
   "importMealConfirmContent": "These items will be added to your {mealType}.",
+  "@importMealConfirmContent": {
+    "placeholders": {
+      "mealType": {
+        "type": "String"
+      }
+    }
+  },
   "importMealConfirmTitle": "Import {count} items?",
+  "@importMealConfirmTitle": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "importMealErrorLabel": "Invalid QR code",
   "importMealLabel": "Import shared meal",
   "importMealSuccessLabel": "Meal imported",
   "importMealsCsvAction": "Yemekleri içe aktar (csv)",
   "importMealsJsonAction": "Yemekleri içe aktar (json)",
   "importOffFetchFailedLabel": "{count} öğe OpenFoodFacts'ten alınamadı.",
+  "@importOffFetchFailedLabel": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "importRecipeConfirmContent": "{count} malzeme içeren bu tarif içe aktarılsın mı?",
+  "@importRecipeConfirmContent": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "importRecipeErrorLabel": "Tarif kodu çözümlenemedi",
   "importRecipeLabel": "Tarifi içe aktar",
   "importRecipeSuccessLabel": "Tarif içe aktarıldı",
@@ -459,6 +471,16 @@
   "mealNameLabel": "Yemek adı",
   "mealNameValidationError": "Yemek adı en az bir harf içermelidir",
   "mealNutrientsPerQtyLabel": "{qty} {unit} başına",
+  "@mealNutrientsPerQtyLabel": {
+    "placeholders": {
+      "qty": {
+        "type": "String"
+      },
+      "unit": {
+        "type": "String"
+      }
+    }
+  },
   "mealNutrientsTotalLabel": "Toplam miktar",
   "mealPatternFiveSmall": "Beş küçük",
   "mealPatternMediterranean": "Akdeniz",
@@ -479,6 +501,9 @@
   "noActivityRecentlyAddedLabel": "Son zamanlarda eklenen aktivite yok",
   "noMealsRecentlyAddedLabel": "Son zamanlarda eklenen yemek yok",
   "noResultsFound": "Sonuç bulunamadı",
+  "noResultsSubtitle": "Bu aramayla eşleşen yiyecek bulunamadı. Farklı bir ad deneyin, barkodu tarayın veya kendi yiyeceğinizi oluşturun.",
+  "noResultsScanBarcode": "Barkod tara",
+  "noResultsCreateCustomFood": "Özel yiyecek oluştur",
   "notAvailableLabel": "Mevcut Değil",
   "nothingAddedLabel": "Hiçbir şey eklenmedi",
   "notificationsDailyReminderBody": "Bugün öğünlerinizi kaydetmeyi unutmayın!",
@@ -506,14 +531,30 @@
   "nutritionalStatusUnderweight": "Düşük Kilolu",
   "offDisclaimer": "Bu uygulama tarafından size sağlanan veriler Open Food Facts veritabanından alınmaktadır. Sağlanan bilgilerin doğruluğu, eksiksizliği veya güvenilirliği konusunda hiçbir garanti verilmemektedir. Veriler \"olduğu gibi\" sağlanır ve verilerin kullanımıyla ilgili herhangi bir zarardan verilerin kaynağı (Open Food Facts) sorumlu tutulamaz.",
   "onboardingActivityQuestionSubtitle": "Ne kadar aktifsiz? (antrenmanlar hariç)",
+  "onboardingAdultEquationNotice": "Kalori hedefleri yetişkin referans denklemleriyle hesaplanır. 19 yaş altındaysanız sonucu bir doktora veya diyetisyene danışın.",
   "onboardingBirthdayHint": "Tarih Girin",
-  "onboardingBirthdayQuestionSubtitle": "Doğum gününüz ne zaman?",
-  "onboardingEnterBirthdayLabel": "Doğum Günü",
+  "onboardingBlockedActivitySnack": "Devam etmek için aktivite seviyenizi seçin",
+  "onboardingBlockedBodySnack": "Devam etmek için geçerli bir boy ve kilo girin",
+  "onboardingBlockedDemoPolicySnack": "Demoyu denemek için gizlilik politikasını kabul edin",
+  "onboardingBlockedGoalSnack": "Devam etmek için kilo hedefinizi seçin",
+  "onboardingBlockedOverviewSnack": "Bazı bilgiler eksik. Geri dönüp önceki adımları tamamlayın.",
+  "onboardingBlockedPolicySnack": "Devam etmek için gizlilik politikasını kabul edin",
   "onboardingGenderQuestionSubtitle": "Cinsiyetiniz nedir?",
   "onboardingGoalQuestionSubtitle": "Mevcut kilo hedefiniz nedir?",
+  "onboardingFoodSourcesEnabledCount": "{total} kaynaktan {enabled} tanesi etkin",
+  "onboardingGoalSuggestedBadge": "Önerilen",
+  "onboardingGoalSuggestionTarget": "Girdiğiniz hedef kiloya göre.",
   "onboardingHeightExampleHintCm": "ör. 170",
   "onboardingHeightExampleHintFt": "ör. 5.8",
   "onboardingHeightQuestionSubtitle": "Mevcut boyunuz nedir?",
+  "onboardingHealthyRangeApply": "{weight} kullan",
+  "onboardingHealthyRangeLabel": "{height} için sağlıklı aralık: {range}",
+  "onboardingHealthyRangeSource": "DSÖ, BKİ 18,5–24,9",
+  "onboardingImplausibleChange": "Değiştir",
+  "onboardingImplausibleHeightBody": "{value} alışılmadık bir boy. Korunsun mu?",
+  "onboardingImplausibleKeep": "Koru",
+  "onboardingImplausibleTitle": "Bu değeri kontrol edin",
+  "onboardingImplausibleWeightBody": "{value} alışılmadık bir kilo. Korunsun mu?",
   "onboardingIntroDescription": "Başlamak için, uygulamanın günlük kalori hedefinizi hesaplamak için hakkınızda bazı bilgilere ihtiyacı var.\nHakkınızdaki tüm bilgiler cihazınızda güvenli bir şekilde saklanır.",
   "onboardingIntroSourcesLinkLabel": "Tıbbi hesaplama kaynaklarımızı okuyun",
   "onboardingTryDemoLabel": "Demoyu dene",
@@ -726,7 +767,6 @@
   "paTaiChiQiGongGeneralDesc": "genel",
   "paTennisGeneral": "tenis",
   "paTennisGeneralDesc": "genel",
-  "paTrackField": "atletizm",
   "paTrackField1Desc": "(ör. gülle, disk, çekiç atma)",
   "paTrackField2Desc": "(ör. yüksek atlama, uzun atlama, üçlü atlama, cirit, sırıkla atlama)",
   "paTrackField3Desc": "(ör. engelli koşu, engelli yarış)",
@@ -776,6 +816,13 @@
   "profileTargetWeightNotSetLabel": "Ayarlanmadı",
   "profileTargetWeightReached": "Hedefine ulaştın",
   "profileTargetWeightToGo": "Hedefine {value} kaldı",
+  "@profileTargetWeightToGo": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
   "profileWeightHistoryTitle": "Kilo geçmişi",
   "proteinLabel": "protein",
   "proteinLabelShort": "p",
@@ -804,6 +851,13 @@
   "recipeImageTakePhoto": "Fotoğraf çek",
   "recipeIngredientAmountLabel": "Miktar",
   "recipeIngredientCountLabel": "{count} malzeme",
+  "@recipeIngredientCountLabel": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "recipeIngredientUnitLabel": "Birim",
   "recipeIngredientsLabel": "Malzemeler",
   "recipeInvalidTotalWeightLabel": "Toplam ağırlık sıfırdan büyük olmalı",
@@ -822,7 +876,6 @@
   "recipeServingsCountLabel": "Porsiyonlar (isteğe bağlı)",
   "recipeTagsHelper": "Virgülle ayırın, örn. \"kahvaltı, vegan\"",
   "recipeTagsLabel": "Etiketler",
-  "recipeTotalWeightHelper": "Varsayılan olarak malzemelerin toplamı. Sıvılar yaklaşık 1 ml ≈ 1 g olarak hesaplanır.",
   "recipeTotalWeightLabel": "Toplam ağırlık (g)",
   "recipesEmptyHint": "Birden fazla malzemeden bir öğün oluşturun ve diğer yiyecekler gibi yeniden kullanın.",
   "recipesEmptyLabel": "Henüz tarif yok",
@@ -849,7 +902,14 @@
   "selectPalCategoryLabel": "Aktivite Seviyesini Seçin",
   "selectWeightDialogLabel": "Kilo Seçin",
   "selectionCountLabel": "{count} seçildi",
-  "sendAnonymousUserData": "Anonim kullanım verileri gönder",
+  "@selectionCountLabel": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "sendCrashReports": "Çökme raporları gönder",
   "servingLabel": "Porsiyon",
   "servingSizeLabelImperial": "Bir porsiyon (oz/fl oz)",
   "servingSizeLabelMetric": "Bir porsiyon",
@@ -923,6 +983,13 @@
   "settingsMetricLabel": "Metrik (kg, cm, ml)",
   "settingsNotificationsLabel": "Günlük Hatırlatıcı",
   "settingsNotificationsTimeLabel": "Hatırlatma zamanı: {time}",
+  "@settingsNotificationsTimeLabel": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
   "settingsNutrientGoalsHint": "Günlük paneldeki her besin için kişisel hedefler. Bir hedef belirlediğinde günlük, varsayılan günlük referanslar yerine bu değerleri kullanır.",
   "settingsNutrientGoalsLabel": "Besin hedefleri",
   "settingsNutrientsHelp": "Günlük panelde hangi besinlerin görüneceğini seç. Gizlenenler istediğin zaman tekrar açılabilir.",
@@ -970,8 +1037,6 @@
   "settingsVolumeLabel": "Hacim",
   "shareActivityLabel": "Antrenmanı paylaş",
   "shareCodeLabel": "Kodu paylaş",
-  "shareJsonImportContent": "Bu öğünler günlüğünüze eklenecektir.",
-  "shareJsonImportErrorLabel": "Paylaşılan JSON okunamadı. Beklenen formatla eşleşip eşleşmediğini kontrol edin.",
   "shareMealLabel": "Share meal",
   "shareRecipeLabel": "Tarifi paylaş",
   "snackExample": "ör. elma, dondurma, çikolata ...",
@@ -993,6 +1058,7 @@
   "sourcesOpenSourceLabel": "Kaynağı aç",
   "sourcesScreenIntro": "OpenNutriTracker, gösterdiği her hesaplama için yerleşik ve hakemli yöntemler kullanır. Aşağıdaki kaynaklar orijinal yayınlara bağlanır, böylece her değeri kendin doğrulayabilirsin.",
   "sugarLabel": "şeker",
+  "suggestedLabel": "Önerilen",
   "suppliedLabel": "tüketilen",
   "transFatLabel": "trans yağ",
   "unitLabel": "Birim",
@@ -1003,8 +1069,22 @@
   "vitaminDLabel": "D vitamini",
   "warningLabel": "Uyarı",
   "weeklyWeightGoalKgPerWeek": "{rate} kg/hafta",
+  "@weeklyWeightGoalKgPerWeek": {
+    "placeholders": {
+      "rate": {
+        "type": "String"
+      }
+    }
+  },
   "weeklyWeightGoalLabel": "Haftalık oran",
   "weeklyWeightGoalLbsPerWeek": "{rate} lbs/hafta",
+  "@weeklyWeightGoalLbsPerWeek": {
+    "placeholders": {
+      "rate": {
+        "type": "String"
+      }
+    }
+  },
   "weeklyWeightGoalNoneLabel": "Ayarlanmadı",
   "weightHistoryAddEntry": "Kayıt ekle",
   "weightHistoryChartEmptyState": "Eğilimini görmek için en az iki gün kaydet.",
@@ -1063,29 +1143,32 @@
   "customMealsMergeChooseSurvivorTitle": "Hangisi kalsın?",
   "customMealsMergeContinueAction": "Devam et",
   "customMealsMergeConfirmTitle": "Özel yiyecekler birleştirilsin mi?",
-  "customMealsMergeConfirmContent": "Bu işlem, {loser} ile kaydedilen tüm girdileri değiştirip {winner} olarak gösterir ve {loser} özel yiyeceklerinden kaldırılır. Bu işlem geri alınamaz.",
-  "@customMealsMergeConfirmContent": {
-    "placeholders": {
-      "loser": { "type": "String" },
-      "winner": { "type": "String" }
-    }
-  },
   "customMealsMergeConfirmAction": "Birleştir",
   "customMealsMergeSuccessSnackbarOne": "Birleştirildi — {winner} artık 1 kayda sahip.",
   "@customMealsMergeSuccessSnackbarOne": {
-    "placeholders": { "winner": { "type": "String" } }
+    "placeholders": {
+      "winner": {
+        "type": "String"
+      }
+    }
   },
   "customMealsMergeSuccessSnackbarOther": "Birleştirildi — {winner} artık {count} kayda sahip.",
   "@customMealsMergeSuccessSnackbarOther": {
     "placeholders": {
-      "count": { "type": "int" },
-      "winner": { "type": "String" }
+      "count": {
+        "type": "int"
+      },
+      "winner": {
+        "type": "String"
+      }
     }
   },
   "fastingHomeChipBody": "Oruç · {remaining} kaldı",
   "@fastingHomeChipBody": {
     "placeholders": {
-      "remaining": { "type": "String" }
+      "remaining": {
+        "type": "String"
+      }
     }
   },
   "fastingNotificationChannelName": "Oruç zamanlayıcısı",
@@ -1115,5 +1198,116 @@
   "quickAddActivityAddedSnack": "Aktivite eklendi",
   "quickAddActivityNameLabel": "Ad (isteğe bağlı)",
   "scannerLockOrientationTooltip": "Dikey kilitle",
-  "scannerUnlockOrientationTooltip": "Döndürmeye izin ver"
+  "scannerUnlockOrientationTooltip": "Döndürmeye izin ver",
+  "bulkAddTitle": "Birden fazla öğe ekle",
+  "bulkAddInputHint": "2 yumurta, 100g tost, sade kahve",
+  "bulkAddParseLabel": "Yiyecekleri bul",
+  "bulkAddSubmitLabel": "{count} öğeyi kaydet",
+  "bulkAddNoMatchLabel": "Bu öğe için eşleşme bulunamadı",
+  "bulkAddUncertainLabel": "Bu eşleşmeyi kontrol edin",
+  "bulkAddSkipLabel": "Atla",
+  "bulkAddIncludeLabel": "Dahil et",
+  "bulkAddChooseFoodLabel": "Başka bir yiyecek seç",
+  "bulkAddNothingToLogLabel": "Henüz kaydedilecek bir şey yok",
+  "bulkAddSearchFailedLabel": "Bu yiyecekler aranamadı",
+  "bulkAddCheckAmountLabel": "Bu miktarın birimini kontrol edin",
+  "bulkAddDefaultAmountLabel": "Miktar belirtilmedi",
+  "bulkAddErrorInvalidName": "{number}. öğe: geçerli bir besin adı değil",
+  "bulkAddErrorQuantityTooSmall": "{number}. öğe: miktar 0'dan büyük olmalı",
+  "bulkAddErrorQuantityTooLarge": "{number}. öğe: miktar en fazla {bound} olabilir",
+  "bulkAddRowQuantityInvalid": "En fazla iki ondalık basamaklı bir sayı girin",
+  "bulkAddRowQuantityTooSmall": "Miktar 0'dan büyük olmalı",
+  "bulkAddRowQuantityTooLarge": "Miktar en fazla {bound} olabilir",
+  "settingsAiAssistLabel": "Yapay zekâ desteği",
+  "settingsAiAssistNotConfiguredLabel": "Kapalı — kayıtlı anahtar yok",
+  "settingsAiAssistOnLabel": "Açık",
+  "settingsAiAssistPausedLabel": "Duraklatıldı — anahtar kayıtlı",
+  "settingsAiAssistEnabledLabel": "Yapay zekâ desteğini kullan",
+  "aiAssistExperimentalLabel": "Deneysel",
+  "aiAssistExperimentalNote": "Bu özellik değişebilir veya kaldırılabilir; sunulan sağlayıcılar ve modeller de onunla birlikte değişebilir.",
+  "aiConsentTitle": "Bunu açmadan önce",
+  "bulkAddModelHintLabel": "Bunu senin için bir model okuyabilir",
+  "bulkAddModelHintKeyLabel": "Kendi API anahtarınla",
+  "aiConsentChangeProviderNote": "Sağlayıcıyı daha sonra değiştirebilirsin. Her sağlayıcının koşulları ayarlarda yer alır ve yazdığın ya da fotoğrafladığın hiçbir şey, sen özelliği kullanana kadar gönderilmez.",
+  "aiConsentOwnServerCheckNote": "Sunucunuzun adresini kaydettiğinizde, ona hangi modelleri sunduğu da sorulur ve bir kurulum denetimi çalıştırılır — sabit bir örnek satır ve bize ait bir örnek fotoğraf gönderilir, size ait hiçbir şey gönderilmez.",
+  "aiConsentAgreeLabel": "ANLADIM",
+  "aiAssistDisclosureAnthropic": "Anahtar kaydedildiğinde, çoklu ekleme ekranında yazdığınız metin — ve orada okutmayı seçtiğiniz her fotoğraf — Anthropic'e gönderilir. Fotoğraflar yalnızca o tek istek için gönderilir ve asla saklanmaz.",
+  "aiAssistDisclosureOpenRouter": "Anahtar kaydedildiğinde, çoklu ekleme ekranında yazdığınız metin — ve orada okutmayı seçtiğiniz her fotoğraf — OpenRouter'a gönderilir; OpenRouter da bunu seçtiğiniz modeli sunan sağlayıcıya iletir. OpenRouter ayrıca her istekte bu sağlayıcıya hesap düzeyinde bir kimlik iletir ve bu kapatılamaz. İçeriğiniz, isteğin yönlendirilmesi için gerekenin ötesinde saklanmaz; kötüye kullanım tespiti, güvenlik, faturalandırma veya yasal yükümlülükler için gerekli olan durumlar hariçtir. Modelinizi sunan sağlayıcı, aldıklarını kendi politikasına göre saklar.",
+  "aiAssistDisclosureOpenAI": "Anahtar kaydedildiğinde, çoklu ekleme ekranında yazdığınız metin — ve orada okutmayı seçtiğiniz her fotoğraf — OpenAI'ye gönderilir. OpenAI, gönderdiklerinizi kötüye kullanım tespiti için 30 güne kadar saklar; yasa gerektiriyorsa ya da kendi hizmetlerini veya üçüncü tarafları zarardan korumak için makul ölçüde gerekliyse daha uzun süre saklar.",
+  "aiAssistProviderOwnServerLabel": "Kendi sunucunuz",
+  "aiAssistEndpointFieldLabel": "Sunucu adresi",
+  "aiAssistModelFieldLabel": "Model adı",
+  "aiAssistEndpointInvalidLabel": "http:// veya https:// ile başlayan bir adres girin.",
+  "aiAssistModelRequiredLabel": "Bu sunucunun kullanacağı model adını girin.",
+  "aiAssistEndpointPublicPlaintextLabel": "Bu adres herkese açık ve şifresiz olduğundan oraya giden istekler reddedilir. https veya özel bir adres kullanın.",
+  "aiAssistProbeSectionLabel": "Kurulum denetimi",
+  "aiAssistProbeRunningLabel": "Sunucu denetleniyor. İki denetim art arda çalışır, bu yüzden en fazla {minutes, plural, other{{minutes} dakika}} sürebilir – burayı kapatabilirsiniz, döndüğünüzde yanıt burada olacak.",
+  "aiAssistProbeCheckLabel": "Sunucuyu denetle",
+  "aiAssistProbeTextLabel": "Öğün metni",
+  "aiAssistProbePhotoLabel": "Fotoğraflar",
+  "aiAssistProbePassedLabel": "Denetlendi – bu sunucu öğe döndürdü.",
+  "aiAssistProbeUnknownLabel": "Henüz denetlenmedi.",
+  "aiAssistProbeNoAnswerLabel": "Denetlendi – hiçbir yanıt gelmedi, bu yüzden bu sunucu hakkında bir şey öğrenilemedi. Sunucu açık ve erişilebilir olduğunda yeniden deneyin.",
+  "aiAssistProbeTextFailedLabel": "Denetlendi – bu model hiç öğe döndürmedi. Yazdığınız öğünleri çevrimdışı çözümleyici okumaya devam eder, yine de deneyebilirsiniz.",
+  "aiAssistProbePhotoFailedLabel": "Denetlendi – bu model bir fotoğraf için hiç öğe döndürmedi, bu yüzden bu sunucuda fotoğraf okuma sunulmaz.",
+  "aiAssistLoadModelsLabel": "Modelleri yükle",
+  "aiAssistPickModelLabel": "Bir model seçin",
+  "aiAssistModelsUnreachableLabel": "{host} adresine ulaşılamadı. Uykuda olabilir, başka bir ağda olabilir ya da kapalı bir VPN'in arkasında olabilir — bunun yerine model adını yazın.",
+  "aiAssistModelsEmptyLabel": "{host} yanıt verdi ve hiçbir model listelemiyor. Model adını yazın.",
+  "aiAssistModelsRejectedLabel": "{host} yanıt verdi, ancak model listesiyle değil. Adresi kontrol edin veya model adını yazın.",
+  "aiAssistModelsInsecureLabel": "Hiçbir şey gönderilmedi: bu adres herkese açık ve şifresiz. https kullanın veya model adını yazın.",
+  "aiAssistProviderLabel": "Sağlayıcı",
+  "aiAssistModelLabel": "Model",
+  "aiAssistServedByLabel": "{provider} tarafından sunulur",
+  "aiAssistModelRecommendedLabel": "Önerilen",
+  "aiAssistModelCheaperLabel": "Daha ucuz, ancak düşük kaliteli fotoğraflarda daha zayıf",
+  "aiAssistModelMoreItemsLabel": "Bir fotoğraftan daha fazla öğe listeler",
+  "aiAssistModelCheapestLabel": "Bu listedeki en ucuz",
+  "aiAssistNoKeyForProviderLabel": "Bu sağlayıcı için kayıtlı anahtar yok.",
+  "aiAssistKeyFieldLabel": "{provider} API anahtarı",
+  "aiAssistKeySavedLabel": "Anahtar kaydedildi",
+  "aiAssistRemoveKeyLabel": "Anahtarı kaldır",
+  "bulkAddReadByModelLabel": "Yapay zekâ okudu — her satırı kontrol edin",
+  "bulkAddModelKeyRejectedLabel": "Yapay zekâ çalışmadı: API anahtarınız reddedildi.",
+  "bulkAddModelUnsupportedLabel": "Yapay zekâ çalışmadı: seçilen model kullanılamadı.",
+  "bulkAddModelNoCreditLabel": "Yapay zekâ çalışmadı: sağlayıcı hesabınızda kredi kalmamış.",
+  "bulkAddModelInsecureServerLabel": "Yapay zekâ çalışmadı: adres herkese açık ve şifresiz.",
+  "bulkAddModelTimedOutLabel": "Yapay zekâ çalışmadı: sunucunuz zamanında yanıt vermedi.",
+  "bulkAddWaitElapsedLabel": "Sunucunuz bekleniyor · {seconds} sn",
+  "bulkAddWaitModelLoadingLabel": "Sunucunuz muhtemelen modelini yüklüyor. Uzun bir aradan sonraki ilk istek bir iki dakika sürebilir; bu normaldir.",
+  "bulkAddWaitCancelLabel": "İptal",
+  "bulkAddPhotoLabel": "Fotoğraf oku",
+  "bulkAddPhotoDisclosureCommon": "OpenNutriTracker kendi kopyasını saklamaz ve fotoğraf dışa aktarımlarınıza asla dahil edilmez.",
+  "bulkAddPhotoDisclosureAnthropic": "Fotoğraf, içindeki yiyecekleri tanımak için Anthropic'e gönderilir.",
+  "bulkAddPhotoDisclosureOpenRouter": "Fotoğraf OpenRouter'a gönderilir; OpenRouter da içindeki yiyecekleri tanımak için onu {provider} sağlayıcısına iletir.",
+  "bulkAddPhotoDisclosureOpenAI": "Fotoğraf, içindeki yiyecekleri tanımak için OpenAI'ye gönderilir. OpenAI fotoğrafı kötüye kullanım tespiti için 30 güne kadar saklar; yasa gerektiriyorsa ya da kendi hizmetlerini veya üçüncü tarafları zarardan korumak için makul ölçüde gerekliyse daha uzun süre saklar.",
+  "bulkAddPhotoDisclosureOwnServer": "Fotoğraf, içindeki yiyecekleri tanımak için {host} adresine gönderilir.",
+  "bulkAddReadFromPhotoLabel": "Fotoğraftan okundu — her yiyeceği ve miktarı kontrol edin",
+  "bulkAddPhotoUnavailableLabel": "Fotoğraf okumak için Ayarlar’dan yapay zekâ öğün yardımını açın",
+  "bulkAddPhotoKeyRejectedLabel": "API anahtarınız reddedildi. Ayarlar’dan kontrol edin.",
+  "bulkAddPhotoCameraFailedLabel": "Kamera açılamadı. Kamera iznini kontrol edip tekrar deneyin.",
+  "bulkAddPhotoFailedLabel": "Fotoğraf okunamadı. Bağlantınızı kontrol edip tekrar deneyin.",
+  "bulkAddPhotoUnreadableLabel": "Bu görsel kullanılamadı. Başka bir fotoğraf deneyin.",
+  "bulkAddPhotoUnsupportedLabel": "Bu model fotoğrafları okuyamıyor. Ayarlar'dan başka bir model seçin veya öğeleri yazın.",
+  "bulkAddPhotoNoCreditLabel": "Bu istek ödenemedi: sağlayıcı hesabınızda kredi kalmamış. Sağlayıcınızdan kredi yükleyin veya öğeleri elle yazın.",
+  "bulkAddPhotoNoFoodLabel": "Bu fotoğrafta yiyecek bulunamadı. Başka bir fotoğraf deneyin veya öğeleri yazın.",
+  "settingsHealthSyncSubtitle": "Antrenmanları içe aktar",
+  "healthSyncAutoImportLabel": "Antrenmanları {platform} uygulamasından otomatik olarak içe aktar",
+  "healthSyncKcalMultiplierLabel": "Antrenman kalori payı",
+  "healthSyncKcalMultiplierSubtitle": "Vücut genellikle egzersizi, günün geri kalanında daha az kalori yakarak dengeler. %100 değeri, her antrenman kalorisini günlük hedefine ekler.",
+  "healthSyncKcalMultiplierValueLabel": "%{percent}",
+  "healthSyncSuggestedLabel": "Senin için önerilen: %{percent}",
+  "healthSyncImportNowLabel": "Şimdi içe aktar",
+  "healthSyncLastImportLabel": "Son içe aktarma: {time}",
+  "healthSyncNeverImportedLabel": "Henüz antrenman içe aktarılmadı",
+  "healthSyncImportedCountLabel": "{count, plural, =0{Yeni antrenman yok} other{{count} antrenman içe aktarıldı}}",
+  "healthSyncPermissionDeniedLabel": "{platform} erişimi verilmedi. Antrenmanları içe aktarmak için OpenNutriTracker’ın antrenman verilerini okumasına izin ver.",
+  "healthSyncDisclosureTitle": "Antrenmanlar {platform} uygulamasından içe aktarılsın mı?",
+  "healthSyncDisclosureBody": "OpenNutriTracker, tamamlanmış antrenmanlarını {platform} uygulamasından okuyacak — türlerini, ne zaman yapıldıklarını, ne kadar sürdüklerini ve bildirdikleri enerjiyi.\n\nAntrenmanlar günlüğüne, düzenleyebileceğin veya silebileceğin etkinlikler olarak eklenir; bildirilen enerji, o günün kalori hedefini senin belirlediğin oranda yükseltir.",
+  "healthSyncDisclosureBodyFatAddendum": "OpenNutriTracker ayrıca {platform} uygulamasında kayıtlı en güncel vücut yağ oranını da okuyacak. Vücut yağ oranı, bu oranı önermek için kullanılır.",
+  "healthSyncDisclosureFooter": "{platform} uygulamasına hiçbir şey geri yazılmaz ve hiçbir veri başka bir yere gönderilmez — hepsi bu cihazda kalır.\n\nBunu istediğin zaman kapatabilirsin; kapattığında okuma da durur.",
+  "healthSyncDisclosureContinueAction": "Devam",
+  "healthSyncUnavailableLabel": "Bu cihazda sağlık verileri kullanılamıyor. Antrenman içe aktarma, Android’de Health Connect veya iOS’ta Apple Health gerektirir.",
+  "sourcesEnergyCompensationTitle": "Antrenman kalori payı",
+  "sourcesEnergyCompensationDescription": "İçe aktarılan antrenmanlar, cihazın bildirdiği enerjinin tamamından daha azıyla sayılır. İnsanlar egzersizi, günün geri kalanında daha az kalori yakarak dengeler; ortalama olarak yaklaşık %28, vücut yağ oranı yüksek olanlarda daha fazla. Önerilen pay bu araştırmadan gelir ve Ayarlar → Sağlık senkronizasyonu bölümünden değiştirebilirsin. Enerjinin kendisi antrenmanı kaydeden uygulama veya cihaz tarafından bildirilir; uygulamadaki MET formülüyle hesaplanmaz."
 }

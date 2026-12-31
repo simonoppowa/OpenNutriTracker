@@ -18,6 +18,9 @@ OFFProductDTO _$OFFProductDTOFromJson(Map<String, dynamic> json) =>
       product_name_sk: json['product_name_sk'] as String?,
       product_name_tr: json['product_name_tr'] as String?,
       product_name_uk: json['product_name_uk'] as String?,
+      product_name_hu: json['product_name_hu'] as String?,
+      product_name_es: json['product_name_es'] as String?,
+      product_name_ru: json['product_name_ru'] as String?,
       brands: _brandsFromJson(json['brands']),
       image_front_thumb_url: json['image_front_thumb_url'] as String?,
       image_front_url: json['image_front_url'] as String?,
@@ -30,15 +33,9 @@ OFFProductDTO _$OFFProductDTOFromJson(Map<String, dynamic> json) =>
       serving_quantity: json['serving_quantity'],
       serving_size: json['serving_size'] as String?,
       serving_quantity_unit: json['serving_quantity_unit'] as String?,
-      nutriments: json['nutriments'] == null
-          ? null
-          : OFFProductNutrimentsDTO.fromJson(
-              json['nutriments'] as Map<String, dynamic>,
-            ),
-      popularity_key: json['popularity_key'] as num?,
-      countries_tags: (json['countries_tags'] as List<dynamic>?)
-          ?.map((e) => e as String)
-          .toList(),
+      nutriments: _nutrimentsFromJson(json['nutriments']),
+      popularity_key: offNumFromJson(json['popularity_key']),
+      countries_tags: offStringListFromJson(json['countries_tags']),
     );
 
 Map<String, dynamic> _$OFFProductDTOToJson(OFFProductDTO instance) =>
@@ -53,6 +50,9 @@ Map<String, dynamic> _$OFFProductDTOToJson(OFFProductDTO instance) =>
       'product_name_sk': instance.product_name_sk,
       'product_name_tr': instance.product_name_tr,
       'product_name_uk': instance.product_name_uk,
+      'product_name_hu': instance.product_name_hu,
+      'product_name_es': instance.product_name_es,
+      'product_name_ru': instance.product_name_ru,
       'brands': instance.brands,
       'image_front_thumb_url': instance.image_front_thumb_url,
       'image_front_url': instance.image_front_url,

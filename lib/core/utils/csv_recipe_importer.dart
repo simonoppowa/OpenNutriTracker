@@ -6,11 +6,28 @@ import 'package:opennutritracker/core/utils/id_generator.dart';
 import 'package:opennutritracker/features/add_meal/domain/entity/meal_entity.dart';
 import 'package:opennutritracker/features/add_meal/domain/entity/meal_nutriments_entity.dart';
 
-/// Parsed result. [recipes] hold successfully grouped + assembled recipes;
-/// [errors] hold one entry per skipped row (with the 1-based row number
-/// from the user's perspective and a short reason).
+/// One recipe pulled out of the CSV. [totalWeightOverridden] is true when
+/// the user supplied an explicit `recipe_total_weight_g` for this recipe;
+/// [ImportRecipesCsvUsecase] threads it into [SaveRecipeUseCase.save] so
+/// the override survives the save-time recompute instead of collapsing
+/// back to the ingredient sum (#1139 / #1194).
+class ImportedCsvRecipe {
+  final RecipeEntity recipe;
+  final bool totalWeightOverridden;
+
+  const ImportedCsvRecipe({
+    required this.recipe,
+    required this.totalWeightOverridden,
+  });
+}
+
+/// Parsed result. [recipes] hold successfully grouped + assembled recipes,
+/// each wrapped in [ImportedCsvRecipe] so the save-side knows whether an
+/// explicit total weight was supplied; [errors] hold one entry per skipped
+/// row (with the 1-based row number from the user's perspective and a
+/// short reason).
 class CsvRecipeImportResult {
-  final List<RecipeEntity> recipes;
+  final List<ImportedCsvRecipe> recipes;
   final List<String> errors;
 
   const CsvRecipeImportResult({required this.recipes, required this.errors});
@@ -73,20 +90,16 @@ class CsvRecipeImporter {
   };
 
   static CsvRecipeImportResult parse(String csvContent) {
-    final lines = csvContent
-        .split(RegExp(r'\r?\n'))
-        .where((l) => l.trim().isNotEmpty)
-        .toList();
+    final rows = CsvRowParser.splitRows(csvContent);
 
-    if (lines.isEmpty) {
+    if (rows.isEmpty) {
       return const CsvRecipeImportResult(
         recipes: [],
         errors: ['CSV file is empty'],
       );
     }
 
-    // Headers never carry decimal-comma payloads; parse strict.
-    final headerCells = CsvRowParser.splitRow(lines.first)
+    final headerCells = (rows.first ?? const <String>[])
         .map((c) => c.trim().toLowerCase())
         .toList();
     final missingRequired = requiredColumns
@@ -105,10 +118,17 @@ class CsvRecipeImporter {
     // ingredients appear in the same sequence the user authored.
     final groups = <String, _RecipeGroup>{};
     final errors = <String>[];
+    final compute = ComputeRecipeNutritionUseCase();
 
-    for (var i = 1; i < lines.length; i++) {
+    for (var i = 1; i < rows.length; i++) {
       final rowNum = i + 1; // 1-based, including the header
-      final cells = CsvRowParser.splitRow(lines[i]);
+      final cells = rows[i];
+      if (cells == null) {
+        errors.add(
+            'Row $rowNum: a double quote is missing or not needed. A cell '
+            'that starts with one has to end with one.');
+        continue;
+      }
       if (cells.length < headerCells.length) {
         errors.add('Row $rowNum: too few columns');
         continue;
@@ -130,6 +150,56 @@ class CsvRecipeImporter {
         errors.add('Row $rowNum: recipe_name is empty');
         continue;
       }
+      final group = groups.putIfAbsent(
+        recipeName,
+        () => _RecipeGroup(name: recipeName),
+      );
+
+      // Recipe-level fields: take the first non-empty value seen per group.
+      // Read before the ingredient, which may be skipped: they are often only
+      // on a recipe's first row.
+      group.description ??=
+          row[_kRecipeDescription]?.isNotEmpty == true
+              ? row[_kRecipeDescription]
+              : null;
+      group.servingsCount ??= _parseIntOrNull(row[_kRecipeServings]);
+      if (group.servingsCount == null &&
+          !group.servingsRejected &&
+          CsvRowParser.firstNotFinite(row, const [_kRecipeServings]) != null) {
+        errors.add('Row $rowNum: recipe_servings is not a number');
+        group.servingsRejected = true;
+      }
+      // Only the first non-empty `recipe_total_weight_g` per recipe wins,
+      // matching the "first non-empty value wins" rule for every other
+      // recipe-level field. A value that parses to 0, negative, NaN or
+      // infinity is rejected with a per-row error, and the group is
+      // marked so the save-time build step drops the whole recipe — same
+      // shape as JsonRecipeImporter's `totalWeight` guard (#1139 / #1194).
+      if (group.totalWeightOverride == null && !group.totalWeightRejected) {
+        final rawTotalWeight = row[_kRecipeTotalWeightG];
+        if (rawTotalWeight != null && rawTotalWeight.isNotEmpty) {
+          final parsed = CsvRowParser.parseDoubleOrNull(rawTotalWeight);
+          if (parsed == null || !(parsed > 0 && parsed.isFinite)) {
+            errors.add(
+              'Row $rowNum: recipe_total_weight_g must be a positive '
+              'finite number',
+            );
+            group.totalWeightRejected = true;
+          } else {
+            group.totalWeightOverride = parsed;
+          }
+        }
+      }
+      if (group.tags.isEmpty) {
+        final tagsRaw = row[_kRecipeTags] ?? '';
+        if (tagsRaw.isNotEmpty) {
+          group.tags.addAll(tagsRaw
+              .split(',')
+              .map((t) => t.trim())
+              .where((t) => t.isNotEmpty));
+        }
+      }
+
       final ingredientName = row[_kIngredientName] ?? '';
       if (ingredientName.isEmpty) {
         errors.add('Row $rowNum: ingredient_name is empty');
@@ -145,33 +215,18 @@ class CsvRecipeImporter {
         errors.add('Row $rowNum: ingredient_unit is empty');
         continue;
       }
+      final measured = compute.readImportedAmount(amount: amount, unit: unit);
+      if (measured == null) {
+        errors.add(
+          'Row $rowNum: ingredient_unit "$unit" has no known weight. '
+          'Use a unit like g, kg, oz, lb, ml or l.',
+        );
+        continue;
+      }
       final kcal = CsvRowParser.parseDoubleOrNull(row[_kIngredientKcal]);
       if (kcal == null) {
         errors.add('Row $rowNum: ingredient_kcal_100 is not a number');
         continue;
-      }
-
-      final group = groups.putIfAbsent(
-        recipeName,
-        () => _RecipeGroup(name: recipeName),
-      );
-
-      // Recipe-level fields: take the first non-empty value seen per group.
-      group.description ??=
-          row[_kRecipeDescription]?.isNotEmpty == true
-              ? row[_kRecipeDescription]
-              : null;
-      group.servingsCount ??= _parseIntOrNull(row[_kRecipeServings]);
-      group.totalWeightOverride ??=
-          CsvRowParser.parseDoubleOrNull(row[_kRecipeTotalWeightG]);
-      if (group.tags.isEmpty) {
-        final tagsRaw = row[_kRecipeTags] ?? '';
-        if (tagsRaw.isNotEmpty) {
-          group.tags.addAll(tagsRaw
-              .split(',')
-              .map((t) => t.trim())
-              .where((t) => t.isNotEmpty));
-        }
       }
 
       final ingredientMeal = MealEntity(
@@ -197,11 +252,27 @@ class CsvRecipeImporter {
         ),
         source: MealSourceEntity.custom,
       );
+      // Checked after the recipe-level fields, which later rows leave blank.
+      final notFinite = CsvRowParser.firstNotFinite(row, const [
+        _kIngredientAmount,
+        _kIngredientKcal,
+        _kIngredientCarbs,
+        _kIngredientFat,
+        _kIngredientProtein,
+        _kIngredientSugars,
+        _kIngredientSatFat,
+        _kIngredientFiber,
+      ]);
+      if (notFinite != null) {
+        errors.add('Row $rowNum: $notFinite is not a number');
+        continue;
+      }
 
-      group.ingredients.add(_PendingIngredient(
-        meal: ingredientMeal,
-        amount: amount,
-        unit: unit,
+      group.ingredients.add(RecipeIngredientEntity(
+        snapshotMeal: ingredientMeal,
+        amount: measured.amount,
+        unit: measured.unit,
+        convertedAmountG: measured.weightG,
       ));
     }
 
@@ -209,42 +280,48 @@ class CsvRecipeImporter {
     // recipes are saveable without any further wiring (the SaveRecipeUseCase
     // will recompute again on save, but having values populated here lets
     // tests and downstream callers see correct totals immediately).
-    final compute = ComputeRecipeNutritionUseCase();
-    final recipes = <RecipeEntity>[];
+    final recipes = <ImportedCsvRecipe>[];
     for (final group in groups.values) {
-      if (group.ingredients.isEmpty) continue;
-      final ingredients = group.ingredients.map((p) {
-        final convertedG = compute.convertAmountToGrams(
-              amount: p.amount,
-              unit: p.unit,
-              servingQuantityG: p.meal.servingQuantity,
-            ) ??
-            0;
-        return RecipeIngredientEntity(
-          snapshotMeal: p.meal,
-          amount: p.amount,
-          unit: p.unit,
-          convertedAmountG: convertedG,
-        );
-      }).toList();
+      if (group.ingredients.isEmpty || group.servingsRejected) continue;
+      if (group.totalWeightRejected) continue;
 
       final result = compute.compute(
-        ingredients,
+        group.ingredients,
         totalWeightOverride: group.totalWeightOverride,
       );
+      // Finite numbers can still overflow when multiplied and added up.
+      final per100 = result.perHundredG;
+      if (![
+        result.totalWeightG,
+        per100.energyKcal100 ?? 0,
+        per100.carbohydrates100 ?? 0,
+        per100.fat100 ?? 0,
+        per100.proteins100 ?? 0,
+        per100.sugars100 ?? 0,
+        per100.saturatedFat100 ?? 0,
+        per100.fiber100 ?? 0,
+      ].every((value) => value.isFinite)) {
+        errors.add(
+          'Recipe "${group.name}": the numbers are too large or too small',
+        );
+        continue;
+      }
 
       final now = DateTime.now();
-      recipes.add(RecipeEntity(
-        id: IdGenerator.getUniqueID(),
-        name: group.name,
-        description: group.description,
-        ingredients: ingredients,
-        totalWeightG: result.totalWeightG,
-        aggregatedNutrimentsPer100: result.perHundredG,
-        createdAt: now,
-        updatedAt: now,
-        servingsCount: group.servingsCount,
-        tags: List.unmodifiable(group.tags),
+      recipes.add(ImportedCsvRecipe(
+        recipe: RecipeEntity(
+          id: IdGenerator.getUniqueID(),
+          name: group.name,
+          description: group.description,
+          ingredients: group.ingredients,
+          totalWeightG: result.totalWeightG,
+          aggregatedNutrimentsPer100: result.perHundredG,
+          createdAt: now,
+          updatedAt: now,
+          servingsCount: group.servingsCount,
+          tags: List.unmodifiable(group.tags),
+        ),
+        totalWeightOverridden: group.totalWeightOverride != null,
       ));
     }
 
@@ -279,19 +356,17 @@ class _RecipeGroup {
   final String name;
   String? description;
   int? servingsCount;
+
+  /// Set when `recipe_servings` is `NaN` or infinite, which drops the recipe
+  /// like [totalWeightRejected].
+  bool servingsRejected = false;
   double? totalWeightOverride;
+  /// Sticky flag set the first time a row supplies a malformed
+  /// `recipe_total_weight_g` for this recipe. Once set, later rows in the
+  /// same group cannot supply a good value, and the group is dropped at
+  /// build time — the input is malformed enough that we do not save a
+  /// partial recipe from it.
+  bool totalWeightRejected = false;
   final Set<String> tags = <String>{};
-  final List<_PendingIngredient> ingredients = [];
-}
-
-class _PendingIngredient {
-  final MealEntity meal;
-  final double amount;
-  final String unit;
-
-  _PendingIngredient({
-    required this.meal,
-    required this.amount,
-    required this.unit,
-  });
+  final List<RecipeIngredientEntity> ingredients = [];
 }

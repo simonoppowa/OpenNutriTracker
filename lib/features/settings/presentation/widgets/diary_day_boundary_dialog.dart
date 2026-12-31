@@ -1,7 +1,11 @@
 import 'package:flutter/material.dart';
+import 'package:opennutritracker/core/utils/daily_reminder_scheduler.dart';
+import 'package:opennutritracker/core/utils/locator.dart';
 import 'package:opennutritracker/features/diary/presentation/bloc/calendar_day_bloc.dart';
+import 'package:opennutritracker/features/diary/presentation/bloc/diary_bloc.dart';
 import 'package:opennutritracker/features/home/presentation/bloc/home_bloc.dart';
 import 'package:opennutritracker/features/settings/presentation/bloc/settings_bloc.dart';
+import 'package:opennutritracker/features/trends/presentation/bloc/trends_bloc.dart';
 import 'package:opennutritracker/generated/l10n.dart';
 
 /// #139: Configurable diary day boundary with minute-level granularity.
@@ -14,12 +18,14 @@ import 'package:opennutritracker/generated/l10n.dart';
 class DiaryDayBoundaryDialog extends StatefulWidget {
   final SettingsBloc settingsBloc;
   final HomeBloc homeBloc;
+  final DiaryBloc diaryBloc;
   final CalendarDayBloc calendarDayBloc;
 
   const DiaryDayBoundaryDialog({
     super.key,
     required this.settingsBloc,
     required this.homeBloc,
+    required this.diaryBloc,
     required this.calendarDayBloc,
   });
 
@@ -49,16 +55,41 @@ class _DiaryDayBoundaryDialogState extends State<DiaryDayBoundaryDialog> {
     });
   }
 
+  /// Set while a save runs, so a second tap on OK does nothing. A save that
+  /// fails lets the user try again.
+  bool _saving = false;
+
   Future<void> _save() async {
-    await widget.settingsBloc.setDayStartOffsetHours(_hours);
-    await widget.settingsBloc.setDayStartOffsetMinutes(_minutes);
+    if (_saving) return;
+    _saving = true;
+    try {
+      await _saveAndClose();
+    } finally {
+      _saving = false;
+    }
+  }
+
+  Future<void> _saveAndClose() async {
+    await widget.settingsBloc.setDayStartOffset(_hours, _minutes);
     widget.settingsBloc.add(LoadSettingsEvent());
     // Refresh anywhere day rollover affects what's shown: the home
     // dashboard's totals and the calendar day view both partition
-    // intake by day boundary.
+    // intake by day boundary, the calendar's markers follow the
+    // tracked-day rows that moved with it (#1317), and the Diary's
+    // "today" is the logical day, which the boundary just moved (#1360).
+    // Trends charts those rows by date, and stays loaded in the main
+    // IndexedStack; the refresh keeps the range the user picked.
     widget.homeBloc.add(const LoadItemsEvent());
+    widget.diaryBloc.add(const LoadDiaryYearEvent());
     widget.calendarDayBloc.add(RefreshCalendarDayEvent());
-    if (!mounted) return;
+    locator<TrendsBloc>().add(const RefreshTrendsEvent());
+    // Food may now count for another day, which decides whether the daily
+    // reminder is left out (#538).
+    locator<DailyReminderScheduler>().foodChanged();
+    // Back, Cancel or a tap outside during the save has closed the dialog
+    // already, and it stays mounted while it fades out: another pop would
+    // close the screen below it.
+    if (!mounted || ModalRoute.of(context)?.isCurrent == false) return;
     Navigator.of(context).pop();
   }
 
@@ -121,6 +152,8 @@ class _DiaryDayBoundaryDialogState extends State<DiaryDayBoundaryDialog> {
                               divisions: 23,
                               value: _hours.toDouble(),
                               label: '$_hours',
+                              semanticFormatterCallback: (v) =>
+                                  '${v.round()} ${s.hourShortLabel}',
                               onChanged: (v) =>
                                   setState(() => _hours = v.round()),
                             ),
@@ -145,6 +178,8 @@ class _DiaryDayBoundaryDialogState extends State<DiaryDayBoundaryDialog> {
                               divisions: 59,
                               value: _minutes.toDouble(),
                               label: _minutes.toString().padLeft(2, '0'),
+                              semanticFormatterCallback: (v) =>
+                                  '${v.round()} ${s.minuteShortLabel}',
                               onChanged: (v) =>
                                   setState(() => _minutes = v.round()),
                             ),

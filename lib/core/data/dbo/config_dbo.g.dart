@@ -47,6 +47,37 @@ class ConfigDBOAdapter extends TypeAdapter<ConfigDBO> {
         bodyWeightUnitIndex: (fields[30] as num?)?.toInt(),
         foodSourceToggles: (fields[31] as Map?)?.cast<String, bool>(),
         isDemoData: fields[32] as bool?,
+        healthImportEnabled: fields[33] as bool?,
+        healthWorkoutKcalMultiplier: (fields[34] as num?)?.toDouble(),
+        healthLastImportAt: fields[35] as DateTime?,
+        healthDeletedExternalIds: (fields[36] as List?)?.cast<String>(),
+        policyNoticeRevisionSeen: (fields[37] as num?)?.toInt(),
+        healthDeletedWorkouts: (fields[38] as Map?)?.cast<String, DateTime>(),
+        defaultToRawFoodUnits: fields[39] as bool?,
+        trackedDaysOffsetMinutes: (fields[40] as num?)?.toInt(),
+        localeSyncSeeded: fields[41] as bool?,
+        hasLeftTip: fields[42] as bool?,
+        extraMeals: (fields[56] as List?)?.cast<String>(),
+        energyEquation: fields[63] as String?,
+        showMealKcalTargets: fields[55] as bool?,
+        trendsChartOrder: (fields[68] as List?)?.cast<dynamic>(),
+        userFixedKcalGoal: (fields[43] as num?)?.toDouble(),
+        userMacroGoalsInGrams: fields[44] as bool?,
+        userCarbGoalGrams: (fields[45] as num?)?.toDouble(),
+        userProteinGoalGrams: (fields[46] as num?)?.toDouble(),
+        userFatGoalGrams: (fields[47] as num?)?.toDouble(),
+        weekdayKcalTargets: (fields[70] as Map?)?.cast<int, int>(),
+        showBmiCard: fields[61] as bool?,
+        reminderSkipsLoggedDays: fields[62] as bool?,
+        userNutrientGoals: (fields[48] as Map?)?.cast<String, double>(),
+        shareRecentFoods: fields[66] as bool?,
+        compactLayout: fields[69] as bool?,
+        customTrackersEnabled: fields[76] as bool?,
+        autoExportFolder: fields[71] as String?,
+        autoExportState: (fields[72] as Map?)?.cast<String, String>(),
+        showEnergyAndMacros: fields[64] as bool?,
+        dailyTotalsEnabled: fields[74] as bool?,
+        dailyTotalsState: (fields[75] as Map?)?.cast<String, String>(),
       )
       ..userCarbGoalPct = (fields[6] as num?)?.toDouble()
       ..userProteinGoalPct = (fields[7] as num?)?.toDouble()
@@ -56,7 +87,7 @@ class ConfigDBOAdapter extends TypeAdapter<ConfigDBO> {
   @override
   void write(BinaryWriter writer, ConfigDBO obj) {
     writer
-      ..writeByte(33)
+      ..writeByte(64)
       ..writeByte(0)
       ..write(obj.hasAcceptedDisclaimer)
       ..writeByte(1)
@@ -122,7 +153,69 @@ class ConfigDBOAdapter extends TypeAdapter<ConfigDBO> {
       ..writeByte(31)
       ..write(obj.foodSourceToggles)
       ..writeByte(32)
-      ..write(obj.isDemoData);
+      ..write(obj.isDemoData)
+      ..writeByte(33)
+      ..write(obj.healthImportEnabled)
+      ..writeByte(34)
+      ..write(obj.healthWorkoutKcalMultiplier)
+      ..writeByte(35)
+      ..write(obj.healthLastImportAt)
+      ..writeByte(36)
+      ..write(obj.healthDeletedExternalIds)
+      ..writeByte(37)
+      ..write(obj.policyNoticeRevisionSeen)
+      ..writeByte(38)
+      ..write(obj.healthDeletedWorkouts)
+      ..writeByte(39)
+      ..write(obj.defaultToRawFoodUnits)
+      ..writeByte(40)
+      ..write(obj.trackedDaysOffsetMinutes)
+      ..writeByte(41)
+      ..write(obj.localeSyncSeeded)
+      ..writeByte(42)
+      ..write(obj.hasLeftTip)
+      ..writeByte(43)
+      ..write(obj.userFixedKcalGoal)
+      ..writeByte(44)
+      ..write(obj.userMacroGoalsInGrams)
+      ..writeByte(45)
+      ..write(obj.userCarbGoalGrams)
+      ..writeByte(46)
+      ..write(obj.userProteinGoalGrams)
+      ..writeByte(47)
+      ..write(obj.userFatGoalGrams)
+      ..writeByte(48)
+      ..write(obj.userNutrientGoals)
+      ..writeByte(55)
+      ..write(obj.showMealKcalTargets)
+      ..writeByte(56)
+      ..write(obj.extraMeals)
+      ..writeByte(61)
+      ..write(obj.showBmiCard)
+      ..writeByte(62)
+      ..write(obj.reminderSkipsLoggedDays)
+      ..writeByte(63)
+      ..write(obj.energyEquation)
+      ..writeByte(64)
+      ..write(obj.showEnergyAndMacros)
+      ..writeByte(66)
+      ..write(obj.shareRecentFoods)
+      ..writeByte(68)
+      ..write(obj.trendsChartOrder)
+      ..writeByte(69)
+      ..write(obj.compactLayout)
+      ..writeByte(70)
+      ..write(obj.weekdayKcalTargets)
+      ..writeByte(71)
+      ..write(obj.autoExportFolder)
+      ..writeByte(72)
+      ..write(obj.autoExportState)
+      ..writeByte(74)
+      ..write(obj.dailyTotalsEnabled)
+      ..writeByte(75)
+      ..write(obj.dailyTotalsState)
+      ..writeByte(76)
+      ..write(obj.customTrackersEnabled);
   }
 
   @override
@@ -180,6 +273,57 @@ ConfigDBO _$ConfigDBOFromJson(Map<String, dynamic> json) =>
         foodSourceToggles: (json['foodSourceToggles'] as Map<String, dynamic>?)
             ?.map((k, e) => MapEntry(k, e as bool)),
         isDemoData: json['isDemoData'] as bool?,
+        healthImportEnabled: json['healthImportEnabled'] as bool?,
+        healthWorkoutKcalMultiplier:
+            (json['healthWorkoutKcalMultiplier'] as num?)?.toDouble(),
+        healthLastImportAt: json['healthLastImportAt'] == null
+            ? null
+            : DateTime.parse(json['healthLastImportAt'] as String),
+        healthDeletedExternalIds:
+            (json['healthDeletedExternalIds'] as List<dynamic>?)
+                ?.map((e) => e as String)
+                .toList(),
+        policyNoticeRevisionSeen: (json['policyNoticeRevisionSeen'] as num?)
+            ?.toInt(),
+        healthDeletedWorkouts:
+            (json['healthDeletedWorkouts'] as Map<String, dynamic>?)?.map(
+              (k, e) => MapEntry(k, DateTime.parse(e as String)),
+            ),
+        defaultToRawFoodUnits: json['defaultToRawFoodUnits'] as bool?,
+        trackedDaysOffsetMinutes: (json['trackedDaysOffsetMinutes'] as num?)
+            ?.toInt(),
+        localeSyncSeeded: json['localeSyncSeeded'] as bool?,
+        hasLeftTip: json['hasLeftTip'] as bool?,
+        extraMeals: (json['extraMeals'] as List<dynamic>?)
+            ?.map((e) => e as String)
+            .toList(),
+        energyEquation: json['energyEquation'] as String?,
+        showMealKcalTargets: json['showMealKcalTargets'] as bool?,
+        trendsChartOrder: json['trendsChartOrder'] as List<dynamic>?,
+        userFixedKcalGoal: (json['userFixedKcalGoal'] as num?)?.toDouble(),
+        userMacroGoalsInGrams: json['userMacroGoalsInGrams'] as bool?,
+        userCarbGoalGrams: (json['userCarbGoalGrams'] as num?)?.toDouble(),
+        userProteinGoalGrams: (json['userProteinGoalGrams'] as num?)
+            ?.toDouble(),
+        userFatGoalGrams: (json['userFatGoalGrams'] as num?)?.toDouble(),
+        weekdayKcalTargets:
+            (json['weekdayKcalTargets'] as Map<String, dynamic>?)?.map(
+              (k, e) => MapEntry(int.parse(k), (e as num).toInt()),
+            ),
+        showBmiCard: json['showBmiCard'] as bool?,
+        reminderSkipsLoggedDays: json['reminderSkipsLoggedDays'] as bool?,
+        userNutrientGoals: (json['userNutrientGoals'] as Map<String, dynamic>?)
+            ?.map((k, e) => MapEntry(k, (e as num).toDouble())),
+        shareRecentFoods: json['shareRecentFoods'] as bool?,
+        compactLayout: json['compactLayout'] as bool?,
+        customTrackersEnabled: json['customTrackersEnabled'] as bool?,
+        autoExportFolder: json['autoExportFolder'] as String?,
+        autoExportState: (json['autoExportState'] as Map<String, dynamic>?)
+            ?.map((k, e) => MapEntry(k, e as String)),
+        showEnergyAndMacros: json['showEnergyAndMacros'] as bool?,
+        dailyTotalsEnabled: json['dailyTotalsEnabled'] as bool?,
+        dailyTotalsState: (json['dailyTotalsState'] as Map<String, dynamic>?)
+            ?.map((k, e) => MapEntry(k, e as String)),
       )
       ..userCarbGoalPct = (json['userCarbGoalPct'] as num?)?.toDouble()
       ..userProteinGoalPct = (json['userProteinGoalPct'] as num?)?.toDouble()
@@ -219,6 +363,41 @@ Map<String, dynamic> _$ConfigDBOToJson(ConfigDBO instance) => <String, dynamic>{
   'bodyWeightUnitIndex': instance.bodyWeightUnitIndex,
   'foodSourceToggles': instance.foodSourceToggles,
   'isDemoData': instance.isDemoData,
+  'healthImportEnabled': instance.healthImportEnabled,
+  'healthWorkoutKcalMultiplier': instance.healthWorkoutKcalMultiplier,
+  'healthLastImportAt': instance.healthLastImportAt?.toIso8601String(),
+  'healthDeletedExternalIds': instance.healthDeletedExternalIds,
+  'healthDeletedWorkouts': instance.healthDeletedWorkouts?.map(
+    (k, e) => MapEntry(k, e.toIso8601String()),
+  ),
+  'policyNoticeRevisionSeen': instance.policyNoticeRevisionSeen,
+  'defaultToRawFoodUnits': instance.defaultToRawFoodUnits,
+  'trackedDaysOffsetMinutes': instance.trackedDaysOffsetMinutes,
+  'localeSyncSeeded': instance.localeSyncSeeded,
+  'hasLeftTip': instance.hasLeftTip,
+  'extraMeals': instance.extraMeals,
+  'energyEquation': instance.energyEquation,
+  'showMealKcalTargets': instance.showMealKcalTargets,
+  'shareRecentFoods': instance.shareRecentFoods,
+  'trendsChartOrder': instance.trendsChartOrder,
+  'userFixedKcalGoal': instance.userFixedKcalGoal,
+  'compactLayout': instance.compactLayout,
+  'userMacroGoalsInGrams': instance.userMacroGoalsInGrams,
+  'userCarbGoalGrams': instance.userCarbGoalGrams,
+  'userProteinGoalGrams': instance.userProteinGoalGrams,
+  'userFatGoalGrams': instance.userFatGoalGrams,
+  'weekdayKcalTargets': instance.weekdayKcalTargets?.map(
+    (k, e) => MapEntry(k.toString(), e),
+  ),
+  'autoExportFolder': instance.autoExportFolder,
+  'autoExportState': instance.autoExportState,
+  'showEnergyAndMacros': instance.showEnergyAndMacros,
+  'dailyTotalsEnabled': instance.dailyTotalsEnabled,
+  'dailyTotalsState': instance.dailyTotalsState,
+  'showBmiCard': instance.showBmiCard,
+  'reminderSkipsLoggedDays': instance.reminderSkipsLoggedDays,
+  'userNutrientGoals': instance.userNutrientGoals,
+  'customTrackersEnabled': instance.customTrackersEnabled,
 };
 
 const _$AppThemeDBOEnumMap = {

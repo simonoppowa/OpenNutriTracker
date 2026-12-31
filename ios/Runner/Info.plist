@@ -27,10 +27,15 @@
 	<key>CFBundleLocalizations</key>
 	<array>
 		<string>en</string>
-		<string>de</string>
 		<string>cs</string>
+		<string>de</string>
+		<string>es</string>
+		<string>fr</string>
+		<string>hu</string>
 		<string>it</string>
 		<string>pl</string>
+		<string>pt</string>
+		<string>ru</string>
 		<string>sk</string>
 		<string>tr</string>
 		<string>uk</string>
@@ -59,10 +64,20 @@
 	<true/>
 	<key>UIApplicationSupportsIndirectInputEvents</key>
 	<true/>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>The microphone is used only while you tap the microphone on a meal description, so you can say what you ate instead of typing it.</string>
+	<key>NSSpeechRecognitionUsageDescription</key>
+	<string>Speech recognition turns what you say into the meal description text. The text is then matched against the food databases like a typed description.</string>
 	<key>NSCameraUsageDescription</key>
-	<string>Camera permission is used to scan barcodes and to attach a photo to a custom meal so it's easier to recognise in your saved list.</string>
+	<string>Camera permission is used to scan barcodes, to attach a photo to a custom meal so it's easier to recognise in your saved list, and — only if you turn on AI meal assistance — to photograph a meal so the provider you configured can read what is in it. That photo is sent for that one request; the app saves no copy of its own and deletes the camera's temporary file as soon as it has been encoded, so the photo is not in your saved meals and not in your exports.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
     <string>Used to attach a photo to a custom meal so it's easier to recognise in your saved list, and for exporting data.</string>
+	<key>NSHealthShareUsageDescription</key>
+	<string>Read access to your workouts and body fat percentage is used to import workouts into your diary and to suggest how much of their energy to credit toward your daily goal. Nothing is written back to Health, and the data stays on your device.</string>
+	<key>NSLocalNetworkUsageDescription</key>
+	<string>Local network access is used only when you enter the address of a server you run yourself, for AI meal logging (Ollama, LM Studio, llama.cpp or vLLM) or to send your daily totals to. Nothing is sent unless you enter that address, and the app never discovers or contacts any other device on your network.</string>
+	<key>NSHealthUpdateUsageDescription</key>
+	<string>OpenNutriTracker does not write anything to Health. It only reads finished workouts and your most recent body fat percentage, and the activities it creates from them stay in your diary on this device. iOS asks for this description because the health framework the app uses includes write access, which the app never requests.</string>
 	<key>UIApplicationSceneManifest</key>
 	<dict>
 		<key>UIApplicationSupportsMultipleScenes</key>

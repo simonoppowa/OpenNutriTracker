@@ -3,7 +3,9 @@ import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:provider/provider.dart';
 
+import 'package:opennutritracker/core/presentation/widgets/accent_preset_tooltip.dart';
 import 'package:opennutritracker/core/presentation/widgets/app_card.dart';
+import 'package:opennutritracker/core/presentation/widgets/error_dialog.dart';
 import 'package:opennutritracker/core/styles/accent_colors.dart';
 import 'package:opennutritracker/core/styles/app_palette.dart';
 import 'package:opennutritracker/core/styles/dimens.dart';
@@ -29,22 +31,28 @@ class _AccentColourScreenState extends State<AccentColourScreen> {
     super.initState();
   }
 
-  void _selectMaterialYou() {
-    _settingsBloc.setUseMaterialYou(true);
-    _settingsBloc.setAccentColor(null);
+  Future<void> _selectMaterialYou() async {
     final theme = Provider.of<ThemeModeProvider>(context, listen: false);
+    // Both writes start at once here and in [_selectColor], so that those of
+    // a quick second pick cannot land between them.
+    await Future.wait([
+      _settingsBloc.setUseMaterialYou(true),
+      _settingsBloc.setAccentColor(null),
+    ]);
     theme.updateUseMaterialYou(true);
     theme.updateAccentColor(null);
     _settingsBloc.add(LoadSettingsEvent());
   }
 
-  void _selectColor(Color color) {
+  Future<void> _selectColor(Color color) async {
     final argb = color.toARGB32();
-    _settingsBloc.setAccentColor(argb);
-    // A custom colour should win over Material You; otherwise the picked
-    // shade silently does nothing on Android 12+.
-    _settingsBloc.setUseMaterialYou(false);
     final theme = Provider.of<ThemeModeProvider>(context, listen: false);
+    await Future.wait([
+      _settingsBloc.setAccentColor(argb),
+      // A custom colour should win over Material You; otherwise the picked
+      // shade silently does nothing on Android 12+.
+      _settingsBloc.setUseMaterialYou(false),
+    ]);
     theme.updateAccentColor(argb);
     theme.updateUseMaterialYou(false);
     _settingsBloc.add(LoadSettingsEvent());
@@ -58,6 +66,19 @@ class _AccentColourScreenState extends State<AccentColourScreen> {
       body: BlocBuilder<SettingsBloc, SettingsState>(
         bloc: _settingsBloc,
         builder: (context, state) {
+          if (state is SettingsFailedState) {
+            return SingleChildScrollView(
+              padding: const EdgeInsets.all(Dimens.spacing16),
+              child: Center(
+                child: ErrorDialog(
+                  errorText: S.of(context).errorLoadingData,
+                  onRefreshPressed: () =>
+                      _settingsBloc.add(LoadSettingsEvent()),
+                  retryIdentifier: 'accent-retry',
+                ),
+              ),
+            );
+          }
           if (state is! SettingsLoadedState) {
             return const Center(child: CircularProgressIndicator());
           }
@@ -135,14 +156,18 @@ class _AccentColourScreenState extends State<AccentColourScreen> {
                     crossAxisSpacing: Dimens.spacing12,
                   ),
                   itemBuilder: (context, index) {
-                    final color = accentPresetColors[index];
+                    final preset = accentPresetColors[index];
+                    final color = resolveAccentColor(
+                      preset.toARGB32(),
+                      Theme.of(context).brightness,
+                    );
                     final selected =
-                        !materialYouActive && currentArgb == color.toARGB32();
-                    return Semantics(
+                        !materialYouActive && currentArgb == preset.toARGB32();
+                    final swatch = Semantics(
                       identifier:
                           'accent-preset-${index.toString().padLeft(2, '0')}',
                       child: InkWell(
-                        onTap: () => _selectColor(color),
+                        onTap: () => _selectColor(preset),
                         borderRadius: Dimens.borderRadiusM,
                         child: Container(
                           decoration: BoxDecoration(
@@ -159,12 +184,15 @@ class _AccentColourScreenState extends State<AccentColourScreen> {
                                   ),
                           ),
                           child: selected
-                              ? const Icon(Icons.check_rounded,
-                                  color: Colors.white)
+                              ? Icon(
+                                  Icons.check_rounded,
+                                  color: AppPalette.readableOn(color),
+                                )
                               : null,
                         ),
                       ),
                     );
+                    return AccentPresetTooltip(preset: preset, child: swatch);
                   },
                 ),
               ),
@@ -209,7 +237,7 @@ class _AccentColourScreenState extends State<AccentColourScreen> {
       ),
     );
     if (picked != null) {
-      _selectColor(picked);
+      await _selectColor(picked);
     }
   }
 }
@@ -295,9 +323,12 @@ class _CustomColourDialogState extends State<_CustomColourDialog> {
   @override
   Widget build(BuildContext context) {
     // Show whatever the hex field would resolve to: typed hex (if valid)
-    // wins over the slider, so the preview always matches what would be
-    // saved on confirm.
-    final previewColor = _previewColor();
+    // wins over the slider, so the preview always matches what the app would
+    // show after confirming. The original green has its own dark-mode shade.
+    final previewColor = resolveAccentColor(
+      _chosenColor().toARGB32(),
+      Theme.of(context).brightness,
+    );
     return AlertDialog(
       title: Text(S.of(context).settingsAccentCustomColour),
       content: Column(
@@ -365,7 +396,7 @@ class _CustomColourDialogState extends State<_CustomColourDialog> {
     );
   }
 
-  Color _previewColor() {
+  Color _chosenColor() {
     final raw = _hexController.text.trim().replaceAll('#', '').toUpperCase();
     if (RegExp(r'^[0-9A-F]{6}$').hasMatch(raw)) {
       return Color(int.parse(raw, radix: 16) | 0xFF000000);
@@ -379,7 +410,7 @@ class _CustomColourDialogState extends State<_CustomColourDialog> {
       setState(() => _hexError = S.of(context).settingsAccentHexInvalid);
       return;
     }
-    final color = _previewColor();
+    final color = _chosenColor();
     Navigator.of(context).pop(color);
   }
 }

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:opennutritracker/core/domain/entity/calories_profile_entity.dart';
+import 'package:opennutritracker/core/domain/entity/energy_equation_entity.dart';
 import 'package:opennutritracker/core/domain/entity/kcal_goal_breakdown_entity.dart';
 import 'package:opennutritracker/core/domain/entity/user_entity.dart';
 import 'package:opennutritracker/core/domain/entity/user_gender_entity.dart';
@@ -17,8 +18,8 @@ import '../../../../helpers/test_l10n.dart';
 /// Renders the transparency screen against breakdowns computed by the real
 /// [KcalGoalBreakdownEntity.compute] and asserts the *displayed strings*
 /// equal independently hand-computed values. This pins the whole chain —
-/// math, formatting, and rounding conventions (truncation, matching the
-/// dashboard) — so the screen cannot silently drift from the numbers the
+/// math, formatting, and rounding conventions (energy rounds to nearest,
+/// matching the dashboard, #1469) — so the screen cannot silently drift from the numbers the
 /// rest of the app shows.
 class _FakeBreakdownUsecase extends Fake
     implements GetKcalGoalBreakdownUsecase {
@@ -89,10 +90,11 @@ Future<void> _pump(
 
 void main() {
   group('KcalGoalInfoScreen', () {
-    // Reference case, hand-computed:
-    // TDEE = 864 − 9.72×30 + 1.27×14.2×80 + 503×1.80
-    //      = 864 − 291.6 + 1442.72 + 905.4 = 2920.52
-    // Goal = 2920.52 − 500 + 150 + 320 = 2890.52
+    // Reference case, hand-computed from IOM 2005 p. 204. PA multiplies the
+    // weight *and* height terms — see #987, which is why these numbers moved.
+    // TDEE = 864 − 9.72×30 + 1.27×(14.2×80 + 503×1.80)
+    //      = 572.4 + 1.27×2041.4 = 3164.98
+    // Goal = 3164.98 − 500 + 150 + 320 = 3134.98
     KcalGoalBreakdownEntity maleBreakdown() => KcalGoalBreakdownEntity.compute(
       user: _buildUser(),
       userKcalAdjustment: 150,
@@ -109,6 +111,88 @@ void main() {
       expect(find.text('Lose Weight'), findsOneWidget);
     });
 
+    testWidgets('explains Mifflin-St Jeor when it is chosen, and does not '
+        'name IOM', (tester) async {
+      await _pump(
+        tester,
+        KcalGoalBreakdownEntity.compute(
+          user: _buildUser(),
+          energyEquation: EnergyEquationEntity.mifflinStJeor,
+          totalKcalActivities: 0,
+        ),
+      );
+
+      expect(
+        find.text(l10nEn.kcalGoalInfoTdeeExplanationMifflin),
+        findsOneWidget,
+      );
+      expect(find.textContaining('IOM'), findsNothing);
+      expect(find.text(l10nEn.kcalGoalInfoPaRowLabel), findsNothing);
+      expect(find.text('1.80'), findsOneWidget);
+      // 1780 at rest × 1.8 = 3204; minus 500 = 2704.
+      expect(
+        find.text(
+          '(10 × 80.0 + 6.25 × 180.0 − 5 × 30 + 5) × 1.80\n= 3204 kcal',
+        ),
+        findsOneWidget,
+      );
+      expect(find.text('2704 kcal'), findsOneWidget);
+    });
+
+    testWidgets('shows both Mifflin-St Jeor sides for the averaged profile', (
+      tester,
+    ) async {
+      await _pump(
+        tester,
+        KcalGoalBreakdownEntity.compute(
+          user: _buildUser(gender: UserGenderEntity.nonBinary),
+          energyEquation: EnergyEquationEntity.mifflinStJeor,
+          totalKcalActivities: 0,
+        ),
+      );
+
+      expect(find.textContaining('5 × 30 + 5) × 1.80'), findsOneWidget);
+      // 1614 × 1.8 = 2905.2
+      expect(
+        find.textContaining('5 × 30 − 161) × 1.80\n= 2905 kcal'),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('explains a weekday target and leaves the calculated steps '
+        'out of the sum (#749)', (tester) async {
+      await _pump(
+        tester,
+        KcalGoalBreakdownEntity.compute(
+          user: _buildUser(),
+          userKcalAdjustment: 150,
+          totalKcalActivities: 320,
+          scheduledKcalTarget: 2400,
+          scheduledWeekday: DateTime.saturday,
+        ),
+      );
+
+      expect(
+        find.textContaining('Today it replaces steps 1 to 3'),
+        findsOneWidget,
+      );
+      expect(find.text('Target for Saturday'), findsNWidgets(2));
+      expect(find.text('2400 kcal'), findsNWidgets(2));
+      expect(find.text('2720 kcal'), findsOneWidget);
+      // Its own step card only, not the result card as well.
+      expect(find.text('Your TDEE'), findsOneWidget);
+      expect(find.text('Estimated maintenance (TDEE)'), findsNothing);
+    });
+
+    testWidgets('says nothing about weekdays on a day without a target', (
+      tester,
+    ) async {
+      await _pump(tester, maleBreakdown());
+
+      expect(find.textContaining('Target for'), findsNothing);
+      expect(find.text('Estimated maintenance (TDEE)'), findsOneWidget);
+    });
+
     testWidgets('shows PAL and PA values from the IOM tables', (tester) async {
       await _pump(tester, maleBreakdown());
 
@@ -116,21 +200,21 @@ void main() {
       expect(find.text('1.27'), findsOneWidget); // male PA at PAL 1.75
     });
 
-    testWidgets('shows the substituted IOM formula and truncated TDEE', (
+    testWidgets('shows the substituted IOM formula and rounded TDEE', (
       tester,
     ) async {
       await _pump(tester, maleBreakdown());
 
       expect(
         find.textContaining(
-          '864 − 9.72 × 30 + 1.27 × 14.2 × 80.0 + 503 × 1.80',
+          '864 − 9.72 × 30 + 1.27 × (14.2 × 80.0 + 503 × 1.80)',
         ),
         findsOneWidget,
       );
-      // Box result truncates exactly like the summary rows do.
-      expect(find.textContaining('= 2920 kcal'), findsOneWidget);
+      // Box result rounds exactly like the summary rows do.
+      expect(find.textContaining('= 3165 kcal'), findsOneWidget);
       // TDEE appears twice: TDEE card result row + result card line.
-      expect(find.text('2920 kcal'), findsNWidgets(2));
+      expect(find.text('3165 kcal'), findsNWidgets(2));
     });
 
     testWidgets('shows every goal component with an explicit sign', (
@@ -149,13 +233,13 @@ void main() {
       );
     });
 
-    testWidgets('total equals the hand-computed goal, truncated like home', (
+    testWidgets('total equals the hand-computed goal, rounded like home', (
       tester,
     ) async {
       await _pump(tester, maleBreakdown());
 
-      // 2890.52 truncates to 2890 — identical to the dashboard's toInt().
-      expect(find.text('2890 kcal'), findsOneWidget);
+      // 3134.98 rounds to 3135 — identical to the dashboard (#1469).
+      expect(find.text('3135 kcal'), findsOneWidget);
     });
 
     testWidgets('macro card shows the hand-computed gram targets', (
@@ -163,15 +247,15 @@ void main() {
     ) async {
       await _pump(tester, maleBreakdown());
 
-      // Carbs: 2890.52 × 0.60 ÷ 4 = 433.578 → 433 g (truncated, like the
-      // dashboard tiles). Fat: ×0.25 ÷ 9 = 80.29 → 80 g.
-      // Protein: ×0.15 ÷ 4 = 108.39 → 108 g.
-      expect(find.textContaining('2890 × 60 % ÷ 4 = 433 g'), findsOneWidget);
-      expect(find.textContaining('2890 × 25 % ÷ 9 = 80 g'), findsOneWidget);
-      expect(find.textContaining('2890 × 15 % ÷ 4 = 108 g'), findsOneWidget);
-      expect(find.text('433 g'), findsOneWidget);
-      expect(find.text('80 g'), findsOneWidget);
-      expect(find.text('108 g'), findsOneWidget);
+      // The goal shows rounded (3135); grams still truncate, like the
+      // dashboard tiles. Carbs: 3134.98 × 0.60 ÷ 4 = 470.25 → 470 g. Fat: ×0.25 ÷ 9 = 87.08 → 87 g.
+      // Protein: ×0.15 ÷ 4 = 117.56 → 117 g.
+      expect(find.textContaining('3135 × 60 % ÷ 4 = 470 g'), findsOneWidget);
+      expect(find.textContaining('3135 × 25 % ÷ 9 = 87 g'), findsOneWidget);
+      expect(find.textContaining('3135 × 15 % ÷ 4 = 117 g'), findsOneWidget);
+      expect(find.text('470 g'), findsOneWidget);
+      expect(find.text('87 g'), findsOneWidget);
+      expect(find.text('117 g'), findsOneWidget);
     });
 
     testWidgets('kJ mode converts summary rows but keeps the formula in kcal', (
@@ -179,12 +263,12 @@ void main() {
     ) async {
       await _pump(tester, maleBreakdown(), usesKilojoules: true);
 
-      // 2890.52 kcal × 4.184 = 12093.9 → 12093 kJ (truncated).
-      expect(find.text('12093 kJ'), findsOneWidget);
-      // 2920.52 kcal × 4.184 = 12219.4 → 12219 kJ.
-      expect(find.text('12219 kJ'), findsNWidgets(2));
+      // 3134.98 kcal × 4.184 = 13116.7 → 13117 kJ (rounded).
+      expect(find.text('13117 kJ'), findsOneWidget);
+      // 3164.98 kcal × 4.184 = 13242.3 → 13242 kJ.
+      expect(find.text('13242 kJ'), findsNWidgets(2));
       // The IOM equation is defined in kcal, so the box must stay kcal.
-      expect(find.textContaining('= 2920 kcal'), findsOneWidget);
+      expect(find.textContaining('= 3165 kcal'), findsOneWidget);
     });
 
     testWidgets('taper case shows base and tapered adjustment plus the note', (
@@ -233,6 +317,27 @@ void main() {
       );
     });
 
+    testWidgets('a weekly rate names itself in the summary, not the goal', (
+      tester,
+    ) async {
+      // The rate wins over the goal, so the goal's name can contradict the
+      // number beside it.
+      final breakdown = KcalGoalBreakdownEntity.compute(
+        user: _buildUser(
+          goal: UserWeightGoalEntity.maintainWeight,
+          weeklyWeightGoalKg: -0.5,
+        ),
+        totalKcalActivities: 0,
+      );
+      await _pump(tester, breakdown);
+
+      expect(
+        find.text(l10nEn.kcalGoalInfoSummaryGoalRow('Maintain Weight')),
+        findsNothing,
+      );
+      expect(find.text(l10nEn.weeklyWeightGoalLabel), findsNWidgets(2));
+    });
+
     testWidgets('female profile uses the female formula constants only', (
       tester,
     ) async {
@@ -269,6 +374,23 @@ void main() {
       );
     });
 
+    testWidgets('counts one year in the singular', (tester) async {
+      final breakdown = KcalGoalBreakdownEntity.compute(
+        user: UserEntity(
+          birthday: DateTime.now().subtract(const Duration(days: 500)),
+          heightCM: 180,
+          weightKG: 80,
+          gender: UserGenderEntity.male,
+          goal: UserWeightGoalEntity.maintainWeight,
+          pal: UserPALEntity.active,
+        ),
+        totalKcalActivities: 0,
+      );
+      await _pump(tester, breakdown);
+
+      expect(find.text('1 year'), findsOneWidget);
+    });
+
     testWidgets('custom macro split is rendered with its own percentages', (
       tester,
     ) async {
@@ -284,6 +406,41 @@ void main() {
       expect(find.textContaining('× 40 % ÷ 4'), findsOneWidget);
       expect(find.textContaining('× 30 % ÷ 9'), findsOneWidget);
       expect(find.textContaining('× 30 % ÷ 4'), findsOneWidget);
+    });
+
+    testWidgets('gram macro goals show as set, without the split formula '
+        '(#642)', (tester) async {
+      final breakdown = KcalGoalBreakdownEntity.compute(
+        user: _buildUser(),
+        totalKcalActivities: 320,
+        macroGramGoals: (carbs: 20, protein: 120, fat: 140),
+      );
+      await _pump(tester, breakdown);
+
+      expect(
+        find.text(l10nEn.kcalGoalInfoMacroGramsExplanation),
+        findsOneWidget,
+      );
+      expect(find.text(l10nEn.kcalGoalInfoMacroExplanation), findsNothing);
+      expect(find.textContaining('% ÷'), findsNothing);
+      expect(find.text('20 g'), findsOneWidget);
+      expect(find.text('120 g'), findsOneWidget);
+      expect(find.text('140 g'), findsOneWidget);
+    });
+
+    // Edge-to-edge draws the navigation bar over the list; its end clears
+    // the bar so the last row is not under it.
+    testWidgets('the list ends above the navigation bar', (tester) async {
+      // A 48 dp bar; _pump renders at 1x.
+      tester.view.padding = const FakeViewPadding(bottom: 48);
+      tester.view.viewPadding = const FakeViewPadding(bottom: 48);
+      await _pump(tester, maleBreakdown());
+
+      final padding = tester.widget<ListView>(find.byType(ListView)).padding!;
+      expect(
+        padding.resolve(TextDirection.ltr).bottom,
+        greaterThanOrEqualTo(48),
+      );
     });
   });
 }

@@ -3,6 +3,7 @@ import 'package:opennutritracker/core/data/repository/config_repository.dart';
 import 'package:opennutritracker/core/data/repository/user_activity_repository.dart';
 import 'package:opennutritracker/core/data/repository/user_repository.dart';
 import 'package:opennutritracker/core/domain/entity/kcal_goal_breakdown_entity.dart';
+import 'package:opennutritracker/core/utils/calc/day_boundary_calc.dart';
 
 /// Assembles the full transparency breakdown of today's kcal goal.
 ///
@@ -23,19 +24,31 @@ class GetKcalGoalBreakdownUsecase {
   Future<KcalGoalBreakdownEntity> getBreakdown() async {
     final user = await _userRepository.getUserData();
     final config = await _configRepository.getConfig();
+    // Same day label as [GetKcalGoalUsecase] resolves (#586) — the two
+    // must agree or the transparency screen contradicts the goal it is
+    // explaining.
+    final today = DayBoundaryCalc.currentLogicalDayLabel(
+      config.dayStartOffsetHours,
+      config.dayStartOffsetMinutes,
+    );
     final totalKcalActivities =
         (await _userActivityRepository.getAllUserActivityByDate(
-          DateTime.now(),
+          today,
           dayStartOffsetHours: config.dayStartOffsetHours,
           dayStartOffsetMinutes: config.dayStartOffsetMinutes,
         )).map((activity) => activity.burnedKcal).toList().sum;
     return KcalGoalBreakdownEntity.compute(
       user: user,
       userKcalAdjustment: config.userKcalAdjustment,
+      fixedKcalGoal: config.userFixedKcalGoal,
+      energyEquation: config.energyEquation,
       totalKcalActivities: totalKcalActivities,
       userCarbsGoalPct: config.userCarbGoalPct,
       userFatsGoalPct: config.userFatGoalPct,
       userProteinsGoalPct: config.userProteinGoalPct,
+      macroGramGoals: config.macroGramGoals,
+      scheduledKcalTarget: config.weekdayKcalTargets[today.weekday],
+      scheduledWeekday: today.weekday,
     );
   }
 }

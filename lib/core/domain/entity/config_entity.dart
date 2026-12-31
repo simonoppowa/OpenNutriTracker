@@ -3,7 +3,14 @@ import 'package:opennutritracker/core/data/dbo/config_dbo.dart';
 import 'package:opennutritracker/core/domain/entity/app_theme_entity.dart';
 import 'package:opennutritracker/core/domain/entity/body_weight_unit_entity.dart';
 import 'package:opennutritracker/core/domain/entity/calories_profile_entity.dart';
+import 'package:opennutritracker/core/domain/entity/energy_equation_entity.dart';
+import 'package:opennutritracker/core/domain/entity/nutrient_goal_keys.dart';
+import 'package:opennutritracker/core/domain/entity/trends_chart.dart';
 import 'package:opennutritracker/core/domain/entity/user_gender_entity.dart';
+import 'package:opennutritracker/core/utils/bounds/ranges_const.dart';
+import 'package:opennutritracker/core/utils/calc/macro_calc.dart';
+import 'package:opennutritracker/core/utils/extra_meal_name.dart';
+import 'package:opennutritracker/core/utils/off_const.dart';
 
 class ConfigEntity extends Equatable {
   // #150: keys for the per-meal kcal share map. Kept as plain strings rather
@@ -37,18 +44,39 @@ class ConfigEntity extends Equatable {
   final bool usesImperialHeightUnits;
   final BodyWeightUnit bodyWeightUnit;
   final double? userKcalAdjustment;
+  // #671: see [ConfigDBO.userFixedKcalGoal]. Stored as read; the calc layer
+  // ignores a value outside the allowed range.
+  final double? userFixedKcalGoal;
+
+  /// #1311: the equation behind the TDEE, and so behind the calorie goal.
+  final EnergyEquationEntity energyEquation;
   final double? userCarbGoalPct;
   final double? userProteinGoalPct;
   final double? userFatGoalPct;
+  // #642: absolute macro goals. See [macroGramGoals] for the ones in effect.
+  final bool userMacroGoalsInGrams;
+  final double? userCarbGoalGrams;
+  final double? userProteinGoalGrams;
+  final double? userFatGoalGrams;
   final bool showActivityTracking;
   final bool showMealMacros;
+  final bool showBmiCard; // #1753
+  final bool showEnergyAndMacros; // #1312
+  final bool showMealKcalTargets; // #1642
   final bool notificationsEnabled;
   final int notificationHour;
   final int notificationMinute;
+
+  /// #538: leave the daily reminder out on a day that already has food
+  /// logged. False keeps it every day.
+  final bool reminderSkipsLoggedDays;
   final String? selectedLocale;
   final bool showMicronutrients; // #237
   final bool usesKilojoules; // #177
   final Map<String, int> mealKcalSharesPct; // #150
+  /// The meals the user added next to the four usual ones (#1562), in the
+  /// order they are listed. Empty, the default, means none.
+  final List<String> extraMeals;
   final Map<String, int>? diarySortPreferences;
   // #160 follow-up: per-nutrient show/hide overrides for the daily panel.
   // Keys are nutrient identifiers (see `DailyNutrientPanel.nutrientKeys`),
@@ -56,6 +84,9 @@ class ConfigEntity extends Equatable {
   // falls back to the default, which is currently "visible" for every
   // nutrient — see [isNutrientVisible].
   final Map<String, bool> nutrientPanelVisibility;
+
+  /// #531: every chart on the Trends page once, in the order to show them.
+  final List<TrendsChart> trendsChartOrder;
   final int dayStartOffsetHours; // #139: 0-23, default 0 (wall-clock midnight)
   final int
   dayStartOffsetMinutes; // #139 follow-up: 0-59, composes additively with hours
@@ -63,6 +94,15 @@ class ConfigEntity extends Equatable {
   // gendered default at read time. Once the user has touched the
   // setting, their override is persisted and survives a profile edit.
   final int? dailyWaterGoalMl;
+  // #1316: the user's own per-nutrient goals, keyed by [NutrientGoalKeys].
+  // Only valid amounts; a nutrient that is absent uses its default. Null
+  // means never saved, an empty map that the user cleared them.
+  final Map<String, double>? userNutrientGoals;
+
+  /// Calorie targets of chosen weekdays in kcal, keyed by ISO weekday
+  /// (1 = Monday), as stored (#749). A weekday without an entry uses the
+  /// normal goal; empty means no schedule.
+  final Map<int, int> weekdayKcalTargets;
   // #84: whether the user has acknowledged the one-time content warning
   // shown before the fasting timer becomes usable. Defaults to false; the
   // warning is shown until the user explicitly taps "I understand, enable
@@ -83,8 +123,8 @@ class ConfigEntity extends Equatable {
   final bool? scannerPortraitLock;
   // Per-source enable flags for the food search, keyed by backend
   // food_source code (see SPConst.foodSourceDisplayNames). A source not in
-  // the map is enabled — see [isFoodSourceEnabled]. Open Food Facts is
-  // always enabled and never appears here.
+  // the map is enabled — see [isFoodSourceEnabled]. Open Food Facts has
+  // its own entry under [OFFConst.offSourceCode] — see [isOffEnabled].
   final Map<String, bool> foodSourceToggles;
 
   /// True only when the active profile holds sample data seeded from the
@@ -92,6 +132,115 @@ class ConfigEntity extends Equatable {
   /// data — drives the Home screen's demo-mode banner. See
   /// `lib/core/utils/demo/demo_seeder.dart`.
   final bool isDemoData;
+
+  /// Whether workouts are imported from Health Connect / Apple Health.
+  /// Off until the user opts in, so no health data is read by default.
+  final bool healthImportEnabled;
+
+  /// Share of an imported workout's device-reported energy that counts
+  /// toward the daily goal, as a fraction in [minHealthWorkoutKcalMultiplier]
+  /// .. [maxHealthWorkoutKcalMultiplier]. Null means the user has not been
+  /// given a suggestion yet — read it through
+  /// [effectiveHealthWorkoutKcalMultiplier], never directly.
+  final double? healthWorkoutKcalMultiplier;
+
+  /// End of the window covered by the last successful import, or null if
+  /// nothing has been imported yet (which backfills
+  /// [healthImportBackfillDays] on the first run).
+  final DateTime? healthLastImportAt;
+
+  /// External record ids of imported workouts the user deleted, mapped to the
+  /// workout's own start time. The importer skips them, so a deletion sticks
+  /// instead of being undone by the next overlapping read. Empty when nothing
+  /// has been deleted.
+  ///
+  /// The date is what bounds the list (#768): see
+  /// [oldestUsefulTombstone] for the instant before which a tombstone can
+  /// never match again.
+  final Map<String, DateTime> healthDeletedWorkouts;
+
+  /// Undated tombstones from before #768, which only a pre-release install can
+  /// have. Kept separate rather than given an invented date, so that mapping a
+  /// stored config into an entity stays a pure function of that config.
+  ///
+  /// They are folded into the dated map — and cleared — by the next write
+  /// through `ConfigDataSource`. Until then they still have to be *visible*,
+  /// which is what [healthDeletedExternalIds] is for: a read path that ignored
+  /// them would re-import every workout the user had already deleted.
+  final Set<String> legacyHealthDeletedExternalIds;
+
+  /// Every id the importer must skip, dated or not. All its dedupe set needs.
+  Set<String> get healthDeletedExternalIds => {
+    ...healthDeletedWorkouts.keys,
+    ...legacyHealthDeletedExternalIds,
+  };
+
+  /// The earliest instant any future import could ask the platform about, and
+  /// therefore the point before which a tombstone is dead weight rather than
+  /// protection.
+  ///
+  /// Two windows have to be survivable, so this is the earlier of them:
+  ///
+  ///  * the window the *next* run will use — [healthLastImportAt] pushed back
+  ///    by the importer's overlap tolerance;
+  ///  * a full backfill, which is what a run with no watermark asks for.
+  ///
+  /// The watermark only ever moves forward, so the first of those advances and
+  /// the list drains. The second is the floor: if a watermark were ever lost
+  /// without the tombstones going with it, the next run would reach back
+  /// [healthImportBackfillDays] and needs its tombstones intact. Taking the
+  /// earlier of the two costs a few stale entries and cannot prune one that is
+  /// still doing work.
+  static DateTime oldestUsefulTombstone({
+    required DateTime now,
+    required DateTime? lastImportAt,
+    required Duration overlapTolerance,
+  }) {
+    final backfillFloor = now
+        .subtract(const Duration(days: healthImportBackfillDays))
+        .subtract(overlapTolerance);
+    if (lastImportAt == null) return backfillFloor;
+    final nextWindowStart = lastImportAt.subtract(overlapTolerance);
+    return nextWindowStart.isBefore(backfillFloor)
+        ? nextWindowStart
+        : backfillFloor;
+  }
+
+  /// #1126: default the meal-detail unit dropdown to weight/volume even
+  /// when the food has a scalable serving. False = keep the pre-existing
+  /// behaviour (prefer serving whenever one exists) — flipped only from
+  /// Settings → Meal Detail.
+  final bool defaultToRawFoodUnits;
+
+  /// #1250: whether this profile shares its recent foods with the device's
+  /// other profiles that have this on too, and sees theirs under Recent.
+  final bool shareRecentFoods;
+  /// #1758: less spacing on Home and in the Diary. Device-wide, off unless
+  /// switched on.
+  final bool compactLayout;
+  /// #1304: whether the active profile's custom trackers are shown. Off until
+  /// the user switches them on; off again keeps what was logged.
+  final bool customTrackersEnabled;
+
+  /// Which revision of the privacy policy the user has been shown a *notice*
+  /// about. Zero for every install that predates the field, which is exactly
+  /// who the notice is for.
+  ///
+  /// Not a record of what anyone agreed to. #874 settled that the onboarding
+  /// checkbox is an acknowledgement and no legal basis rests on it, so there
+  /// is nothing here to re-collect — this only answers "have they been told".
+  final int policyNoticeRevisionSeen;
+
+  /// Bounds on the calorie-credit multiplier. The floor sits at 50% because
+  /// even the most compensating decile in Careau et al. 2021 keeps roughly
+  /// half of the exercise deficit; the ceiling is "credit every calorie",
+  /// which is what the app did before the setting existed.
+  static const double minHealthWorkoutKcalMultiplier = 0.5;
+  static const double maxHealthWorkoutKcalMultiplier = 1.0;
+
+  /// How far back an import reaches when there is no watermark, or when the
+  /// user asked for it.
+  static const int healthImportBackfillDays = 30;
 
   /// Default daily water goal in millilitres for the home chip when the
   /// user has not picked one yet.
@@ -142,30 +291,60 @@ class ConfigEntity extends Equatable {
     this.usesImperialHeightUnits = false,
     this.bodyWeightUnit = BodyWeightUnit.kg,
     this.userKcalAdjustment,
+    this.userFixedKcalGoal,
+    this.energyEquation = EnergyEquationEntity.defaultEquation,
     this.userCarbGoalPct,
     this.userProteinGoalPct,
     this.userFatGoalPct,
+    this.userMacroGoalsInGrams = false,
+    this.userCarbGoalGrams,
+    this.userProteinGoalGrams,
+    this.userFatGoalGrams,
     this.showActivityTracking = true,
     this.showMealMacros = true,
+    this.showBmiCard = true,
+    this.showEnergyAndMacros = true,
+    this.showMealKcalTargets = true,
     this.notificationsEnabled = false,
     this.notificationHour = 8,
     this.notificationMinute = 0,
+    this.reminderSkipsLoggedDays = false,
     this.selectedLocale,
     this.showMicronutrients = false,
     this.usesKilojoules = false,
     this.mealKcalSharesPct = defaultMealKcalSharesPct,
     this.diarySortPreferences,
     this.nutrientPanelVisibility = const <String, bool>{},
+    this.trendsChartOrder = TrendsChart.values,
     this.dayStartOffsetHours = 0,
     this.dayStartOffsetMinutes = 0,
     this.dailyWaterGoalMl,
+    this.userNutrientGoals,
+    this.weekdayKcalTargets = const <int, int>{},
     this.fastingWarningAcknowledged = false,
     this.useMaterialYou = true,
     this.accentColor,
     this.scannerPortraitLock,
     this.foodSourceToggles = const <String, bool>{},
     this.isDemoData = false,
+    this.healthImportEnabled = false,
+    this.healthWorkoutKcalMultiplier,
+    this.healthLastImportAt,
+    this.healthDeletedWorkouts = const <String, DateTime>{},
+    this.legacyHealthDeletedExternalIds = const <String>{},
+    this.policyNoticeRevisionSeen = 0,
+    this.defaultToRawFoodUnits = false,
+    this.extraMeals = const <String>[],
+    this.shareRecentFoods = false,
+    this.compactLayout = false,
+    this.customTrackersEnabled = false,
   });
+
+  /// The multiplier the importer actually applies. Falls back to crediting
+  /// every device-reported calorie, which is what a user who has never seen
+  /// the setting would expect from the rest of the app.
+  double get effectiveHealthWorkoutKcalMultiplier =>
+      healthWorkoutKcalMultiplier ?? maxHealthWorkoutKcalMultiplier;
 
   /// Resolves the daily water goal for the home chip. Returns the user's
   /// stored override if one exists, otherwise the gendered seed default
@@ -218,6 +397,11 @@ class ConfigEntity extends Equatable {
   bool isFoodSourceEnabled(String sourceCode) =>
       foodSourceToggles[sourceCode] ?? true;
 
+  /// Whether product search and barcode scans may use Open Food Facts.
+  /// On unless the user switched it off in Settings → Food databases, so
+  /// every install from before #946 keeps searching it.
+  bool get isOffEnabled => isFoodSourceEnabled(OFFConst.offSourceCode);
+
   /// The combined day-start offset in minutes — what callers actually need
   /// when comparing two `DateTime`s under the configured boundary. Hours and
   /// minutes compose additively, so 4 h + 30 m and 0 h + 270 m both resolve
@@ -238,17 +422,29 @@ class ConfigEntity extends Equatable {
     bodyWeightUnit: dbo.bodyWeightUnitIndex != null
         ? BodyWeightUnit.fromIndex(dbo.bodyWeightUnitIndex!)
         : ((dbo.usesImperialUnits ?? false)
-            ? BodyWeightUnit.lb
-            : BodyWeightUnit.kg),
+              ? BodyWeightUnit.lb
+              : BodyWeightUnit.kg),
     userKcalAdjustment: dbo.userKcalAdjustment,
+    userFixedKcalGoal: dbo.userFixedKcalGoal,
+    energyEquation:
+        EnergyEquationEntity.fromKey(dbo.energyEquation) ??
+        EnergyEquationEntity.defaultEquation,
     userCarbGoalPct: dbo.userCarbGoalPct,
     userProteinGoalPct: dbo.userProteinGoalPct,
     userFatGoalPct: dbo.userFatGoalPct,
+    userMacroGoalsInGrams: dbo.userMacroGoalsInGrams ?? false,
+    userCarbGoalGrams: dbo.userCarbGoalGrams,
+    userProteinGoalGrams: dbo.userProteinGoalGrams,
+    userFatGoalGrams: dbo.userFatGoalGrams,
     showActivityTracking: dbo.showActivityTracking ?? true,
     showMealMacros: dbo.showMealMacros ?? true,
+    showBmiCard: dbo.showBmiCard ?? true,
+    showEnergyAndMacros: dbo.showEnergyAndMacros ?? true,
+    showMealKcalTargets: dbo.showMealKcalTargets ?? true,
     notificationsEnabled: dbo.notificationsEnabled ?? false,
     notificationHour: dbo.notificationHour ?? 8,
     notificationMinute: dbo.notificationMinute ?? 0,
+    reminderSkipsLoggedDays: dbo.reminderSkipsLoggedDays ?? false,
     selectedLocale: dbo.selectedLocale,
     showMicronutrients: dbo.showMicronutrients ?? false,
     usesKilojoules: dbo.usesKilojoules ?? false,
@@ -257,9 +453,14 @@ class ConfigEntity extends Equatable {
     diarySortPreferences: dbo.diarySortPreferences,
     nutrientPanelVisibility:
         dbo.nutrientPanelVisibility ?? const <String, bool>{},
+    trendsChartOrder: TrendsChart.resolveOrder(dbo.trendsChartOrder),
     dayStartOffsetHours: _normaliseOffsetHours(dbo.dayStartOffsetHours),
     dayStartOffsetMinutes: _normaliseOffsetMinutes(dbo.dayStartOffsetMinutes),
     dailyWaterGoalMl: _normaliseWaterGoal(dbo.dailyWaterGoalMl),
+    userNutrientGoals: dbo.userNutrientGoals == null
+        ? null
+        : NutrientGoalKeys.sanitise(dbo.userNutrientGoals),
+    weekdayKcalTargets: validWeekdayKcalTargets(dbo.weekdayKcalTargets),
     fastingWarningAcknowledged: dbo.fastingWarningAcknowledged ?? false,
     useMaterialYou: dbo.useMaterialYou ?? true,
     accentColor: _normaliseAccentColor(dbo.accentColor),
@@ -268,10 +469,40 @@ class ConfigEntity extends Equatable {
         ? Map<String, bool>.from(dbo.foodSourceToggles!)
         : const <String, bool>{},
     isDemoData: dbo.isDemoData ?? false,
+    healthImportEnabled: dbo.healthImportEnabled ?? false,
+    healthWorkoutKcalMultiplier: _normaliseHealthMultiplier(
+      dbo.healthWorkoutKcalMultiplier,
+    ),
+    healthLastImportAt: dbo.healthLastImportAt,
+    policyNoticeRevisionSeen: dbo.policyNoticeRevisionSeen ?? 0,
+    healthDeletedWorkouts: dbo.healthDeletedWorkouts != null
+        ? Map<String, DateTime>.from(dbo.healthDeletedWorkouts!)
+        : const <String, DateTime>{},
+    legacyHealthDeletedExternalIds: dbo.healthDeletedExternalIds != null
+        ? Set<String>.from(dbo.healthDeletedExternalIds!)
+        : const <String>{},
+    defaultToRawFoodUnits: dbo.defaultToRawFoodUnits ?? false,
+    extraMeals: ExtraMealName.cleanAll(dbo.extraMeals ?? const []),
+    shareRecentFoods: dbo.shareRecentFoods ?? false,
+    compactLayout: dbo.compactLayout ?? false,
+    customTrackersEnabled: dbo.customTrackersEnabled ?? false,
+  );
+
+  /// The gram macro goals in effect (#642), or null when the percentage
+  /// split applies: gram mode is off, or a stored value is invalid.
+  MacroGrams? get macroGramGoals => MacroGramGoals.effective(
+    inGrams: userMacroGoalsInGrams,
+    carbs: userCarbGoalGrams,
+    protein: userProteinGoalGrams,
+    fat: userFatGoalGrams,
   );
 
   /// Returns the recommended kcal target for [mealKey] given a daily goal.
+  /// 0 means the meal has no target to show: its share is 0 %, or the user
+  /// turned the per-meal targets off (#1642). The shares themselves are
+  /// kept, so turning the targets back on restores them.
   double targetKcalForMeal(String mealKey, double dailyKcalGoal) {
+    if (!showMealKcalTargets) return 0;
     final pct = mealKcalSharesPct[mealKey] ?? 0;
     return (dailyKcalGoal * pct) / 100;
   }
@@ -285,6 +516,17 @@ class ConfigEntity extends Equatable {
     if (!keys.every(raw.containsKey)) return null;
     return {for (final k in keys) k: raw[k] ?? 0};
   }
+
+  /// The entries of [raw] that name a weekday and hold a usable target. The
+  /// rest is damaged and dropped, so those days use the normal goal (#749).
+  static Map<int, int> validWeekdayKcalTargets(Map<int, int>? raw) => {
+    for (final MapEntry(key: weekday, value: kcal) in (raw ?? const {}).entries)
+      if (weekday >= DateTime.monday &&
+          weekday <= DateTime.sunday &&
+          kcal >= Ranges.minStoredWeekdayKcalTarget &&
+          kcal <= Ranges.maxWeekdayKcalTarget)
+        weekday: kcal,
+  };
 
   static int _normaliseOffsetHours(int? raw) {
     if (raw == null) return 0;
@@ -311,6 +553,20 @@ class ConfigEntity extends Equatable {
     return raw;
   }
 
+  // Defensive clamp on the persisted calorie-credit multiplier. Null means
+  // "no suggestion stored" — [effectiveHealthWorkoutKcalMultiplier] then
+  // credits the full device figure. A stored value outside the supported
+  // range is treated as corrupt and dropped to null rather than silently
+  // scaling every future import by a nonsense factor.
+  static double? _normaliseHealthMultiplier(double? raw) {
+    if (raw == null) return null;
+    if (raw < minHealthWorkoutKcalMultiplier ||
+        raw > maxHealthWorkoutKcalMultiplier) {
+      return null;
+    }
+    return raw;
+  }
+
   // Defensive clamp on the persisted accent colour. Null means "no custom
   // colour stored" — the platform default kicks in. Anything else is
   // accepted as a 32-bit ARGB int (negative values come from packing the
@@ -329,28 +585,52 @@ class ConfigEntity extends Equatable {
     usesImperialHeightUnits,
     bodyWeightUnit,
     userKcalAdjustment,
+    userFixedKcalGoal,
+    energyEquation,
     userCarbGoalPct,
     userProteinGoalPct,
     userFatGoalPct,
+    userMacroGoalsInGrams,
+    userCarbGoalGrams,
+    userProteinGoalGrams,
+    userFatGoalGrams,
     showActivityTracking,
     showMealMacros,
+    showBmiCard,
+    showEnergyAndMacros,
+    showMealKcalTargets,
     notificationsEnabled,
     notificationHour,
     notificationMinute,
+    reminderSkipsLoggedDays,
     selectedLocale,
     showMicronutrients,
     usesKilojoules,
     mealKcalSharesPct,
     diarySortPreferences,
     nutrientPanelVisibility,
+    trendsChartOrder,
     dayStartOffsetHours,
     dayStartOffsetMinutes,
     dailyWaterGoalMl,
+    userNutrientGoals,
+    weekdayKcalTargets,
     fastingWarningAcknowledged,
     useMaterialYou,
     accentColor,
     scannerPortraitLock,
     foodSourceToggles,
     isDemoData,
+    healthImportEnabled,
+    healthWorkoutKcalMultiplier,
+    healthLastImportAt,
+    healthDeletedWorkouts,
+    legacyHealthDeletedExternalIds,
+    policyNoticeRevisionSeen,
+    defaultToRawFoodUnits,
+    extraMeals,
+    shareRecentFoods,
+    compactLayout,
+    customTrackersEnabled,
   ];
 }

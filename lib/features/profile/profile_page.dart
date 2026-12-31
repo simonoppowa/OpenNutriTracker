@@ -1,22 +1,27 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:logging/logging.dart';
 import 'package:opennutritracker/core/domain/entity/body_weight_unit_entity.dart';
 import 'package:opennutritracker/core/domain/entity/calories_profile_entity.dart';
-import 'package:opennutritracker/core/domain/entity/user_bmi_entity.dart';
 import 'package:opennutritracker/core/domain/entity/user_entity.dart';
 import 'package:opennutritracker/core/domain/entity/user_gender_entity.dart';
 import 'package:opennutritracker/core/domain/entity/user_pal_entity.dart';
 import 'package:opennutritracker/core/domain/entity/user_weight_goal_entity.dart';
-import 'package:opennutritracker/core/domain/entity/weight_log_entity.dart';
 import 'package:opennutritracker/core/domain/usecase/add_weight_log_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_user_usecase.dart';
 import 'package:opennutritracker/core/presentation/widgets/app_card.dart';
+import 'package:opennutritracker/core/presentation/widgets/page_load_error.dart';
+import 'package:opennutritracker/core/presentation/widgets/section_group.dart';
 import 'package:opennutritracker/core/presentation/widgets/calories_profile_info_dialog.dart';
+import 'package:opennutritracker/core/presentation/widgets/year_of_birth_dialog.dart';
 import 'package:opennutritracker/core/styles/app_palette.dart';
 import 'package:opennutritracker/core/styles/dimens.dart';
 import 'package:opennutritracker/core/utils/calc/unit_calc.dart';
 import 'package:opennutritracker/core/utils/locator.dart';
 import 'package:opennutritracker/core/utils/navigation_options.dart';
+import 'package:opennutritracker/core/utils/tracked_day_lock.dart';
 import 'package:opennutritracker/features/profile/presentation/bloc/profile_bloc.dart';
 import 'package:opennutritracker/features/profile/presentation/utils/profile_display_format.dart';
 import 'package:opennutritracker/features/profile/presentation/widgets/bmi_overview.dart';
@@ -28,11 +33,13 @@ import 'package:opennutritracker/features/profile/presentation/widgets/set_weekl
 import 'package:opennutritracker/features/profile/presentation/widgets/set_pal_category_dialog.dart';
 import 'package:opennutritracker/features/profile/presentation/widgets/set_target_weight_dialog.dart';
 import 'package:opennutritracker/features/profile/presentation/widgets/set_weight_dialog.dart';
+import 'package:opennutritracker/features/profile/presentation/widgets/waist_to_height_ratio_label.dart';
 import 'package:opennutritracker/features/home/presentation/bloc/home_bloc.dart';
 import 'package:opennutritracker/features/settings/presentation/bloc/settings_bloc.dart';
 import 'package:opennutritracker/features/settings/settings_screen.dart';
 import 'package:opennutritracker/features/settings/presentation/widgets/water_goal_dialog.dart';
 import 'package:opennutritracker/generated/l10n.dart';
+import 'package:sentry_flutter/sentry_flutter.dart';
 
 class ProfilePage extends StatefulWidget {
   const ProfilePage({super.key});
@@ -42,7 +49,19 @@ class ProfilePage extends StatefulWidget {
 }
 
 class _ProfilePageState extends State<ProfilePage> {
+  /// Room below the last row for the centre-docked Add button, which rides
+  /// half of its height above the bottom bar and so over the end of this list.
+  /// The old 32 dp left the last row 5 dp above the button, close enough that
+  /// a tap meant for it could open the Add sheet instead (#1368).
+  static const double _fabClearance =
+      Dimens.addButtonSize / 2 + Dimens.spacing32;
+
+  static final _log = Logger('ProfilePage');
+
   late ProfileBloc _profileBloc;
+
+  /// The message about a change that failed, while it is shown.
+  ScaffoldFeatureController<SnackBar, SnackBarClosedReason>? _failure;
 
   @override
   void initState() {
@@ -60,15 +79,13 @@ class _ProfilePageState extends State<ProfilePage> {
           return _getLoadingContent();
         } else if (state is ProfileLoadingState) {
           return _getLoadingContent();
-        } else if (state is ProfileLoadedState) {
-          return _getLoadedContent(
-            context,
-            state.userBMI,
-            state.userEntity,
-            state.bodyWeightUnit,
-            state.usesImperialHeightUnits,
-            state.effectiveWaterGoalMl,
+        } else if (state is ProfileFailedState) {
+          return PageLoadError(
+            onRetry: () => _profileBloc.add(LoadProfileEvent()),
+            retryIdentifier: 'profile-retry',
           );
+        } else if (state is ProfileLoadedState) {
+          return _getLoadedContent(context, state);
         } else {
           return _getLoadingContent();
         }
@@ -80,14 +97,14 @@ class _ProfilePageState extends State<ProfilePage> {
     return const Center(child: CircularProgressIndicator());
   }
 
-  Widget _getLoadedContent(
-    BuildContext context,
-    UserBMIEntity userBMIEntity,
-    UserEntity user,
-    BodyWeightUnit bodyWeightUnit,
-    bool usesImperialHeightUnits,
-    int effectiveWaterGoalMl,
-  ) {
+  Widget _getLoadedContent(BuildContext context, ProfileLoadedState state) {
+    final userBMIEntity = state.userBMI;
+    final user = state.userEntity;
+    final bodyWeightUnit = state.bodyWeightUnit;
+    final usesImperialHeightUnits = state.usesImperialHeightUnits;
+    final effectiveWaterGoalMl = state.effectiveWaterGoalMl;
+    final usesImperialFoodUnits = state.usesImperialFoodUnits;
+    final waistToHeightRatio = state.waistToHeightRatio;
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final palette = isDark ? AppPalette.dark : AppPalette.light;
     return ListView(
@@ -95,19 +112,32 @@ class _ProfilePageState extends State<ProfilePage> {
         Dimens.spacing16,
         Dimens.spacing12,
         Dimens.spacing16,
-        Dimens.spacing32,
+        _fabClearance,
       ),
       children: [
         const ProfileSwitcherHeader(),
         const SizedBox(height: Dimens.spacing24),
-        BMIOverview(
-          bmiValue: userBMIEntity.bmiValue,
-          nutritionalStatus: userBMIEntity.nutritionalStatus,
-        ),
-        const SizedBox(height: Dimens.spacing32),
-        _SectionHeader(label: S.of(context).goalLabel, palette: palette),
+        // One slot whether shown or not (#1753), as for the ratio below. The
+        // rows after them keep their index, so the inline Settings stays open
+        // while its switch is used.
+        if (state.showBmiCard)
+          BMIOverview(
+            bmiValue: userBMIEntity.bmiValue,
+            nutritionalStatus: userBMIEntity.nutritionalStatus,
+          )
+        else
+          const SizedBox.shrink(),
+        if (waistToHeightRatio != null)
+          WaistToHeightRatioLabel(ratio: waistToHeightRatio)
+        else
+          const SizedBox.shrink(),
+        if (state.showBmiCard || waistToHeightRatio != null)
+          const SizedBox(height: Dimens.spacing32)
+        else
+          const SizedBox.shrink(),
+        SectionHeader(label: S.of(context).goalLabel, palette: palette),
         const SizedBox(height: Dimens.spacing12),
-        _ProfileGroup(
+        SectionGroup(
           palette: palette,
           tiles: [
             _ProfileTile(
@@ -116,7 +146,7 @@ class _ProfilePageState extends State<ProfilePage> {
               icon: Icons.directions_walk_rounded,
               title: S.of(context).activityLabel,
               subtitle: user.pal.getName(context),
-              onTap: () => _showSetPALCategoryDialog(context, user),
+              onTap: () => _showSetPALCategoryDialog(context),
             ),
             _ProfileTile(
               identifier: 'profile-goal',
@@ -124,7 +154,7 @@ class _ProfilePageState extends State<ProfilePage> {
               icon: Icons.flag_rounded,
               title: S.of(context).goalLabel,
               subtitle: user.goal.getName(context),
-              onTap: () => _showSetGoalDialog(context, user),
+              onTap: () => _showSetGoalDialog(context),
             ),
             _ProfileTile(
               identifier: 'profile-weekly-goal',
@@ -141,9 +171,9 @@ class _ProfilePageState extends State<ProfilePage> {
           ],
         ),
         const SizedBox(height: Dimens.spacing24),
-        _SectionHeader(label: S.of(context).weightLabel, palette: palette),
+        SectionHeader(label: S.of(context).weightLabel, palette: palette),
         const SizedBox(height: Dimens.spacing12),
-        _ProfileGroup(
+        SectionGroup(
           palette: palette,
           tiles: [
             _ProfileTile(
@@ -213,7 +243,8 @@ class _ProfilePageState extends State<ProfilePage> {
                 title: S.of(context).settingsCaloriesTaperLabel,
                 subtitle: S.of(context).settingsCaloriesTaperDescription,
                 value: user.caloriesTaperEnabled,
-                onChanged: (v) => _profileBloc.setCaloriesTaperEnabled(v),
+                onChanged: (v) =>
+                    _save(() => _profileBloc.setCaloriesTaperEnabled(v)),
               ),
             _ProfileTile(
               identifier: 'profile-weight-history',
@@ -224,6 +255,26 @@ class _ProfilePageState extends State<ProfilePage> {
               onTap: () => Navigator.of(
                 context,
               ).pushNamed(NavigationOptions.weightHistoryRoute),
+            ),
+            _ProfileTile(
+              identifier: 'profile-waist-history',
+              palette: palette,
+              icon: Icons.straighten_rounded,
+              title: S.of(context).waistHistoryTitle,
+              showChevron: true,
+              onTap: () => Navigator.of(
+                context,
+              ).pushNamed(NavigationOptions.waistHistoryRoute),
+            ),
+            _ProfileTile(
+              identifier: 'profile-body-fat-history',
+              palette: palette,
+              icon: Icons.percent_rounded,
+              title: S.of(context).bodyFatHistoryTitle,
+              showChevron: true,
+              onTap: () => Navigator.of(
+                context,
+              ).pushNamed(NavigationOptions.bodyFatHistoryRoute),
             ),
             _ProfileTile(
               identifier: 'profile-fasting-entry',
@@ -237,12 +288,12 @@ class _ProfilePageState extends State<ProfilePage> {
           ],
         ),
         const SizedBox(height: Dimens.spacing24),
-        _SectionHeader(
+        SectionHeader(
           label: S.of(context).settingsWaterGoalLabel,
           palette: palette,
         ),
         const SizedBox(height: Dimens.spacing12),
-        _ProfileGroup(
+        SectionGroup(
           palette: palette,
           tiles: [
             _ProfileTile(
@@ -250,18 +301,20 @@ class _ProfilePageState extends State<ProfilePage> {
               palette: palette,
               icon: Icons.water_drop_rounded,
               title: S.of(context).settingsWaterGoalLabel,
-              subtitle: '$effectiveWaterGoalMl ${S.of(context).mlLabel}',
-              onTap: () => _showWaterGoalDialog(context),
+              subtitle: usesImperialFoodUnits
+                  ? '${UnitCalc.mlToFlOz(effectiveWaterGoalMl.toDouble()).round()} ${S.of(context).flOzUnit}'
+                  : '$effectiveWaterGoalMl ${S.of(context).mlLabel}',
+              onTap: () => _showWaterGoalDialog(context, usesImperialFoodUnits),
             ),
           ],
         ),
         const SizedBox(height: Dimens.spacing24),
-        _SectionHeader(
+        SectionHeader(
           label: S.of(context).profileLabel,
           palette: palette,
         ),
         const SizedBox(height: Dimens.spacing12),
-        _ProfileGroup(
+        SectionGroup(
           palette: palette,
           tiles: [
             _ProfileTile(
@@ -315,9 +368,9 @@ class _ProfilePageState extends State<ProfilePage> {
           ],
         ),
         const SizedBox(height: Dimens.spacing24),
-        _SectionHeader(label: S.of(context).recipesLabel, palette: palette),
+        SectionHeader(label: S.of(context).recipesLabel, palette: palette),
         const SizedBox(height: Dimens.spacing12),
-        _ProfileGroup(
+        SectionGroup(
           palette: palette,
           tiles: [
             _ProfileTile(
@@ -361,17 +414,72 @@ class _ProfilePageState extends State<ProfilePage> {
     );
   }
 
-  Future<void> _showSetPALCategoryDialog(
-    BuildContext context,
-    UserEntity userEntity,
-  ) async {
+  /// Runs [write], which saves one change. If any part of it fails, the
+  /// profile is put back as it was, today's goal with it, and one message
+  /// says so; trying again starts from what is stored.
+  ///
+  /// Nothing is saved once a profile switch has overtaken the change.
+  Future<void> _save(Future<void> Function() write) async {
+    if (!mounted) return;
+    // Looked up first: the user can leave the page during the write.
+    final messenger = ScaffoldMessenger.of(context);
+    final message = S.of(context).customMealsChangeFailedSnackbar;
+    // Tried again: the message about the last try is out of date.
+    if (_failure != null) messenger.removeCurrentSnackBar();
+    try {
+      // One lock for all of it, so a second change waits until this one is
+      // stored or put back.
+      await withTrackedDayLockOnProfile(() async {
+        final before = await _profileBloc.getUser();
+        try {
+          await write();
+        } catch (_) {
+          await _putBack(before);
+          rethrow;
+        }
+      });
+    } catch (error, stackTrace) {
+      _log.severe('Saving a profile change failed', error, stackTrace);
+      // Caught here, it no longer reaches crash reports on its own.
+      Sentry.captureException(error, stackTrace: stackTrace);
+      messenger.removeCurrentSnackBar();
+      final failure = messenger.showSnackBar(SnackBar(content: Text(message)));
+      _failure = failure;
+      unawaited(
+        failure.closed.whenComplete(() {
+          if (identical(_failure, failure)) _failure = null;
+        }),
+      );
+    }
+  }
+
+  /// Stores [before] again and works out today's goal from it. That can fail
+  /// too, on a full disk for example; the page then shows what is stored.
+  Future<void> _putBack(UserEntity before) async {
+    try {
+      await _profileBloc.updateUser(before);
+    } catch (error, stackTrace) {
+      _log.severe('Putting the profile back failed', error, stackTrace);
+      _profileBloc.add(LoadProfileEvent());
+    }
+  }
+
+  /// Saves [change], made to the stored user and not to the instance the
+  /// tiles show, which must keep the stored values if the write fails.
+  Future<void> _saveUser(void Function(UserEntity user) change) =>
+      _save(() async {
+        final user = await _profileBloc.getUser();
+        change(user);
+        await _profileBloc.updateUser(user);
+      });
+
+  Future<void> _showSetPALCategoryDialog(BuildContext context) async {
     final selectedPalCategory = await showDialog<UserPALEntity>(
       context: context,
       builder: (BuildContext context) => const SetPALCategoryDialog(),
     );
     if (selectedPalCategory != null) {
-      userEntity.pal = selectedPalCategory;
-      _profileBloc.updateUser(userEntity);
+      await _saveUser((user) => user.pal = selectedPalCategory);
     }
   }
 
@@ -418,26 +526,35 @@ class _ProfilePageState extends State<ProfilePage> {
       case WeeklyWeightGoalCancelled():
         return;
       case WeeklyWeightGoalCleared():
-        userEntity.weeklyWeightGoalKg = null;
+        await _saveUser((user) => user.weeklyWeightGoalKg = null);
       case WeeklyWeightGoalSet(:final kgPerWeek):
-        userEntity.weeklyWeightGoalKg = kgPerWeek;
+        await _saveUser((user) => user.weeklyWeightGoalKg = kgPerWeek);
     }
-    await _profileBloc.updateUser(userEntity);
   }
 
-  Future<void> _showSetGoalDialog(
-    BuildContext context,
-    UserEntity userEntity,
-  ) async {
+  Future<void> _showSetGoalDialog(BuildContext context) async {
     final selectedGoal = await showDialog<UserWeightGoalEntity>(
       context: context,
       builder: (BuildContext context) => const SetWeightGoalDialog(),
     );
-    if (selectedGoal != null) {
-      userEntity.goal = selectedGoal;
-      _profileBloc.updateUser(userEntity);
-    }
+    if (selectedGoal == null) return;
+    await _saveUser((user) {
+      user.goal = selectedGoal;
+      // A weekly rate decides the calories over the goal, so one that goes
+      // another way would leave the new goal without any effect.
+      final rate = user.weeklyWeightGoalKg;
+      if (rate != null && !_rateFitsGoal(rate, selectedGoal)) {
+        user.weeklyWeightGoalKg = null;
+      }
+    });
   }
+
+  bool _rateFitsGoal(double kgPerWeek, UserWeightGoalEntity goal) =>
+      switch (goal) {
+        UserWeightGoalEntity.loseWeight => kgPerWeek < 0,
+        UserWeightGoalEntity.maintainWeight => kgPerWeek == 0,
+        UserWeightGoalEntity.gainWeight => kgPerWeek > 0,
+      };
 
   Future<void> _showSetHeightDialog(
     BuildContext context,
@@ -452,8 +569,7 @@ class _ProfilePageState extends State<ProfilePage> {
       ),
     );
     if (selectedHeightCm != null) {
-      userEntity.heightCM = selectedHeightCm;
-      _profileBloc.updateUser(userEntity);
+      await _saveUser((user) => user.heightCM = selectedHeightCm);
     }
   }
 
@@ -471,19 +587,20 @@ class _ProfilePageState extends State<ProfilePage> {
     );
     if (newKg != null) {
       final now = DateTime.now();
-      await locator<AddWeightLogUsecase>().addEntry(
-        WeightLogEntity(
-          date: DateTime(now.year, now.month, now.day),
-          weightKg: newKg,
-        ),
-      );
+      final today = DateTime(now.year, now.month, now.day);
+      final addWeightLog = locator<AddWeightLogUsecase>();
+      await _save(
+        () => addWeightLog.putBackOnFailure(today, () async {
+          await addWeightLog.changeWeight(today, newKg);
 
-      // addEntry already persisted today's weight onto the user record, so
-      // reload it and route through ProfileBloc.updateUser purely so the
-      // profile screen, diary, and home all refresh in one go — mirrors
-      // QuickWeightWidget._showWeightDialog on the home screen.
-      final updatedUser = await locator<GetUserUsecase>().getUserData();
-      await _profileBloc.updateUser(updatedUser);
+          // changeWeight already persisted today's weight onto the user record, so
+          // reload it and route through ProfileBloc.updateUser purely so the
+          // profile screen, diary, and home all refresh in one go — mirrors
+          // QuickWeightWidget._showWeightDialog on the home screen.
+          final updatedUser = await locator<GetUserUsecase>().getUserData();
+          await _profileBloc.updateUser(updatedUser);
+        }),
+      );
     }
   }
 
@@ -507,29 +624,26 @@ class _ProfilePageState extends State<ProfilePage> {
       ),
     );
     if (result == null) return;
-    if (result.clear) {
-      userEntity.targetWeightKg = null;
-    } else if (result.value != null) {
-      // The dialog now returns kg directly.
-      userEntity.targetWeightKg = result.value;
-    }
-    _profileBloc.updateUser(userEntity);
+    await _saveUser((user) {
+      if (result.clear) {
+        user.targetWeightKg = null;
+      } else if (result.value != null) {
+        // The dialog now returns kg directly.
+        user.targetWeightKg = result.value;
+      }
+    });
   }
 
   Future<void> _showSetBirthdayDialog(
     BuildContext context,
     UserEntity userEntity,
   ) async {
-    final selectedDate = await showDatePicker(
-      context: context,
-      initialDate: userEntity.birthday,
-      firstDate: DateTime(1900),
-      lastDate: DateTime(2100),
+    final birthday = await YearOfBirthDialog.show(
+      context,
+      birthday: userEntity.birthday,
     );
-    if (selectedDate != null) {
-      userEntity.birthday = selectedDate;
-      _profileBloc.updateUser(userEntity);
-    }
+    if (birthday == null) return;
+    await _saveUser((user) => user.birthday = birthday);
   }
 
   Future<void> _showSetGenderDialog(
@@ -541,45 +655,47 @@ class _ProfilePageState extends State<ProfilePage> {
       builder: (BuildContext context) => const SetGenderDialog(),
     );
     if (selectedGender == null) return;
-    userEntity.gender = selectedGender;
 
     // Switching to non-binary: prompt for hormone profile and persist BOTH
     // fields in a single updateUser call. Issuing two saves (one for the
     // gender, one for the profile) used to race — by the time the home
     // recomputed kcal, only the gender write had landed and the profile
     // was still null, so every choice rendered as "averaged".
+    CaloriesProfileEntity? selected;
     if (selectedGender == UserGenderEntity.nonBinary) {
       if (context.mounted) {
-        final selected = await showDialog<CaloriesProfileEntity>(
+        selected = await showDialog<CaloriesProfileEntity>(
           context: context,
           builder: (BuildContext context) => CaloriesProfileInfoDialog(
             initialProfile:
                 userEntity.caloriesProfile ?? CaloriesProfileEntity.averaged,
           ),
         );
-        if (selected != null) {
-          userEntity.caloriesProfile = selected;
-        } else {
-          // User cancelled the picker but is now non-binary — store the
-          // implicit default explicitly so reads don't keep falling back.
-          userEntity.caloriesProfile ??= CaloriesProfileEntity.averaged;
-        }
       }
-    } else {
-      // Switching back to binary — drop any previously set hormone profile.
-      // The field is meaningless outside of nonBinary.
-      userEntity.caloriesProfile = null;
     }
 
-    await _profileBloc.updateUser(userEntity);
+    await _saveUser((user) {
+      user.gender = selectedGender;
+      if (selectedGender == UserGenderEntity.nonBinary) {
+        // If the user cancelled the picker but is now non-binary, store the
+        // implicit default explicitly so reads don't keep falling back.
+        user.caloriesProfile =
+            selected ?? user.caloriesProfile ?? CaloriesProfileEntity.averaged;
+      } else {
+        // Switching back to binary — drop any previously set hormone profile.
+        // The field is meaningless outside of nonBinary.
+        user.caloriesProfile = null;
+      }
+    });
   }
 
-  void _showWaterGoalDialog(BuildContext context) {
+  void _showWaterGoalDialog(BuildContext context, bool usesImperialUnits) {
     showDialog(
       context: context,
       builder: (context) => WaterGoalDialog(
         settingsBloc: locator<SettingsBloc>(),
         homeBloc: locator<HomeBloc>(),
+        usesImperialUnits: usesImperialUnits,
       ),
     );
   }
@@ -596,8 +712,7 @@ class _ProfilePageState extends State<ProfilePage> {
       ),
     );
     if (selected == null) return;
-    userEntity.caloriesProfile = selected;
-    await _profileBloc.updateUser(userEntity);
+    await _saveUser((user) => user.caloriesProfile = selected);
   }
 
   String _targetWeightSubLabel(
@@ -622,7 +737,9 @@ class _ProfilePageState extends State<ProfilePage> {
         formatted =
             '${(deltaKg * 2.20462).toStringAsFixed(1)} ${S.of(context).lbsLabel}';
       case BodyWeightUnit.st:
-        final (stones, pounds) = UnitCalc.kgToStLb(deltaKg);
+        // Split at the one decimal this line prints, so a remainder that
+        // rounds to 14 lb lands as the next whole stone instead.
+        final (stones, pounds) = UnitCalc.kgToStLb(deltaKg, poundsDecimals: 1);
         formatted =
             '$stones ${S.of(context).stLabel} ${pounds.toStringAsFixed(1)} ${S.of(context).lbsLabel}';
     }
@@ -632,52 +749,6 @@ class _ProfilePageState extends State<ProfilePage> {
 
 /// A quiet section label that gives the grouped cards a consistent rhythm —
 /// muted, lightly tracked, sitting just above the card it introduces.
-class _SectionHeader extends StatelessWidget {
-  final String label;
-  final AppPalette palette;
-
-  const _SectionHeader({required this.label, required this.palette});
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.only(left: Dimens.spacing4),
-      child: Text(
-        label,
-        style: Theme.of(context).textTheme.labelLarge?.copyWith(
-              color: palette.textMuted,
-              fontWeight: FontWeight.w700,
-              letterSpacing: 0.3,
-            ),
-      ),
-    );
-  }
-}
-
-/// Wraps a run of related rows inside one [AppCard] so they read as a single
-/// surface, with a hairline divider between rows rather than between cards.
-class _ProfileGroup extends StatelessWidget {
-  final AppPalette palette;
-  final List<Widget> tiles;
-
-  const _ProfileGroup({required this.palette, required this.tiles});
-
-  @override
-  Widget build(BuildContext context) {
-    final rows = <Widget>[];
-    for (var i = 0; i < tiles.length; i++) {
-      if (i > 0) {
-        rows.add(Divider(height: Dimens.hairline, color: palette.border));
-      }
-      rows.add(tiles[i]);
-    }
-    return AppCard(
-      padding: const EdgeInsets.symmetric(vertical: Dimens.spacing4),
-      child: Column(mainAxisSize: MainAxisSize.min, children: rows),
-    );
-  }
-}
-
 /// A single tappable row inside a [_ProfileGroup]. Keeps the underlying
 /// [ListTile] (so its role semantics carry through) but dresses the leading
 /// icon as a soft, accent-tinted rounded chip in the friendly-flat style.

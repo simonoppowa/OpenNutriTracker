@@ -3,6 +3,12 @@ class OFFConst {
   /// result cards in every app language.
   static const offSourceName = "Open Food Facts";
 
+  /// Key of Open Food Facts' switch in [ConfigEntity.foodSourceToggles],
+  /// next to the backend `food_source` codes. Not one of them: the backend
+  /// search builds its source filter from `SPConst.foodSourceDisplayNames`
+  /// only, so this entry never reaches it (#946).
+  static const offSourceCode = "off";
+
   static const offWebsiteUrl = "https://world.openfoodfacts.org/";
   static const _offBaseUrl = "world.openfoodfacts.org";
   static const _offProductSearchTag = "/api/v2/product";
@@ -45,6 +51,33 @@ class OFFConst {
   static const _offProductNameENTag = "product_name_en";
   static const _offProductNameDETag = "product_name_de";
   static const _offProductNameFRTag = "product_name_fr";
+  // The other locales OFFProductDTO.getLocaleName can read. OFF only returns
+  // the fields a request names, so a locale missing here is never shown
+  // even when OFF carries the name — cs/it/sk/tr/uk were in that state
+  // until hu was added. Caveat measured on 2026-09-16: Search-a-licious
+  // (v1.4.0 in production) has no analyzer for cs, sk and uk — its mapping
+  // spells Czech "cz" — so it neither honours them in `langs` nor emits
+  // their product_name_* fields; those three are localized only by the
+  // v2 product endpoint (barcode scan, result hydration) and the legacy
+  // search fallback until upstream ships its rewritten config.
+  static const _offProductNameCSTag = "product_name_cs";
+  static const _offProductNameITTag = "product_name_it";
+  static const _offProductNameSKTag = "product_name_sk";
+  static const _offProductNameTRTag = "product_name_tr";
+  static const _offProductNameUKTag = "product_name_uk";
+  static const _offProductNameHUTag = "product_name_hu";
+  static const _offProductNameESTag = "product_name_es";
+  static const _offProductNameRUTag = "product_name_ru";
+  static const _offLocalizedProductNameTags = [
+    _offProductNameCSTag,
+    _offProductNameITTag,
+    _offProductNameSKTag,
+    _offProductNameTRTag,
+    _offProductNameUKTag,
+    _offProductNameHUTag,
+    _offProductNameESTag,
+    _offProductNameRUTag,
+  ];
   static const _offCodeTag = "code";
   static const _offBrandsTag = "brands";
 
@@ -72,6 +105,7 @@ class OFFConst {
     _offProductNameENTag,
     _offProductNameDETag,
     _offProductNameFRTag,
+    ..._offLocalizedProductNameTags,
     _offUrlTag,
     _offImageUrlTag,
     _offImageThumbUrlTag,
@@ -91,6 +125,7 @@ class OFFConst {
     _offProductNameENTag,
     _offProductNameDETag,
     _offProductNameFRTag,
+    ..._offLocalizedProductNameTags,
     _offUrlTag,
     _offImageUrlTag,
     _offImageThumbUrlTag,

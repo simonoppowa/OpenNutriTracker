@@ -1,3 +1,4 @@
+import 'package:intl/intl.dart';
 import 'package:opennutritracker/core/domain/entity/body_weight_unit_entity.dart';
 import 'package:opennutritracker/core/utils/calc/unit_calc.dart';
 
@@ -45,7 +46,29 @@ String formatBodyWeight(
     case BodyWeightUnit.lb:
       return '${formatProfileWeight(UnitCalc.kgToLbs(weightKg))} $lbLabel';
     case BodyWeightUnit.st:
-      final (stones, pounds) = UnitCalc.kgToStLb(weightKg);
+      // One decimal, because that is what formatProfileWeight prints: at the
+      // two-decimal default a 13.99 lb remainder renders as a full stone.
+      final (stones, pounds) = UnitCalc.kgToStLb(weightKg, poundsDecimals: 1);
       return '$stones $stLabel ${formatProfileWeight(pounds)} $lbLabel';
   }
 }
+
+/// A waist circumference as a bare number in cm or inches, with at most one
+/// decimal in the decimal mark of [localeTag]: "82.5" or "82,5".
+String formatWaistNumber(double cm, bool imperial, String localeTag) =>
+    NumberFormat(
+      '0.#',
+      localeTag,
+    ).format(imperial ? UnitCalc.cmToInches(cm) : cm);
+
+/// A body fat percentage (0..100) with at most one decimal, in the decimal
+/// mark of [localeTag]: "22.5" or "22,5".
+String formatBodyFatNumber(double percent, String localeTag) =>
+    NumberFormat('0.#', localeTag).format(percent);
+
+/// [formatBodyFatNumber] with the percent sign where the language puts it:
+/// "22.5%" or "22,5 %".
+String formatBodyFatPercent(double percent, String localeTag) =>
+    (NumberFormat.percentPattern(
+      localeTag,
+    )..maximumFractionDigits = 1).format(percent / 100);

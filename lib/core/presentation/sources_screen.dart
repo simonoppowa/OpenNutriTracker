@@ -1,9 +1,10 @@
 import 'package:flutter/material.dart';
+import 'package:opennutritracker/core/domain/entity/energy_equation_entity.dart';
 import 'package:opennutritracker/core/presentation/widgets/app_card.dart';
 import 'package:opennutritracker/core/styles/dimens.dart';
 import 'package:opennutritracker/core/utils/url_const.dart';
 import 'package:opennutritracker/generated/l10n.dart';
-import 'package:url_launcher/url_launcher.dart';
+import 'package:opennutritracker/core/utils/safe_url_launcher.dart';
 
 /// Surfaces the peer-reviewed sources behind every health/medical
 /// calculation OpenNutriTracker shows. Reachable from the Home dashboard,
@@ -22,11 +23,22 @@ class SourcesScreen extends StatelessWidget {
         description: l10n.sourcesEnergyDescription,
         sources: const [
           _SourceLink(
-            citation:
-                'Institute of Medicine (2005). Dietary Reference Intakes for '
-                'Energy, Carbohydrate, Fiber, Fat, Fatty Acids, Cholesterol, '
-                'Protein, and Amino Acids. National Academies Press.',
+            citation: EnergyEquationEntity.citationIom2005,
             url: URLConst.sourceEnergyIomDriURL,
+          ),
+        ],
+      ),
+      _SourceEntry(
+        title: l10n.sourcesEnergyMifflinTitle,
+        description: l10n.sourcesEnergyMifflinDescription,
+        sources: const [
+          _SourceLink(
+            citation: EnergyEquationEntity.citationMifflin1990,
+            url: URLConst.sourceEnergyMifflin1990URL,
+          ),
+          _SourceLink(
+            citation: EnergyEquationEntity.citationEfsa2013,
+            url: URLConst.sourceEnergyEfsa2013URL,
           ),
         ],
       ),
@@ -53,6 +65,21 @@ class SourcesScreen extends StatelessWidget {
                 'Series 916.',
             url: URLConst.sourceMacrosWhoTrs916URL,
           ),
+          _SourceLink(
+            citation:
+                'Institute of Medicine (2005). Dietary Reference Intakes for '
+                'Energy, Carbohydrate, Fiber, Fat, Fatty Acids, Cholesterol, '
+                'Protein, and Amino Acids, Chapter 11: Macronutrients and '
+                'Healthful Diets.',
+            url: URLConst.sourceEnergyIomDriURL,
+          ),
+          _SourceLink(
+            citation:
+                'Feinman RD, et al. (2015). Dietary carbohydrate restriction '
+                'as the first approach in diabetes management: critical '
+                'review and evidence base. Nutrition 31(1), 1–13.',
+            url: URLConst.sourceMacrosFeinman2015URL,
+          ),
         ],
       ),
       _SourceEntry(
@@ -64,6 +91,26 @@ class SourcesScreen extends StatelessWidget {
                 'Herrmann SD, et al. (2024). 2024 Adult Compendium of '
                 'Physical Activities. Journal of Sport and Health Science.',
             url: URLConst.sourceActivityCompendium2024URL,
+          ),
+        ],
+      ),
+      _SourceEntry(
+        title: l10n.sourcesEnergyCompensationTitle,
+        description: l10n.sourcesEnergyCompensationDescription,
+        sources: const [
+          _SourceLink(
+            citation:
+                'Careau V, et al. (2021). Energy compensation and adiposity '
+                'in humans. Current Biology, 31(20):4659–4666.e2.',
+            url: URLConst.sourceEnergyCompensationCareau2021URL,
+          ),
+          _SourceLink(
+            citation:
+                'Borrud LG, et al. (2010). Body composition data for '
+                'individuals 8 years of age and older: U.S. population, '
+                '1999–2004. National Center for Health Statistics, Vital and '
+                'Health Statistics Series 11, No. 250.',
+            url: URLConst.sourceBodyCompositionBorrud2010URL,
           ),
         ],
       ),
@@ -157,15 +204,10 @@ class _SourceCard extends StatelessWidget {
   const _SourceCard({required this.entry});
 
   Future<void> _launch(BuildContext context, String url) async {
-    final uri = Uri.parse(url);
-    final l10n = S.of(context);
-    if (await canLaunchUrl(uri)) {
-      await launchUrl(uri, mode: LaunchMode.externalApplication);
-    } else if (context.mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(l10n.errorOpeningBrowser)),
-      );
-    }
+    final messenger = ScaffoldMessenger.of(context);
+    final errorText = S.of(context).errorOpeningBrowser;
+    if (await tryLaunchExternalUrl(url)) return;
+    messenger.showSnackBar(SnackBar(content: Text(errorText)));
   }
 
   @override

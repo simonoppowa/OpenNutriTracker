@@ -5,7 +5,12 @@ import 'package:opennutritracker/core/data/dbo/meal_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/meal_nutriments_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/physical_activity_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/tracked_day_dbo.dart';
+import 'package:opennutritracker/core/utils/calc/logged_time.dart';
 import 'package:opennutritracker/core/utils/csv_row_parser.dart';
+import 'package:opennutritracker/core/utils/extensions.dart';
+import 'package:opennutritracker/core/utils/extra_meal_name.dart';
+import 'package:opennutritracker/core/utils/web_url.dart';
+import 'package:opennutritracker/core/utils/strict_import_values.dart';
 
 /// Serializes the three exportable Hive datasets (intakes, user activities,
 /// tracked days) to flat CSV alongside the existing JSON export. The same
@@ -66,6 +71,30 @@ class CsvDataExporter {
     'vitamin_b6_per_100g',
     'vitamin_b12_per_100g',
     'niacin_per_100g',
+    // Appended last so an older CSV still parses. Mirrors
+    // `MealDBO.dataVersion`: a row with `meal_source` of `off` and no value
+    // here was written before #775 and holds its micronutrients in raw
+    // grams, which the importer scales into app units (#1152).
+    'meal_data_version',
+    // Mirrors `IntakeDBO.loggedUtcOffsetMinutes`: the zone `date_time` was
+    // logged in. Absent from files of builds up to 2.7.0.
+    'logged_utc_offset_minutes',
+    // Where the food comes from: `MealDBO.detailed`, without which a
+    // corrected Open Food Facts product is replaced by the original when
+    // opened, `backendSource`, without which every other database is
+    // credited to FoodData Central, and `machineTranslatedName`. Absent
+    // from files of builds up to 2.7.0.
+    'meal_detailed',
+    'meal_backend_source',
+    'meal_machine_translated_name',
+    // Appended last for the same reason. The name of the extra meal the
+    // entry is in (#1562); `type` is then `snack`, which is where a build
+    // without this column lists it.
+    'extra_meal',
+    // Appended after them, so older files read the same. Mirrors
+    // `MealDBO.fixedTotals` (#705): `true` on a Quick Add saved without a
+    // weight, empty everywhere else.
+    'meal_fixed_totals',
   ];
 
   static const userActivityColumns = <String>[
@@ -79,6 +108,12 @@ class CsvDataExporter {
     'mets',
     'tags',
     'type',
+    // Appended after the original ten so an older CSV still parses: the
+    // parser is header-driven and reads a missing column as null.
+    'user_kcal',
+    'external_id',
+    'source_reported_kcal',
+    'logged_utc_offset_minutes',
   ];
 
   static const trackedDayColumns = <String>[
@@ -91,11 +126,17 @@ class CsvDataExporter {
     'fat_tracked',
     'protein_goal',
     'protein_tracked',
+    // Appended for #642, so older readers still find their columns.
+    'macro_goals_in_grams',
   ];
 
   /// Build the intakes CSV string from a list of [IntakeDBO]. Each row
   /// flattens the embedded [MealDBO] and its nutriments so the file can
   /// be opened in a spreadsheet without further joins.
+  ///
+  /// The quantity and URL are cleaned the way the importer cleans them
+  /// (#1476), so a row stored with `"137,0"` or a `javascript:` URL before
+  /// 2.6.0 cannot carry either into a backup an older build restores.
   static String intakesToCsv(List<IntakeDBO> intakes) {
     final buf = StringBuffer();
     buf.writeln(intakeColumns.join(','));
@@ -104,7 +145,9 @@ class CsvDataExporter {
       final n = meal.nutriments;
       final cells = <String>[
         _cell(intake.id),
-        _cell(intake.dateTime.toIso8601String()),
+        _cell(
+          LoggedTime.exportText(intake.dateTime, intake.loggedUtcOffsetMinutes),
+        ),
         _cell(intake.type.name),
         _num(intake.amount),
         _cell(intake.unit),
@@ -112,14 +155,14 @@ class CsvDataExporter {
         _cell(meal.name),
         _cell(meal.brands),
         _cell(meal.source.name),
-        _cell(meal.mealQuantity),
+        _cell(meal.mealQuantity?.withDotDecimal()),
         _cell(meal.mealUnit),
         _num(meal.servingQuantity),
         _cell(meal.servingUnit),
         _cell(meal.servingSize),
         _cell(meal.thumbnailImageUrl),
         _cell(meal.mainImageUrl),
-        _cell(meal.url),
+        _cell(normalizeWebUrl(meal.url)),
         _num(n.energyKcal100),
         _num(n.carbohydrates100),
         _num(n.fat100),
@@ -144,6 +187,13 @@ class CsvDataExporter {
         _num(n.vitaminB6100),
         _num(n.vitaminB12100),
         _num(n.niacin100),
+        _num(meal.dataVersion?.toDouble()),
+        _offsetCell(intake.dateTime, intake.loggedUtcOffsetMinutes),
+        _flag(meal.detailed),
+        _cell(meal.backendSource),
+        _flag(meal.machineTranslatedName),
+        _cell(ExtraMealName.clean(intake.extraMeal)),
+        _cell(meal.fixedTotals == true ? 'true' : null),
       ];
       buf.writeln(cells.join(','));
     }
@@ -162,7 +212,9 @@ class CsvDataExporter {
       final tagsCell = pa.tags.join('|');
       final cells = <String>[
         _cell(activity.id),
-        _cell(activity.date.toIso8601String()),
+        _cell(
+          LoggedTime.exportText(activity.date, activity.loggedUtcOffsetMinutes),
+        ),
         _num(activity.duration),
         _num(activity.burnedKcal),
         _cell(pa.code),
@@ -171,6 +223,10 @@ class CsvDataExporter {
         _num(pa.mets),
         _cell(tagsCell),
         _cell(pa.type.name),
+        _num(activity.userKcal),
+        _cell(activity.externalId),
+        _num(activity.sourceReportedKcal),
+        _offsetCell(activity.date, activity.loggedUtcOffsetMinutes),
       ];
       buf.writeln(cells.join(','));
     }
@@ -183,7 +239,7 @@ class CsvDataExporter {
     buf.writeln(trackedDayColumns.join(','));
     for (final d in days) {
       final cells = <String>[
-        _cell(d.day.toIso8601String()),
+        _cell(d.calendarDay.toIso8601String()),
         _num(d.calorieGoal),
         _num(d.caloriesTracked),
         _num(d.carbsGoal),
@@ -192,6 +248,7 @@ class CsvDataExporter {
         _num(d.fatTracked),
         _num(d.proteinGoal),
         _num(d.proteinTracked),
+        _flag(d.macroGoalsInGrams),
       ];
       buf.writeln(cells.join(','));
     }
@@ -208,37 +265,30 @@ class CsvDataExporter {
     for (var i = 1; i < rows.length; i++) {
       final row = _zip(header, rows[i]);
       final nutriments = MealNutrimentsDBO(
-        energyKcal100: CsvRowParser.parseDoubleOrNull(row['kcal_per_100g']),
-        carbohydrates100: CsvRowParser.parseDoubleOrNull(row['carbs_per_100g']),
-        fat100: CsvRowParser.parseDoubleOrNull(row['fat_per_100g']),
-        proteins100: CsvRowParser.parseDoubleOrNull(row['protein_per_100g']),
-        sugars100: CsvRowParser.parseDoubleOrNull(row['sugars_per_100g']),
-        saturatedFat100:
-            CsvRowParser.parseDoubleOrNull(row['saturated_fat_per_100g']),
-        fiber100: CsvRowParser.parseDoubleOrNull(row['fiber_per_100g']),
-        monounsaturatedFat100:
-            CsvRowParser.parseDoubleOrNull(row['monounsaturated_fat_per_100g']),
-        polyunsaturatedFat100:
-            CsvRowParser.parseDoubleOrNull(row['polyunsaturated_fat_per_100g']),
-        transFat100: CsvRowParser.parseDoubleOrNull(row['trans_fat_per_100g']),
-        cholesterol100:
-            CsvRowParser.parseDoubleOrNull(row['cholesterol_per_100g']),
-        sodium100: CsvRowParser.parseDoubleOrNull(row['sodium_per_100g']),
-        potassium100: CsvRowParser.parseDoubleOrNull(row['potassium_per_100g']),
-        magnesium100: CsvRowParser.parseDoubleOrNull(row['magnesium_per_100g']),
-        calcium100: CsvRowParser.parseDoubleOrNull(row['calcium_per_100g']),
-        iron100: CsvRowParser.parseDoubleOrNull(row['iron_per_100g']),
-        zinc100: CsvRowParser.parseDoubleOrNull(row['zinc_per_100g']),
-        phosphorus100:
-            CsvRowParser.parseDoubleOrNull(row['phosphorus_per_100g']),
-        vitaminA100: CsvRowParser.parseDoubleOrNull(row['vitamin_a_per_100g']),
-        vitaminC100: CsvRowParser.parseDoubleOrNull(row['vitamin_c_per_100g']),
-        vitaminD100: CsvRowParser.parseDoubleOrNull(row['vitamin_d_per_100g']),
-        vitaminB6100:
-            CsvRowParser.parseDoubleOrNull(row['vitamin_b6_per_100g']),
-        vitaminB12100:
-            CsvRowParser.parseDoubleOrNull(row['vitamin_b12_per_100g']),
-        niacin100: CsvRowParser.parseDoubleOrNull(row['niacin_per_100g']),
+        energyKcal100: _double(row['kcal_per_100g']),
+        carbohydrates100: _double(row['carbs_per_100g']),
+        fat100: _double(row['fat_per_100g']),
+        proteins100: _double(row['protein_per_100g']),
+        sugars100: _double(row['sugars_per_100g']),
+        saturatedFat100: _double(row['saturated_fat_per_100g']),
+        fiber100: _double(row['fiber_per_100g']),
+        monounsaturatedFat100: _double(row['monounsaturated_fat_per_100g']),
+        polyunsaturatedFat100: _double(row['polyunsaturated_fat_per_100g']),
+        transFat100: _double(row['trans_fat_per_100g']),
+        cholesterol100: _double(row['cholesterol_per_100g']),
+        sodium100: _double(row['sodium_per_100g']),
+        potassium100: _double(row['potassium_per_100g']),
+        magnesium100: _double(row['magnesium_per_100g']),
+        calcium100: _double(row['calcium_per_100g']),
+        iron100: _double(row['iron_per_100g']),
+        zinc100: _double(row['zinc_per_100g']),
+        phosphorus100: _double(row['phosphorus_per_100g']),
+        vitaminA100: _double(row['vitamin_a_per_100g']),
+        vitaminC100: _double(row['vitamin_c_per_100g']),
+        vitaminD100: _double(row['vitamin_d_per_100g']),
+        vitaminB6100: _double(row['vitamin_b6_per_100g']),
+        vitaminB12100: _double(row['vitamin_b12_per_100g']),
+        niacin100: _double(row['niacin_per_100g']),
       );
       final meal = MealDBO(
         code: _nullable(row['meal_code']),
@@ -246,24 +296,32 @@ class CsvDataExporter {
         brands: _nullable(row['meal_brands']),
         thumbnailImageUrl: _nullable(row['meal_thumbnail_url']),
         mainImageUrl: _nullable(row['meal_main_image_url']),
-        url: _nullable(row['meal_url']),
-        mealQuantity: _nullable(row['meal_quantity']),
+        url: normalizeWebUrl(row['meal_url']),
+        mealQuantity: _nullable(row['meal_quantity'])?.withDotDecimal(),
         mealUnit: _nullable(row['meal_unit']),
-        servingQuantity:
-            CsvRowParser.parseDoubleOrNull(row['meal_serving_quantity']),
+        servingQuantity: _double(row['meal_serving_quantity']),
         servingUnit: _nullable(row['meal_serving_unit']),
         servingSize: _nullable(row['meal_serving_size']),
         source: _parseMealSource(row['meal_source']),
+        detailed: _parseFlag(row['meal_detailed']),
+        backendSource: _nullable(row['meal_backend_source']),
+        machineTranslatedName: _parseFlag(row['meal_machine_translated_name']),
         nutriments: nutriments,
+        dataVersion: _double(row['meal_data_version'])?.toInt(),
+        fixedTotals: row['meal_fixed_totals']?.trim() == 'true' ? true : null,
       );
+      _checkDate(row, 'date_time');
+      final loggedAt = _loggedAt(row, 'date_time');
       out.add(
         IntakeDBO(
           id: row['id'] ?? '',
           unit: row['unit'] ?? '',
-          amount: CsvRowParser.parseDoubleOrNull(row['amount']) ?? 0,
+          amount: _double(row['amount']) ?? 0,
           type: _parseIntakeType(row['type']),
           meal: meal,
-          dateTime: DateTime.parse(row['date_time'] ?? ''),
+          dateTime: LoggedTime.momentOfText(loggedAt),
+          loggedUtcOffsetMinutes: LoggedTime.offsetOfText(loggedAt),
+          extraMeal: ExtraMealName.clean(row['extra_meal']),
         ),
       );
     }
@@ -286,17 +344,23 @@ class CsvDataExporter {
         row['activity_code'] ?? '',
         row['specific_activity'] ?? '',
         row['description'] ?? '',
-        CsvRowParser.parseDoubleOrNull(row['mets']) ?? 0,
+        _double(row['mets']) ?? 0,
         tags,
         _parsePhysicalActivityType(row['type']),
       );
+      _checkDate(row, 'date');
+      final loggedAt = _loggedAt(row, 'date');
       out.add(
         UserActivityDBO(
           row['id'] ?? '',
-          CsvRowParser.parseDoubleOrNull(row['duration']) ?? 0,
-          CsvRowParser.parseDoubleOrNull(row['burned_kcal']) ?? 0,
-          DateTime.parse(row['date'] ?? ''),
+          _double(row['duration']) ?? 0,
+          _double(row['burned_kcal']) ?? 0,
+          LoggedTime.momentOfText(loggedAt),
           pa,
+          userKcal: _double(row['user_kcal']),
+          externalId: _nullable(row['external_id']),
+          sourceReportedKcal: _double(row['source_reported_kcal']),
+          loggedUtcOffsetMinutes: LoggedTime.offsetOfText(loggedAt),
         ),
       );
     }
@@ -311,18 +375,19 @@ class CsvDataExporter {
     final out = <TrackedDayDBO>[];
     for (var i = 1; i < rows.length; i++) {
       final row = _zip(header, rows[i]);
+      _checkDate(row, 'day');
       out.add(
         TrackedDayDBO(
-          day: DateTime.parse(row['day'] ?? ''),
-          calorieGoal: CsvRowParser.parseDoubleOrNull(row['calorie_goal']) ?? 0,
-          caloriesTracked:
-              CsvRowParser.parseDoubleOrNull(row['calories_tracked']) ?? 0,
-          carbsGoal: CsvRowParser.parseDoubleOrNull(row['carbs_goal']),
-          carbsTracked: CsvRowParser.parseDoubleOrNull(row['carbs_tracked']),
-          fatGoal: CsvRowParser.parseDoubleOrNull(row['fat_goal']),
-          fatTracked: CsvRowParser.parseDoubleOrNull(row['fat_tracked']),
-          proteinGoal: CsvRowParser.parseDoubleOrNull(row['protein_goal']),
-          proteinTracked: CsvRowParser.parseDoubleOrNull(row['protein_tracked']),
+          day: DateTime.parse((row['day'] ?? '').trim()),
+          calorieGoal: _double(row['calorie_goal']) ?? 0,
+          caloriesTracked: _double(row['calories_tracked']) ?? 0,
+          carbsGoal: _double(row['carbs_goal']),
+          carbsTracked: _double(row['carbs_tracked']),
+          fatGoal: _double(row['fat_goal']),
+          fatTracked: _double(row['fat_tracked']),
+          proteinGoal: _double(row['protein_goal']),
+          proteinTracked: _double(row['protein_tracked']),
+          macroGoalsInGrams: _parseFlag(row['macro_goals_in_grams']),
         ),
       );
     }
@@ -331,23 +396,34 @@ class CsvDataExporter {
 
   // --- Internals -----------------------------------------------------------
 
-  static List<List<String>> _parseRows(String csv) {
-    final lines = csv.split(RegExp(r'\r?\n')).where((l) => l.trim().isNotEmpty);
-    return lines
-        .map((l) => CsvRowParser.splitRow(l).map((c) => c.trim()).toList())
-        .toList();
-  }
+  /// Throws a [FormatException] for a row whose quotes do not pair up: the
+  /// rows after it may be part of it.
+  static List<List<String>> _parseRows(String csv) => [
+    for (final row in CsvRowParser.splitRows(csv))
+      row ?? (throw const FormatException('Quotes do not pair up')),
+  ];
+
+  static String _offsetCell(DateTime stored, int? loggedOffsetMinutes) =>
+      '${LoggedTime.exportOffset(stored, loggedOffsetMinutes) ?? ''}';
+
+  /// The time in [column] with the row's offset, for [LoggedTime].
+  static String _loggedAt(Map<String, String> row, String column) =>
+      LoggedTime.withOffset(
+        (row[column] ?? '').trim(),
+        _double(row['logged_utc_offset_minutes']),
+      );
 
   static Map<String, String> _zip(List<String> header, List<String> row) {
     final map = <String, String>{};
     for (var i = 0; i < header.length && i < row.length; i++) {
-      map[header[i].toLowerCase()] = row[i];
+      map[header[i].trim().toLowerCase()] = row[i];
     }
     return map;
   }
 
   /// Quote a cell when it contains a character that would break naive CSV
-  /// parsing (`,`, `"`, `\n`, or `\r`). Embedded quotes are escaped by
+  /// parsing (`,`, `"`, `\n`, or `\r`), or has whitespace around it, which
+  /// is only kept inside quotes. Embedded quotes are escaped by
   /// doubling, matching the convention `CsvRowParser` already understands.
   /// Null values render as an empty cell.
   static String _cell(String? value) {
@@ -355,16 +431,18 @@ class CsvDataExporter {
     final needsQuoting = value.contains(',') ||
         value.contains('"') ||
         value.contains('\n') ||
-        value.contains('\r');
+        value.contains('\r') ||
+        value != value.trim();
     if (!needsQuoting) return value;
     final escaped = value.replaceAll('"', '""');
     return '"$escaped"';
   }
 
-  /// Render a nullable numeric cell. Null and NaN become empty so the
-  /// importer can round-trip them back to null via parseDoubleOrNull.
+  /// Render a nullable numeric cell. Null and non-finite values (NaN, and
+  /// an infinity a build before [_double] could store) become empty, so
+  /// the importer reads them back as null instead of refusing the file.
   static String _num(double? value) {
-    if (value == null || value.isNaN) return '';
+    if (value == null || !value.isFinite) return '';
     // Drop trailing `.0` for whole numbers so the CSV is easier to read
     // in a spreadsheet — `1.0` becomes `1` — without losing precision
     // (parseDoubleOrNull happily accepts either form).
@@ -374,10 +452,57 @@ class CsvDataExporter {
     return value.toString();
   }
 
+  /// [CsvRowParser.parseDoubleOrNull], but a value that parses to a
+  /// non-finite number (`1e999`, `NaN`) is an error rather than a
+  /// number: Dart parses those, yet no export writes them, and
+  /// stored on the device one would make the next JSON export throw. The
+  /// import rejects the whole archive for it, before writing anything.
+  ///
+  /// `Infinity` is the exception. Builds up to 2.4.0 wrote that word for an
+  /// infinite value they had stored, and their backups must import in full,
+  /// so it reads as the empty cell [_num] writes for one today.
+  static double? _double(String? raw) {
+    if (raw == 'Infinity' || raw == '-Infinity') return null;
+    final value = CsvRowParser.parseDoubleOrNull(raw);
+    if (value != null && !value.isFinite) {
+      throw FormatException('Not a finite number', raw);
+    }
+    return value;
+  }
+
+  /// A nullable flag as `1` or `0`: a spreadsheet rewrites `true` in its own
+  /// language (`WAHR`), but leaves a number alone.
+  static String _flag(bool? value) => switch (value) {
+    null => '',
+    true => '1',
+    false => '0',
+  };
+
+  /// Reads [_flag] back, and `true` or `false` from other tools. Null when
+  /// the column or its value is missing.
+  static bool? _parseFlag(String? raw) => switch (raw?.trim().toLowerCase()) {
+    'true' => true,
+    'false' => false,
+    final value => switch (_double(value)) {
+      null => null,
+      final number => number != 0,
+    },
+  };
+
   static String? _nullable(String? cell) {
     if (cell == null) return null;
     if (cell.isEmpty) return null;
     return cell;
+  }
+
+  /// Throws a [FormatException] when [column] holds no date, or one that
+  /// does not exist: `DateTime.parse` reads 2026-02-30 as 2 March. Rejects
+  /// the archive, like [_double].
+  static void _checkDate(Map<String, String> row, String column) {
+    final text = (row[column] ?? '').trim();
+    if (StrictImportValues.tryParseDate(text) == null) {
+      throw FormatException('Not an existing date', text);
+    }
   }
 
   static IntakeTypeDBO _parseIntakeType(String? raw) {
@@ -391,7 +516,7 @@ class CsvDataExporter {
   static MealSourceDBO _parseMealSource(String? raw) {
     final name = (raw ?? '').toLowerCase().trim();
     for (final s in MealSourceDBO.values) {
-      if (s.name == name) return s;
+      if (s.name.toLowerCase() == name) return s;
     }
     return MealSourceDBO.unknown;
   }

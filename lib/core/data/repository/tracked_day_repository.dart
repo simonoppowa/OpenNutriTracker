@@ -1,5 +1,6 @@
 import 'package:opennutritracker/core/data/data_source/tracked_day_data_source.dart';
 import 'package:opennutritracker/core/data/dbo/tracked_day_dbo.dart';
+import 'package:opennutritracker/core/domain/entity/nutrient_goal_keys.dart';
 import 'package:opennutritracker/core/domain/entity/tracked_day_entity.dart';
 
 class TrackedDayRepository {
@@ -29,6 +30,19 @@ class TrackedDayRepository {
     }
   }
 
+  /// See [TrackedDayDataSource.changeEntryOnDay].
+  Future<T> changeEntryOnDay<T>(
+    DateTime day,
+    Future<T> Function() change, {
+    String? intakeId,
+    String? activityId,
+  }) => _trackedDayDataSource.changeEntryOnDay(
+    day,
+    change,
+    intakeId: intakeId,
+    activityId: activityId,
+  );
+
   Future<List<TrackedDayEntity>> getTrackedDayByRange(
     DateTime start,
     DateTime end,
@@ -55,6 +69,9 @@ class TrackedDayRepository {
     await _trackedDayDataSource.reduceDayCalorieGoal(day, amount);
   }
 
+  /// Writes a fresh row for [day] with every tracked total at zero,
+  /// replacing any row already there. To create a day only when it is
+  /// missing, use [addNewTrackedDayIfAbsent].
   Future<void> addNewTrackedDay(
     DateTime day,
     double totalKcalGoal,
@@ -63,17 +80,70 @@ class TrackedDayRepository {
     double totalProteinGoal,
   ) async {
     await _trackedDayDataSource.saveTrackedDay(
-      TrackedDayDBO(
-        day: day,
-        calorieGoal: totalKcalGoal,
-        caloriesTracked: 0,
-        carbsGoal: totalCarbsGoal,
-        carbsTracked: 0,
-        fatGoal: totalFatGoal,
-        fatTracked: 0,
-        proteinGoal: totalProteinGoal,
-        proteinTracked: 0,
+      _emptyTrackedDay(
+        day,
+        totalKcalGoal,
+        totalCarbsGoal,
+        totalFatGoal,
+        totalProteinGoal,
       ),
+    );
+  }
+
+  /// Creates [day] with these goals and nothing tracked, unless a row for it
+  /// already exists, which is left exactly as it is. Returns whether the day
+  /// was created (#1373).
+  Future<bool> addNewTrackedDayIfAbsent(
+    DateTime day,
+    double totalKcalGoal,
+    double totalCarbsGoal,
+    double totalFatGoal,
+    double totalProteinGoal,
+  ) async {
+    return await _trackedDayDataSource.saveTrackedDayIfAbsent(
+      _emptyTrackedDay(
+        day,
+        totalKcalGoal,
+        totalCarbsGoal,
+        totalFatGoal,
+        totalProteinGoal,
+      ),
+    );
+  }
+
+  /// A new day with nothing tracked. It starts with the kcal and macro
+  /// goals passed in, and with the nutrient goals the user has set in
+  /// Settings → Nutrient goals (#1316); a nutrient without one stays null,
+  /// so the panels show its default. The goals are copied, so changing
+  /// them later leaves this day as it was.
+  TrackedDayDBO _emptyTrackedDay(
+    DateTime day,
+    double totalKcalGoal,
+    double totalCarbsGoal,
+    double totalFatGoal,
+    double totalProteinGoal,
+  ) {
+    final goals = _trackedDayDataSource.userNutrientGoalsNow();
+    return TrackedDayDBO(
+      day: day,
+      calorieGoal: totalKcalGoal,
+      caloriesTracked: 0,
+      carbsGoal: totalCarbsGoal,
+      carbsTracked: 0,
+      fatGoal: totalFatGoal,
+      fatTracked: 0,
+      proteinGoal: totalProteinGoal,
+      proteinTracked: 0,
+      fibreGoal: goals[NutrientGoalKeys.fibre],
+      satFatGoal: goals[NutrientGoalKeys.satFat],
+      sugarsGoal: goals[NutrientGoalKeys.sugars],
+      sodiumGoal: goals[NutrientGoalKeys.sodium],
+      calciumGoal: goals[NutrientGoalKeys.calcium],
+      ironGoal: goals[NutrientGoalKeys.iron],
+      potassiumGoal: goals[NutrientGoalKeys.potassium],
+      vitaminDGoal: goals[NutrientGoalKeys.vitaminD],
+      vitaminB12Goal: goals[NutrientGoalKeys.vitaminB12],
+      magnesiumGoal: goals[NutrientGoalKeys.magnesium],
     );
   }
 
@@ -98,44 +168,38 @@ class TrackedDayRepository {
 
   Future<void> updateDayMacroGoal(
     DateTime day, {
+    double? calorieGoal,
     double? carbGoal,
     double? fatGoal,
     double? proteinGoal,
   }) async {
     await _trackedDayDataSource.updateDayMacroGoals(
       day,
+      calorieGoal: calorieGoal,
       carbsGoal: carbGoal,
       fatGoal: fatGoal,
       proteinGoal: proteinGoal,
     );
   }
 
-  Future<void> increaseDayMacroGoal(
+  Future<void> restoreDayMacroGoals(
     DateTime day, {
-    double? carbGoal,
-    double? fatGoal,
-    double? proteinGoal,
+    required double? carbsGoal,
+    required double? fatGoal,
+    required double? proteinGoal,
+    required bool? inGrams,
   }) async {
-    await _trackedDayDataSource.increaseDayMacroGoal(
+    await _trackedDayDataSource.restoreDayMacroGoals(
       day,
-      carbsAmount: carbGoal,
-      fatAmount: fatGoal,
-      proteinAmount: proteinGoal,
+      carbsGoal: carbsGoal,
+      fatGoal: fatGoal,
+      proteinGoal: proteinGoal,
+      inGrams: inGrams,
     );
   }
 
-  Future<void> reduceDayMacroGoal(
-    DateTime day, {
-    double? carbGoal,
-    double? fatGoal,
-    double? proteinGoal,
-  }) async {
-    await _trackedDayDataSource.reduceDayMacroGoal(
-      day,
-      carbsAmount: carbGoal,
-      fatAmount: fatGoal,
-      proteinAmount: proteinGoal,
-    );
+  Future<void> addDayActivityMacroGoals(DateTime day, double burnedKcal) async {
+    await _trackedDayDataSource.addDayActivityMacroGoals(day, burnedKcal);
   }
 
   Future<void> addDayMacrosTracked(
@@ -182,6 +246,7 @@ class TrackedDayRepository {
     double? vitaminDGoal,
     double? vitaminB12Goal,
     double? magnesiumGoal,
+    bool clearAll = false,
   }) async {
     await _trackedDayDataSource.updateDayNutrientGoals(
       day,
@@ -195,6 +260,7 @@ class TrackedDayRepository {
       vitaminDGoal: vitaminDGoal,
       vitaminB12Goal: vitaminB12Goal,
       magnesiumGoal: magnesiumGoal,
+      clearAll: clearAll,
     );
   }
 

@@ -3,20 +3,18 @@ import 'package:flutter/services.dart';
 import 'package:logging/logging.dart';
 import 'package:opennutritracker/core/domain/entity/physical_activity_entity.dart';
 import 'package:opennutritracker/core/domain/entity/user_activity_entity.dart';
-import 'package:opennutritracker/core/domain/usecase/add_tracked_day_usecase.dart';
-import 'package:opennutritracker/core/domain/usecase/add_user_activity_usercase.dart';
-import 'package:opennutritracker/core/domain/usecase/get_kcal_goal_usecase.dart';
-import 'package:opennutritracker/core/domain/usecase/get_macro_goal_usecase.dart';
+import 'package:opennutritracker/core/domain/usecase/log_user_activity_usecase.dart';
 import 'package:opennutritracker/core/styles/app_palette.dart';
 import 'package:opennutritracker/core/styles/dimens.dart';
-import 'package:opennutritracker/core/utils/calc/macro_calc.dart';
 import 'package:opennutritracker/core/utils/calc/unit_calc.dart';
 import 'package:opennutritracker/core/utils/energy_unit_provider.dart';
 import 'package:opennutritracker/core/utils/id_generator.dart';
 import 'package:opennutritracker/core/utils/locator.dart';
 import 'package:opennutritracker/core/utils/navigation_options.dart';
-import 'package:opennutritracker/features/diary/presentation/bloc/calendar_day_bloc.dart';
-import 'package:opennutritracker/features/diary/presentation/bloc/diary_bloc.dart';
+import 'package:opennutritracker/core/utils/navigation_predicates.dart';
+import 'package:opennutritracker/core/utils/reload_diary_and_trends.dart';
+import 'package:opennutritracker/core/utils/sheet_bottom_inset.dart';
+import 'package:opennutritracker/core/utils/tracked_day_lock.dart';
 import 'package:opennutritracker/features/home/presentation/bloc/home_bloc.dart';
 import 'package:opennutritracker/generated/l10n.dart';
 import 'package:provider/provider.dart';
@@ -48,6 +46,9 @@ class _QuickAddActivityBottomSheetState
   final _energyController = TextEditingController();
 
   bool _saving = false;
+
+  /// Why the last attempt stored nothing, shown above the button.
+  String? _notAddedMessage;
 
   @override
   void initState() {
@@ -81,14 +82,21 @@ class _QuickAddActivityBottomSheetState
 
   Future<void> _onSubmit() async {
     if (!_canSubmit) return;
-    setState(() => _saving = true);
+    setState(() {
+      _saving = true;
+      _notAddedMessage = null;
+    });
 
     final usesKj = context.read<EnergyUnitProvider>().usesKilojoules;
     final enteredEnergy = _parsed(_energyController)!;
     final kcal = usesKj ? UnitCalc.kjToKcal(enteredEnergy) : enteredEnergy;
     final duration = _parsed(_durationController) ?? 0;
     final name = _nameController.text.trim();
+    // Resolved now: the sheet can be closed while the save runs.
+    final messenger = ScaffoldMessenger.of(context);
+    final s = S.of(context);
 
+    final bool? saved;
     try {
       final activity = UserActivityEntity(
         IdGenerator.getUniqueID(),
@@ -100,65 +108,71 @@ class _QuickAddActivityBottomSheetState
             : PhysicalActivityEntity.customNamed(name),
         userKcal: kcal,
       );
-      await locator<AddUserActivityUsecase>().addUserActivity(activity);
-      await _updateTrackedDay(kcal);
-
-      locator<HomeBloc>().add(const LoadItemsEvent());
-      locator<DiaryBloc>().add(const LoadDiaryYearEvent());
-      locator<CalendarDayBloc>().add(RefreshCalendarDayEvent());
-
-      if (!mounted) return;
-      final scaffoldMessenger = ScaffoldMessenger.of(context);
-      // Resolve the message before navigating: the push below tears down
-      // this sheet, so reading from context afterwards is unsafe.
-      final addedMessage = S.of(context).quickAddActivityAddedSnack;
-      Navigator.of(context, rootNavigator: true).pushNamedAndRemoveUntil(
-        NavigationOptions.mainRoute,
-        (route) => false,
-      );
-      scaffoldMessenger.showSnackBar(SnackBar(content: Text(addedMessage)));
+      // `logActivity` alone would store it in the profile a switch opened
+      // while it waited for the lock.
+      saved = await withTrackedDayLockOnProfile(() async {
+        await locator<LogUserActivityUsecase>().logActivity(
+          activity,
+          day: widget.day,
+        );
+        return true;
+      });
     } catch (e, st) {
       _log.severe('Quick Add activity save failed', e, st);
       Sentry.captureException(e, stackTrace: st);
-      if (!mounted) return;
-      setState(() => _saving = false);
+      _showNotAdded(messenger, s.infoIntakeNotSavedLabel);
+      return;
     }
+    if (saved != true) {
+      _showNotAdded(messenger, s.infoIntakeProfileChangedLabel);
+      return;
+    }
+
+    // Outside the try: the activity is stored, so an error from here on must
+    // not read as "Not added".
+    locator<HomeBloc>().add(const LoadItemsEvent());
+    reloadDiaryAndTrends();
+
+    if (mounted && _isOpen) {
+      // Back to the main screen that is there, not a new one: the Diary page
+      // on it holds the day the user picked.
+      Navigator.of(
+        context,
+        rootNavigator: true,
+      ).popUntil(namedRouteOrFirst(NavigationOptions.mainRoute));
+    }
+    messenger.showSnackBar(
+      SnackBar(content: Text(s.quickAddActivityAddedSnack)),
+    );
   }
 
-  /// Burned calories raise the day's goal ceiling, mirroring
-  /// `ActivityDetailBloc._updateTrackedDay`.
-  Future<void> _updateTrackedDay(double caloriesBurned) async {
-    final addTrackedDay = locator<AddTrackedDayUsecase>();
-    final hasTrackedDay = await addTrackedDay.hasTrackedDay(widget.day);
-    if (!hasTrackedDay) {
-      final kcalGoal = await locator<GetKcalGoalUsecase>().getKcalGoal(
-        totalKcalActivitiesParam: 0,
-      );
-      final macroGoal = locator<GetMacroGoalUsecase>();
-      await addTrackedDay.addNewTrackedDay(
-        widget.day,
-        kcalGoal,
-        await macroGoal.getCarbsGoal(kcalGoal),
-        await macroGoal.getFatsGoal(kcalGoal),
-        await macroGoal.getProteinsGoal(kcalGoal),
-      );
+  /// False once the sheet was closed, also while it still slides out.
+  bool get _isOpen => mounted && ModalRoute.of(context)?.isActive != false;
+
+  /// Says in the sheet that nothing was added, so the user can try again. A
+  /// snackbar would lie behind the sheet and the keyboard; it is for a sheet
+  /// that was closed while the save was running.
+  void _showNotAdded(ScaffoldMessengerState messenger, String message) {
+    if (_isOpen) {
+      setState(() {
+        _saving = false;
+        _notAddedMessage = message;
+      });
+      return;
     }
-    await addTrackedDay.increaseDayCalorieGoal(widget.day, caloriesBurned);
-    await addTrackedDay.increaseDayMacroGoals(
-      widget.day,
-      carbsAmount: MacroCalc.getTotalCarbsGoal(caloriesBurned),
-      fatAmount: MacroCalc.getTotalFatsGoal(caloriesBurned),
-      proteinAmount: MacroCalc.getTotalProteinsGoal(caloriesBurned),
-    );
+    messenger
+      ..removeCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(message)));
   }
 
   @override
   Widget build(BuildContext context) {
     final usesKj = context.watch<EnergyUnitProvider>().usesKilojoules;
     final s = S.of(context);
+    final notAddedMessage = _notAddedMessage;
 
     return Padding(
-      padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
+      padding: EdgeInsets.only(bottom: sheetBottomInset(context)),
       child: SingleChildScrollView(
         padding: const EdgeInsets.fromLTRB(
           Dimens.spacing24,
@@ -202,6 +216,16 @@ class _QuickAddActivityBottomSheetState
               label: s.quickAddActivityDurationLabel,
               isRequired: false,
             ),
+            if (notAddedMessage != null)
+              Semantics(
+                liveRegion: true,
+                child: Text(
+                  notAddedMessage,
+                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                    color: Theme.of(context).colorScheme.error,
+                  ),
+                ),
+              ),
             const SizedBox(height: Dimens.spacing16),
             Semantics(
               identifier: 'quick-add-activity-submit',

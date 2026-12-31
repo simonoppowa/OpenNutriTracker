@@ -31,8 +31,8 @@ enum UserImageKind {
 /// across app reinstalls and iOS sandbox refreshes, where the documents
 /// directory's parent prefix can change between launches.
 ///
-/// Photos are stored as WebP at quality 80, capped at 1024px on the
-/// longest edge — small enough that an export zip of a few dozen
+/// Photos are stored as WebP at quality 80, bounded at 1024px on the
+/// shortest edge — small enough that an export zip of a few dozen
 /// recipes and meals stays in the low-megabyte range, while still
 /// being plenty crisp for a list thumbnail and the detail-screen
 /// header. WebP roughly halves the bytes of an equivalent-quality JPEG
@@ -64,6 +64,41 @@ class UserImageStorage {
   static bool isUserImagePath(String relative) =>
       sanitizeRelative(relative) != null;
 
+  /// The relative slug a stored image value stands for, or null when it
+  /// names no user image.
+  ///
+  /// The app has only ever persisted relative slugs, so this mostly hands
+  /// one back unchanged. It also accepts an absolute path that ends in a
+  /// slug, keeping only that slug, so a value that carries an old iOS app
+  /// container's prefix (the prefix changes on update) still resolves
+  /// against today's documents directory instead of a folder that is gone.
+  static String? normalizeStored(String stored) {
+    final parts = stored.split('/');
+    if (parts.length < 2) return null;
+    // Anything between the slug and the root must be a plain folder name:
+    // a `..` anywhere could point the slug at another directory.
+    if (parts.contains('..')) return null;
+    return sanitizeRelative(
+      '${parts[parts.length - 2]}/${parts[parts.length - 1]}',
+    );
+  }
+
+  /// The file a stored image value points at today, or null when there is
+  /// nothing to show: no value, a value that is not a user-image slug, a
+  /// photo that was deleted, or no documents directory to look in. Never
+  /// throws, so a render can always fall back to its placeholder.
+  static Future<File?> existingFile(String? stored) async {
+    if (stored == null) return null;
+    final relative = normalizeStored(stored);
+    if (relative == null) return null;
+    try {
+      final file = File(await absolutePath(relative));
+      return file.existsSync() ? file : null;
+    } on Exception {
+      return null;
+    }
+  }
+
   /// Absolute path that corresponds to `relativePath` inside the
   /// app's private documents directory. Use this for `File(...)`
   /// operations.
@@ -83,16 +118,17 @@ class UserImageStorage {
     return imagesDir;
   }
 
-  /// Reads `sourcePath`, re-encodes it to WebP (quality 80, longest
+  /// Reads `sourcePath`, re-encodes it to WebP (quality 80, shortest
   /// edge 1024px), writes the result to the matching images directory
   /// under `<ownerId>.webp`, and returns the relative slug to persist.
   /// The source file is left untouched.
   ///
   /// If the on-device WebP encoder is unavailable for some reason
   /// (very old hardware, simulator quirks), `FlutterImageCompress`
-  /// returns `null` and we fall back to copying the source bytes
-  /// verbatim — the file extension stays `.webp` either way so callers
-  /// don't have to branch on it.
+  /// returns `null`, or no bytes at all when Android cannot encode the
+  /// picture (WebP ends at 16383px a side), and we fall back to copying
+  /// the source bytes verbatim — the file extension stays `.webp` either
+  /// way so callers don't have to branch on it.
   static Future<String> importFrom({
     required UserImageKind kind,
     required String ownerId,
@@ -101,7 +137,7 @@ class UserImageStorage {
     final imagesDir = await ensureDirectory(kind);
     final destPath = '${imagesDir.path}/$ownerId.$_extension';
     final compressed = await _compressToWebP(sourcePath);
-    if (compressed != null) {
+    if (compressed != null && compressed.isNotEmpty) {
       await File(destPath).writeAsBytes(compressed, flush: true);
     } else {
       await File(sourcePath).copy(destPath);
@@ -112,6 +148,17 @@ class UserImageStorage {
     // attribution.
     await _deleteCreditFile(destPath);
     return relativePathFor(kind, ownerId);
+  }
+
+  /// Moves the image at `from` to `to`, over the one that is there. The photo
+  /// credit of the replaced image goes with it, as in [importFrom].
+  static Future<void> move(String from, String to) async {
+    final source = sanitizeRelative(from);
+    final target = sanitizeRelative(to);
+    if (source == null || target == null) return;
+    final destPath = await absolutePath(target);
+    await File(await absolutePath(source)).rename(destPath);
+    await _deleteCreditFile(destPath);
   }
 
   /// Removes the file at `relativePath` if it exists. Silent no-op
@@ -185,9 +232,12 @@ class UserImageStorage {
         quality: 80,
         minWidth: 1024,
         minHeight: 1024,
-        // `minWidth`/`minHeight` are upper bounds for the *longest*
-        // edge when the source exceeds them; the compressor preserves
-        // aspect ratio. Shorter-edge images pass through untouched.
+        // `minWidth`/`minHeight` bound the *shortest* edge, not the longest.
+        // The compressor takes `min(width/minWidth, height/minHeight)` as its
+        // scale factor, so the smaller ratio wins and the edge that lands on
+        // 1024 is the short one: a 4080x3072 frame comes out 1360x1024, and a
+        // 16:9 frame wider still. Aspect ratio is preserved and an image
+        // already smaller than 1024 on both edges passes through untouched.
       );
     } catch (_) {
       return null;

@@ -1,7 +1,12 @@
 import 'dart:io';
 
+import 'package:collection/collection.dart';
 import 'package:hive_ce_flutter/hive_flutter.dart';
 import 'package:opennutritracker/core/data/dbo/meal_dbo.dart';
+import 'package:opennutritracker/core/utils/app_locale.dart';
+import 'package:opennutritracker/core/utils/barcode_validator.dart';
+import 'package:opennutritracker/core/utils/supported_language.dart';
+import 'package:flutter/foundation.dart' show visibleForTesting;
 
 /// Local cache of remote meal lookups (Open Food Facts AND Supabase FDC).
 /// Every successful network search or barcode lookup writes its result
@@ -30,11 +35,71 @@ class RemoteSearchCacheDataSource {
 
   RemoteSearchCacheDataSource(this._cacheBox, this._timestampsBox);
 
+  /// Key in the timestamps box under which the language of the cached
+  /// names is recorded. A product arrives with one already-localized name
+  /// and is stored that way, so the whole cache is in one language; when
+  /// the app's language changes the entries cannot be re-localized and are
+  /// dropped instead. Checking here, on every read and write, covers every
+  /// way the language can change — the in-app picker, Android's per-app
+  /// picker, a switch while the app was closed — without the callers
+  /// knowing. The key is neither a barcode nor a product name, so it never
+  /// collides; [pruneStale] walks the cache box, so it never sees it.
+  static const _languageStampKey = '\u0000language';
+
+  /// The sidecar box is `Box<int>`, so the language code is packed as up to
+  /// three ASCII letters, big-endian. A stamp that does not decode to the
+  /// current language only ever costs a cache clear.
+  static int _encodeLanguage(String code) =>
+      code.codeUnits.take(3).fold(0, (packed, unit) => packed * 256 + unit);
+
+  int get _currentLanguage => _encodeLanguage(
+    SupportedLanguage.fromCode(AppLocale.localeName).name,
+  );
+
+  /// Whether the cached names are in the app's current language. A cache
+  /// written before the stamp existed counts as foreign: its names may be
+  /// in any language, and a one-time loss of the "recently used" order is
+  /// cheaper than serving the wrong one for up to the prune age.
+  bool get _inCurrentLanguage =>
+      _cacheBox.isEmpty ||
+      _timestampsBox.get(_languageStampKey) == _currentLanguage;
+
+  /// Drops a cache written in another language and stamps the current one.
+  Future<void> _ensureLanguage() async {
+    if (_languageReset != null) await _languageReset;
+    final current = _currentLanguage;
+    if (_timestampsBox.get(_languageStampKey) == current) return;
+    if (_cacheBox.isNotEmpty) {
+      await _cacheBox.clear();
+      await _timestampsBox.clear();
+    }
+    await _timestampsBox.put(_languageStampKey, current);
+  }
+
+  /// The reset a synchronous reader kicked off, so a second reader does not
+  /// start another and a test can wait for it.
+  Future<void>? _languageReset;
+
+  /// For the synchronous readers: a foreign-language cache is reported as
+  /// empty and cleared in the background, so a stale name is never served.
+  bool _readable() {
+    if (_inCurrentLanguage) return true;
+    _languageReset ??= _ensureLanguage().whenComplete(
+      () => _languageReset = null,
+    );
+    return false;
+  }
+
+  /// Completes once any background language reset has finished.
+  @visibleForTesting
+  Future<void> settle() => _languageReset ?? Future<void>.value();
+
   /// Persist [meal] in the cache and stamp its "last touched" timestamp
   /// to the current time. If a cached entry with the same code (or, when
   /// code is null, the same name) already exists, it is overwritten so
   /// the freshest remote result wins.
   Future<void> cache(MealDBO meal) async {
+    await _ensureLanguage();
     final index = _buildDedupIndex();
     final existingKey = _lookupExistingKey(meal, index);
     if (existingKey != null) {
@@ -54,6 +119,7 @@ class RemoteSearchCacheDataSource {
   /// the wrong choice for bulk caching a search result page; use
   /// [cacheFromSearch] for that.
   Future<void> cacheAll(Iterable<MealDBO> meals) async {
+    await _ensureLanguage();
     final index = _buildDedupIndex();
     final now = DateTime.now().millisecondsSinceEpoch;
     for (final meal in meals) {
@@ -79,6 +145,7 @@ class RemoteSearchCacheDataSource {
   /// "user-selected this recently" signal isn't wiped out by an
   /// unrelated re-search of the same query.
   Future<void> cacheFromSearch(Iterable<MealDBO> meals) async {
+    await _ensureLanguage();
     final index = _buildDedupIndex();
     final now = DateTime.now().millisecondsSinceEpoch;
     for (final meal in meals) {
@@ -150,14 +217,21 @@ class RemoteSearchCacheDataSource {
     }
   }
 
-  List<MealDBO> getAll() => _cacheBox.values.toList();
+  List<MealDBO> getAll() => _readable() ? _cacheBox.values.toList() : [];
 
   /// Returns cached entries sorted with the most recently touched first.
   /// Entries with no timestamp record sort last. Used by search to put
   /// items the user just selected at the top of the result list.
+  ///
+  /// Stable, so entries touched at the same moment — every new row of one
+  /// search page, which [cacheFromSearch] stamps with one time — keep the
+  /// order they were cached in, which is the order the page ranked them.
+  /// `List.sort` is a quicksort above 32 elements and scrambled them
+  /// (#1473).
   List<MealDBO> getAllByMostRecentlyTouched() {
+    if (!_readable()) return [];
     final entries = _cacheBox.values.toList();
-    entries.sort((a, b) {
+    mergeSort(entries, compare: (a, b) {
       final aTs = _timestampFor(a) ?? 0;
       final bTs = _timestampFor(b) ?? 0;
       return bTs.compareTo(aTs);
@@ -174,6 +248,7 @@ class RemoteSearchCacheDataSource {
   /// Look up a single cached meal by barcode. Returns null when none
   /// matches — the caller should then fall back to the remote API.
   MealDBO? getByBarcode(String barcode) {
+    if (!_readable()) return null;
     for (final meal in _cacheBox.values) {
       if (meal.code == barcode) return meal;
     }
@@ -184,11 +259,20 @@ class RemoteSearchCacheDataSource {
   /// full product record. A thin Search-a-licious search result cached under
   /// the same code is ignored so the caller fetches (and re-caches) the full
   /// product instead of serving up macros-only data on a scan or hydration.
+  ///
+  /// An entry under the other form of the same code ([barcodeKey]) counts
+  /// too, after one under [barcode] itself.
   MealDBO? getDetailedByBarcode(String barcode) {
+    if (!_readable()) return null;
+    final key = barcodeKey(barcode);
+    MealDBO? sameProduct;
     for (final meal in _cacheBox.values) {
-      if (meal.code == barcode && (meal.detailed ?? false)) return meal;
+      final code = meal.code;
+      if (code == null || !(meal.detailed ?? false)) continue;
+      if (code == barcode) return meal;
+      if (barcodeKey(code) == key) sameProduct ??= meal;
     }
-    return null;
+    return sameProduct;
   }
 
   /// Refresh the "last touched" timestamp for [code] without changing
@@ -221,10 +305,14 @@ class RemoteSearchCacheDataSource {
   /// data left over from a build before the TTL feature existed) — those
   /// are treated as immediately stale.
   ///
+  /// So are Open Food Facts products without calories. They cannot be logged
+  /// as they are, and a scan or a search would keep answering with the cached
+  /// copy instead of asking again: one cached before the app read kJ values
+  /// would have stayed without calories until it reached [maxAge].
+  ///
   /// Returns the number of entries removed. Call once at app startup.
   Future<int> pruneStale(Duration maxAge) async {
-    final cutoff =
-        DateTime.now().subtract(maxAge).millisecondsSinceEpoch;
+    final cutoff = DateTime.now().subtract(maxAge).millisecondsSinceEpoch;
     final keysToDelete = <dynamic>[];
     final timestampKeysToDelete = <String>[];
 
@@ -236,7 +324,9 @@ class RemoteSearchCacheDataSource {
         continue;
       }
       final lastTouched = _timestampsBox.get(tsKey);
-      if (lastTouched == null || lastTouched < cutoff) {
+      if (lastTouched == null ||
+          lastTouched < cutoff ||
+          _isOffWithoutEnergy(entry.value)) {
         keysToDelete.add(entry.key);
         timestampKeysToDelete.add(tsKey);
       }
@@ -250,6 +340,10 @@ class RemoteSearchCacheDataSource {
     }
     return keysToDelete.length;
   }
+
+  static bool _isOffWithoutEnergy(MealDBO meal) =>
+      meal.source == MealSourceDBO.off &&
+      !(meal.nutriments.energyKcal100?.isFinite ?? false);
 
   Future<void> clear() async {
     await _cacheBox.clear();

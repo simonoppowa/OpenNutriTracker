@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:opennutritracker/core/utils/off_const.dart';
+import 'package:opennutritracker/core/utils/safe_url_launcher.dart';
 import 'package:opennutritracker/features/add_meal/data/dto/fdc/fdc_const.dart';
 import 'package:opennutritracker/features/add_meal/data/dto/sp/sp_const.dart';
 import 'package:opennutritracker/features/add_meal/domain/entity/meal_entity.dart';
 import 'package:opennutritracker/generated/l10n.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 class MealInfoButton extends StatelessWidget {
   final String? url;
@@ -25,16 +25,17 @@ class MealInfoButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final infoUrl = _getInfoUrl();
+    if (infoUrl.isEmpty) return const SizedBox.shrink();
+
     final accent = Theme.of(context).colorScheme.primary;
     return TextButton.icon(
-      onPressed: () => _launchUrl(_getInfoUrl()),
+      onPressed: () => _launchUrl(context, infoUrl),
       icon: Icon(Icons.open_in_new_rounded, size: 20, color: accent),
       label: Text(
         _getInfoLabelText(context),
-        style: Theme.of(context).textTheme.titleMedium?.copyWith(
-              color: accent,
-              fontWeight: FontWeight.w700,
-            ),
+        style: Theme.of(context).textTheme.titleMedium
+            ?.copyWith(color: accent, fontWeight: FontWeight.w700),
         textAlign: TextAlign.center,
       ),
     );
@@ -55,11 +56,15 @@ class MealInfoButton extends StatelessWidget {
       case MealSourceEntity.fdc:
         // Foods without a per-item detail page (BLS, INDB, TBCA...) link
         // to their database's website instead.
-        siteUrl = url ??
+        siteUrl =
+            url ??
             SPConst.foodSourceWebsites[backendSource] ??
             FDCConst.fdcWebsiteUrl;
         break;
       case MealSourceEntity.recipe:
+        siteUrl = "";
+        break;
+      case MealSourceEntity.aiEstimate:
         siteUrl = "";
         break;
     }
@@ -87,14 +92,21 @@ class MealInfoButton extends StatelessWidget {
       case MealSourceEntity.recipe:
         infoLabel = S.of(context).additionalInfoLabelRecipe;
         break;
+      case MealSourceEntity.aiEstimate:
+        infoLabel = S.of(context).aiEstimateLabel;
+        break;
     }
     return infoLabel;
   }
 
-  Future<void> _launchUrl(String siteUrl) async {
-    if (!await launchUrl(
-      Uri.parse(siteUrl),
-      mode: LaunchMode.externalApplication,
-    )) {}
+  Future<void> _launchUrl(BuildContext context, String siteUrl) async {
+    // Resolve what the failure path needs before the await; the context must
+    // not be touched afterwards.
+    final messenger = ScaffoldMessenger.of(context);
+    final errorText = S.of(context).errorOpeningBrowser;
+
+    if (await tryLaunchExternalUrl(siteUrl)) return;
+
+    messenger.showSnackBar(SnackBar(content: Text(errorText)));
   }
 }

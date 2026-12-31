@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:opennutritracker/core/styles/app_palette.dart';
 import 'package:opennutritracker/core/styles/dimens.dart';
+import 'package:opennutritracker/core/utils/custom_text_input_formatter.dart';
+import 'package:opennutritracker/core/utils/sheet_bottom_inset.dart';
 import 'package:opennutritracker/features/add_meal/domain/entity/meal_entity.dart';
+import 'package:opennutritracker/features/recipes/util/ingredient_amount_text.dart';
 import 'package:opennutritracker/generated/l10n.dart';
 
 class IngredientQuantitySelection {
@@ -10,6 +12,13 @@ class IngredientQuantitySelection {
   final String unit;
   const IngredientQuantitySelection({required this.amount, required this.unit});
 }
+
+/// Whether an ingredient of [meal] can be measured in servings.
+///
+/// Not [MealEntity.hasServingValues]: that is true for any serving text, even
+/// an empty one, and such an ingredient was added with 0 g and 0 kcal.
+bool ingredientOffersServing(MealEntity meal) =>
+    (meal.scalableServingQuantity ?? 0) > 0;
 
 /// Modal bottom sheet that asks for the amount + unit of an ingredient.
 /// Returns an [IngredientQuantitySelection] or null if cancelled.
@@ -22,10 +31,15 @@ Future<IngredientQuantitySelection?> showIngredientQuantityDialog(
   return showModalBottomSheet<IngredientQuantitySelection>(
     context: context,
     isScrollControlled: true,
-    builder: (ctx) => _IngredientQuantitySheet(
-      meal: meal,
-      initialAmount: initialAmount,
-      initialUnit: initialUnit,
+    // For a small screen with a large font and the keyboard open.
+    builder: (ctx) => SingleChildScrollView(
+      // Leaves a swipe down to the sheet while everything fits.
+      primary: false,
+      child: _IngredientQuantitySheet(
+        meal: meal,
+        initialAmount: initialAmount,
+        initialUnit: initialUnit,
+      ),
     ),
   );
 }
@@ -50,6 +64,9 @@ class _IngredientQuantitySheetState extends State<_IngredientQuantitySheet> {
   late TextEditingController _amountController;
   late String _unit;
 
+  /// Whether the amount was refused, until it is changed.
+  bool _amountRefused = false;
+
   @override
   void initState() {
     super.initState();
@@ -68,16 +85,29 @@ class _IngredientQuantitySheetState extends State<_IngredientQuantitySheet> {
   }
 
   String _defaultUnit(MealEntity meal) {
-    if (meal.hasServingValues) return 'serving';
+    if (ingredientOffersServing(meal)) return 'serving';
     if (meal.isLiquid) return 'ml';
     return 'g';
   }
 
+  /// The units of the food, and the ingredient's own when that is not one of
+  /// them: imported recipes can carry any, and the dropdown needs its value.
   List<DropdownMenuItem<String>> _unitItems(BuildContext context) {
+    final items = _mealUnitItems();
+    final initialUnit = widget.initialUnit;
+    if (initialUnit != null && !items.any((i) => i.value == initialUnit)) {
+      items.add(_unitItem(initialUnit));
+    }
+    return items;
+  }
+
+  List<DropdownMenuItem<String>> _mealUnitItems() {
     final items = <DropdownMenuItem<String>>[];
-    if (widget.meal.hasServingValues) {
+    if (ingredientOffersServing(widget.meal)) {
       items.add(_unitItem('serving'));
     }
+    // No weight to measure against (#1751).
+    if (widget.meal.isCountedInServings) return items;
     if (widget.meal.isSolid ||
         (!widget.meal.isLiquid && !widget.meal.isSolid)) {
       items.add(_unitItem('g'));
@@ -96,7 +126,11 @@ class _IngredientQuantitySheetState extends State<_IngredientQuantitySheet> {
   DropdownMenuItem<String> _unitItem(String unit) {
     return DropdownMenuItem(
       value: unit,
-      child: Text(unit, maxLines: 1, overflow: TextOverflow.ellipsis),
+      child: Text(
+        ingredientUnitLabel(S.of(context), unit),
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+      ),
     );
   }
 
@@ -104,13 +138,12 @@ class _IngredientQuantitySheetState extends State<_IngredientQuantitySheet> {
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final palette = isDark ? AppPalette.dark : AppPalette.light;
-    final viewInsets = MediaQuery.of(context).viewInsets;
     final fieldBorder = OutlineInputBorder(
       borderRadius: Dimens.borderRadiusS,
       borderSide: BorderSide(color: palette.border, width: Dimens.hairline),
     );
     return Padding(
-      padding: EdgeInsets.only(bottom: viewInsets.bottom),
+      padding: EdgeInsets.only(bottom: sheetBottomInset(context)),
       child: Container(
         padding: const EdgeInsets.fromLTRB(Dimens.spacing24, Dimens.spacing24, Dimens.spacing24, Dimens.spacing16),
         decoration: BoxDecoration(
@@ -152,16 +185,17 @@ class _IngredientQuantitySheetState extends State<_IngredientQuantitySheet> {
                     keyboardType: const TextInputType.numberWithOptions(
                       decimal: true,
                     ),
-                    inputFormatters: [
-                      FilteringTextInputFormatter.allow(
-                        RegExp(r'^\d+([.,]\d{0,2})?$'),
-                      ),
-                    ],
+                    inputFormatters: CustomTextInputFormatter.doubleAsTyped(),
                     decoration: InputDecoration(
                       labelText: S.of(context).recipeIngredientAmountLabel,
                       border: fieldBorder,
                       enabledBorder: fieldBorder,
                     ),
+                    onChanged: (_) {
+                      if (_amountRefused) {
+                        setState(() => _amountRefused = false);
+                      }
+                    },
                   ),
                 ),
                 const SizedBox(width: Dimens.spacing12),
@@ -187,6 +221,21 @@ class _IngredientQuantitySheetState extends State<_IngredientQuantitySheet> {
                 ),
               ],
             ),
+            // Here and not in a snackbar, which this sheet would cover. The
+            // whole width, since the field is too narrow for the sentence.
+            if (_amountRefused)
+              Padding(
+                padding: const EdgeInsets.only(top: Dimens.spacing4),
+                child: Semantics(
+                  liveRegion: true,
+                  child: Text(
+                    S.of(context).bulkAddRowQuantityTooSmall,
+                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                      color: Theme.of(context).colorScheme.error,
+                    ),
+                  ),
+                ),
+              ),
             const SizedBox(height: Dimens.spacing24),
             SizedBox(
               width: double.infinity,
@@ -209,8 +258,12 @@ class _IngredientQuantitySheetState extends State<_IngredientQuantitySheet> {
   void _onConfirm() {
     final raw = _amountController.text.replaceAll(',', '.');
     final amount = double.tryParse(raw);
-    if (amount == null || amount <= 0) {
-      Navigator.of(context).pop();
+    // Shares used to store 0 for a small amount. Such an ingredient is
+    // confirmed as it was.
+    final isUnchanged =
+        amount == widget.initialAmount && _unit == widget.initialUnit;
+    if (amount == null || !amount.isFinite || (amount <= 0 && !isUnchanged)) {
+      setState(() => _amountRefused = true);
       return;
     }
     Navigator.of(context).pop(

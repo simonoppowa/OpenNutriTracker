@@ -23,13 +23,16 @@ class UserActivityDBOAdapter extends TypeAdapter<UserActivityDBO> {
       fields[3] as DateTime,
       fields[4] as PhysicalActivityDBO,
       userKcal: (fields[5] as num?)?.toDouble(),
+      externalId: fields[6] as String?,
+      sourceReportedKcal: (fields[7] as num?)?.toDouble(),
+      loggedUtcOffsetMinutes: (fields[8] as num?)?.toInt(),
     );
   }
 
   @override
   void write(BinaryWriter writer, UserActivityDBO obj) {
     writer
-      ..writeByte(6)
+      ..writeByte(9)
       ..writeByte(0)
       ..write(obj.id)
       ..writeByte(1)
@@ -41,7 +44,13 @@ class UserActivityDBOAdapter extends TypeAdapter<UserActivityDBO> {
       ..writeByte(4)
       ..write(obj.physicalActivityDBO)
       ..writeByte(5)
-      ..write(obj.userKcal);
+      ..write(obj.userKcal)
+      ..writeByte(6)
+      ..write(obj.externalId)
+      ..writeByte(7)
+      ..write(obj.sourceReportedKcal)
+      ..writeByte(8)
+      ..write(obj.loggedUtcOffsetMinutes);
   }
 
   @override
@@ -64,11 +73,18 @@ UserActivityDBO _$UserActivityDBOFromJson(Map<String, dynamic> json) =>
       json['id'] as String,
       (json['duration'] as num).toDouble(),
       (json['burnedKcal'] as num).toDouble(),
-      DateTime.parse(json['date'] as String),
+      LoggedTime.momentOfText(
+        UserActivityDBO._loggedAtText(json, 'date') as String,
+      ),
       PhysicalActivityDBO.fromJson(
         json['physicalActivityDBO'] as Map<String, dynamic>,
       ),
       userKcal: (json['userKcal'] as num?)?.toDouble(),
+      externalId: json['externalId'] as String?,
+      sourceReportedKcal: (json['sourceReportedKcal'] as num?)?.toDouble(),
+      loggedUtcOffsetMinutes: LoggedTime.offsetOfText(
+        UserActivityDBO._loggedAtText(json, 'loggedUtcOffsetMinutes') as String,
+      ),
     );
 
 Map<String, dynamic> _$UserActivityDBOToJson(UserActivityDBO instance) =>
@@ -79,4 +95,6 @@ Map<String, dynamic> _$UserActivityDBOToJson(UserActivityDBO instance) =>
       'date': instance.date.toIso8601String(),
       'physicalActivityDBO': instance.physicalActivityDBO,
       'userKcal': instance.userKcal,
+      'externalId': instance.externalId,
+      'sourceReportedKcal': instance.sourceReportedKcal,
     };

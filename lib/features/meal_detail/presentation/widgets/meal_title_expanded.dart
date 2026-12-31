@@ -4,6 +4,7 @@ import 'package:opennutritracker/core/presentation/widgets/meal_value_unit_text.
 import 'package:opennutritracker/core/styles/app_palette.dart';
 import 'package:opennutritracker/features/add_meal/domain/entity/meal_entity.dart';
 import 'package:opennutritracker/generated/l10n.dart';
+import 'package:opennutritracker/core/utils/extensions.dart';
 
 class MealTitleExpanded extends StatelessWidget {
   final MealEntity meal;
@@ -25,27 +26,35 @@ class MealTitleExpanded extends StatelessWidget {
         child: Column(
           mainAxisAlignment: MainAxisAlignment.end,
           children: [
-            AutoSizeText.rich(
-              minFontSize: 6,
-              maxFontSize: 16,
-              TextSpan(
-                text: meal.name ?? '',
-                style: Theme.of(context).textTheme.displaySmall?.copyWith(
-                      color: palette.textStrong,
-                      fontWeight: FontWeight.w800,
+            // The app bar gives this a fixed height that fits the name at normal
+            // size. That is far larger than body text at any font setting, so the
+            // name does not grow with it: it would be cut off instead.
+            Flexible(
+              child: AutoSizeText.rich(
+                textScaleFactor: MediaQuery.textScalerOf(context)
+                    .clamp(maxScaleFactor: 1)
+                    .scale(1),
+                minFontSize: 6,
+                maxFontSize: 16,
+                TextSpan(
+                  text: meal.name ?? '',
+                  style: Theme.of(context).textTheme.displaySmall?.copyWith(
+                        color: palette.textStrong,
+                        fontWeight: FontWeight.w800,
+                      ),
+                  children: [
+                    TextSpan(
+                      text: ' ${meal.brands ?? ''}',
+                      style: Theme.of(context).textTheme.displaySmall?.copyWith(
+                            color: palette.textMuted,
+                          ),
                     ),
-                children: [
-                  TextSpan(
-                    text: ' ${meal.brands ?? ''}',
-                    style: Theme.of(context).textTheme.displaySmall?.copyWith(
-                          color: palette.textMuted,
-                        ),
-                  ),
-                ],
+                  ],
+                ),
+                textAlign: TextAlign.center,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
               ),
-              textAlign: TextAlign.center,
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
             ),
             // Disclosure for unreviewed machine-translated food names from
             // the backend's translation table. The column is bottom-aligned
@@ -82,7 +91,7 @@ class MealTitleExpanded extends StatelessWidget {
             meal.mealQuantity != null
                 ? Center(
                     child: MealValueUnitText(
-                      value: double.tryParse(meal.mealQuantity ?? '') ?? 0,
+                      value: meal.mealQuantity?.toLenientDoubleOrNull() ?? 0,
                       meal: meal,
                       usesImperialUnits: usesImperialUnits,
                       textStyle:

@@ -2,10 +2,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:opennutritracker/core/domain/entity/custom_activity_template_entity.dart';
 import 'package:opennutritracker/core/domain/entity/physical_activity_entity.dart';
+import 'package:opennutritracker/core/presentation/widgets/bottom_sheet_safe_area.dart';
 import 'package:opennutritracker/core/styles/app_palette.dart';
 import 'package:opennutritracker/core/styles/dimens.dart';
 import 'package:opennutritracker/core/utils/calc/unit_calc.dart';
+import 'package:opennutritracker/core/utils/energy_macros_visibility.dart';
 import 'package:opennutritracker/core/utils/energy_unit_provider.dart';
+import 'package:opennutritracker/core/utils/custom_text_input_formatter.dart';
 import 'package:opennutritracker/features/activity_detail/presentation/bloc/activity_detail_bloc.dart';
 import 'package:opennutritracker/generated/l10n.dart';
 import 'package:provider/provider.dart';
@@ -18,8 +21,12 @@ import 'package:provider/provider.dart';
 /// from saved" affordance (#70 follow-up) so people who do the same
 /// workout repeatedly can avoid retyping the kcal each time.
 class ActivityDetailBottomSheet extends StatefulWidget {
-  final Function(BuildContext, {String? templateName, bool saveAsTemplate})
-      onAddButtonPressed;
+  final Future<void> Function(
+    BuildContext, {
+    String? customName,
+    bool saveAsTemplate,
+  })
+  onAddButtonPressed;
   final PhysicalActivityEntity activityEntity;
   final TextEditingController quantityTextController;
   final ActivityDetailBloc activityDetailBloc;
@@ -40,6 +47,30 @@ class ActivityDetailBottomSheet extends StatefulWidget {
 class _ActivityDetailBottomSheetState extends State<ActivityDetailBottomSheet> {
   final TextEditingController _nameController = TextEditingController();
   bool _saveAsTemplate = false;
+
+  /// Set from the first tap on Add until its save ends. The save can wait
+  /// for the tracked-day lock (#1317) with the screen still open, and a
+  /// second tap would log the activity, and credit its energy, twice.
+  bool _saving = false;
+
+  Future<void> _onAddPressed() async {
+    // Checked here, not only through the disabled button: a second tap
+    // can land before the rebuild that disables it.
+    if (_saving) return;
+    setState(() => _saving = true);
+    try {
+      final trimmedName = _nameController.text.trim();
+      await widget.onAddButtonPressed(
+        context,
+        customName: trimmedName.isEmpty ? null : trimmedName,
+        saveAsTemplate: _saveAsTemplate,
+      );
+    } finally {
+      // A save that succeeds leaves the screen; one that fails lets the
+      // user try again.
+      if (mounted) setState(() => _saving = false);
+    }
+  }
 
   @override
   void dispose() {
@@ -77,16 +108,21 @@ class _ActivityDetailBottomSheetState extends State<ActivityDetailBottomSheet> {
                         listContext,
                         listen: false,
                       ).usesKilojoules;
-                      final tileValue = tileUsesKj
-                          ? UnitCalc.kcalToKj(template.typicalKcal)
-                          : template.typicalKcal;
+                      // Rounded: 400 kJ comes back from kcal a hair low.
+                      final tileValue =
+                          (tileUsesKj
+                                  ? UnitCalc.kcalToKj(template.typicalKcal)
+                                  : template.typicalKcal)
+                              .roundToDouble();
                       final tileUnit = tileUsesKj
                           ? S.of(listContext).kjLabel
                           : S.of(listContext).kcalLabel;
                       return ListTile(
                         leading: const Icon(Icons.bookmark_rounded),
                         title: Text(template.name),
-                        subtitle: Text('${tileValue.toInt()} $tileUnit'),
+                        subtitle: showsEnergyAndMacros(listContext)
+                            ? Text('${tileValue.toInt()} $tileUnit')
+                            : null,
                         onTap: () =>
                             Navigator.of(listContext).pop(template),
                       );
@@ -105,7 +141,7 @@ class _ActivityDetailBottomSheetState extends State<ActivityDetailBottomSheet> {
           usesKj ? UnitCalc.kcalToKj(picked.typicalKcal) : picked.typicalKcal;
       setState(() {
         _nameController.text = picked.name;
-        widget.quantityTextController.text = displayValue.toInt().toString();
+        widget.quantityTextController.text = displayValue.round().toString();
       });
     }
   }
@@ -169,11 +205,10 @@ class _ActivityDetailBottomSheetState extends State<ActivityDetailBottomSheet> {
               BoxShadow(color: palette.shadow, blurRadius: 18, offset: const Offset(0, -6)),
             ],
           ),
-          // SafeArea(top: false) — keeps the sticky bottom Add button above
+          // BottomSheetSafeArea — keeps the sticky bottom Add button above
           // the gesture-nav strip on devices that don't reserve insets
-          // (#156). top:false because the curved top edge handles that side.
-          child: SafeArea(
-            top: false,
+          // (#156).
+          child: BottomSheetSafeArea(
             child: Wrap(
               children: [
                 Padding(
@@ -231,9 +266,7 @@ class _ActivityDetailBottomSheetState extends State<ActivityDetailBottomSheet> {
                                 controller: widget.quantityTextController,
                                 keyboardType: TextInputType.number,
                                 inputFormatters: <TextInputFormatter>[
-                                  FilteringTextInputFormatter.allow(
-                                    RegExp(r'[0-9]+[,.]{0,1}[0-9]*'),
-                                  ),
+                                  ...CustomTextInputFormatter.doubleAsTyped(),
                                   TextInputFormatter.withFunction(
                                     (oldValue, newValue) => newValue.copyWith(
                                       text: newValue.text.replaceAll(',', '.'),
@@ -267,7 +300,9 @@ class _ActivityDetailBottomSheetState extends State<ActivityDetailBottomSheet> {
                               items: <DropdownMenuItem<String>>[
                                 DropdownMenuItem(
                                   child: Text(
-                                    isCustom ? customUnitSuffix : 'min',
+                                    isCustom
+                                        ? customUnitSuffix
+                                        : S.of(context).minuteShortLabel,
                                   ),
                                 ),
                               ],
@@ -300,16 +335,7 @@ class _ActivityDetailBottomSheetState extends State<ActivityDetailBottomSheet> {
                         child: Semantics(
                           identifier: 'activity-detail-add-button',
                           child: ElevatedButton.icon(
-                            onPressed: () {
-                              final trimmedName = _nameController.text.trim();
-                              widget.onAddButtonPressed(
-                                context,
-                                templateName: trimmedName.isEmpty
-                                    ? null
-                                    : trimmedName,
-                                saveAsTemplate: _saveAsTemplate,
-                              );
-                            },
+                            onPressed: _saving ? null : _onAddPressed,
                             style: ElevatedButton.styleFrom(
                               foregroundColor: Theme.of(context)
                                   .colorScheme
