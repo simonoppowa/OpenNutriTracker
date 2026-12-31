@@ -9,12 +9,13 @@ import 'package:opennutritracker/core/utils/calc/bmi_calc.dart';
 import 'package:opennutritracker/core/utils/extensions.dart';
 import 'package:opennutritracker/core/utils/locator.dart';
 import 'package:opennutritracker/core/utils/url_const.dart';
+import 'package:opennutritracker/features/profile/presentation/widgets/bmi_category_color.dart';
 import 'package:opennutritracker/generated/l10n.dart';
 import 'package:opennutritracker/core/utils/safe_url_launcher.dart';
 
-/// Transparency screen for the BMI shown on the Profile tab: the inputs,
-/// the formula with the user's numbers substituted in, and the full WHO
-/// classification table with the user's own category highlighted. BMI and
+/// Transparency screen for the BMI shown on the Profile tab: the user's own
+/// WHO category and the full classification table, the inputs, and the
+/// formula with the user's numbers substituted in. BMI and
 /// status are computed through the same [BMICalc] calls the Profile bloc
 /// uses, so this screen always matches the ring on the Profile tab.
 class BmiInfoScreen extends StatefulWidget {
@@ -62,6 +63,33 @@ class _BmiInfoScreenState extends State<BmiInfoScreen> {
                 style: Theme.of(context).textTheme.bodyMedium,
               ),
               const SizedBox(height: Dimens.spacing16),
+              // Next to the note on muscle mass, and the user's own category in
+              // words (#1753): the You tab only shows the number, and the
+              // table marks the row by weight and colour alone.
+              _SectionCard(
+                title: l10n.bmiInfoClassificationSection,
+                children: [
+                  Text(
+                    l10n.bmiInfoYourCategory(status.getName(context)),
+                    style: Theme.of(context).textTheme.bodyLarge?.copyWith(
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                  Text(
+                    l10n.nutritionalStatusRiskLabel(
+                      status.getRiskStatus(context),
+                    ),
+                    style: Theme.of(context).textTheme.bodyMedium,
+                  ),
+                  const Divider(height: Dimens.spacing20),
+                  for (final row in _classificationRows(context))
+                    _ClassificationRow(
+                      row: row,
+                      isUsers: row.status == status,
+                    ),
+                ],
+              ),
+              const SizedBox(height: Dimens.spacing12),
               _SectionCard(
                 title: l10n.kcalGoalInfoInputsSection,
                 children: [
@@ -94,17 +122,6 @@ class _BmiInfoScreenState extends State<BmiInfoScreen> {
                     value: '${bmi.roundToPrecision(1)}',
                     emphasized: true,
                   ),
-                ],
-              ),
-              const SizedBox(height: Dimens.spacing12),
-              _SectionCard(
-                title: l10n.bmiInfoClassificationSection,
-                children: [
-                  for (final row in _classificationRows(context))
-                    _ClassificationRow(
-                      row: row,
-                      isUsers: row.status == status,
-                    ),
                 ],
               ),
               const SizedBox(height: Dimens.spacing8),
@@ -171,18 +188,36 @@ class _ClassificationRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    // Not the accent, which could read as a rating of the category (#522). The
+    // category's own colour is a dot, since the amber is too light for text.
     final style = isUsers
-        ? theme.textTheme.bodyMedium?.copyWith(
-            fontWeight: FontWeight.bold,
-            color: theme.colorScheme.primary,
-          )
+        ? theme.textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.bold)
         : theme.textTheme.bodyMedium;
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: Dimens.spacing4),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          Expanded(child: Text(row.status.getName(context), style: style)),
+          Expanded(
+            child: Row(
+              children: [
+                Flexible(
+                  child: Text(row.status.getName(context), style: style),
+                ),
+                if (isUsers) ...[
+                  const SizedBox(width: Dimens.spacing8),
+                  Container(
+                    width: 10,
+                    height: 10,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: row.status.getColor(theme.brightness),
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
           const SizedBox(width: Dimens.spacing8),
           Text(row.range, style: style),
         ],

@@ -1,38 +1,101 @@
-// Pure helpers behind the Trends overview tiles. They divide the way the
-// cards on the tiles' pages do, so a tile and its page show one number.
+// The figures that a Trends tile and the card on its page both show. Both
+// read them from here, so they cannot differ.
 
-/// The per-day average of [values] over a window of [windowDays] days, as the
-/// Daily average card computes it: a day without a value counts as zero, and
-/// the result is 0 when no value is present.
+import 'package:opennutritracker/core/domain/entity/tracked_day_entity.dart';
+import 'package:opennutritracker/core/utils/calc/calendar_day_calc.dart';
+import 'package:opennutritracker/core/utils/calc/day_boundary_calc.dart';
+import 'package:opennutritracker/features/trends/domain/entity/nutrient_day_entity.dart';
+import 'package:opennutritracker/features/trends/domain/entity/trends_nutrient.dart';
+
+/// The per-day average of [values] over a window of [windowDays] days: a day
+/// without a value counts as zero, and the result is 0 when no value is
+/// present.
 double windowAverage(Iterable<double?> values, int windowDays) {
-  final present = values.whereType<double>().toList();
+  final present = values.nonNulls.toList();
   if (present.isEmpty || windowDays <= 0) return 0;
   return present.reduce((a, b) => a + b) / windowDays;
 }
 
-/// The mean of the [goals] above zero, as the calorie chart's dashed goal
-/// line is drawn; null when no day has a goal.
-double? averageGoal(Iterable<double> goals) {
-  final set = goals.where((g) => g > 0).toList();
-  if (set.isEmpty) return null;
-  return set.reduce((a, b) => a + b) / set.length;
+/// The mean of the [goals] above zero; null when no day has a goal.
+///
+/// A day without a tracked-day row has no goal rather than a goal of zero, so
+/// dividing by the range showed a week with one day logged a seventh of the
+/// goal. A stored goal of zero, which an import can bring in, counts as none
+/// too.
+double? averageGoal(Iterable<double?> goals) {
+  final present = goals.nonNulls.where((g) => g > 0).toList();
+  if (present.isEmpty) return null;
+  return present.reduce((a, b) => a + b) / present.length;
 }
 
+/// Whether no day of [days] that counts anything eaten lacks a goal (#1641).
+/// A row without a goal and without food, as a failed import leaves behind,
+/// has nothing to rate.
+bool allEatenDaysHaveGoals(List<TrackedDayEntity> days) =>
+    days.every((d) => d.hasGoal || !d.hasConsumed);
+
+/// The average calorie goal of [days] in kcal. Null when there is none, or
+/// when it would also rate eaten days that have no goal (#1641).
+double? averageCalorieGoal(List<TrackedDayEntity> days) =>
+    allEatenDaysHaveGoals(days)
+    ? averageGoal(days.map((d) => d.calorieGoal))
+    : null;
+
 /// The average water a day in ml over the [windowDays] days ending [today],
-/// as the water card's header shows it: the window's total over its days,
-/// 0 when nothing was logged.
-int waterAverageMl(Map<DateTime, int> byDay, DateTime today, int windowDays) {
-  // Steps back by Durations, as the water card does, so the tile shows the
-  // card's number even on a clock-change day; fix both together.
-  var sum = 0;
-  var loggedDays = 0;
-  for (var i = 0; i < windowDays; i++) {
-    final day = today.subtract(Duration(days: windowDays - 1 - i));
-    final ml = byDay[DateTime(day.year, day.month, day.day)] ?? 0;
-    if (ml > 0) {
-      sum += ml;
-      loggedDays++;
-    }
-  }
-  return loggedDays == 0 ? 0 : (sum / windowDays).round();
+/// the window's total over its days, and how many of them have any logged.
+({int averageMl, int loggedDays}) waterAverage(
+  Map<DateTime, int> byDay,
+  DateTime today,
+  int windowDays,
+) {
+  final logged = [
+    for (final day in CalendarDayCalc.daysEnding(today, windowDays))
+      if (byDay[day] case final ml? when ml > 0) ml,
+  ];
+  return (
+    averageMl: windowAverage(
+      logged.map((ml) => ml.toDouble()),
+      windowDays,
+    ).round(),
+    loggedDays: logged.length,
+  );
+}
+
+/// One nutrient over the window. [totals] has null for a day without entries
+/// and for one whose foods have no value; [average] is over the
+/// [daysWithValue] only, and null when there are none.
+typedef NutrientWindow = ({
+  List<DateTime> window,
+  List<NutrientDayEntity?> days,
+  List<double?> totals,
+  int loggedDays,
+  int daysWithValue,
+  double? average,
+});
+
+/// The daily totals of [nutrient] over the [windowDays] days ending [today].
+/// [nutrientDays] is by [DayBoundaryCalc.dayKeyOf].
+NutrientWindow nutrientWindow(
+  Map<String, NutrientDayEntity> nutrientDays,
+  TrendsNutrient nutrient, {
+  required DateTime today,
+  required int windowDays,
+}) {
+  // One key per calendar day, as on the calorie card (#1224).
+  final window = CalendarDayCalc.daysEnding(today, windowDays);
+  final days = [
+    for (final day in window) nutrientDays[DayBoundaryCalc.dayKeyOf(day, 0)],
+  ];
+  final totals = [for (final day in days) day?.totalOf(nutrient)];
+  final known = totals.nonNulls.toList();
+  return (
+    window: window,
+    days: days,
+    totals: totals,
+    loggedDays: days.nonNulls.length,
+    daysWithValue: known.length,
+    average: known.isEmpty
+        ? null
+        : known.reduce((a, b) => a + b) / known.length,
+  );
 }

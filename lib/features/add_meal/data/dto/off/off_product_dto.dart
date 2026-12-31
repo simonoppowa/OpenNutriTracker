@@ -7,15 +7,27 @@ import 'package:opennutritracker/features/add_meal/data/dto/off/off_product_nutr
 
 part 'off_product_dto.g.dart';
 
+// Search-a-licious tags each brand with the "no language" prefix, e.g.
+// `xx:Nutella` or `xx:德青源`. It is part of the tag, not the brand name.
+final _brandLanguagePrefix = RegExp(r'^xx:');
+
+String? _joinBrands(Iterable<String> brands) {
+  final parts = brands
+      .map((e) => e.trim().replaceFirst(_brandLanguagePrefix, '').trim())
+      .where((e) => e.isNotEmpty);
+  return parts.isEmpty ? null : parts.join(', ');
+}
+
+/// [brands] as an older version saved them, without the `xx:` it kept from
+/// Search-a-licious. Anything saved without one is returned unchanged.
+String? withoutBrandLanguagePrefix(String? brands) {
+  if (brands == null || !brands.contains('xx:')) return brands;
+  return _joinBrands(brands.split(', '));
+}
+
 String? _brandsFromJson(dynamic value) {
   if (value == null) return null;
-  if (value is List) {
-    final parts = value
-        .map((e) => e?.toString().trim())
-        .whereType<String>()
-        .where((e) => e.isNotEmpty);
-    return parts.isEmpty ? null : parts.join(', ');
-  }
+  if (value is List) return _joinBrands(value.nonNulls.map((e) => '$e'));
   final text = value.toString().trim();
   return text.isEmpty ? null : text;
 }
@@ -33,7 +45,8 @@ class OFFProductDTO {
   final String? product_name_fr;
   final String? product_name_de;
   // OFF carries product names in many languages — these are the other
-  // locales SupportedLanguage names (cs / it / sk / tr / uk / hu / es). Each
+  // locales SupportedLanguage names (cs / it / sk / tr / uk / hu / es / ru;
+  // French is `product_name_fr` above). Each
   // must also be requested in OFFConst's field lists, or OFF never sends
   // it. When the user's language is missing or blank for a particular
   // product, getLocaleName falls back as its comment describes.
@@ -44,6 +57,7 @@ class OFFProductDTO {
   final String? product_name_uk;
   final String? product_name_hu;
   final String? product_name_es;
+  final String? product_name_ru;
 
   // Search-a-licious returns brands as a list, the v2 product endpoint as a
   // comma-separated string; normalise both to a single display string.
@@ -110,6 +124,9 @@ class OFFProductDTO {
     if (_present(localeName)) return localeName;
     if (_present(knownName)) return knownName;
     for (final language in SupportedLanguage.values) {
+      // French keeps its place as the last resort below, after
+      // product_name, as before it was a SupportedLanguage (#1326).
+      if (language == SupportedLanguage.fr) continue;
       final name = _nameIn(language);
       if (_present(name)) return name;
     }
@@ -130,10 +147,14 @@ class OFFProductDTO {
     SupportedLanguage.uk => product_name_uk,
     SupportedLanguage.hu => product_name_hu,
     SupportedLanguage.es => product_name_es,
+    SupportedLanguage.ru => product_name_ru,
+    SupportedLanguage.fr => product_name_fr,
     SupportedLanguage.pl || SupportedLanguage.zh => null,
   };
 
-  static bool _present(String? name) => name != null && name.isNotEmpty;
+  /// A whitespace-only name counts as absent (user-edited OFF fields can
+  /// hold one): it would show a blank meal name over a usable fallback.
+  static bool _present(String? name) => name != null && name.trim().isNotEmpty;
 
   OFFProductDTO({
     required this.code,
@@ -148,6 +169,7 @@ class OFFProductDTO {
     this.product_name_uk,
     this.product_name_hu,
     this.product_name_es,
+    this.product_name_ru,
     required this.brands,
     required this.image_front_thumb_url,
     required this.image_front_url,

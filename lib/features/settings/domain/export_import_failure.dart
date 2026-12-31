@@ -1,3 +1,5 @@
+import 'package:opennutritracker/core/utils/tracked_day_lock.dart';
+
 /// Why an export or import did not complete.
 ///
 /// Carried by [ExportImportFailure] from the use cases up to the
@@ -17,6 +19,10 @@ enum ExportImportFailureReason {
   /// The save dialog returned a location, but the bytes did not land there
   /// (or the write itself threw).
   writeFailed,
+
+  /// An import threw after it had begun to store what it read, so part of
+  /// it may be on the device. Every other failed import stored nothing.
+  importIncomplete,
 
   /// Anything the use cases did not classify. The log carries the details.
   unexpected,
@@ -84,3 +90,15 @@ class ExportImportFailure implements Exception {
   @override
   String toString() => 'ExportImportFailure(${reason.name}): $message';
 }
+
+/// [withTrackedDayLockOnProfile] for the part of an import that stores what
+/// it read: whatever throws in here may have left some of it stored, so it
+/// is an [ExportImportFailureReason.importIncomplete].
+Future<T?> storeImportOnProfile<T>(
+  Future<T> Function() store, {
+  required ProfileStamp startedOn,
+}) => ExportImportFailure.guard(
+  ExportImportFailureReason.importIncomplete,
+  'The import stopped while storing',
+  () => withTrackedDayLockOnProfile(store, startedOn: startedOn),
+);

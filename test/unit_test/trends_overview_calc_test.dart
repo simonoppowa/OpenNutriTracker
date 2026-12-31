@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:opennutritracker/core/domain/entity/tracked_day_entity.dart';
 import 'package:opennutritracker/features/trends/presentation/trends_overview_calc.dart';
 
 void main() {
@@ -28,41 +29,94 @@ void main() {
     });
   });
 
-  group('waterAverageMl', () {
-    // Midsummer: no clock change in the 30 days before it in common zones.
+  group('averageCalorieGoal', () {
+    TrackedDayEntity day(int d, {required double goal, double kcal = 0}) =>
+        TrackedDayEntity(
+          day: DateTime(2026, 6, d),
+          calorieGoal: goal,
+          caloriesTracked: kcal,
+        );
+
+    test('is the mean of the days that have one', () {
+      expect(
+        averageCalorieGoal([
+          day(1, goal: 2000, kcal: 1800),
+          day(2, goal: 2400, kcal: 1800),
+          // A row without a goal and without food has nothing to rate.
+          day(3, goal: 0),
+        ]),
+        2200,
+      );
+    });
+
+    test('is null with an eaten day that has no goal (#1641)', () {
+      expect(
+        averageCalorieGoal([
+          day(1, goal: 2000, kcal: 1800),
+          day(2, goal: 0, kcal: 900),
+        ]),
+        isNull,
+      );
+    });
+
+    test('is null with no days', () {
+      expect(averageCalorieGoal([]), isNull);
+    });
+  });
+
+  group('waterAverage', () {
     final today = DateTime(2026, 6, 20);
 
-    test('totals the window and divides by its days', () {
+    test('totals the window, divides by its days and counts the logged', () {
       final byDay = {
         DateTime(2026, 6, 20): 1400,
         DateTime(2026, 6, 14): 700,
         // The day before a 7-day window: left out.
         DateTime(2026, 6, 13): 5000,
       };
-      expect(waterAverageMl(byDay, today, 7), 300);
+      expect(waterAverage(byDay, today, 7), (averageMl: 300, loggedDays: 2));
     });
 
     test('rounds to the nearest ml', () {
-      expect(waterAverageMl({DateTime(2026, 6, 20): 1000}, today, 3), 333);
-      expect(waterAverageMl({DateTime(2026, 6, 20): 1001}, today, 2), 501);
+      final day = DateTime(2026, 6, 20);
+      expect(waterAverage({day: 1000}, today, 3).averageMl, 333);
+      expect(waterAverage({day: 1001}, today, 2).averageMl, 501);
     });
 
     test('is 0 with nothing logged in the window', () {
-      expect(waterAverageMl({DateTime(2026, 1, 1): 900}, today, 7), 0);
-      expect(waterAverageMl(const {}, today, 7), 0);
+      const none = (averageMl: 0, loggedDays: 0);
+      expect(waterAverage({DateTime(2026, 1, 1): 900}, today, 7), none);
+      expect(waterAverage(const {}, today, 7), none);
+      expect(waterAverage(const {}, today, 0), none);
+    });
+
+    test('a little water in a long window is 0 ml a day, but logged', () {
+      expect(waterAverage({today: 100}, today, 365), (
+        averageMl: 0,
+        loggedDays: 1,
+      ));
     });
 
     test('a 30-day window starts 29 days back', () {
-      expect(waterAverageMl({DateTime(2026, 5, 22): 3000}, today, 30), 100);
-      expect(waterAverageMl({DateTime(2026, 5, 21): 3000}, today, 30), 0);
+      expect(
+        waterAverage({DateTime(2026, 5, 22): 3000}, today, 30).averageMl,
+        100,
+      );
+      expect(waterAverage({DateTime(2026, 5, 21): 3000}, today, 30), (
+        averageMl: 0,
+        loggedDays: 0,
+      ));
     });
 
-    test('gives the water card\'s number across a clock change', () {
+    // Meaningful in a zone with both changes; `just test_dst` runs this file
+    // under Europe/Berlin.
+    test('counts each calendar day once across a clock change', () {
       // A day logged every day, each a different amount, so a day dropped
       // or counted twice changes the result.
+      int amount(DateTime day) => 100 + day.month * 40 + day.day;
       final byDay = {
-        for (var d = 0; d < 120; d++) DateTime(2026, 2, 1 + d): 100 + d,
-        for (var d = 0; d < 60; d++) DateTime(2026, 9, 15 + d): 300 + d,
+        for (var d = 0; d < 365; d++)
+          DateTime(2026, 1, 1 + d): amount(DateTime(2026, 1, 1 + d)),
       };
       for (final today in [
         DateTime(2026, 3, 29),
@@ -73,33 +127,16 @@ void main() {
         DateTime(2026, 11, 2),
       ]) {
         for (final windowDays in [7, 30]) {
-          expect(
-            waterAverageMl(byDay, today, windowDays),
-            _cardAverageMl(byDay, today, windowDays),
-            reason: '$windowDays days to $today',
-          );
+          var sum = 0;
+          for (var i = 0; i < windowDays; i++) {
+            sum += amount(DateTime(today.year, today.month, today.day - i));
+          }
+          expect(waterAverage(byDay, today, windowDays), (
+            averageMl: (sum / windowDays).round(),
+            loggedDays: windowDays,
+          ), reason: '$windowDays days to $today');
         }
       }
     });
   });
-}
-
-/// The water card's average as trends_page.dart's _WaterTrendCard computes
-/// it, copied here so the tile is pinned to the card.
-int _cardAverageMl(
-  Map<DateTime, int> waterByDay,
-  DateTime today,
-  int rangeDays,
-) {
-  var sum = 0;
-  var loggedDays = 0;
-  for (int i = 0; i < rangeDays; i++) {
-    final day = today.subtract(Duration(days: rangeDays - 1 - i));
-    final ml = waterByDay[DateTime(day.year, day.month, day.day)] ?? 0;
-    if (ml > 0) {
-      sum += ml;
-      loggedDays++;
-    }
-  }
-  return loggedDays == 0 ? 0 : (sum / rangeDays).round();
 }

@@ -1,14 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:opennutritracker/core/styles/app_palette.dart';
 import 'package:opennutritracker/core/styles/dimens.dart';
 import 'package:opennutritracker/features/trends/presentation/bloc/trends_bloc.dart';
+import 'package:opennutritracker/features/trends/presentation/widgets/trends_loaded_builder.dart';
 import 'package:opennutritracker/features/trends/presentation/widgets/trends_range_pills.dart';
-
-/// Builds a Trends card from the loaded state, in the palette of the page
-/// that shows it.
-typedef TrendsCardBuilder =
-    Widget Function(TrendsLoaded state, AppPalette palette);
 
 /// One metric's page, opened from its overview tile: the range pills over
 /// the metric's chart and figures.
@@ -38,29 +33,22 @@ class TrendsMetricPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final palette = isDark ? AppPalette.dark : AppPalette.light;
     return Scaffold(
       appBar: AppBar(title: Text(title)),
-      body: BlocBuilder<TrendsBloc, TrendsState>(
-        builder: (context, state) {
-          if (state is! TrendsLoaded) {
-            return const Center(child: CircularProgressIndicator());
-          }
-          return ListView(
-            padding: EdgeInsets.fromLTRB(
-              Dimens.spacing16,
-              Dimens.spacing8,
-              Dimens.spacing16,
-              Dimens.spacing32 + MediaQuery.paddingOf(context).bottom,
-            ),
-            children: [
-              TrendsRangePills(rangeDays: state.rangeDays),
-              const SizedBox(height: Dimens.spacing16),
-              body(state, palette),
-            ],
-          );
-        },
+      body: TrendsLoadedBuilder(
+        builder: (context, state, palette) => ListView(
+          padding: EdgeInsets.fromLTRB(
+            Dimens.spacing16,
+            Dimens.spacing8,
+            Dimens.spacing16,
+            Dimens.spacing32 + MediaQuery.paddingOf(context).bottom,
+          ),
+          children: [
+            TrendsRangePills(rangeDays: state.rangeDays),
+            const SizedBox(height: Dimens.spacing16),
+            body(context, state, palette),
+          ],
+        ),
       ),
     );
   }

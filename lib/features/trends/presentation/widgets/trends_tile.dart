@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:opennutritracker/core/presentation/widgets/app_card.dart';
 import 'package:opennutritracker/core/styles/app_palette.dart';
 import 'package:opennutritracker/core/styles/dimens.dart';
+import 'package:opennutritracker/features/trends/presentation/pages/trends_metric_page.dart';
+import 'package:opennutritracker/features/trends/presentation/widgets/trends_loaded_builder.dart';
 
 /// One tile of the Trends overview: a metric's name, its headline for the
 /// range, and a tap that opens the metric's page.
@@ -10,14 +12,16 @@ class TrendsTile extends StatelessWidget {
   final String id;
   final String title;
   final Widget child;
-  final VoidCallback onTap;
+
+  /// What the metric's page shows below the range pills.
+  final TrendsCardBuilder page;
 
   const TrendsTile({
     super.key,
     required this.id,
     required this.title,
     required this.child,
-    required this.onTap,
+    required this.page,
   });
 
   @override
@@ -33,17 +37,20 @@ class TrendsTile extends StatelessWidget {
       child: AppCard(
         key: ValueKey(id),
         padding: const EdgeInsets.all(Dimens.spacing16),
-        onTap: onTap,
+        onTap: () => TrendsMetricPage.open(context, title: title, body: page),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Expanded(
+                  // Two lines, not AutoSizeText: that has no intrinsic
+                  // height, which a row of two tiles needs.
                   child: Text(
                     title,
                     style: text.titleMedium,
-                    maxLines: 1,
+                    maxLines: 2,
                     overflow: TextOverflow.ellipsis,
                   ),
                 ),
@@ -59,12 +66,18 @@ class TrendsTile extends StatelessWidget {
   }
 }
 
-/// A tile's headline: a value and, under it, what the value is.
+/// A tile's headline: a value and, around it, what the value is.
 class TrendsTileValue extends StatelessWidget {
+  final String? label;
   final String value;
   final String? caption;
 
-  const TrendsTileValue({super.key, required this.value, this.caption});
+  const TrendsTileValue({
+    super.key,
+    this.label,
+    required this.value,
+    this.caption,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -74,6 +87,7 @@ class TrendsTileValue extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
+        if (label case final label?) Text(label, style: text.labelMedium),
         Text(
           value,
           style: text.titleLarge?.copyWith(
@@ -81,12 +95,10 @@ class TrendsTileValue extends StatelessWidget {
             fontWeight: FontWeight.w700,
           ),
         ),
-        if (caption != null)
+        if (caption case final caption?)
           Text(
-            caption!,
+            caption,
             style: text.bodySmall?.copyWith(color: palette.textMuted),
-            maxLines: 2,
-            overflow: TextOverflow.ellipsis,
           ),
       ],
     );

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hive_ce/hive.dart';
 import 'package:opennutritracker/core/data/data_source/user_activity_dbo.dart';
@@ -13,6 +15,7 @@ import 'package:opennutritracker/core/domain/entity/intake_type_entity.dart';
 import 'package:opennutritracker/core/domain/entity/profile_entity.dart';
 import 'package:opennutritracker/core/domain/usecase/send_intake_to_profiles_usecase.dart';
 import 'package:opennutritracker/core/utils/hive_db_provider.dart';
+import 'package:opennutritracker/core/utils/tracked_day_lock.dart';
 import 'package:opennutritracker/features/add_meal/domain/entity/meal_entity.dart';
 import 'package:opennutritracker/features/add_meal/domain/entity/meal_nutriments_entity.dart';
 
@@ -22,12 +25,28 @@ import '../helpers/hive_test_setup.dart';
 /// "target profile" without the full Hive/encryption bootstrap.
 class _TestHiveDBProvider extends HiveDBProvider {
   final Map<String, Box<dynamic>> _scoped;
+  final List<(String, String)> openedBoxes = [];
   final List<(String, String)> closedBoxes = [];
+
+  /// The active profile's config, which a copy must not read goals from.
+  Box<ConfigDBO>? activeConfig;
+
+  /// Moving this is a profile switch, as far as the usecase can tell.
+  @override
+  String activeProfileId = 'source';
+
+  /// The box that cannot be opened, as a corrupt file would be.
+  String? unreadableBox;
 
   _TestHiveDBProvider(this._scoped);
 
   @override
+  Box<ConfigDBO> get configBox => activeConfig ?? super.configBox;
+
+  @override
   Future<Box<E>> openScopedBox<E>(String baseName, String boxSuffix) async {
+    if (baseName == unreadableBox) throw HiveError('Cannot open $baseName');
+    openedBoxes.add((baseName, boxSuffix));
     return _scoped[baseName] as Box<E>;
   }
 
@@ -98,11 +117,13 @@ void main() {
     await Hive.deleteFromDisk();
   });
 
-  IntakeEntity buildIntake() => IntakeEntity(
+  IntakeEntity buildIntake({
+    IntakeTypeEntity type = IntakeTypeEntity.breakfast,
+  }) => IntakeEntity(
     id: 'source-intake',
     unit: 'g',
     amount: 100,
-    type: IntakeTypeEntity.breakfast,
+    type: type,
     dateTime: DateTime(2026, 1, 1, 8),
     meal: MealEntity(
       code: 'meal-1',
@@ -135,14 +156,33 @@ void main() {
       boxSuffix: 'target',
     );
 
-    await sut.copyToProfiles([intake], [target]);
+    final skipped = await sut.copyToProfiles([intake], [target]);
 
+    expect(skipped, isEmpty);
     expect(intakeBox.length, 1);
     final copied = intakeBox.values.first;
     expect(copied.meal.name, 'Test Meal');
     expect(copied.amount, 100);
     // The copy must not reuse the source id.
     expect(copied.id, isNot('source-intake'));
+  });
+
+  // #1562: the target need not have the meal on its own list.
+  test('keeps the entry in its extra meal', () async {
+    final target = ProfileEntity(
+      id: 'target',
+      name: 'Target',
+      createdAt: DateTime(2026, 1, 1),
+      boxSuffix: 'target',
+    );
+
+    await sut.copyToProfiles(
+      [buildIntake(type: IntakeTypeEntity.extra('Supper'))],
+      [target],
+    );
+
+    expect(intakeBox.values.single.extraMeal, 'Supper');
+    expect(configBox.get('ConfigKey')!.extraMeals, isNull);
   });
 
   test('seeds the target tracked day with the copied calories', () async {
@@ -161,10 +201,49 @@ void main() {
     expect(trackedDayBox.values.first.caloriesTracked, 200);
   });
 
+  // #642: the day created for the copy has the target's goals and mode, not
+  // those of the profile the meal is copied from.
+  for (final targetInGrams in [true, false]) {
+    test('a day created in a profile with '
+        '${targetInGrams ? 'gram' : 'percentage'} goals goes by them, not by '
+        'the active profile\'s', () async {
+      final tag = DateTime.now().microsecondsSinceEpoch;
+      final activeConfig = await Hive.openBox<ConfigDBO>('send_active_$tag');
+      provider.activeConfig = activeConfig;
+      ConfigDBO goals({required bool inGrams}) => ConfigDBO.empty()
+        ..userMacroGoalsInGrams = inGrams
+        ..userCarbGoalGrams = 20
+        ..userProteinGoalGrams = 120
+        ..userFatGoalGrams = 140;
+      await activeConfig.put('ConfigKey', goals(inGrams: !targetInGrams));
+      await configBox.put('ConfigKey', goals(inGrams: targetInGrams));
+
+      await sut.copyToProfiles(
+        [buildIntake()],
+        [
+          ProfileEntity(
+            id: 'target',
+            name: 'Target',
+            createdAt: DateTime(2026, 1, 1),
+            boxSuffix: 'target',
+          ),
+        ],
+      );
+
+      final row = trackedDayBox.values.single;
+      final kcal = row.calorieGoal;
+      expect(row.macroGoalsInGrams, targetInGrams);
+      expect(row.carbsGoal, targetInGrams ? 20 : kcal * 0.6 / 4);
+      expect(row.proteinGoal, targetInGrams ? 120 : kcal * 0.15 / 4);
+      expect(row.fatGoal, targetInGrams ? 140 : kcal * 0.25 / 9);
+      expect(row.carbsTracked, 20);
+    });
+  }
+
   test('skips a target profile that has no user data', () async {
     await userBox.delete('UserKey');
 
-    await sut.copyToProfiles(
+    final skipped = await sut.copyToProfiles(
       [buildIntake()],
       [
         ProfileEntity(
@@ -176,6 +255,7 @@ void main() {
       ],
     );
 
+    expect(skipped.map((profile) => profile.id), ['target']);
     expect(intakeBox.isEmpty, isTrue);
     expect(trackedDayBox.isEmpty, isTrue);
   });
@@ -223,6 +303,92 @@ void main() {
         (HiveDBProvider.configBoxName, 'target'),
         (HiveDBProvider.userActivityBoxName, 'target'),
       });
+    },
+  );
+
+  // A custom-meal delete or merge opens and closes the same scoped boxes
+  // while holding the tracked-day lock. openScopedBox hands back the box
+  // that is already open, so a copy that opened the boxes before taking
+  // the lock, or closed them after releasing it, could have them closed
+  // under it, or close them under the delete.
+  test('opens and closes the target boxes only while holding the tracked-day '
+      'lock', () async {
+    final target = ProfileEntity(
+      id: 'target',
+      name: 'Target',
+      createdAt: DateTime(2026, 1, 1),
+      boxSuffix: 'target',
+    );
+    final holding = Completer<void>();
+    final release = Completer<void>();
+    final otherWriter = withTrackedDayLock(() async {
+      holding.complete();
+      await release.future;
+    });
+    await holding.future;
+
+    final copy = sut.copyToProfiles([buildIntake()], [target]);
+    final closedBeforeNextWriter = withTrackedDayLock(
+      () async => provider.closedBoxes.length,
+    );
+    await pumpEventQueue();
+    expect(provider.openedBoxes, isEmpty);
+
+    release.complete();
+    await otherWriter;
+    await copy;
+    expect(provider.openedBoxes, hasLength(5));
+    expect(await closedBeforeNextWriter, 5);
+  });
+
+  // Opening the active profile's boxes hands back the live ones, and closing
+  // them afterwards leaves the app without a diary.
+  test('leaves the boxes of a target alone that became the active profile '
+      'while the copy waited for the lock', () async {
+    final target = ProfileEntity(
+      id: 'target',
+      name: 'Target',
+      createdAt: DateTime(2026, 1, 1),
+      boxSuffix: 'target',
+    );
+    final holding = Completer<void>();
+    final release = Completer<void>();
+    final profileSwitch = withTrackedDayLock(() async {
+      holding.complete();
+      await release.future;
+      provider.activeProfileId = 'target';
+    });
+    await holding.future;
+
+    final copy = sut.copyToProfiles([buildIntake()], [target]);
+    await pumpEventQueue();
+    release.complete();
+    await profileSwitch;
+
+    expect(await copy, [target], reason: 'the caller has to know');
+    expect(provider.openedBoxes, isEmpty);
+    expect(provider.closedBoxes, isEmpty);
+  });
+
+  test(
+    'closes the boxes it opened when a later one cannot be opened',
+    () async {
+      final target = ProfileEntity(
+        id: 'target',
+        name: 'Target',
+        createdAt: DateTime(2026, 1, 1),
+        boxSuffix: 'target',
+      );
+      provider.unreadableBox = HiveDBProvider.configBoxName;
+
+      await expectLater(
+        sut.copyToProfiles([buildIntake()], [target]),
+        throwsA(isA<HiveError>()),
+      );
+
+      expect(provider.openedBoxes, hasLength(3));
+      expect(provider.closedBoxes.toSet(), containsAll(provider.openedBoxes));
+      expect(intakeBox.isEmpty, isTrue);
     },
   );
 }

@@ -8,8 +8,8 @@ abstract class TrendsEvent extends Equatable {
 }
 
 class LoadTrendsEvent extends TrendsEvent {
-  /// Window in days; 0 means all logged history. The
-  /// on-track streak is always the most recent 7 days within the window.
+  /// Window for the trend charts, in days, or 0 for "All". The streak does
+  /// not depend on it.
   final int rangeDays;
 
   const LoadTrendsEvent({this.rangeDays = 7});
