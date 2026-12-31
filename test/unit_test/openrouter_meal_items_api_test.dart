@@ -380,7 +380,7 @@ void main() {
     // The same guarantee the Anthropic client is held to, asserted against
     // the bytes this client actually sends. A shared constant is only a
     // guarantee if every wire format really carries it.
-    test('exposes only query, quantity, unit and portion', () async {
+    test('exposes only the two names, quantity, unit and portion', () async {
       final client = FakeClient(body: toolReply(const []));
       await request(apiWith(client));
 
@@ -396,6 +396,7 @@ void main() {
       // exact is what caught this addition and has to catch the next one.
       expect((itemProps['properties'] as Map).keys.toSet(), {
         'query',
+        'user_query',
         'quantity',
         'unit',
         'portion',
@@ -717,10 +718,10 @@ void main() {
       );
     });
 
-    test('403 is a guardrail block here, not a bad key', () async {
-      // Unlike the direct client, where 403 is `permission_error`,
-      // OpenRouter documents 403 as a moderation or guardrail refusal.
-      // Calling it an auth failure sends someone to check a working key.
+    test('a 403 that names no reason blames neither key nor photo', () async {
+      // OpenRouter answers 403 for a flagged input, a spent budget, a missing
+      // permission and a region block. What the body says about each of them is
+      // in `openrouter_forbidden_test.dart`; this one says nothing.
       final client = FakeClient(status: 403, body: '{}');
 
       await expectLater(
@@ -729,7 +730,7 @@ void main() {
           isA<MealInterpreterException>().having(
             (e) => e.failure,
             'failure',
-            MealInterpreterFailure.rejected,
+            MealInterpreterFailure.forbidden,
           ),
         ),
       );

@@ -1,11 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:opennutritracker/core/domain/entity/intake_entity.dart';
-import 'package:opennutritracker/core/domain/entity/intake_type_entity.dart';
+import 'package:opennutritracker/core/presentation/widgets/ai_estimate_label.dart';
 import 'package:opennutritracker/core/presentation/widgets/app_card.dart';
 import 'package:opennutritracker/core/presentation/widgets/empty_hint.dart';
 import 'package:opennutritracker/core/styles/app_palette.dart';
 import 'package:opennutritracker/core/styles/dimens.dart';
 import 'package:opennutritracker/core/utils/navigation_options.dart';
+import 'package:opennutritracker/features/add_meal/presentation/add_meal_type.dart';
 import 'package:opennutritracker/features/home/domain/entity/nutrient_contribution_entity.dart';
 import 'package:opennutritracker/features/meal_detail/meal_detail_screen.dart';
 import 'package:opennutritracker/generated/l10n.dart';
@@ -38,14 +39,6 @@ class NutrientContributionsScreen extends StatelessWidget {
         MacroNutrient.carbs => S.of(context).carbsLabel,
         MacroNutrient.fat => S.of(context).fatLabel,
         MacroNutrient.protein => S.of(context).proteinLabel,
-      };
-
-  static String _mealLabel(BuildContext context, IntakeTypeEntity meal) =>
-      switch (meal) {
-        IntakeTypeEntity.breakfast => S.of(context).breakfastLabel,
-        IntakeTypeEntity.lunch => S.of(context).lunchLabel,
-        IntakeTypeEntity.dinner => S.of(context).dinnerLabel,
-        IntakeTypeEntity.snack => S.of(context).snackLabel,
       };
 
   @override
@@ -115,14 +108,20 @@ class NutrientContributionsScreen extends StatelessWidget {
                 ),
               ),
               title: Text(contribution.name),
-              subtitle: Text(
-                [
-                  contribution.meals
-                      .map((meal) => _mealLabel(context, meal))
-                      .join(', '),
-                  if (contribution.brands?.isNotEmpty ?? false)
-                    contribution.brands!,
-                ].join(' · '),
+              subtitle: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    [
+                      contribution.meals
+                          .map((meal) => AddMealType(meal).getTypeName(context))
+                          .join(', '),
+                      if (contribution.brands?.isNotEmpty ?? false)
+                        contribution.brands!,
+                    ].join(' · '),
+                  ),
+                  if (contribution.meal.isAiEstimate) const AiEstimateLabel(),
+                ],
               ),
               trailing: Column(
                 mainAxisAlignment: MainAxisAlignment.center,

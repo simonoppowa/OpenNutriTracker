@@ -2,8 +2,11 @@ package com.opennutritracker.ont.opennutritracker
 
 import android.app.LocaleManager
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.os.Build
 import android.os.LocaleList
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
 import io.flutter.embedding.android.FlutterFragmentActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
@@ -21,6 +24,12 @@ class MainActivity : FlutterFragmentActivity() {
     private val localeChannelName = "com.opennutritracker/locale"
     private val healthRationaleChannelName = "com.opennutritracker/health_rationale"
     private val healthConnectChannelName = "com.opennutritracker/health_connect"
+    private val deviceChannelName = "com.opennutritracker/device"
+    private val quickActionChannelName = "com.opennutritracker/quick_action"
+    private val openedFileChannelName = "com.opennutritracker/opened_file"
+
+    /** Tells Dart that a file is waiting in [OpenedFileInbox]. */
+    private var openedFileListener: (() -> Unit)? = null
 
     /**
      * Scope for the Health Connect reads, which are suspend functions.
@@ -44,8 +53,12 @@ class MainActivity : FlutterFragmentActivity() {
      */
     private var healthRationalePending = false
 
+    /** The folder the automatic export writes to (#1356). */
+    private val autoExportFolder = AutoExportFolderChannel(this)
+
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        autoExportFolder.register(flutterEngine.dartExecutor.binaryMessenger)
 
         // A cold start: the launching intent is the one held by the activity.
         // Or-ing rather than assigning so an intent that arrived through
@@ -93,6 +106,56 @@ class MainActivity : FlutterFragmentActivity() {
                             )
                         }
                     }
+                    // The energy behind those sessions. Read here rather than
+                    // through the health plugin, whose getData answers any
+                    // failure, a rate limit included, with an empty list
+                    // (#1459); here a refusal reaches Dart as an error.
+                    "readTotalCaloriesBurned" -> {
+                        val from = call.argument<Number>("fromMillis")?.toLong()
+                        val to = call.argument<Number>("toMillis")?.toLong()
+                        if (from == null || to == null) {
+                            result.error(
+                                "invalid_arguments",
+                                "readTotalCaloriesBurned needs fromMillis and toMillis",
+                                null,
+                            )
+                            return@setMethodCallHandler
+                        }
+                        answerFromHealthConnect(result) {
+                            HealthConnectWorkoutReader.readTotalCaloriesBurned(
+                                applicationContext,
+                                from,
+                                to,
+                            )
+                        }
+                    }
+                    // The same for active calories, which are optional: an
+                    // empty answer when the grant is missing, an error for
+                    // everything else.
+                    "readActiveCaloriesBurned" -> {
+                        val from = call.argument<Number>("fromMillis")?.toLong()
+                        val to = call.argument<Number>("toMillis")?.toLong()
+                        if (from == null || to == null) {
+                            result.error(
+                                "invalid_arguments",
+                                "readActiveCaloriesBurned needs fromMillis and toMillis",
+                                null,
+                            )
+                            return@setMethodCallHandler
+                        }
+                        answerFromHealthConnect(result) {
+                            HealthConnectWorkoutReader.readActiveCaloriesBurned(
+                                applicationContext,
+                                from,
+                                to,
+                            )
+                        }
+                    }
+                    "hasActiveCaloriesPermission" -> answerFromHealthConnect(result) {
+                        HealthConnectWorkoutReader.hasActiveCaloriesPermission(
+                            applicationContext,
+                        )
+                    }
                     // Whether the two grants a workout import needs are still
                     // held. Asked here rather than through the health plugin's
                     // `hasPermissions`, which calls `getGrantedPermissions()`
@@ -105,6 +168,30 @@ class MainActivity : FlutterFragmentActivity() {
                             applicationContext,
                         )
                     }
+                    else -> result.notImplemented()
+                }
+            }
+
+        // The manifest declares the microphone optional, so the app installs
+        // on tablets without one. Voice input asks here first and tells the
+        // user dictation is unavailable instead of failing silently.
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, deviceChannelName)
+            .setMethodCallHandler { call, result ->
+                when (call.method) {
+                    "hasMicrophone" -> result.success(
+                        packageManager.hasSystemFeature(PackageManager.FEATURE_MICROPHONE),
+                    )
+                    else -> result.notImplemented()
+                }
+            }
+
+        // Taps on the widget buttons (#832), which Dart pulls like the health
+        // rationale above and for the same reason.
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, quickActionChannelName)
+            .setMethodCallHandler { call, result ->
+                when (call.method) {
+                    "consumePendingRequest" ->
+                        result.success(QuickActionActivity.takePending()?.id)
                     else -> result.notImplemented()
                 }
             }
@@ -132,6 +219,26 @@ class MainActivity : FlutterFragmentActivity() {
                     else -> result.notImplemented()
                 }
             }
+
+        // Files other apps open with this one (#621), see [OpenFileActivity].
+        OpenedFileInbox.deleteLeftovers(applicationContext)
+        val openedFileChannel =
+            MethodChannel(flutterEngine.dartExecutor.binaryMessenger, openedFileChannelName)
+        openedFileChannel.setMethodCallHandler { call, result ->
+            when (call.method) {
+                "takeOpenedFile" -> result.success(OpenedFileInbox.take())
+                else -> result.notImplemented()
+            }
+        }
+        val listener = { openedFileChannel.invokeMethod("openedFileArrived", null) }
+        openedFileListener = listener
+        OpenedFileInbox.listen(listener)
+    }
+
+    override fun cleanUpFlutterEngine(flutterEngine: FlutterEngine) {
+        openedFileListener?.let(OpenedFileInbox::stopListening)
+        openedFileListener = null
+        super.cleanUpFlutterEngine(flutterEngine)
     }
 
     /**
@@ -185,7 +292,7 @@ class MainActivity : FlutterFragmentActivity() {
         }
 
     /**
-     * The activity is `launchMode="singleTop"`, so Health Connect reaching a
+     * The activity is `launchMode="singleTask"`, so Health Connect reaching a
      * process that is already running delivers the intent here instead of
      * starting a new activity. Reading only the launching intent would work
      * exactly once per process and then quietly stop.
@@ -197,8 +304,36 @@ class MainActivity : FlutterFragmentActivity() {
         }
     }
 
+    /**
+     * Closes the keyboard as the app is left (#1325, #1673), and also when
+     * something like a permission prompt only covers it.
+     *
+     * On Android 11 and later it does not survive the return anyway. This
+     * Flutter's `FlutterView` does not report itself as a text editor, so
+     * Android closes the keyboard when the window gets focus back, while the
+     * window itself still asks for it. It opens and closes again within a
+     * second, which moves the form under the user's finger, and Flutter can
+     * miss the second change: it then keeps the space for a keyboard that is
+     * no longer there. Closed on the way out, there is nothing to open, and
+     * the form is already in place on return.
+     *
+     * Older versions are left alone: the part of Flutter that misses the
+     * change only runs from Android 11 on.
+     *
+     * Remove this once the pinned Flutter contains flutter/flutter#193074,
+     * which lets Android keep the keyboard open across the switch.
+     */
+    override fun onPause() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            WindowCompat.getInsetsController(window, window.decorView)
+                .hide(WindowInsetsCompat.Type.ime())
+        }
+        super.onPause()
+    }
+
     override fun onDestroy() {
         healthConnectScope.cancel()
+        autoExportFolder.dispose()
         super.onDestroy()
     }
 

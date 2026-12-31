@@ -7,6 +7,9 @@
 /// BCP 47 locale, see SPConst.translationLocaleOf); foods without a
 /// translation for the user's locale fall back to their English name in
 /// `food_summary`.
+///
+/// English stays first: `OFFProductDTO.getLocaleName` walks [values] in
+/// order for its fallback name.
 enum SupportedLanguage {
   en,
   de,
@@ -18,35 +21,17 @@ enum SupportedLanguage {
   tr,
   uk,
   hu,
-  es;
+  es,
+  ru,
+  fr;
 
+  /// The language of [localeCode] (`fr`, `fr_CA`), or English when the
+  /// food sources are not asked for that language.
   factory SupportedLanguage.fromCode(String localeCode) {
-    final languageCode = localeCode.split('_').first;
-    switch (languageCode) {
-      case 'en':
-        return SupportedLanguage.en;
-      case 'de':
-        return SupportedLanguage.de;
-      case 'pl':
-        return SupportedLanguage.pl;
-      case 'zh':
-        return SupportedLanguage.zh;
-      case 'cs':
-        return SupportedLanguage.cs;
-      case 'it':
-        return SupportedLanguage.it;
-      case 'sk':
-        return SupportedLanguage.sk;
-      case 'tr':
-        return SupportedLanguage.tr;
-      case 'uk':
-        return SupportedLanguage.uk;
-      case 'hu':
-        return SupportedLanguage.hu;
-      case 'es':
-        return SupportedLanguage.es;
-      default:
-        return SupportedLanguage.en;
-    }
+    final languageCode = localeCode.split(RegExp('[_-]')).first;
+    return values.firstWhere(
+      (language) => language.name == languageCode,
+      orElse: () => SupportedLanguage.en,
+    );
   }
 }

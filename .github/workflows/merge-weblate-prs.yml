@@ -9,15 +9,17 @@ name: Merge Weblate pull requests
 # current head it approves the PR and merges it with a merge commit.
 #
 # It runs with a write token, so it filters on the branch Weblate owns and
-# never checks the PR out — nothing from the PR executes here.
+# never checks the PR out.
 #
-# pull_request_target executes the copy of this file on the DEFAULT branch
-# (main), whatever the pull request's base branch is — GitHub changed that
-# on 2025-12-08. The copy on develop is documentation until it reaches main,
-# so a change to this file ships the way a release-pipeline fix does: the
-# same commit as hotfix/* → main and as part of a PR → develop.
+# The event is pull_request, not pull_request_target: GitHub blocks the latter
+# on public repositories unless an Actions policy allows it, and the run then
+# fails before any job starts. Weblate pushes its branch to this repository,
+# not to a fork, so a pull_request run still gets the write token.
+#
+# pull_request runs this file as it is in the PR merged into develop, so a
+# change here takes effect once it is on develop; main doesn't need it first.
 on:
-  pull_request_target:
+  pull_request:
     types: [opened, synchronize, reopened]
     branches: [develop]
 

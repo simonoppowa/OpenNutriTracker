@@ -178,7 +178,11 @@ void main() {
     await getIt.reset();
   });
 
-  Future<void> pumpMealDetail(WidgetTester tester, MealEntity meal) async {
+  Future<void> pumpMealDetail(
+    WidgetTester tester,
+    MealEntity meal, {
+    bool imperial = false,
+  }) async {
     // Created here, inside the test body, not in setUp: a Completer made
     // outside the FakeAsync zone completes on the real event loop, which
     // `tester.pump` never runs, so hydration would land only after the
@@ -208,7 +212,7 @@ void main() {
                   meal,
                   IntakeTypeEntity.snack,
                   DateTime(2026, 9, 17),
-                  false,
+                  imperial,
                 ),
               ),
             ),
@@ -316,6 +320,36 @@ void main() {
     },
   );
 
+  testWidgets('Seabrook crisps: picking N/A again before hydration keeps 100', (
+    tester,
+  ) async {
+    await pumpMealDetail(tester, _thin(_seabrookCrispsSearchHit));
+    expect(quantityField(tester).text, '100');
+
+    // Not pumpAndSettle while hydration is in flight, see pumpMealDetail.
+    Future<void> pumpMenu() async {
+      for (var i = 0; i < 6; i++) {
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+    }
+
+    // The unit already showing, picked on purpose: a choice like any other.
+    await tester.tap(find.byType(DropdownButtonFormField<String>));
+    await pumpMenu();
+    await tester.tap(find.text(naLabel()).last);
+    await pumpMenu();
+
+    hydration.complete(_full(_seabrookCrispsProduct));
+    await tester.pumpAndSettle();
+
+    // Not the 1 serving (31.8 g) an untouched screen switches to.
+    expect(sheetProduct(tester).detailed, isTrue);
+    expect(quantityField(tester).text, '100');
+    expect(bloc!.state.selectedUnit, UnitDropdownItem.gml.toString());
+    expect(bloc!.state.totalQuantityConverted, '100.0');
+    expect(bloc!.state.totalKcal, closeTo(514, 1));
+  });
+
   testWidgets(
     'Seabrook multipack: a package quantity but no serving stays on grams',
     (tester) async {
@@ -339,6 +373,44 @@ void main() {
       expect(find.textContaining(l10nEn.servingLabel), findsNothing);
     },
   );
+
+  // Open Food Facts has 0 as the serving of some products, such as
+  // 3038359005572. "1 serving" of that was 0 g and 0 kcal.
+  for (final (serving, text) in [
+    (0, '0 g'),
+    (0, null),
+    (-30, null),
+    ('NaN', null),
+    (null, null),
+  ]) {
+    for (final imperial in [false, true]) {
+      testWidgets('a serving of $serving ("$text") opens on a weight, '
+          'imperial: $imperial', (tester) async {
+        await pumpMealDetail(
+          tester,
+          _full({
+            ..._seabrookMultipackProduct,
+            'serving_quantity': serving,
+            'serving_quantity_unit': 'g',
+            'serving_size': text,
+          }),
+          imperial: imperial,
+        );
+        await tester.pumpAndSettle();
+
+        expect(bloc!.state.selectedUnit, imperial ? 'oz' : 'g');
+        expect(quantityField(tester).text, imperial ? '1' : '100');
+        expect(bloc!.state.totalKcal, closeTo(imperial ? 141.7 : 500, 0.1));
+        // No nutrient column for a serving of 0 g either.
+        expect(find.textContaining(l10nEn.perServingLabel), findsNothing);
+
+        await tester.tap(find.byType(DropdownButtonFormField<String>));
+        await tester.pumpAndSettle();
+        expect(find.textContaining(l10nEn.servingLabel), findsNothing);
+        expect(find.text('0 g'), findsNothing);
+      });
+    }
+  }
 
   // #1307: a food starred from its thin search result keeps the full record
   // once its detail page hydrates it, so the favourite logs the serving and

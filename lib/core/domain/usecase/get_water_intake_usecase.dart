@@ -10,15 +10,30 @@ class GetWaterIntakeUsecase {
 
   GetWaterIntakeUsecase(this._waterIntakeRepository);
 
+  /// The entries of one logical day, in the order they were logged.
   Future<List<WaterIntakeEntity>> getEntriesForDay(
     DateTime logicalDayStart, {
     required int dayStartOffsetTotalMinutes,
   }) async {
-    final from = logicalDayStart.add(
-      Duration(minutes: dayStartOffsetTotalMinutes),
+    final day = logicalDayStart;
+    // Every entry the boundary could file here, then the rule that decides
+    // "today": a window of elapsed hours misses it when the clocks change.
+    // A day wider at each end, as a clock the current zone skips comes back
+    // in UTC (LoggedTime.localWallClock), hours off the same local time.
+    final nearby = await _waterIntakeRepository.getEntriesInRange(
+      DateTime(day.year, day.month, day.day - 1),
+      DateTime(day.year, day.month, day.day + 3),
     );
-    final to = from.add(const Duration(days: 1));
-    return _waterIntakeRepository.getEntriesInRange(from, to);
+    return nearby
+        .where(
+          (entry) => DayBoundaryCalc.isMomentInLogicalDayMinutes(
+            day,
+            entry.dateTime,
+            dayStartOffsetTotalMinutes,
+            clockReading: true,
+          ),
+        )
+        .toList();
   }
 
   Future<List<WaterIntakeEntity>> getTodayEntries({

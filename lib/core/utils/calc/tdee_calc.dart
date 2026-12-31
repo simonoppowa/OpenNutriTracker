@@ -1,9 +1,23 @@
 import 'package:opennutritracker/core/domain/entity/calories_profile_entity.dart';
+import 'package:opennutritracker/core/domain/entity/energy_equation_entity.dart';
 import 'package:opennutritracker/core/domain/entity/user_entity.dart';
 import 'package:opennutritracker/core/domain/entity/user_gender_entity.dart';
 import 'package:opennutritracker/core/utils/calc/pal_calc.dart';
 
 class TDEECalc {
+  /// The TDEE of [userEntity] by the equation chosen in Settings (#1311).
+  static double getTDEEKcal(
+    UserEntity userEntity, {
+    EnergyEquationEntity equation = EnergyEquationEntity.defaultEquation,
+  }) {
+    switch (equation) {
+      case EnergyEquationEntity.iom2005:
+        return getTDEEKcalIOM2005(userEntity);
+      case EnergyEquationEntity.mifflinStJeor:
+        return getTDEEKcalMifflinStJeor(userEntity);
+    }
+  }
+
   /// Returns the total daily energy expenditure (TDEE) of given userEntity
   /// based on 2005 IOM equation
   ///
@@ -30,24 +44,82 @@ class TDEECalc {
   /// which profile is selected.
   static double getTDEEKcalIOM2005(UserEntity userEntity) {
     final palValue = PalCalc.getPALValueFromActivityCategory(userEntity);
+    return _forReference(
+      userEntity,
+      male: () => iom2005MaleReferenceKcal(userEntity, palValue),
+      female: () => iom2005FemaleReferenceKcal(userEntity, palValue),
+    );
+  }
+
+  /// Returns the TDEE based on the Mifflin-St Jeor equation: its resting
+  /// energy expenditure times the activity level of
+  /// [PalCalc.getRestingEnergyMultiplier].
+  ///
+  /// Mifflin MD, St Jeor ST, Hill LA, Scott BJ, Daugherty SA, Koh YO (1990).
+  /// A new predictive equation for resting energy expenditure in healthy
+  /// individuals. Am J Clin Nutr 51(2):241-247.
+  /// https://doi.org/10.1093/ajcn/51.2.241
+  ///
+  /// Gender and calorie profile pick the male or female constant, or the
+  /// mean of both, exactly as in [getTDEEKcalIOM2005]. The equation was
+  /// derived from adults aged 19 to 78, of normal weight and with obesity,
+  /// so it has no BMI branch; outside those ages it is extrapolated, as the
+  /// IOM equation is below 19. See
+  /// `docs/tdee-mifflin-st-jeor-verification.md`.
+  static double getTDEEKcalMifflinStJeor(UserEntity userEntity) =>
+      _forReference(
+        userEntity,
+        male: () => mifflinMaleReferenceKcal(userEntity),
+        female: () => mifflinFemaleReferenceKcal(userEntity),
+      );
+
+  /// Picks the reference formula [userEntity]'s gender and calorie profile
+  /// call for, or the mean of both. Shared by the equations so they cannot
+  /// treat a user differently.
+  static double _forReference(
+    UserEntity userEntity, {
+    required double Function() male,
+    required double Function() female,
+  }) {
     switch (userEntity.gender) {
       case UserGenderEntity.male:
-        return iom2005MaleReferenceKcal(userEntity, palValue);
+        return male();
       case UserGenderEntity.female:
-        return iom2005FemaleReferenceKcal(userEntity, palValue);
+        return female();
       case UserGenderEntity.nonBinary:
         switch (userEntity.caloriesProfile ?? CaloriesProfileEntity.averaged) {
           case CaloriesProfileEntity.averaged:
-            return (iom2005MaleReferenceKcal(userEntity, palValue) +
-                    iom2005FemaleReferenceKcal(userEntity, palValue)) /
-                2;
+            return (male() + female()) / 2;
           case CaloriesProfileEntity.estrogenTypical:
-            return iom2005FemaleReferenceKcal(userEntity, palValue);
+            return female();
           case CaloriesProfileEntity.testosteroneTypical:
-            return iom2005MaleReferenceKcal(userEntity, palValue);
+            return male();
         }
     }
   }
+
+  /// Daily energy from the male Mifflin-St Jeor equation. Public for the
+  /// same reason as [iom2005MaleReferenceKcal].
+  ///
+  /// REE = 10 x weight [kg] + 6.25 x height [cm] - 5 x age [y] + 5
+  static double mifflinMaleReferenceKcal(UserEntity userEntity) =>
+      _mifflinKcal(userEntity, mifflinMaleConstant);
+
+  /// Daily energy from the female Mifflin-St Jeor equation.
+  ///
+  /// REE = 10 x weight [kg] + 6.25 x height [cm] - 5 x age [y] - 161
+  static double mifflinFemaleReferenceKcal(UserEntity userEntity) =>
+      _mifflinKcal(userEntity, mifflinFemaleConstant);
+
+  static const mifflinMaleConstant = 5;
+  static const mifflinFemaleConstant = -161;
+
+  static double _mifflinKcal(UserEntity userEntity, int constant) =>
+      (10 * userEntity.weightKG +
+          6.25 * userEntity.heightCM -
+          5 * userEntity.age +
+          constant) *
+      PalCalc.getRestingEnergyMultiplier(userEntity.pal);
 
   /// Single-side male reference result for a given PAL value. Public so the
   /// calorie-goal transparency breakdown can show each reference side of an

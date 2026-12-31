@@ -11,8 +11,9 @@ IntakeEntity intakeOf(
   double protein100 = 0,
   double carbs100 = 0,
   IntakeTypeEntity type = IntakeTypeEntity.lunch,
+  MealSourceEntity source = MealSourceEntity.custom,
 }) => IntakeEntity(
-  id: '$name-${type.name}',
+  id: '$name-${type.key}',
   unit: 'g',
   amount: grams,
   type: type,
@@ -34,7 +35,7 @@ IntakeEntity intakeOf(
       saturatedFat100: 0,
       fiber100: 0,
     ),
-    source: MealSourceEntity.custom,
+    source: source,
   ),
   dateTime: DateTime(2026, 10, 23),
 );
