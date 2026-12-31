@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_cache_manager/flutter_cache_manager.dart';
 import 'package:intl/intl.dart';
 import 'package:opennutritracker/core/domain/entity/intake_entity.dart';
+import 'package:opennutritracker/core/presentation/widgets/ai_estimate_label.dart';
 import 'package:opennutritracker/core/presentation/widgets/app_card.dart';
 import 'package:opennutritracker/core/presentation/widgets/logged_food_nutrients_sheet.dart';
 import 'package:opennutritracker/core/presentation/widgets/meal_value_unit_text.dart';
@@ -14,6 +15,7 @@ import 'package:opennutritracker/core/styles/dimens.dart';
 import 'package:opennutritracker/core/utils/calc/day_boundary_calc.dart';
 import 'package:opennutritracker/core/utils/calc/serving_step_calc.dart';
 import 'package:opennutritracker/core/utils/energy_display.dart';
+import 'package:opennutritracker/core/utils/energy_macros_visibility.dart';
 import 'package:opennutritracker/core/utils/locator.dart';
 import 'package:opennutritracker/features/add_meal/domain/entity/meal_entity.dart';
 import 'package:opennutritracker/features/add_meal/util/food_emoji_resolver.dart';
@@ -98,7 +100,9 @@ class IntakeCard extends StatelessWidget {
     final radius = BorderRadius.circular(Dimens.radiusM);
     final spacing = DaySpacing.of(context);
     final s = S.of(context);
+    final showEnergyAndMacros = showsEnergyAndMacros(context);
     final macro = switch (sortType) {
+      final sort? when sort.ranksEnergyOrMacros && !showEnergyAndMacros => null,
       DiarySortType.protein => (intake.totalProteinsGram, s.proteinLabel),
       DiarySortType.carbs => (intake.totalCarbsGram, s.carbsLabel),
       DiarySortType.fat => (intake.totalFatsGram, s.fatLabel),
@@ -154,11 +158,26 @@ class IntakeCard extends StatelessWidget {
                         overflow: TextOverflow.ellipsis,
                       ),
                       const SizedBox(height: 2),
-                      _Amount(
-                        intake: intake,
-                        usesImperialUnits: usesImperialUnits,
-                        editable: onItemTapped != null,
-                      ),
+                      // A Quick Add without a weight has no amount to show,
+                      // only the made-up 100 g/ml it is stored at (#705), and
+                      // no amount to change, so no pencil either.
+                      if (intake.hasFixedTotals)
+                        Text(
+                          s.quickAddCardLabel,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: textTheme.bodySmall?.copyWith(
+                            color: palette.textMuted,
+                          ),
+                        )
+                      else
+                        _Amount(
+                          intake: intake,
+                          usesImperialUnits: usesImperialUnits,
+                          editable: onItemTapped != null,
+                        ),
+                      if (intake.meal.isAiEstimate)
+                        const AiEstimateLabel(),
                     ],
                   ),
                 ),
@@ -181,19 +200,23 @@ class IntakeCard extends StatelessWidget {
                             fontWeight: FontWeight.w700,
                           ),
                         ),
-                      Text(
-                        EnergyDisplay.formatWithUnit(context, intake.totalKcal),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: macro == null
-                            ? textTheme.labelMedium?.copyWith(
-                                color: palette.textStrong,
-                                fontWeight: FontWeight.w700,
-                              )
-                            : textTheme.bodySmall?.copyWith(
-                                color: palette.textMuted,
-                              ),
-                      ),
+                      if (showEnergyAndMacros)
+                        Text(
+                          EnergyDisplay.formatWithUnit(
+                            context,
+                            intake.totalKcal,
+                          ),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: macro == null
+                              ? textTheme.labelMedium?.copyWith(
+                                  color: palette.textStrong,
+                                  fontWeight: FontWeight.w700,
+                                )
+                              : textTheme.bodySmall?.copyWith(
+                                  color: palette.textMuted,
+                                ),
+                        ),
                       if (time != null)
                         ConstrainedBox(
                           constraints: BoxConstraints(
@@ -294,6 +317,14 @@ class IntakeCard extends StatelessWidget {
   }
 
   void onTappedItem(BuildContext context, bool usesImperialUnits) {
+    // Its totals were typed for no particular weight, so there is no
+    // amount to change them by (#705). Say so rather than ignore the tap.
+    if (intake.hasFixedTotals) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(S.of(context).quickAddFixedTotalsSnack)),
+      );
+      return;
+    }
     onItemTapped?.call(context, intake, usesImperialUnits);
   }
 }

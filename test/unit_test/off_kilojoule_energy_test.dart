@@ -23,6 +23,7 @@ import 'package:package_info_plus/package_info_plus.dart';
 import 'package:provider/provider.dart';
 
 import '../helpers/fake_favourites.dart';
+import '../helpers/fake_kept_barcodes.dart';
 import '../helpers/hive_test_setup.dart';
 
 // An Open Food Facts product whose label states its energy only in kJ. The
@@ -248,6 +249,7 @@ void main() {
       _NoCustomMeals(),
       cache,
       favourites.toggle,
+      FakeGetConfig(),
     ).searchProductByBarcode(_code);
 
     test('has them on the first scan after the next app start', () async {

@@ -22,6 +22,7 @@ import 'package:opennutritracker/core/data/repository/config_repository.dart';
 import 'package:opennutritracker/core/utils/app_locale_sync.dart';
 import 'package:opennutritracker/core/utils/navigation_options.dart';
 import 'package:opennutritracker/core/utils/compact_layout_provider.dart';
+import 'package:opennutritracker/core/utils/energy_macros_visibility.dart';
 import 'package:opennutritracker/core/utils/energy_unit_provider.dart';
 import 'package:opennutritracker/core/utils/locator.dart';
 import 'package:opennutritracker/core/utils/daily_reminder_scheduler.dart';
@@ -39,6 +40,8 @@ import 'package:opennutritracker/features/settings/presentation/bloc/settings_bl
 import 'package:opennutritracker/features/trends/presentation/bloc/trends_bloc.dart';
 import 'package:opennutritracker/features/settings/domain/auto_export_service.dart';
 import 'package:opennutritracker/features/settings/presentation/widgets/auto_export_screen.dart';
+import 'package:opennutritracker/features/settings/domain/daily_totals_service.dart';
+import 'package:opennutritracker/features/settings/presentation/widgets/daily_totals_screen.dart';
 import 'package:opennutritracker/features/settings/presentation/widgets/export_import_dialog.dart';
 import 'package:opennutritracker/features/settings/presentation/widgets/import_custom_food_data_dialog.dart';
 import 'package:opennutritracker/features/settings/presentation/widgets/food_sources_screen.dart';
@@ -426,6 +429,23 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 palette: palette,
                 tiles: [
                   _SettingsSwitchTile(
+                    identifier: 'settings-show-energy-and-macros',
+                    palette: palette,
+                    icon: Icons.visibility_rounded,
+                    title: S.of(context).settingsShowEnergyAndMacrosLabel,
+                    subtitle: S.of(context).settingsShowEnergyAndMacrosSubtitle,
+                    value: state.showEnergyAndMacros,
+                    onChanged: (bool value) async {
+                      final visibility =
+                          context.read<EnergyMacrosVisibilityProvider>();
+                      // Stored first: Home reads it back for the widget.
+                      await _settingsBloc.setShowEnergyAndMacros(value);
+                      visibility.update(value);
+                      _settingsBloc.add(LoadSettingsEvent());
+                      _homeBloc.add(LoadItemsEvent());
+                    },
+                  ),
+                  _SettingsSwitchTile(
                     palette: palette,
                     icon: Icons.directions_run_rounded,
                     title: S.of(context).settingsShowActivityTracking,
@@ -529,6 +549,21 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       _settingsBloc.add(LoadSettingsEvent());
                       // The Trends nutrient chart offers more with it (#1507).
                       _trendsBloc.add(const RefreshTrendsEvent());
+                    },
+                  ),
+                  _SettingsSwitchTile(
+                    identifier: 'settings-show-bmi-card',
+                    palette: palette,
+                    icon: Icons.speed_rounded,
+                    title: S.of(context).settingsShowBmiCardLabel,
+                    subtitle: S.of(context).settingsShowBmiCardSubtitle,
+                    value: state.showBmiCard,
+                    onChanged: (bool value) async {
+                      // Both reloads read the flag back, so it must be
+                      // stored first.
+                      await _settingsBloc.setShowBmiCard(value);
+                      _settingsBloc.add(LoadSettingsEvent());
+                      _profileBloc.add(LoadProfileEvent());
                     },
                   ),
                   // #1518: one switch for every AI surface — the Snap meal tile,
@@ -740,6 +775,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       service: locator<AutoExportService>(),
                       palette: palette,
                     ),
+                  DailyTotalsTile(
+                    service: locator<DailyTotalsService>(),
+                    palette: palette,
+                  ),
                   SettingsTile(
                     identifier: 'settings-diary-import',
                     palette: palette,
@@ -1718,7 +1757,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                               },
                       ),
                       if (locked) ...[
-                        const SizedBox(height: 8),
+                        const SizedBox(height: Dimens.spacing8),
                         Text(
                           S.of(context).settingsDemoPrivacyNote,
                           style: Theme.of(context).textTheme.bodySmall,
@@ -1787,7 +1826,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
             child: Row(
               children: [
                 const Icon(Icons.code_outlined),
-                const SizedBox(width: 8.0),
+                const SizedBox(width: Dimens.spacing8),
                 Text(S.of(context).settingsSourceCodeLabel),
               ],
             ),
@@ -1799,7 +1838,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
             child: Row(
               children: [
                 const Icon(Icons.policy_outlined),
-                const SizedBox(width: 8.0),
+                const SizedBox(width: Dimens.spacing8),
                 Text(S.of(context).privacyPolicyLabel),
               ],
             ),

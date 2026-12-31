@@ -16,11 +16,13 @@ import 'package:opennutritracker/features/diary/presentation/bloc/calendar_day_b
 import 'package:opennutritracker/features/diary/presentation/bloc/diary_bloc.dart';
 import 'package:opennutritracker/features/home/presentation/bloc/home_bloc.dart';
 import 'package:opennutritracker/features/profile/presentation/bloc/profile_bloc.dart';
+import 'package:opennutritracker/features/settings/domain/daily_totals_service.dart';
 import 'package:opennutritracker/features/settings/presentation/bloc/settings_bloc.dart';
 import 'package:opennutritracker/features/settings/settings_screen.dart';
 import 'package:opennutritracker/features/trends/presentation/bloc/trends_bloc.dart';
 import 'package:opennutritracker/generated/l10n.dart';
 
+import '../../helpers/fake_daily_totals_service.dart';
 import '../../helpers/fake_notification_platform.dart';
 import '../../helpers/test_l10n.dart';
 
@@ -118,6 +120,7 @@ void main() {
       ..registerSingleton<DiaryBloc>(_FakeDiaryBloc())
       ..registerSingleton<CalendarDayBloc>(_FakeCalendarDayBloc())
       ..registerSingleton<TrendsBloc>(_FakeTrendsBloc())
+      ..registerSingleton<DailyTotalsService>(FakeDailyTotalsService())
       ..registerSingleton<AiCredentialStorage>(credentials)
       ..registerSingleton<AiEndpointProbeRunner>(
         AiEndpointProbeRunner(credentials, _FakeProber()),

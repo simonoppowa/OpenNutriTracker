@@ -9,6 +9,7 @@ import 'package:opennutritracker/core/domain/usecase/get_profiles_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/split_recipe_intake_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/step_intake_serving_usecase.dart';
 import 'package:opennutritracker/core/presentation/widgets/copy_dialog.dart';
+import 'package:opennutritracker/core/presentation/widgets/copy_to_meal_dialog.dart';
 import 'package:opennutritracker/core/presentation/widgets/copy_to_profile_sheet.dart';
 import 'package:opennutritracker/core/presentation/widgets/delete_all_dialog.dart';
 import 'package:opennutritracker/core/presentation/widgets/intake_card.dart';
@@ -20,6 +21,7 @@ import 'package:opennutritracker/core/styles/day_spacing.dart';
 import 'package:opennutritracker/core/styles/dimens.dart';
 import 'package:opennutritracker/core/utils/calc/day_boundary_calc.dart';
 import 'package:opennutritracker/core/utils/energy_display.dart';
+import 'package:opennutritracker/core/utils/energy_macros_visibility.dart';
 import 'package:opennutritracker/core/utils/locator.dart';
 import 'package:opennutritracker/core/utils/reload_diary_and_trends.dart';
 import 'package:opennutritracker/core/utils/navigation_options.dart';
@@ -36,6 +38,7 @@ import 'package:opennutritracker/features/home/presentation/bloc/home_bloc.dart'
 import 'package:opennutritracker/features/home/presentation/screens/import_meal_scanner_screen.dart';
 import 'package:opennutritracker/features/home/presentation/widgets/shared_meal_import_dialogs.dart';
 import 'package:opennutritracker/features/home/presentation/widgets/shared_meal_importer.dart';
+import 'package:opennutritracker/features/meal_detail/presentation/bloc/meal_detail_bloc.dart';
 import 'package:opennutritracker/features/recipes/presentation/screens/recipe_builder_screen.dart';
 import 'package:opennutritracker/features/recipes/util/recipe_ingredient_from_intake.dart';
 import 'package:opennutritracker/generated/l10n.dart';
@@ -132,6 +135,7 @@ class IntakeVerticalList extends StatefulWidget {
 }
 
 class _IntakeVerticalListState extends State<IntakeVerticalList> {
+  static final _log = Logger('IntakeVerticalList');
   late HomeBloc _homeBloc;
 
   /// The ids of the rows in the order they had when a serving was stepped.
@@ -202,10 +206,16 @@ class _IntakeVerticalListState extends State<IntakeVerticalList> {
   bool get _hasMealKcalTarget =>
       widget.mealKcalTarget != null && widget.mealKcalTarget! > 0;
 
-  bool get _shouldShowHeaderSummary =>
-      widget.intakeList.isNotEmpty || _hasMealKcalTarget;
+  bool get _shouldShowHeaderSummary => showsEnergyAndMacros(context)
+      ? widget.intakeList.isNotEmpty || _hasMealKcalTarget
+      : widget.showMealMacros && widget.intakeList.isNotEmpty;
 
   String _buildHeaderSummary(BuildContext context) {
+    if (!showsEnergyAndMacros(context)) {
+      // Spelled out: a lone "20 p" would not say what it counts (#1312).
+      return '${totalProteinsGram.toInt()} ${S.of(context).gramUnit} '
+          '${S.of(context).proteinLabel}';
+    }
     final consumed = EnergyDisplay.formatValue(context, totalKcal);
     final kcalLine = _hasMealKcalTarget
         ? S.of(context).diaryMealEnergyConsumedOfTarget(
@@ -225,6 +235,8 @@ class _IntakeVerticalListState extends State<IntakeVerticalList> {
 
   /// The header summary in words, "20 g carbs" rather than "20 C".
   String _headerSummaryLabel(BuildContext context) {
+    // The protein on its own is spelled out already.
+    if (!showsEnergyAndMacros(context)) return _buildHeaderSummary(context);
     final s = S.of(context);
     final consumed = EnergyDisplay.formatValue(context, totalKcal);
     final kcalLine = _hasMealKcalTarget
@@ -337,6 +349,8 @@ class _IntakeVerticalListState extends State<IntakeVerticalList> {
                                 intakes, selectedMealType, startedOn);
                           }
                           break;
+                        case VerticalListPopupMenuSelections.onCopyToMeal:
+                          await _copyToOtherMeal(intakes);
                         case VerticalListPopupMenuSelections.onDelete:
                           final shouldDeleteIntakes = await showDialog<bool>(
                               context: context,
@@ -408,6 +422,19 @@ class _IntakeVerticalListState extends State<IntakeVerticalList> {
                             PopupMenuItem<VerticalListPopupMenuSelections>(
                                 value: VerticalListPopupMenuSelections.onCopy,
                                 child: Text(S.of(context).dialogCopyLabel)),
+                          // #842: into another meal of the day shown, on
+                          // any day, next to "Copy to today" on a past one.
+                          if (widget.intakeList.isNotEmpty)
+                            PopupMenuItem<VerticalListPopupMenuSelections>(
+                              value:
+                                  VerticalListPopupMenuSelections.onCopyToMeal,
+                              child: Semantics(
+                                identifier: 'intake-copy-to-other-meal',
+                                child: Text(
+                                  S.of(context).copyToOtherMealLabel,
+                                ),
+                              ),
+                            ),
                           if (widget.intakeList.isNotEmpty)
                             PopupMenuItem<VerticalListPopupMenuSelections>(
                                 value: VerticalListPopupMenuSelections.onDelete,
@@ -427,7 +454,13 @@ class _IntakeVerticalListState extends State<IntakeVerticalList> {
                             PopupMenuItem<VerticalListPopupMenuSelections>(
                                 value: VerticalListPopupMenuSelections.onShare,
                                 child: Text(S.of(context).shareMealLabel)),
-                          if (widget.intakeList.isNotEmpty)
+                          // Not with an AI estimate in it (#1640): a recipe is
+                          // one food and cannot say that part of it was
+                          // estimated.
+                          if (widget.intakeList.isNotEmpty &&
+                              !widget.intakeList.any(
+                                (intake) => intake.meal.isAiEstimate,
+                              ))
                             PopupMenuItem<VerticalListPopupMenuSelections>(
                               value: VerticalListPopupMenuSelections
                                   .onCreateRecipe,
@@ -595,6 +628,50 @@ class _IntakeVerticalListState extends State<IntakeVerticalList> {
     );
   }
 
+  /// "Copy to other meal" (#842): copies [intakes] into a meal the user
+  /// picks, on the day they are logged on, and says how many it copied.
+  Future<void> _copyToOtherMeal(List<IntakeEntity> intakes) async {
+    // The profile these entries belong to, before the picker gives a
+    // profile switch the chance to land.
+    final startedOn = ProfileStamp.now();
+    final target = await showDialog<AddMealType>(
+      context: context,
+      builder: (_) => CopyToMealDialog(
+        source: widget.addMealType,
+        extraMealTypes: widget.extraMealTypes,
+      ),
+    );
+    if (target == null || !mounted) return;
+    // Read before the copy: the refresh after it can rebuild Home without
+    // this section, taking its context along.
+    final messenger = ScaffoldMessenger.of(context);
+    final l10n = S.of(context);
+    final targetName = target.getTypeName(context);
+    String? message;
+    try {
+      final copied = await locator<MealDetailBloc>().copyIntakesToMeal(
+        context,
+        intakes,
+        target.getIntakeType(),
+        startedOn: startedOn,
+      );
+      // 0: a profile switch got there first and nothing was copied.
+      if (copied > 0) message = l10n.copiedToMealSnackbar(copied, targetName);
+    } on CopyIntakesToMealException catch (e) {
+      _log.warning(
+        'Copy to other meal stopped after ${e.copied}',
+        e.cause,
+        e.stackTrace,
+      );
+      message = l10n.copyToMealFailedSnackbar(targetName);
+    }
+    // Refreshed after a partial copy too, so what did land shows.
+    _refreshPages();
+    if (message != null) {
+      messenger.showSnackBar(SnackBar(content: Text(message)));
+    }
+  }
+
   bool _canSplit(IntakeEntity intake) =>
       intake.meal.source == MealSourceEntity.recipe &&
       locator<SplitRecipeIntakeUsecase>().canSplit(intake);
@@ -635,6 +712,7 @@ class _IntakeVerticalListState extends State<IntakeVerticalList> {
 
   Widget _buildSortMenu(BuildContext context) {
     final current = widget.sortType ?? DiarySortType.timeAdded;
+    final showEnergyAndMacros = showsEnergyAndMacros(context);
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final palette = isDark ? AppPalette.dark : AppPalette.light;
     return Semantics(
@@ -655,26 +733,29 @@ class _IntakeVerticalListState extends State<IntakeVerticalList> {
             checked: current == DiarySortType.timeAdded,
             child: Text(S.of(context).diarySortByTime),
           ),
-          CheckedPopupMenuItem<DiarySortType>(
-            value: DiarySortType.kcal,
-            checked: current == DiarySortType.kcal,
-            child: Text(S.of(context).diarySortByKcal),
-          ),
+          if (showEnergyAndMacros)
+            CheckedPopupMenuItem<DiarySortType>(
+              value: DiarySortType.kcal,
+              checked: current == DiarySortType.kcal,
+              child: Text(S.of(context).diarySortByKcal),
+            ),
           CheckedPopupMenuItem<DiarySortType>(
             value: DiarySortType.protein,
             checked: current == DiarySortType.protein,
             child: Text(S.of(context).diarySortByProtein),
           ),
-          CheckedPopupMenuItem<DiarySortType>(
-            value: DiarySortType.carbs,
-            checked: current == DiarySortType.carbs,
-            child: Text(S.of(context).diarySortByCarbs),
-          ),
-          CheckedPopupMenuItem<DiarySortType>(
-            value: DiarySortType.fat,
-            checked: current == DiarySortType.fat,
-            child: Text(S.of(context).diarySortByFat),
-          ),
+          if (showEnergyAndMacros) ...[
+            CheckedPopupMenuItem<DiarySortType>(
+              value: DiarySortType.carbs,
+              checked: current == DiarySortType.carbs,
+              child: Text(S.of(context).diarySortByCarbs),
+            ),
+            CheckedPopupMenuItem<DiarySortType>(
+              value: DiarySortType.fat,
+              checked: current == DiarySortType.fat,
+              child: Text(S.of(context).diarySortByFat),
+            ),
+          ],
         ],
       ),
     );

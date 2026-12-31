@@ -169,11 +169,13 @@ Future<IntakeEntity> _add(
   Map<ExtraNutrient, String> typed, {
   bool kj = false,
   bool closeSection = false,
+  String? weight,
 }) async {
   final tray = LogTray();
   addTearDown(tray.dispose);
   await _openSheet(tester, tray: tray, kj: kj);
   await _enterRequired(tester);
+  if (weight != null) await _enter(tester, _field('quick-add-weight'), weight);
   await _toggleSection(tester);
   for (final MapEntry(key: nutrient, value: text) in typed.entries) {
     await _enter(tester, _extraField(nutrient), text);
@@ -393,6 +395,38 @@ void main() {
   });
 
   group('the totals', () {
+    testWidgets('typed with a weight are totals for that weight (#705)', (
+      tester,
+    ) async {
+      final intake = await _add(tester, {
+        for (final MapEntry(key: nutrient, :value) in _typed.entries)
+          nutrient: '$value',
+      }, weight: '250');
+      expect(intake.amount, 250);
+      expect(intake.hasFixedTotals, isFalse);
+
+      // Stored per 100 g of the real 250 g, so the entry adds up to what
+      // was typed, and half the weight to half of it.
+      final stored = _stored(intake.meal.nutriments);
+      for (final MapEntry(key: nutrient, :value) in _typed.entries) {
+        expect(stored[nutrient], closeTo(value * 100 / 250, 1e-9));
+      }
+      _expectTotals(_dayTotals([intake]));
+      _expectTotals(
+        _dayTotals([
+          IntakeEntity(
+            id: intake.id,
+            unit: intake.unit,
+            amount: 125,
+            type: intake.type,
+            meal: intake.meal,
+            dateTime: intake.dateTime,
+          ),
+        ]),
+        factor: 0.5,
+      );
+    });
+
     testWidgets('reach the day unchanged through the box and the backup, and '
         'follow a changed amount', (tester) async {
       final intake = await _add(tester, {

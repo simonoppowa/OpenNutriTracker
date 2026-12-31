@@ -1,4 +1,7 @@
+import 'package:meta/meta.dart';
+import 'package:opennutritracker/features/add_meal/domain/meal_estimate.dart';
 import 'package:opennutritracker/features/add_meal/domain/meal_interpreter_exception.dart';
+import 'package:opennutritracker/features/add_meal/domain/meal_tool.dart';
 import 'package:opennutritracker/features/add_meal/util/meal_text_parser.dart';
 
 export 'package:opennutritracker/features/add_meal/domain/meal_interpreter_exception.dart';
@@ -27,7 +30,16 @@ final class MealPhotoContent extends MealContent {
   final String mediaType;
   final String base64Data;
 
-  const MealPhotoContent({required this.mediaType, required this.base64Data});
+  /// What the user typed alongside the photo ("2 eggs, the cheese is
+  /// sulguni"), or null. It names what the picture cannot show, and it is
+  /// the only place a photo's amount may come from.
+  final String? note;
+
+  const MealPhotoContent({
+    required this.mediaType,
+    required this.base64Data,
+    this.note,
+  });
 }
 
 /// The text part that accompanies a photo. Short on purpose: the system
@@ -35,12 +47,26 @@ final class MealPhotoContent extends MealContent {
 /// for.
 const mealPhotoContentPrompt = 'List the foods in this photo.';
 
+/// The text part sent with a photo: [mealPhotoContentPrompt], and the user's
+/// note when there is one, quoted so it reads as theirs.
+String mealPhotoContentText(String? note) {
+  final trimmed = note?.trim() ?? '';
+  return trimmed.isEmpty
+      ? mealPhotoContentPrompt
+      : '$mealPhotoContentPrompt\nThe user\'s note: "$trimmed"';
+}
+
 const mealItemsToolName = 'log_meal_items';
 
 const mealItemsToolDescription = 'Record the food items found.';
 
 /// The schema every provider is held to. **No nutrition fields, by
 /// construction.**
+///
+/// Still true now that a model may estimate a food no database has (#1640):
+/// that is a second tool with a schema of its own, `mealEstimatesToolSchema`,
+/// sent only for the foods that missed. A meal is always read with this one,
+/// so a food that matched is never asked for a number.
 ///
 /// `portion` is not one, and the distinction is the whole design rather than
 /// a technicality. It is a **lookup key** into the food's own portions — the
@@ -92,9 +118,20 @@ const mealItemsToolSchema = {
           },
           'query': {
             'type': 'string',
+            // Which language that is depends on the app language, so only the
+            // system prompt names it (see appLanguageNote).
             'description':
-                'Food name only, no amount, in the user\'s '
-                'language.',
+                'Food name only, no amount, in the language the '
+                'instructions ask for.',
+          },
+          // A second name and no more than that: what the user's own foods
+          // are searched by where `query` is in English (see
+          // appLanguageNote). Not sent to any food database.
+          'user_query': {
+            'type': 'string',
+            'description':
+                'The same food name in the user\'s own language. Only if '
+                'the instructions ask for it.',
           },
           'quantity': {
             'type': 'number',
@@ -133,6 +170,12 @@ const mealItemsToolSchema = {
   'required': ['items'],
   'additionalProperties': false,
 };
+
+const mealItemsTool = MealTool(
+  name: mealItemsToolName,
+  description: mealItemsToolDescription,
+  schema: mealItemsToolSchema,
+);
 
 /// Reads the `items` array a forced tool call returned.
 ///
@@ -193,10 +236,12 @@ ParsedMealItem? _mealItemFrom(Map<dynamic, dynamic> raw) {
     _ => null,
   };
 
+  final rawUserQuery = raw['user_query'];
   final rawUnit = raw['unit'];
   final rawPortion = raw['portion'];
   return ParsedMealItem(
     query: query,
+    userQuery: rawUserQuery is String ? rawUserQuery : null,
     quantity: quantity,
     unit: rawUnit is String ? rawUnit : null,
     // A non-string is dropped rather than coerced: this is a key to look
@@ -227,4 +272,50 @@ abstract interface class MealItemsApi {
     required MealContent content,
     required String system,
   });
+
+  /// Asks for energy and macros of [foods], none of which a database had.
+  ///
+  /// Keyed by index into [foods]. A food that is absent got no usable
+  /// estimate: the model left it out, or its numbers failed a check in
+  /// `mealEstimatesFromJson`. Sends the food names and amounts and nothing
+  /// else, so a photograph is never sent a second time. Raises as
+  /// [requestItems] does.
+  Future<Map<int, MealEstimate>> requestEstimates(List<ParsedMealItem> foods);
+}
+
+/// Both requests of a [MealItemsApi] over one forced tool call, which is all
+/// that differs between the providers.
+mixin MealToolCalls implements MealItemsApi {
+  /// Makes one forced call of [tool] and returns its raw `items`.
+  @protected
+  Future<Object?> callTool({
+    required MealTool tool,
+    required MealContent content,
+    required String system,
+  });
+
+  @override
+  Future<MealTextParseResult> requestItems({
+    required MealContent content,
+    required String system,
+  }) async => validateParsedMealItems(
+    mealItemsFromJson(
+      await callTool(tool: mealItemsTool, content: content, system: system),
+    ),
+    // Only the typed path corroborates: a photograph states no units at
+    // all, and its own counts-only filter already drops them.
+    statedIn: content is MealTextContent ? content.text : null,
+  );
+
+  @override
+  Future<Map<int, MealEstimate>> requestEstimates(
+    List<ParsedMealItem> foods,
+  ) async => mealEstimatesFromJson(
+    await callTool(
+      tool: mealEstimatesTool,
+      content: MealTextContent(mealEstimatesPrompt(foods)),
+      system: mealEstimatesSystemPrompt,
+    ),
+    foods,
+  );
 }

@@ -6,6 +6,7 @@ import 'package:logging/logging.dart';
 import 'package:opennutritracker/core/domain/entity/intake_entity.dart';
 import 'package:opennutritracker/core/domain/entity/intake_type_entity.dart';
 import 'package:opennutritracker/core/domain/entity/kept_barcode_entity.dart';
+import 'package:opennutritracker/core/presentation/widgets/ai_estimate_label.dart';
 import 'package:opennutritracker/core/presentation/widgets/meal_value_unit_text.dart';
 import 'package:opennutritracker/core/presentation/widgets/image_full_screen.dart';
 import 'package:opennutritracker/core/presentation/widgets/user_image.dart';
@@ -14,6 +15,7 @@ import 'package:opennutritracker/core/styles/dimens.dart';
 import 'package:opennutritracker/core/domain/usecase/get_config_usecase.dart';
 import 'package:opennutritracker/core/utils/calc/unit_calc.dart';
 import 'package:opennutritracker/core/utils/energy_display.dart';
+import 'package:opennutritracker/core/utils/energy_macros_visibility.dart';
 import 'package:opennutritracker/core/utils/extensions.dart';
 import 'package:opennutritracker/core/utils/locator.dart';
 import 'package:opennutritracker/core/utils/demo/unsplash_attribution.dart';
@@ -453,7 +455,9 @@ class _MealDetailScreenState extends State<MealDetailScreen> {
               state.totalProtein,
               state.selectedUnit,
               state.dayKcalConsumed,
-              state.dayKcalGoal,
+              // Without a goal the bar with the day's calories and the
+              // space it takes are left out.
+              showsEnergyAndMacros(context) ? state.dayKcalGoal : 0,
               state.isHydrating,
             );
           }
@@ -530,6 +534,7 @@ class _MealDetailScreenState extends State<MealDetailScreen> {
         : 0;
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final palette = isDark ? AppPalette.dark : AppPalette.light;
+    final showEnergyAndMacros = showsEnergyAndMacros(context);
     return CustomScrollView(
       controller: _scrollController,
       slivers: [
@@ -658,21 +663,27 @@ class _MealDetailScreenState extends State<MealDetailScreen> {
               padding: const EdgeInsets.all(16.0),
               child: Column(
                 children: [
+                  if (meal.isAiEstimate)
+                    const Align(
+                      alignment: AlignmentDirectional.centerStart,
+                      child: AiEstimateLabel(),
+                    ),
                   // One line where both fit, else the amount goes below.
                   OverflowBar(
                     alignment: MainAxisAlignment.start,
                     children: [
-                      Text(
-                        // A value the food lacks shows as missing, not as
-                        // the bloc's 0 (#1474).
-                        meal.nutriments.energyKcal100 == null
-                            ? missingNutrientPlaceholder
-                            : EnergyDisplay.formatWithUnit(context, totalKcal),
-                        style: Theme.of(context)
-                            .textTheme
-                            .headlineSmall
-                            ?.copyWith(fontWeight: FontWeight.w800),
-                      ),
+                      if (showEnergyAndMacros)
+                        Text(
+                          // A value the food lacks shows as missing, not as
+                          // the bloc's 0 (#1474).
+                          meal.nutriments.energyKcal100 == null
+                              ? missingNutrientPlaceholder
+                              : EnergyDisplay.formatWithUnit(context, totalKcal),
+                          style: Theme.of(context)
+                              .textTheme
+                              .headlineSmall
+                              ?.copyWith(fontWeight: FontWeight.w800),
+                        ),
                       MealValueUnitText(
                         value: double.parse(totalQuantity),
                         meal: meal,
@@ -684,7 +695,7 @@ class _MealDetailScreenState extends State<MealDetailScreen> {
                                 : selectedUnit,
                         usesImperialUnits: _usesImperialUnits,
                         textStyle: Theme.of(context).textTheme.bodyMedium,
-                        prefix: ' / ',
+                        prefix: showEnergyAndMacros ? ' / ' : '',
                       ),
                     ],
                   ),
@@ -695,20 +706,22 @@ class _MealDetailScreenState extends State<MealDetailScreen> {
                     overflowAlignment: OverflowBarAlignment.center,
                     overflowSpacing: Dimens.spacing16,
                     children: [
-                      MealDetailMacroNutrients(
-                        typeString: S.of(context).carbsLabel,
-                        value: meal.nutriments.carbohydrates100 == null
-                            ? null
-                            : totalCarbs,
-                        color: palette.carbs,
-                      ),
-                      MealDetailMacroNutrients(
-                        typeString: S.of(context).fatLabel,
-                        value: meal.nutriments.fat100 == null
-                            ? null
-                            : totalFat,
-                        color: palette.fat,
-                      ),
+                      if (showEnergyAndMacros) ...[
+                        MealDetailMacroNutrients(
+                          typeString: S.of(context).carbsLabel,
+                          value: meal.nutriments.carbohydrates100 == null
+                              ? null
+                              : totalCarbs,
+                          color: palette.carbs,
+                        ),
+                        MealDetailMacroNutrients(
+                          typeString: S.of(context).fatLabel,
+                          value: meal.nutriments.fat100 == null
+                              ? null
+                              : totalFat,
+                          color: palette.fat,
+                        ),
+                      ],
                       MealDetailMacroNutrients(
                         typeString: S.of(context).proteinLabel,
                         value: meal.nutriments.proteins100 == null

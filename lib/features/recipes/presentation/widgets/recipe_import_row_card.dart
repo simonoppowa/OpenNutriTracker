@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:opennutritracker/core/styles/dimens.dart';
 import 'package:opennutritracker/core/utils/energy_display.dart';
+import 'package:opennutritracker/core/utils/energy_macros_visibility.dart';
 import 'package:opennutritracker/features/add_meal/data/dto/sp/sp_const.dart';
 import 'package:opennutritracker/features/add_meal/domain/entity/meal_entity.dart';
 import 'package:opennutritracker/features/recipes/presentation/bloc/recipe_import_review_bloc.dart';
@@ -131,7 +132,8 @@ class RecipeImportRowCard extends StatelessWidget {
     final kcal = row.kcal;
     return [
       '$number ${row.unit}',
-      if (kcal != null) EnergyDisplay.formatWithUnit(context, kcal),
+      if (kcal != null && showsEnergyAndMacros(context))
+        EnergyDisplay.formatWithUnit(context, kcal),
     ].join(' · ');
   }
 

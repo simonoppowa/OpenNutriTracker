@@ -14,8 +14,6 @@
       }
     }
   },
-  "foodSourcesAlwaysEnabledLabel": "Siempre activado",
-  "foodSourcesHelpText": "Los resultados de búsqueda provienen de estas bases de datos de alimentos. Open Food Facts se usa para la búsqueda de productos y códigos de barras y está siempre activado.",
   "machineTranslatedNameHint": "Nombre traducido automáticamente",
   "measureUnitBar": "{count, plural, one{barra} other{barras}}",
   "@measureUnitBar": {
@@ -600,17 +598,6 @@
     }
   },
   "onboardingGoalSuggestedBadge": "Sugerido",
-  "onboardingGoalSuggestionBmi": "Tu IMC es {bmi} — OMS: {status}.",
-  "@onboardingGoalSuggestionBmi": {
-    "placeholders": {
-      "bmi": {
-        "type": "String"
-      },
-      "status": {
-        "type": "String"
-      }
-    }
-  },
   "onboardingGoalSuggestionTarget": "Basado en el peso objetivo que introdujiste.",
   "onboardingHeightExampleHintCm": "ej. 170",
   "onboardingHeightExampleHintFt": "ej. 5.8",
@@ -1399,7 +1386,6 @@
   "aiConsentChangeProviderNote": "Puedes cambiar de proveedor más adelante. Los términos de cada proveedor se muestran en Ajustes, y no se envía nada de lo que escribas ni fotografíes hasta que uses la función.",
   "aiConsentOwnServerCheckNote": "Al guardar la dirección de tu servidor, también se le pregunta qué modelos ofrece y se ejecuta una comprobación de configuración — una línea de ejemplo fija y una fotografía de muestra nuestra, nunca nada tuyo.",
   "aiConsentAgreeLabel": "LO ENTIENDO",
-  "aiAssistDisclosureCommon": "Tu diario y tu perfil nunca se envían. Los valores nutricionales provienen siempre de las bases de datos de alimentos, nunca del modelo. La clave se guarda únicamente en este dispositivo: OpenNutriTracker nunca la ve y no paga por su uso.",
   "aiAssistDisclosureAnthropic": "Con una clave guardada, el texto que escribas en la pantalla de agregar varios elementos — y cualquier foto que elijas leer allí — se envía a Anthropic. Las fotos se envían para esa única solicitud y nunca se guardan.",
   "aiAssistDisclosureOpenRouter": "Con una clave guardada, el texto que escribas en la pantalla de agregar varios elementos — y cualquier foto que elijas leer allí — se envía a OpenRouter, que lo reenvía al proveedor que sirve el modelo que hayas elegido. OpenRouter también reenvía una identidad a nivel de cuenta a ese proveedor en cada solicitud, y esto no se puede desactivar. No conserva tu contenido más allá de enrutar la solicitud, salvo cuando lo exijan la detección de abusos, la seguridad, la facturación o el cumplimiento legal. El proveedor que sirve tu modelo conserva lo que reciba conforme a su propia política.",
   "aiAssistDisclosureOpenAI": "Con una clave guardada, el texto que escribas en la pantalla de agregar varios elementos — y cualquier foto que elijas leer allí — se envía a OpenAI. OpenAI conserva lo que envíes durante un máximo de 30 días para supervisar posibles abusos, y más tiempo si la ley lo exige o si es razonablemente necesario para proteger sus servicios o a un tercero de daños.",

@@ -58,6 +58,19 @@ void main() {
     expect(search.requests, isEmpty);
   });
 
+  test('a stored food that cannot be read leaves the list usable', () async {
+    await keep('1');
+    await keep('2');
+    search.unreadable.add('1');
+    search.stored['2'] = offProduct('2');
+    bloc.add(const RefreshKeptBarcodesEvent());
+    await pumpEventQueue();
+
+    expect(bloc.state.isLoaded, isTrue);
+    expect(statusOf('1'), KeptLookUpStatus.waiting);
+    expect(statusOf('2'), KeptLookUpStatus.found);
+  });
+
   test('an empty list loads and asks nothing', () async {
     await lookUp();
 

@@ -67,6 +67,7 @@ class ConfigDBOAdapter extends TypeAdapter<ConfigDBO> {
         userProteinGoalGrams: (fields[46] as num?)?.toDouble(),
         userFatGoalGrams: (fields[47] as num?)?.toDouble(),
         weekdayKcalTargets: (fields[70] as Map?)?.cast<int, int>(),
+        showBmiCard: fields[61] as bool?,
         reminderSkipsLoggedDays: fields[62] as bool?,
         userNutrientGoals: (fields[48] as Map?)?.cast<String, double>(),
         shareRecentFoods: fields[66] as bool?,
@@ -74,6 +75,9 @@ class ConfigDBOAdapter extends TypeAdapter<ConfigDBO> {
         customTrackersEnabled: fields[76] as bool?,
         autoExportFolder: fields[71] as String?,
         autoExportState: (fields[72] as Map?)?.cast<String, String>(),
+        showEnergyAndMacros: fields[64] as bool?,
+        dailyTotalsEnabled: fields[74] as bool?,
+        dailyTotalsState: (fields[75] as Map?)?.cast<String, String>(),
       )
       ..userCarbGoalPct = (fields[6] as num?)?.toDouble()
       ..userProteinGoalPct = (fields[7] as num?)?.toDouble()
@@ -83,7 +87,7 @@ class ConfigDBOAdapter extends TypeAdapter<ConfigDBO> {
   @override
   void write(BinaryWriter writer, ConfigDBO obj) {
     writer
-      ..writeByte(60)
+      ..writeByte(64)
       ..writeByte(0)
       ..write(obj.hasAcceptedDisclaimer)
       ..writeByte(1)
@@ -182,14 +186,18 @@ class ConfigDBOAdapter extends TypeAdapter<ConfigDBO> {
       ..write(obj.userFatGoalGrams)
       ..writeByte(48)
       ..write(obj.userNutrientGoals)
-      ..writeByte(56)
-      ..write(obj.extraMeals)
       ..writeByte(55)
       ..write(obj.showMealKcalTargets)
+      ..writeByte(56)
+      ..write(obj.extraMeals)
+      ..writeByte(61)
+      ..write(obj.showBmiCard)
       ..writeByte(62)
       ..write(obj.reminderSkipsLoggedDays)
       ..writeByte(63)
       ..write(obj.energyEquation)
+      ..writeByte(64)
+      ..write(obj.showEnergyAndMacros)
       ..writeByte(66)
       ..write(obj.shareRecentFoods)
       ..writeByte(68)
@@ -202,6 +210,10 @@ class ConfigDBOAdapter extends TypeAdapter<ConfigDBO> {
       ..write(obj.autoExportFolder)
       ..writeByte(72)
       ..write(obj.autoExportState)
+      ..writeByte(74)
+      ..write(obj.dailyTotalsEnabled)
+      ..writeByte(75)
+      ..write(obj.dailyTotalsState)
       ..writeByte(76)
       ..write(obj.customTrackersEnabled);
   }
@@ -298,6 +310,7 @@ ConfigDBO _$ConfigDBOFromJson(Map<String, dynamic> json) =>
             (json['weekdayKcalTargets'] as Map<String, dynamic>?)?.map(
               (k, e) => MapEntry(int.parse(k), (e as num).toInt()),
             ),
+        showBmiCard: json['showBmiCard'] as bool?,
         reminderSkipsLoggedDays: json['reminderSkipsLoggedDays'] as bool?,
         userNutrientGoals: (json['userNutrientGoals'] as Map<String, dynamic>?)
             ?.map((k, e) => MapEntry(k, (e as num).toDouble())),
@@ -306,6 +319,10 @@ ConfigDBO _$ConfigDBOFromJson(Map<String, dynamic> json) =>
         customTrackersEnabled: json['customTrackersEnabled'] as bool?,
         autoExportFolder: json['autoExportFolder'] as String?,
         autoExportState: (json['autoExportState'] as Map<String, dynamic>?)
+            ?.map((k, e) => MapEntry(k, e as String)),
+        showEnergyAndMacros: json['showEnergyAndMacros'] as bool?,
+        dailyTotalsEnabled: json['dailyTotalsEnabled'] as bool?,
+        dailyTotalsState: (json['dailyTotalsState'] as Map<String, dynamic>?)
             ?.map((k, e) => MapEntry(k, e as String)),
       )
       ..userCarbGoalPct = (json['userCarbGoalPct'] as num?)?.toDouble()
@@ -374,6 +391,10 @@ Map<String, dynamic> _$ConfigDBOToJson(ConfigDBO instance) => <String, dynamic>{
   ),
   'autoExportFolder': instance.autoExportFolder,
   'autoExportState': instance.autoExportState,
+  'showEnergyAndMacros': instance.showEnergyAndMacros,
+  'dailyTotalsEnabled': instance.dailyTotalsEnabled,
+  'dailyTotalsState': instance.dailyTotalsState,
+  'showBmiCard': instance.showBmiCard,
   'reminderSkipsLoggedDays': instance.reminderSkipsLoggedDays,
   'userNutrientGoals': instance.userNutrientGoals,
   'customTrackersEnabled': instance.customTrackersEnabled,
