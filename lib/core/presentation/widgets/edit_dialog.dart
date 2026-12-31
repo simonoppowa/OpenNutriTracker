@@ -34,6 +34,17 @@ class EditDialog extends StatefulWidget {
   /// The amount field, for tests.
   static const amountFieldKey = Key('edit-dialog-amount');
 
+  /// The field for what was left uneaten, for tests.
+  static const leftoverFieldKey = Key('edit-dialog-leftover');
+
+  /// The fractions offered for what was left uneaten.
+  static const leftoverFractions = {
+    '¼': 1 / 4,
+    '⅓': 1 / 3,
+    '½': 1 / 2,
+    '¾': 3 / 4,
+  };
+
   /// The macros stack once the text scale is above this (130 %), the same
   /// point at which the home macro rings stack (`MacroNutrientsView`).
   /// It is measured on 10 px text, so a non-linear scaler is judged by
@@ -59,6 +70,7 @@ class EditDialog extends StatefulWidget {
 
 class _EditDialogState extends State<EditDialog> {
   final amountEditingController = TextEditingController();
+  final leftoverEditingController = TextEditingController();
 
   late final List<String> _units = unitsForLogged(
     widget.intakeEntity,
@@ -89,6 +101,7 @@ class _EditDialogState extends State<EditDialog> {
   @override
   void dispose() {
     amountEditingController.dispose();
+    leftoverEditingController.dispose();
     super.dispose();
   }
 
@@ -111,13 +124,50 @@ class _EditDialogState extends State<EditDialog> {
     return amount.isFinite ? amount : null;
   }
 
+  /// Sets the amount to what was logged less [left], both as stored, so the
+  /// new amount shows in its own field before it is saved.
+  void _takeOff(double left) => setState(() {
+    _amount = widget.intakeEntity.amount - left;
+    _showsError = false;
+    _showAmount();
+  });
+
+  /// A leftover that is no number, or more than was logged, takes nothing
+  /// off: typing 400 goes through 40, which must not stay taken off.
+  void _onLeftoverChanged(String text) {
+    final left = _enteredLeftover();
+    final fits = left != null && left <= widget.intakeEntity.amount;
+    _takeOff(fits ? left : 0);
+  }
+
+  void _onLeftoverFraction(double fraction) {
+    final left = widget.intakeEntity.amount * fraction;
+    _showLeftover(left);
+    _takeOff(left);
+  }
+
+  void _showLeftover(double left) => leftoverEditingController.text =
+      formatAmountInUnit(amountInUnit(left, _unit, widget.intakeEntity.meal));
+
+  /// The leftover in its field as it would be stored, or null for none.
+  double? _enteredLeftover() {
+    final typed = double.tryParse(
+      leftoverEditingController.text.replaceAll(',', '.'),
+    );
+    if (typed == null || typed < 0) return null;
+    final left = storedAmount(typed, _unit, widget.intakeEntity.meal);
+    return left.isFinite ? left : null;
+  }
+
   /// Keeps the amount of food and shows it in [unit]. A field without a
   /// usable amount is left as it is, to be read in the new unit.
   void _onUnitChanged(String? unit) {
     if (unit == null || unit == _unit) return;
     final amount = _enteredAmount();
+    final left = _enteredLeftover();
     setState(() {
       _unit = unit;
+      if (left != null) _showLeftover(left);
       if (amount == null) {
         _shownText = null;
       } else {
@@ -218,6 +268,36 @@ class _EditDialogState extends State<EditDialog> {
                 ],
                 onChanged: _onUnitChanged,
               ),
+            ),
+          ],
+          if (widget.intakeEntity.amount > 0) ...[
+            const SizedBox(height: Dimens.spacing16),
+            Semantics(
+              identifier: 'edit-item-leftover',
+              child: TextField(
+                key: EditDialog.leftoverFieldKey,
+                controller: leftoverEditingController,
+                keyboardType: const TextInputType.numberWithOptions(
+                  decimal: true,
+                ),
+                inputFormatters: CustomTextInputFormatter.doubleOnly(),
+                onChanged: _onLeftoverChanged,
+                decoration: InputDecoration(
+                  labelText: S.of(context).leftoverLabel,
+                ),
+              ),
+            ),
+            const SizedBox(height: Dimens.spacing8),
+            Wrap(
+              spacing: Dimens.spacing8,
+              children: [
+                for (final MapEntry(key: label, value: fraction)
+                    in EditDialog.leftoverFractions.entries)
+                  ActionChip(
+                    label: Text(label),
+                    onPressed: () => _onLeftoverFraction(fraction),
+                  ),
+              ],
             ),
           ],
           const SizedBox(height: Dimens.spacing16),

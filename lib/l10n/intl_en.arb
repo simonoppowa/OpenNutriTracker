@@ -243,6 +243,7 @@
   "@additionalInfoLabelSource": {"placeholders": {"sourceName": {"type": "String"}}},
   "foodSourcesIntroText": "Search results come from these food databases. Open Food Facts powers the product and barcode search. With it off, a barcode scan only finds your own foods.",
   "foodSourcesOffSubtitle": "Branded products and barcode scans",
+  "leftoverLabel": "Left over",
   "machineTranslatedNameHint": "Name translated automatically",
   "measureUnitBar": "{count, plural, one{bar} other{bars}}",
   "@measureUnitBar": {"placeholders": {"count": {"type": "num"}}},
