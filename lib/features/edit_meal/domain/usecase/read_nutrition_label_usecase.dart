@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:http/http.dart' as http;
 import 'package:opennutritracker/core/utils/ai_credential_storage.dart';
+import 'package:opennutritracker/core/utils/ai_model_catalogue.dart';
 import 'package:opennutritracker/core/utils/barcode_validator.dart';
 import 'package:opennutritracker/features/add_meal/data/meal_items_api_factory.dart';
 import 'package:opennutritracker/features/add_meal/domain/meal_items_api.dart';
@@ -148,7 +149,14 @@ class ReadNutritionLabelUseCase {
   final AiCredentialStorage _credentials;
   final http.Client _client;
 
-  ReadNutritionLabelUseCase(this._credentials, this._client);
+  /// Asked before a rate-limited request is sent again, as for a meal photo.
+  final Future<bool> Function(AiSelection selection)? _stillWanted;
+
+  ReadNutritionLabelUseCase(
+    this._credentials,
+    this._client, {
+    Future<bool> Function(AiSelection selection)? stillWanted,
+  }) : _stillWanted = stillWanted;
 
   /// Where a label photo would go, by the name the user knows it by — the
   /// company, or the address of a server they run — or null when it would
@@ -167,7 +175,13 @@ class ReadNutritionLabelUseCase {
       case AiProvider.openai:
         return (provider: provider, name: 'OpenAI');
       case AiProvider.openrouter:
-        return (provider: provider, name: 'OpenRouter');
+        // It forwards the photo, so the sheet names who to as well.
+        final model = AiModelCatalogue.resolve(
+          provider,
+          await _credentials.readModel(provider: provider),
+        );
+        if (model == null) return null;
+        return (provider: provider, name: 'OpenRouter (${model.servedBy})');
       case AiProvider.ownServer:
         final probe = await _credentials.readProbe(provider: provider);
         if (probe.photo != AiCapability.passed) return null;
@@ -185,7 +199,12 @@ class ReadNutritionLabelUseCase {
     if (await photoDestination() == null) return null;
     final selection = await _credentials.readSelection();
     if (selection == null) return null;
-    final result = await mealItemsApiFor(_client, selection).requestItems(
+    final stillWanted = _stillWanted;
+    final result = await mealItemsApiFor(
+      _client,
+      selection,
+      stillWanted: stillWanted == null ? null : () => stillWanted(selection),
+    ).requestItems(
       content: MealPhotoContent(
         mediaType: photo.mediaType,
         base64Data: base64Encode(photo.bytes),

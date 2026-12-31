@@ -178,6 +178,19 @@ void main() {
     expect(find.text(l10nEn.bulkAddPhotoFailedLabel), findsOneWidget);
   });
 
+  for (final (status, message) in [
+    (401, l10nEn.bulkAddPhotoKeyRejectedLabel),
+    (402, l10nEn.bulkAddPhotoNoCreditLabel),
+  ]) {
+    testWidgets('a $status answer says what to fix', (tester) async {
+      await pump(tester, reply: http.Response('{}', status));
+      await scan(tester);
+
+      expect(read, isEmpty);
+      expect(find.text(message), findsOneWidget);
+    });
+  }
+
   testWidgets('a photo that cannot be used says so', (tester) async {
     await pump(
       tester,

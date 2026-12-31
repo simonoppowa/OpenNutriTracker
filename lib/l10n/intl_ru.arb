@@ -14,8 +14,6 @@
       }
     }
   },
-  "foodSourcesAlwaysEnabledLabel": "Всегда включено",
-  "foodSourcesHelpText": "Результаты поиска приходят из этих баз продуктов. Open Food Facts обеспечивает поиск товаров и по штрихкоду и всегда включён.",
   "machineTranslatedNameHint": "Название переведено автоматически",
   "measureUnitBar": "{count, plural, one{батончик} few{батончика} many{батончиков} other{батончика}}",
   "@measureUnitBar": {
@@ -246,7 +244,6 @@
       }
     }
   },
-  "customMealsDeleteConfirmContent": "Все записи в дневнике с этим продуктом также будут удалены.",
   "customMealsDeleteConfirmTitle": "Удалить свой продукт?",
   "customMealsEmptyLabel": "Своих продуктов пока не сохранено.",
   "dailyKcalAdjustmentLabel": "Дневная корректировка ккал:",
@@ -284,17 +281,6 @@
   "dialogOKLabel": "ОК",
   "diaryFutureDateWarning": "Вы редактируете будущую дату",
   "diaryLabel": "Дневник",
-  "diaryMealKcalConsumedOfTarget": "{consumed} / {target} ккал",
-  "@diaryMealKcalConsumedOfTarget": {
-    "placeholders": {
-      "consumed": {
-        "type": "String"
-      },
-      "target": {
-        "type": "String"
-      }
-    }
-  },
   "diaryNutrientPanelDataDisclaimer": "Здесь суммируются только нутриенты, отслеженные в занесённых приёмах пищи. Приём пищи без указанного значения не вносит вклад в этот нутриент — поэтому итоги могут быть занижены.",
   "diaryNutrientPanelTitle": "Нутриенты сегодня",
   "driPanelInfoTitle": "Рекомендуемая норма потребления",
@@ -343,7 +329,7 @@
   "errorProductNotFound": "Продукт не найден",
   "exportAction": "Экспорт",
   "exportImportAppDataLabel": "Экспорт / импорт данных приложения",
-  "exportImportCsvRecipesNote": "CSV сохраняет активности, дневник питания и отслеженные дни. Рецепты и прикреплённые фото доступны только в JSON — переключитесь на JSON, если хотите сохранить их в резервной копии.",
+  "exportImportCsvRecipesNote": "CSV сохраняет вашу активность, дневник питания и отслеживаемые дни. Рецепты, избранное и прикреплённые фото доступны только в формате JSON — переключитесь на JSON, если хотите сохранить их в резервной копии.",
   "exportImportDescription": "Вы можете экспортировать данные приложения в zip-файл и импортировать их позже. Это полезно для резервного копирования или переноса на другое устройство.\n\nПриложение не использует облачные сервисы для хранения ваших данных.",
   "exportImportErrorLabel": "Ошибка экспорта / импорта",
   "exportImportSuccessLabel": "Экспорт / импорт выполнены успешно",
@@ -579,8 +565,6 @@
   "offDisclaimer": "Данные, предоставляемые этим приложением, получены из базы Open Food Facts. Не может быть гарантирована точность, полнота или достоверность предоставленной информации. Данные предоставляются «как есть», и первоисточник данных (Open Food Facts) не несёт ответственности за любой ущерб, возникший в результате использования этих данных.",
   "onboardingActivityQuestionSubtitle": "Насколько вы активны? (без учёта тренировок)",
   "onboardingBirthdayHint": "Введите дату",
-  "onboardingBirthdayQuestionSubtitle": "Когда у вас день рождения?",
-  "onboardingEnterBirthdayLabel": "Дата рождения",
   "onboardingGenderQuestionSubtitle": "Какой у вас пол?",
   "onboardingGoalQuestionSubtitle": "Какая у вас сейчас цель по весу?",
   "onboardingHeightExampleHintCm": "напр. 170",
@@ -694,7 +678,7 @@
   "paHeadingWinterActivities": "зимние активности",
   "paHighIntensityIntervalExercise": "высокоинтенсивная интервальная тренировка",
   "paHighIntensityIntervalExerciseDesc": "умеренная нагрузка",
-  "paHighIntensityIntervalExerciseVigorous": "высокоинтенсивная интервальная тренировка",
+  "paHighIntensityIntervalExerciseVigorous": "Энергичная высокоинтенсивная интервальная тренировка",
   "paHighIntensityIntervalExerciseVigorousDesc": "берпи, скалолаз, прыжки из приседа, табата, высокая нагрузка",
   "paHikingCrossCountry": "хайкинг",
   "paHikingCrossCountryDesc": "по пересечённой местности",
@@ -1203,17 +1187,6 @@
   "customMealsMergeChooseSurvivorTitle": "Какой из них останется?",
   "customMealsMergeContinueAction": "Продолжить",
   "customMealsMergeConfirmTitle": "Объединить свои продукты?",
-  "customMealsMergeConfirmContent": "Это заменит все записи с {loser} на {winner} и удалит {loser} из ваших своих продуктов. Отменить это нельзя.",
-  "@customMealsMergeConfirmContent": {
-    "placeholders": {
-      "loser": {
-        "type": "String"
-      },
-      "winner": {
-        "type": "String"
-      }
-    }
-  },
   "customMealsMergeConfirmAction": "Объединить",
   "customMealsMergeSuccessSnackbarOne": "Объединено — у {winner} теперь 1 запись.",
   "@customMealsMergeSuccessSnackbarOne": {
@@ -1331,7 +1304,6 @@
   "onboardingBlockedGoalSnack": "Выберите целевой вес, чтобы продолжить",
   "onboardingBlockedOverviewSnack": "Некоторые детали отсутствуют. Вернитесь и завершите предыдущие шаги.",
   "onboardingBlockedPolicySnack": "Прмите политику конфеденциальности, чтобы продолжить",
-  "onboardingBlockedProfileSnack": "Введите пол и дату рождения, чтобы продолжить",
   "onboardingFoodSourcesEnabledCount": "{enabled} из {total} включены",
   "@onboardingFoodSourcesEnabledCount": {
     "placeholders": {
@@ -1340,17 +1312,6 @@
       },
       "total": {
         "type": "int"
-      }
-    }
-  },
-  "onboardingGoalSuggestionBmi": "Ваш ИМТ {bmi} — ВОЗ: {status}.",
-  "@onboardingGoalSuggestionBmi": {
-    "placeholders": {
-      "bmi": {
-        "type": "String"
-      },
-      "status": {
-        "type": "String"
       }
     }
   },
@@ -1574,26 +1535,9 @@
   "aiConsentChangeProviderNote": "Вы можете изменить провайдера позже. Условия каждого провайдера отображаются в Настройках, и ничего из того, что вы вводите или фотографируете, не отправляется до тех пор, пока вы не используете эту функцию.",
   "aiConsentOwnServerCheckNote": "Сохранение адреса вашего сервера также спрашивает, какие модели он предлагает, и запускает одну проверку настройки — фиксированную строку-пример и пример фотографии от нас, никогда из вашего.",
   "aiConsentAgreeLabel": "Я ПОНИМАЮ",
-  "aiAssistDisclosureCommon": "Ваш дневник и ваш профиль никогда не отправляются. Пищевая ценность всегда приходят из баз данных продуктов, никогда не из модели. Ключ хранится только на этом устройстве: OpenNutriTracker никогда не видит его и не платит за его использование.",
   "aiAssistDisclosureAnthropic": "С сохраненным ключом текст, который вы вводите на экране добавления нескольких элементов и любая фотография, которую вы выбираете распознать там, отправляется в Anthropic. Фотографии отправляются для этого одного запроса и никогда не сохраняются.",
   "aiAssistDisclosureOpenRouter": "С сохраненным ключом текст, который вы вводите на экране добавления нескольких элементов и любая фотография, которую вы выбираете распознать там, отправляется в OpenRouter, которая перенаправляет их провайдеру, предоставляющему услуги выбранной модели. OpenRouter также перенаправляет данные аккаунта этому провайдеру с каждым запросом, это не может быть отключено. OpenRouter не держит содержание запроса ни для чего, кроме маршрутизации, обнаружения недобросовестного использования, соблюдения безопасности, выставления счетов и проверки на соответствие законодательству. Поставщик модели обрабатывает и сохраняет Вашу информацию по своей политике конфиденциальности.",
   "aiAssistDisclosureOpenAI": "С сохраненным ключом текст, который вы вводите на экране добавления нескольких элементов и любая фотография, которую вы выбираете распознать там, отправляется в OpenAI. OpenAI сохраняет отправляемое им в течение 30 дней, чтобы мониторить на недобросовестное использование и дольше, если того требует закон или если это необходимо, чтобы защитить их сервисы или совместителей от вреда.",
-  "aiAssistDisclosureOwnServerSecure": "С сохраненным адресом текст, который вы вводите на экране добавления нескольких элементов и любая фотография, которую вы выбираете распознать там, отправляется на {host} — сервер, который содержите Вы. Ни одна третья сторона не получает Ваш запрос, данный проект не имеет связи с сервером и не может обещать ничего о том, что он сохраняет. Соединение зашифровано.",
-  "@aiAssistDisclosureOwnServerSecure": {
-    "placeholders": {
-      "host": {
-        "type": "String"
-      }
-    }
-  },
-  "aiAssistDisclosureOwnServerPlaintext": "С сохраненным адресом текст, который вы вводите на экране добавления нескольких элементов и любая фотография, которую вы выбираете распознать там, отправляется на {host} — сервер, который содержите Вы. Ни одна третья сторона не получает Ваш запрос, данный проект не имеет связи с сервером и не может обещать ничего о том, что он сохраняет. Этот адрес — простой HTTP, так что соединение не зашифровано: все в сети могут читать трафик между этим телефоном и сервером.",
-  "@aiAssistDisclosureOwnServerPlaintext": {
-    "placeholders": {
-      "host": {
-        "type": "String"
-      }
-    }
-  },
   "aiAssistEndpointInvalidLabel": "Введите адрес, начинающийся с http:// или https://",
   "aiAssistProbeCheckLabel": "Проверить этот сервер",
   "aiAssistProbeNoAnswerLabel": "Проверили — ответа не вернулось, поэтому ничего не узнали об этом сервере. Попробуйте снова, когда он доступен.",
@@ -1695,5 +1639,118 @@
   "addToListLabel": "Добавить в список",
   "logTrayRemoveLabel": "Удалить из списка",
   "logTrayAddedLabel": "Добавлено в список",
-  "bulkAddWaitCancelLabel": "Отмена"
+  "bulkAddWaitCancelLabel": "Отмена",
+  "addToSectionLabel": "Добавить в {section}",
+  "@addToSectionLabel": {
+    "description": "Screen reader label of the plus at the foot of a meal or activity list, e.g. 'Add to Breakfast'.",
+    "placeholders": {
+      "section": {
+        "type": "String"
+      }
+    }
+  },
+  "hourShortLabel": "Ч",
+  "@hourShortLabel": {
+    "description": "Short unit after a number of hours, e.g. '4 h', read by a screen reader on the day boundary slider."
+  },
+  "onboardingPageProgressSemantic": "Страница {current} из {total}",
+  "@onboardingPageProgressSemantic": {
+    "placeholders": {
+      "current": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "onboardingMacrosChangeLaterHint": "Вы можете изменить это позже в Настройках → {category} → {item}.",
+  "@onboardingMacrosChangeLaterHint": {
+    "description": "Under the macro gram targets on the onboarding overview. Says the values are not edited here and where they can be changed. {category} is the Settings group name and {item} the row name, both filled in from their own strings.",
+    "placeholders": {
+      "category": {
+        "type": "String",
+        "example": "Goals & nutrition"
+      },
+      "item": {
+        "type": "String",
+        "example": "Macro split"
+      }
+    }
+  },
+  "paTrackField2": "Легкая атлетика (прыжки и метание копья)",
+  "shareFoodLabel": "Легкая атлетика (барьерный бег)",
+  "shareQrUnavailableLabel": "Не удалось создать QR-код. Скопируйте или поделитесь кодом в виде текста.",
+  "logWaterAmountLabelFlOz": "Добавить {amount} жидк. унц",
+  "@logWaterAmountLabelFlOz": {
+    "placeholders": {
+      "amount": {
+        "type": "int"
+      }
+    }
+  },
+  "waterChipLabelFlOz": "{current} / {goal} жидк. унц",
+  "@waterChipLabelFlOz": {
+    "placeholders": {
+      "current": {
+        "type": "int"
+      },
+      "goal": {
+        "type": "int"
+      }
+    }
+  },
+  "voiceInputStartTooltip": "Скажите, что вы съели",
+  "voiceInputStopTooltip": "Остановить запись",
+  "voiceInputLanguageTooltip": "Язык ввода: {language}. Нажмите для смены.",
+  "@voiceInputLanguageTooltip": {
+    "placeholders": {
+      "language": {
+        "type": "String"
+      }
+    }
+  },
+  "voiceInputPermissionDenied": "Разрешите доступ к микрофону и распознаванию речи, чтобы продиктовать прием пищи.",
+  "voiceInputUnavailable": "На этом устройстве не поддерживается распознавание речи.",
+  "aiAssistProbeUnknownLabel": "Еще не проверено.",
+  "aiAssistProbePhotoFailedLabel": "Проверено — эта модель не вернула элементов по фото, поэтому распознавание фото на этом сервере недоступно.",
+  "aiAssistModelMoreItemsLabel": "Распознает больше продуктов на фото",
+  "aiAssistModelCheaperThanRecommendedLabel": "Дешевле рекомендуемой модели",
+  "@aiAssistModelCheaperThanRecommendedLabel": {
+    "description": "Note under a model in the AI settings: it costs less than the first (recommended) model. A price fact only, no claim about quality."
+  },
+  "sharedMealParseLabel": "Разобрать",
+  "sharedMealInvalidCodeLabel": "Введите правильный код общего приема пищи.",
+  "missingProductInfoFields": "Отсутствует: {fields}",
+  "@missingProductInfoFields": {
+    "description": "Under the missing-information warning on the food detail screen; names the required values the food lacks. {fields} is a comma-separated list of the nutrient labels, e.g. 'Missing: fat, protein'.",
+    "placeholders": {
+      "fields": {
+        "type": "String",
+        "example": "fat, protein"
+      }
+    }
+  },
+  "paTrackField1": "Легкая атлетика (метания)",
+  "paTrackField3": "Легкая атлетика (барьерный бег)",
+  "settingsShowAiFeaturesLabel": "Показывать функции ИИ",
+  "@settingsShowAiFeaturesLabel": {
+    "description": "Settings switch (#1518). Off hides Snap meal, the AI badges and AI meal assistance, and stops anything being sent to an AI model."
+  },
+  "settingsShowAiFeaturesSubtitle": "Снимок еды и помощь ИИ. Пока функция выключена, данные не отправляется в модель ИИ.",
+  "shareCodeErrorLabel": "Не удалось поделиться кодом. Попробуйте еще раз или скопируйте его.",
+  "shareQrTooLargeLabel": "Код слишком длинный для отображения в виде QR-кода. Скопируйте его или поделитесь им в текстовом формате.",
+  "bulkAddNoMatchLabel": "Не удалось найти подходящий продукт",
+  "bulkAddUncertainLabel": "Проверьте соответствие",
+  "bulkAddChooseFoodLabel": "Выбрать другой продукт",
+  "bulkAddSearchFailedLabel": "Не удалось выполнить поиск продуктов",
+  "aiAssistDisclosureOwnServerGemini": "Если адрес сохранён, текст, который вы вводите на экране добавления нескольких продуктов, а также фотографии, выбранные для распознавания, отправляются в API Google Gemini по адресу {host}. Это не ваш собственный сервер: данные получает Google, а сам проект никак не связан с этой компанией. При бесплатном использовании API Gemini компания Google может использовать отправленные вами данные для улучшения своих продуктов и моделей машинного обучения. Кроме того, эти данные могут просматриваться сотрудниками, осуществляющими проверку. При платном использовании, а также при любом использовании API на территории Европейской экономической зоны (ЕЭЗ), Швейцарии и Великобритании Google не использует эти данные для улучшения своих продуктов, но хранит их в течение ограниченного времени для выявления злоупотреблений.",
+  "@aiAssistDisclosureOwnServerGemini": {
+    "placeholders": {
+      "host": {
+        "type": "String"
+      }
+    }
+  },
+  "aiAssistProbeTextLabel": "Текст"
 }

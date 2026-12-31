@@ -88,9 +88,21 @@ class _LabelScanButtonState extends State<LabelScanButton> {
         widget.onRead(reading);
       }
     } on MealInterpreterException catch (e) {
-      message = e.failure == MealInterpreterFailure.unsupported
-          ? s.bulkAddPhotoUnsupportedLabel
-          : s.bulkAddPhotoFailedLabel;
+      message = switch (e.failure) {
+        MealInterpreterFailure.auth => s.bulkAddPhotoKeyRejectedLabel,
+        MealInterpreterFailure.rejected => s.bulkAddPhotoUnreadableLabel,
+        MealInterpreterFailure.forbidden => s.bulkAddPhotoForbiddenLabel,
+        MealInterpreterFailure.unsupported => s.bulkAddPhotoUnsupportedLabel,
+        MealInterpreterFailure.billing => s.bulkAddPhotoNoCreditLabel,
+        MealInterpreterFailure.cutOff => s.bulkAddPhotoCutOffLabel,
+        MealInterpreterFailure.insecureDestination =>
+          s.bulkAddModelInsecureServerLabel,
+        MealInterpreterFailure.timeout ||
+        MealInterpreterFailure.transient => s.bulkAddPhotoFailedLabel,
+      };
+    } catch (e, stackTrace) {
+      _log.severe('Reading a label photo failed unexpectedly', e, stackTrace);
+      message = s.bulkAddPhotoFailedLabel;
     } finally {
       if (mounted) setState(() => _busy = false);
     }

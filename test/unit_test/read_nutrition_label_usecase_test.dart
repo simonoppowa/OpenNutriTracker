@@ -162,6 +162,38 @@ void main() {
       expect(destination?.name, 'Anthropic');
     });
 
+    test('names who OpenRouter hands the photo to as well', () async {
+      final destination = await useCase(const {
+        'AiProviderTag': 'openrouter',
+        'AiApiKeyTag.openrouter': 'sk-or',
+        'AiModelTag.openrouter': 'anthropic/claude-haiku-5.5',
+      }).photoDestination();
+
+      expect(destination?.name, 'OpenRouter (Anthropic)');
+    });
+
+    test('a read that is no longer wanted is not sent again', () async {
+      var asked = 0;
+      final labels = ReadNutritionLabelUseCase(
+        AiCredentialStorage(_MapStorage(anthropic)),
+        MockClient((request) async {
+          sent.add(request);
+          return http.Response('{}', 429, headers: {'retry-after': '1'});
+        }),
+        stillWanted: (selection) async {
+          asked++;
+          return false;
+        },
+      );
+
+      await expectLater(
+        labels.read(_photo),
+        throwsA(isA<MealInterpreterException>()),
+      );
+      expect(asked, 1);
+      expect(sent, hasLength(1));
+    });
+
     for (final (why, stored) in [
       ('nothing set up', const <String, String>{}),
       ('paused', {...anthropic, 'AiAssistEnabledTag': 'false'}),

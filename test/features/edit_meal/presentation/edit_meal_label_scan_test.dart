@@ -9,6 +9,7 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:opennutritracker/core/data/data_source/custom_meal_data_source.dart';
 import 'package:opennutritracker/core/data/dbo/meal_dbo.dart';
+import 'package:opennutritracker/core/data/dbo/meal_nutriments_dbo.dart';
 import 'package:opennutritracker/core/data/repository/config_repository.dart';
 import 'package:opennutritracker/core/data/repository/favourite_meal_repository.dart';
 import 'package:opennutritracker/core/data/repository/intake_repository.dart';
@@ -219,6 +220,71 @@ void main() {
     expect(saved.energyKcal100, 350);
     expect(saved.fat100, isNull);
     expect(saved.sodium100, isNull);
+  });
+
+  Finder field(String label) => find.byWidgetPredicate(
+    (w) => w is TextField && (w.decoration?.labelText ?? '').startsWith(label),
+  );
+
+  void readInto(WidgetTester tester, NutritionLabelReading reading) => tester
+      .widget<LabelScanButton>(find.byType(LabelScanButton))
+      .onRead(reading);
+
+  Future<MealNutrimentsDBO> save(WidgetTester tester) async {
+    await tester.tap(find.widgetWithText(FilledButton, l10nEn.buttonSaveLabel));
+    await tester.pumpAndSettle();
+    return dataSource.saves.single.$1.nutriments;
+  }
+
+  testWidgets('a value typed for one serving is converted, not kept beside '
+      'the label as per 100', (tester) async {
+    registerLabels(aiOn);
+    await pumpEditor(tester, meal());
+    await tester.enterText(field('Weight of one serving'), '50');
+    await tester.enterText(field(l10nEn.mealFatLabel), '4');
+    await tester.pumpAndSettle();
+
+    readInto(tester, const NutritionLabelReading(per100: {'energyKcal': 350}));
+    await tester.pumpAndSettle();
+    final saved = await save(tester);
+
+    expect(saved.energyKcal100, 350);
+    expect(saved.fat100, 8);
+  });
+
+  testWidgets('the totals of a serving without a weight are cleared', (
+    tester,
+  ) async {
+    registerLabels(aiOn);
+    await pumpEditor(tester, meal());
+    await tester.enterText(field('Weight of one serving'), '');
+    await tester.enterText(field(l10nEn.mealFatLabel), '4');
+    await tester.pumpAndSettle();
+
+    readInto(tester, const NutritionLabelReading(per100: {'energyKcal': 350}));
+    await tester.pumpAndSettle();
+    final saved = await save(tester);
+
+    expect(saved.energyKcal100, 350);
+    expect(saved.fat100, isNull);
+  });
+
+  testWidgets('a serving alone fills the weight Simple shows', (tester) async {
+    registerLabels(aiOn);
+    await pumpEditor(tester, meal());
+
+    readInto(tester, const NutritionLabelReading(servingGrams: 30));
+    await tester.pumpAndSettle();
+
+    expect(
+      tester
+          .widget<TextField>(field('Weight of one serving'))
+          .controller!
+          .text,
+      '30',
+    );
+    await save(tester);
+    expect(dataSource.saves.single.$1.servingQuantity, 30);
   });
 
   testWidgets('a barcode already in the form stays', (tester) async {

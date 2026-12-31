@@ -3,6 +3,7 @@ import 'package:opennutritracker/core/presentation/widgets/app_card.dart';
 import 'package:opennutritracker/core/presentation/widgets/disclaimer_dialog.dart';
 import 'package:opennutritracker/core/styles/app_palette.dart';
 import 'package:opennutritracker/core/styles/dimens.dart';
+import 'package:opennutritracker/core/utils/energy_macros_visibility.dart';
 import 'package:opennutritracker/generated/l10n.dart';
 
 /// A soft, non-blocking informational card surfaced near the daily kcal
@@ -66,7 +67,11 @@ class LowKcalWarningCard extends StatelessWidget {
               ),
               const SizedBox(height: Dimens.spacing8),
               Text(
-                l10n.lowKcalWarningBody(thresholdKcal.round()),
+                // The same advice without the figure while calories are
+                // hidden (#1312).
+                showsEnergyAndMacros(context)
+                    ? l10n.lowKcalWarningBody(thresholdKcal.round())
+                    : l10n.lowKcalWarningBodyNoFigure,
                 style: textTheme.bodyMedium?.copyWith(
                   color: palette.textMuted,
                 ),
