@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The buttons under a widget's figures (#832), hidden until QuickAction.kt
+     finds room for them. Each is at least 48dp wide and high; the visible
+     shape is inset, so the gap between two belongs to a button as well. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/widget_quick_actions"
+    android:layout_width="match_parent"
+    android:layout_height="48dp"
+    android:layout_marginTop="4dp"
+    android:orientation="horizontal"
+    android:visibility="gone">
+
+    <ImageButton
+        android:id="@+id/widget_quick_action_scan"
+        style="@style/WidgetQuickAction"
+        android:src="@drawable/widget_action_scan" />
+
+    <ImageButton
+        android:id="@+id/widget_quick_action_food"
+        style="@style/WidgetQuickAction"
+        android:src="@drawable/widget_action_food" />
+
+    <ImageButton
+        android:id="@+id/widget_quick_action_water"
+        style="@style/WidgetQuickAction"
+        android:src="@drawable/widget_action_water" />
+
+    <ImageButton
+        android:id="@+id/widget_quick_action_weight"
+        style="@style/WidgetQuickAction"
+        android:src="@drawable/widget_action_weight" />
+</LinearLayout>

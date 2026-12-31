@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:opennutritracker/core/domain/entity/intake_entity.dart';
+import 'package:opennutritracker/core/presentation/widgets/ai_estimate_label.dart';
 import 'package:opennutritracker/core/presentation/widgets/meal_value_unit_text.dart';
 import 'package:opennutritracker/features/add_meal/presentation/add_meal_type.dart';
 import 'package:opennutritracker/generated/l10n.dart';
@@ -23,7 +24,9 @@ class YesterdayFoodsDialog extends StatefulWidget {
 
 class _YesterdayFoodsDialogState extends State<YesterdayFoodsDialog> {
   AddMealType? _source;
-  final _selected = <IntakeEntity>{};
+
+  // By identity: copies of an entry share an id (#1357) and are equal.
+  final _selected = Set<IntakeEntity>.identity();
 
   @override
   Widget build(BuildContext context) {
@@ -37,7 +40,11 @@ class _YesterdayFoodsDialogState extends State<YesterdayFoodsDialog> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Text(DateFormat.yMMMMEEEEd().format(widget.day)),
+            Text(
+              DateFormat.yMMMMEEEEd(
+                Localizations.localeOf(context).toLanguageTag(),
+              ).format(widget.day),
+            ),
             if (!empty)
               Semantics(
                 identifier: 'yesterday-source-meal',
@@ -50,7 +57,7 @@ class _YesterdayFoodsDialogState extends State<YesterdayFoodsDialog> {
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                   ),
-                  items: AddMealType.values
+                  items: widget.intakes.keys
                       .map(
                         (type) => DropdownMenuItem(
                           value: type,
@@ -83,11 +90,7 @@ class _YesterdayFoodsDialogState extends State<YesterdayFoodsDialog> {
                       return CheckboxListTile(
                         value: _selected.contains(intake),
                         title: Text(intake.meal.name ?? '?'),
-                        subtitle: MealValueUnitText(
-                          value: intake.amount,
-                          meal: intake.meal,
-                          usesImperialUnits: widget.usesImperialUnits,
-                        ),
+                        subtitle: _buildDetails(intake),
                         onChanged: (checked) => setState(() {
                           if (checked == true) {
                             _selected.add(intake);
@@ -117,4 +120,20 @@ class _YesterdayFoodsDialogState extends State<YesterdayFoodsDialog> {
       ],
     );
   }
+
+  /// The amount as the entry's card shows it, and the AI estimate mark.
+  Widget _buildDetails(IntakeEntity intake) => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      if (intake.hasFixedTotals)
+        Text(S.of(context).quickAddCardLabel)
+      else
+        MealValueUnitText(
+          value: intake.amount,
+          meal: intake.meal,
+          usesImperialUnits: widget.usesImperialUnits,
+        ),
+      if (intake.meal.isAiEstimate) const AiEstimateLabel(),
+    ],
+  );
 }

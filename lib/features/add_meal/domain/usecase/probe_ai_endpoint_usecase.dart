@@ -121,28 +121,38 @@ class AiEndpointProber {
   /// apart on a cold local model. Once it answers false — the user hid or
   /// paused the AI features meanwhile, and the switch promises nothing more
   /// is sent (#1518) — the photo request is not sent, and the probe reports
-  /// [AiEndpointProbe.unknown], which stores nothing over what is known.
+  /// [AiEndpointProbe.unknown], which stores nothing over what is known. Each
+  /// request asks it too before it is repeated after a rate limit.
   Future<AiEndpointProbe> probe(
     AiSelection selection, {
     String? localeCode,
     Future<bool> Function()? stillWanted,
   }) async {
-    final text = await probeText(selection, localeCode: localeCode);
+    final text = await probeText(
+      selection,
+      localeCode: localeCode,
+      stillWanted: stillWanted,
+    );
     if (stillWanted != null && !await stillWanted()) {
       _log.info('AI features turned off mid-probe; the photo is not sent');
       return AiEndpointProbe.unknown;
     }
-    final photo = await probePhoto(selection, localeCode: localeCode);
+    final photo = await probePhoto(
+      selection,
+      localeCode: localeCode,
+      stillWanted: stillWanted,
+    );
     return AiEndpointProbe(text: text, photo: photo, checked: true);
   }
 
   Future<AiCapability> probeText(
     AiSelection selection, {
     String? localeCode,
+    Future<bool> Function()? stillWanted,
   }) async {
     try {
       final result = await ModelMealTextInterpreter(
-        _apiFor(selection),
+        _apiFor(selection, stillWanted),
       ).interpret(aiProbeMealLine, localeCode: localeCode);
       return _verdictFor(result.items.length, 'text');
     } on MealInterpreterException catch (e) {
@@ -157,6 +167,7 @@ class AiEndpointProber {
   Future<AiCapability> probePhoto(
     AiSelection selection, {
     String? localeCode,
+    Future<bool> Function()? stillWanted,
   }) async {
     final MealPhoto? photo;
     try {
@@ -174,7 +185,7 @@ class AiEndpointProber {
 
     try {
       final result = await ModelMealPhotoInterpreter(
-        _apiFor(selection),
+        _apiFor(selection, stillWanted),
       ).interpret(photo, localeCode: localeCode);
       return _verdictFor(result.items.length, 'photo');
     } on MealInterpreterException catch (e) {
@@ -185,8 +196,15 @@ class AiEndpointProber {
     }
   }
 
-  MealItemsApi _apiFor(AiSelection selection) =>
-      mealItemsApiFor(_client, selection, timeout: aiEndpointProbeTimeout);
+  MealItemsApi _apiFor(
+    AiSelection selection,
+    Future<bool> Function()? stillWanted,
+  ) => mealItemsApiFor(
+    _client,
+    selection,
+    timeout: aiEndpointProbeTimeout,
+    stillWanted: stillWanted,
+  );
 
   /// **At least one item**, not merely a well-formed reply.
   ///
@@ -217,6 +235,9 @@ class AiEndpointProber {
       // The request itself was refused — on the photo probe, that is the
       // image. Also true again tomorrow, with the same picture.
       MealInterpreterFailure.rejected => AiCapability.failed,
+      // Refused, and true again tomorrow: the region, the account and the key
+      // do not change on their own. A 403 has always been this verdict here.
+      MealInterpreterFailure.forbidden => AiCapability.failed,
       // Neither says anything about capability. A user's own server should
       // not be answering either of these, and if it does, the thing to fix
       // is not the model.
@@ -235,6 +256,10 @@ class AiEndpointProber {
       // camera — so the honest wording wins, and "we could not tell" is what
       // actually happened.
       MealInterpreterFailure.timeout => AiCapability.unknown,
+      // As inconclusive as a timeout, and kept apart so the dialog can say
+      // what happened: "try again when it is awake" cannot help a server that
+      // answered (#1723).
+      MealInterpreterFailure.cutOff => AiCapability.cutOff,
       // #758 landed first, so this switch had to rule on its member too —
       // the same forced question, and the same answer. The app refused to
       // send, so nothing was learned about the model. What needs fixing is

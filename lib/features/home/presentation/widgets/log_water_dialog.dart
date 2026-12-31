@@ -27,11 +27,16 @@ class LogWaterDialog extends StatefulWidget {
 
   const LogWaterDialog({super.key, this.usesImperialUnits = false});
 
+  /// Whether one is on screen, whichever way it was opened.
+  static bool get isOpen => _LogWaterDialogState._mountedCount > 0;
+
   @override
   State<LogWaterDialog> createState() => _LogWaterDialogState();
 }
 
 class _LogWaterDialogState extends State<LogWaterDialog> {
+  static int _mountedCount = 0;
+
   // The slider value, in ml or in fl oz depending on the unit setting.
   late double _selected = widget.usesImperialUnits
       ? LogWaterDialog.sliderDefaultFlOz.toDouble()
@@ -40,6 +45,18 @@ class _LogWaterDialogState extends State<LogWaterDialog> {
   int get _selectedMl => widget.usesImperialUnits
       ? UnitCalc.flOzToMl(_selected).round()
       : _selected.round();
+
+  @override
+  void initState() {
+    super.initState();
+    _mountedCount++;
+  }
+
+  @override
+  void dispose() {
+    _mountedCount--;
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -134,14 +151,25 @@ class _LogWaterDialogState extends State<LogWaterDialog> {
     );
   }
 
+  /// Set while a save runs, so a second tap on OK does not log the water
+  /// again. A save that fails lets the user try again.
+  bool _saving = false;
+
   Future<void> _onSavePressed() async {
-    final amount = _selectedMl;
-    final navigator = Navigator.of(context);
-    if (amount > 0) {
-      await locator<HomeBloc>().addWaterIntake(amount);
-    }
-    if (mounted) {
-      navigator.pop();
+    if (_saving) return;
+    _saving = true;
+    try {
+      final amount = _selectedMl;
+      if (amount > 0) {
+        await locator<HomeBloc>().addWaterIntake(amount);
+      }
+      // Back, Cancel or a tap outside during the save has closed the dialog
+      // already, and it stays mounted while it fades out: another pop would
+      // close the main screen below it.
+      if (!mounted || ModalRoute.of(context)?.isCurrent == false) return;
+      Navigator.of(context).pop();
+    } finally {
+      _saving = false;
     }
   }
 

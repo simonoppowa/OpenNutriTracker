@@ -6,11 +6,16 @@ import 'package:opennutritracker/generated/l10n.dart';
 class CopyDialog extends StatefulWidget {
   final AddMealType initialValue;
 
+  /// The extra meals (#1562) offered below the four usual ones.
+  final List<AddMealType> extraMealTypes;
+
+  /// The day the copy goes to, when the dialog is to name it.
   final DateTime? destinationDay;
 
   const CopyDialog({
     super.key,
     required this.initialValue,
+    this.extraMealTypes = const [],
     this.destinationDay,
   });
   @override
@@ -23,6 +28,10 @@ class CopyDialogState extends State<CopyDialog> {
   late AddMealType _selectedValue;
 
   AddMealType get selectedMealType => _selectedValue;
+
+  bool get _offersExtraMeals =>
+      widget.extraMealTypes.isNotEmpty ||
+      widget.initialValue.getIntakeType().isExtra;
 
   @override
   void initState() {
@@ -39,19 +48,20 @@ class CopyDialogState extends State<CopyDialog> {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          if (widget.destinationDay != null)
+          if (widget.destinationDay case final day?)
             Text(
               S
                   .of(context)
                   .copyToDateLabel(
-                    DateFormat.yMMMMEEEEd().format(widget.destinationDay!),
+                    DateFormat.yMMMMEEEEd(
+                      Localizations.localeOf(context).toLanguageTag(),
+                    ).format(day),
                   ),
             ),
           Semantics(
             identifier: 'copy-destination-meal',
             child: DropdownButton<AddMealType>(
               value: _selectedValue,
-              isExpanded: true,
               itemHeight: null,
               onChanged: (AddMealType? addMealType) {
                 if (addMealType != null) {
@@ -60,16 +70,27 @@ class CopyDialogState extends State<CopyDialog> {
                   });
                 }
               },
-              items: AddMealType.values.map((AddMealType addMealType) {
-                return DropdownMenuItem(
-                  value: addMealType,
-                  child: Text(
-                    addMealType.getTypeName(context),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                );
-              }).toList(),
+              // Lets a long name end in an ellipsis instead of overflowing.
+              isExpanded: _offersExtraMeals || widget.destinationDay != null,
+              // A set with the initial value in it: the button needs exactly
+              // one item with its value.
+              items:
+                  {
+                    ...AddMealType.values,
+                    ...widget.extraMealTypes,
+                    widget.initialValue,
+                  }.map((AddMealType addMealType) {
+                    return DropdownMenuItem(
+                      value: addMealType,
+                      child: Text(
+                        addMealType.getTypeName(context),
+                        maxLines: addMealType.getIntakeType().isExtra
+                            ? 1
+                            : null,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    );
+                  }).toList(),
             ),
           ),
         ],

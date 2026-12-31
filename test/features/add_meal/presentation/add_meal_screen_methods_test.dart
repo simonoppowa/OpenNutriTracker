@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -17,9 +18,12 @@ import 'package:opennutritracker/core/domain/entity/intake_entity.dart';
 import 'package:opennutritracker/core/domain/entity/intake_type_entity.dart';
 import 'package:opennutritracker/core/domain/usecase/get_config_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_intake_usecase.dart';
+import 'package:opennutritracker/core/presentation/widgets/copy_dialog.dart';
 import 'package:opennutritracker/core/utils/ai_credential_storage.dart';
 import 'package:opennutritracker/core/utils/navigation_options.dart';
+import 'package:opennutritracker/core/utils/tracked_day_lock.dart';
 import 'package:opennutritracker/features/add_meal/domain/entity/meal_entity.dart';
+import 'package:opennutritracker/features/add_meal/domain/meal_estimate.dart';
 import 'package:opennutritracker/features/add_meal/domain/usecase/search_products_usecase.dart';
 import 'package:opennutritracker/features/add_meal/presentation/add_meal_screen.dart';
 import 'package:opennutritracker/features/add_meal/presentation/add_meal_type.dart';
@@ -31,6 +35,10 @@ import 'package:opennutritracker/features/add_meal/presentation/bloc/food_bloc.d
 import 'package:opennutritracker/features/add_meal/presentation/bloc/products_bloc.dart';
 import 'package:opennutritracker/features/add_meal/presentation/bloc/recent_meal_bloc.dart';
 import 'package:opennutritracker/features/add_meal/presentation/screens/bulk_add_screen.dart';
+import 'package:opennutritracker/features/add_meal/presentation/widgets/yesterday_foods_dialog.dart';
+import 'package:opennutritracker/features/add_meal/util/estimated_meal.dart';
+import 'package:opennutritracker/features/add_meal/util/meal_text_parser.dart';
+import 'package:opennutritracker/features/add_meal/presentation/widgets/add_food_methods.dart';
 import 'package:opennutritracker/features/scanner/scanner_screen.dart';
 import 'package:opennutritracker/generated/l10n.dart';
 
@@ -50,11 +58,13 @@ class _FakeGetConfigUsecase implements GetConfigUsecase {
   final bool imperial;
   final int offsetHours;
   final int offsetMinutes;
+  final List<String> extraMeals;
 
   _FakeGetConfigUsecase({
     this.imperial = false,
     this.offsetHours = 0,
     this.offsetMinutes = 0,
+    this.extraMeals = const [],
   });
 
   @override
@@ -66,6 +76,7 @@ class _FakeGetConfigUsecase implements GetConfigUsecase {
     usesImperialFoodUnits: imperial,
     dayStartOffsetHours: offsetHours,
     dayStartOffsetMinutes: offsetMinutes,
+    extraMeals: extraMeals,
   );
 
   @override
@@ -120,38 +131,56 @@ class _YesterdayIntakes extends Fake implements IntakeRepository {
     ));
     return intakes.where((intake) => intake.type == type).toList();
   }
+
+  @override
+  Future<List<IntakeEntity>> getExtraMealIntakesByDate(
+    DateTime date, {
+    int dayStartOffsetHours = 0,
+    int dayStartOffsetMinutes = 0,
+  }) async {
+    queries.add((
+      day: date,
+      hours: dayStartOffsetHours,
+      minutes: dayStartOffsetMinutes,
+    ));
+    return intakes.where((intake) => intake.type.isExtra).toList();
+  }
 }
 
 class _Copies extends Fake implements MealDetailBloc {
   final written = <IntakeEntity>[];
-  int? failAt;
+  Object? failure;
 
   @override
-  Future<void> addIntake(
-    BuildContext context,
-    String unit,
-    String amountText,
+  Future<bool> copyIntakes(
+    List<IntakeEntity> intakes,
     IntakeTypeEntity type,
-    MealEntity meal,
-    DateTime day,
-  ) async {
-    if (failAt == written.length) throw StateError('write failed');
-    written.add(
-      IntakeEntity(
-        id: 'copy-${written.length}',
-        unit: unit,
-        amount: double.parse(amountText),
-        type: type,
-        meal: meal,
-        dateTime: day,
-      ),
-    );
+    DateTime day, {
+    required ProfileStamp startedOn,
+  }) async {
+    if (!startedOn.isCurrent) return false;
+    if (failure case final failure?) throw failure;
+    for (final intake in intakes) {
+      written.add(
+        IntakeEntity(
+          id: 'copy-${written.length}',
+          unit: intake.unit,
+          amount: intake.amount,
+          type: type,
+          meal: intake.meal,
+          dateTime: day,
+        ),
+      );
+    }
+    return true;
   }
 }
 
 class _HomeRefresh extends Fake implements HomeBloc {
+  int reloads = 0;
+
   @override
-  void add(HomeEvent event) {}
+  void add(HomeEvent event) => reloads++;
 }
 
 class _DiaryRefresh extends Fake implements DiaryBloc {
@@ -166,17 +195,20 @@ class _CalendarRefresh extends Fake implements CalendarDayBloc {
 
 late _YesterdayIntakes _intakes;
 late _Copies _copies;
+late _HomeRefresh _home;
 
 IntakeEntity _yesterdayFood(
   String id, {
   String unit = 'g',
   double amount = 123.45,
+  IntakeTypeEntity type = IntakeTypeEntity.dinner,
+  MealEntity? meal,
 }) => IntakeEntity(
   id: id,
   unit: unit,
   amount: amount,
-  type: IntakeTypeEntity.dinner,
-  meal: MealEntity(
+  type: type,
+  meal: meal ?? MealEntity(
     code: id,
     name: id,
     url: null,
@@ -240,6 +272,7 @@ Future<void> _register({
   int offsetHours = 0,
   int offsetMinutes = 0,
   List<IntakeEntity> yesterday = const [],
+  List<String> extraMeals = const [],
 }) async {
   await getIt.reset();
   if (aiHidden) {
@@ -251,13 +284,14 @@ Future<void> _register({
     imperial: imperial,
     offsetHours: offsetHours,
     offsetMinutes: offsetMinutes,
+    extraMeals: extraMeals,
   );
   getIt.registerSingleton<GetConfigUsecase>(config);
   _intakes = _YesterdayIntakes(yesterday);
   getIt.registerSingleton<IntakeRepository>(_intakes);
   _copies = _Copies();
   getIt.registerSingleton<MealDetailBloc>(_copies);
-  getIt.registerSingleton<HomeBloc>(_HomeRefresh());
+  getIt.registerSingleton<HomeBloc>(_home = _HomeRefresh());
   getIt.registerSingleton<DiaryBloc>(_DiaryRefresh());
   getIt.registerSingleton<CalendarDayBloc>(_CalendarRefresh());
   final search = _FakeSearch();
@@ -279,7 +313,20 @@ Future<void> _register({
 
 /// The add-food screen at the root, and a stub for every route it pushes
 /// that records what it was asked for.
-Widget _app(List<RouteSettings> pushed) => MaterialApp(
+Widget _app(
+  List<RouteSettings> pushed, {
+  Locale? locale,
+  double textScale = 1,
+  DateTime? day,
+  AddMealType mealType = AddMealType.breakfastType,
+}) => MaterialApp(
+  locale: locale,
+  builder: (context, child) => MediaQuery(
+    data: MediaQuery.of(
+      context,
+    ).copyWith(textScaler: TextScaler.linear(textScale)),
+    child: child!,
+  ),
   localizationsDelegates: const [
     S.delegate,
     GlobalMaterialLocalizations.delegate,
@@ -293,8 +340,8 @@ Widget _app(List<RouteSettings> pushed) => MaterialApp(
         settings: RouteSettings(
           name: settings.name,
           arguments: AddMealScreenArguments(
-            AddMealType.breakfastType,
-            DateTime(2026, 10, 18),
+            mealType,
+            day ?? DateTime(2026, 10, 18),
           ),
         ),
         builder: (_) => const AddMealScreen(),
@@ -522,10 +569,11 @@ void main() {
         offsetMinutes: scenario.minutes,
         yesterday: [_yesterdayFood('Dinner food')],
       );
-      await tester.pumpWidget(_app([]));
+      // Opened from Home, which hands over the moment.
+      await tester.pumpWidget(_app([], day: scenario.now));
       await tester.pumpAndSettle();
       await _openYesterday(tester);
-      expect(_intakes.queries, hasLength(4));
+      expect(_intakes.queries, hasLength(5));
       expect(
         _intakes.queries.map((q) => q.day),
         everyElement(scenario.yesterday),
@@ -545,7 +593,15 @@ void main() {
       // A boundary passing while confirming must not silently change the date.
       DayBoundaryCalc.clock = () => DateTime(2027, 1, 1, 12);
       await _confirm(tester);
-      expect(_copies.written.single.dateTime, scenario.today);
+      // Logged with the moment, as any food added on this screen.
+      expect(_copies.written.single.dateTime, scenario.now);
+      expect(
+        DayBoundaryCalc.logicalDayOfMinutes(
+          scenario.now,
+          scenario.hours * 60 + scenario.minutes,
+        ),
+        scenario.today,
+      );
     });
   }
 
@@ -599,29 +655,228 @@ void main() {
     expect(find.text(l10nEn.nothingAddedLabel), findsOneWidget);
   });
 
-  testWidgets(
-    'partial copy failure reports the written count without replaying',
-    (tester) async {
-      await _register(
-        yesterday: [_yesterdayFood('First'), _yesterdayFood('Second')],
-      );
-      _copies.failAt = 1;
+  /// Picks Dinner's [food] and confirms both dialogs.
+  Future<void> copyDinner(WidgetTester tester, String food) async {
+    await _openYesterday(tester);
+    await _chooseMeal(tester, 'yesterday-source-meal', l10nEn.dinnerLabel);
+    await tester.tap(find.text(food));
+    await tester.pump();
+    await _confirm(tester);
+    await _confirm(tester);
+  }
+
+  testWidgets('a copy that was undone says that nothing was added', (
+    tester,
+  ) async {
+    await _register(yesterday: [_yesterdayFood('Dinner food')]);
+    _copies.failure = StateError('write failed');
+    await tester.pumpWidget(_app([]));
+    await tester.pumpAndSettle();
+    await copyDinner(tester, 'Dinner food');
+
+    expect(find.text(l10nEn.infoIntakeNotSavedLabel), findsOneWidget);
+    expect(find.text(l10nEn.infoAddedIntakeLabel), findsNothing);
+    expect(_home.reloads, 0);
+
+    // The screen takes input again, and a second try copies.
+    _copies.failure = null;
+    await copyDinner(tester, 'Dinner food');
+    expect(_copies.written, hasLength(1));
+    expect(_home.reloads, 1);
+  });
+
+  testWidgets('a copy that could not be undone says so and is shown', (
+    tester,
+  ) async {
+    await _register(yesterday: [_yesterdayFood('Dinner food')]);
+    _copies.failure = CopyNotUndoneException(StateError('write failed'));
+    await tester.pumpWidget(_app([]));
+    await tester.pumpAndSettle();
+    await copyDinner(tester, 'Dinner food');
+
+    expect(find.text(l10nEn.copyToProfileFailedSnackbar), findsOneWidget);
+    expect(_home.reloads, 1);
+  });
+
+  // The foods belong to the profile whose diary was read.
+  for (final atDestination in [false, true]) {
+    testWidgets('a profile switch while the '
+        '${atDestination ? 'destination' : 'source'} is picked copies '
+        'nothing', (tester) async {
+      await _register(yesterday: [_yesterdayFood('Dinner food')]);
       await tester.pumpWidget(_app([]));
       await tester.pumpAndSettle();
       await _openYesterday(tester);
       await _chooseMeal(tester, 'yesterday-source-meal', l10nEn.dinnerLabel);
-      await tester.tap(find.text('First'));
-      await tester.tap(find.text('Second'));
+      await tester.tap(find.text('Dinner food'));
       await tester.pump();
+      if (!atDestination) await withProfileSwitchLock(() async {});
       await _confirm(tester);
+      if (atDestination) await withProfileSwitchLock(() async {});
       await _confirm(tester);
-      expect(_copies.written.single.meal.name, 'First');
-      expect(
-        find.text(l10nEn.reuseYesterdayCopyFailedLabel(1)),
-        findsOneWidget,
-      );
-    },
-  );
+
+      expect(_copies.written, isEmpty);
+      expect(find.text(l10nEn.infoIntakeProfileChangedLabel), findsOneWidget);
+      expect(find.text(l10nEn.infoAddedIntakeLabel), findsNothing);
+    });
+  }
+
+  testWidgets("yesterday's extra meals can be copied, also one taken off the "
+      'list, and into an extra meal', (tester) async {
+    final brunch = IntakeTypeEntity.extra('Brunch');
+    final supper = IntakeTypeEntity.extra('Supper');
+    await _register(
+      extraMeals: ['Brunch', 'Tea'],
+      yesterday: [
+        _yesterdayFood('Waffles', type: brunch),
+        _yesterdayFood('Soup', type: supper),
+      ],
+    );
+    await tester.pumpWidget(_app([], mealType: AddMealType(brunch)));
+    await tester.pumpAndSettle();
+
+    await _openYesterday(tester);
+    expect(find.text(l10nEn.nothingAddedLabel), findsNothing);
+    await _chooseMeal(tester, 'yesterday-source-meal', 'Supper');
+    expect(find.text('Waffles'), findsNothing);
+    await tester.tap(find.text('Soup'));
+    await tester.pump();
+    await _confirm(tester);
+
+    // The meal of the screen is the one offered first.
+    expect(
+      find.descendant(
+        of: find.byType(CopyDialog),
+        matching: find.text('Brunch'),
+      ),
+      findsOneWidget,
+    );
+    await tester.tap(find.bySemanticsIdentifier('copy-destination-meal'));
+    await tester.pumpAndSettle();
+    expect(find.text('Supper'), findsNothing, reason: 'not a meal any more');
+    await tester.tap(find.text('Tea').last);
+    await tester.pumpAndSettle();
+    await _confirm(tester);
+    expect(_copies.written.single.meal.name, 'Soup');
+    expect(_copies.written.single.type, IntakeTypeEntity.extra('Tea'));
+  });
+
+  testWidgets('foods without a weight and AI estimates say what they are', (
+    tester,
+  ) async {
+    final base = _yesterdayFood('base').meal;
+    final quickAdd = MealEntity(
+      code: 'quick',
+      name: 'Bakery stop',
+      url: null,
+      mealQuantity: null,
+      mealUnit: 'g',
+      servingQuantity: null,
+      servingUnit: null,
+      servingSize: null,
+      nutriments: base.nutriments,
+      source: MealSourceEntity.custom,
+      fixedTotals: true,
+    );
+    final estimate = estimatedMeal(
+      const ParsedMealItem(query: 'kottu', quantity: 1, unit: null),
+      const MealEstimate(kcal: 700, carbs: 80, fat: 25, protein: 30),
+    );
+    await _register(
+      yesterday: [
+        _yesterdayFood(
+          'quick',
+          meal: quickAdd,
+          amount: MealEntity.fixedTotalsBasis,
+        ),
+        _yesterdayFood('kottu', meal: estimate, amount: 100),
+      ],
+    );
+    await tester.pumpWidget(_app([]));
+    await tester.pumpAndSettle();
+    await _openYesterday(tester);
+    await _chooseMeal(tester, 'yesterday-source-meal', l10nEn.dinnerLabel);
+
+    final dialog = find.byType(YesterdayFoodsDialog);
+    Finder shown(String text) =>
+        find.descendant(of: dialog, matching: find.text(text));
+    expect(shown(l10nEn.quickAddCardLabel), findsOneWidget);
+    expect(shown(l10nEn.aiEstimateLabel), findsOneWidget);
+    expect(shown('1 ${l10nEn.measureUnitServing(1)}'), findsOneWidget);
+    expect(
+      find.descendant(of: dialog, matching: find.textContaining('100')),
+      findsNothing,
+    );
+  });
+
+  testWidgets('two copies of one entry are picked one by one (#1357)', (
+    tester,
+  ) async {
+    await _register(
+      yesterday: [_yesterdayFood('Same'), _yesterdayFood('Same')],
+    );
+    await tester.pumpWidget(_app([]));
+    await tester.pumpAndSettle();
+    await _openYesterday(tester);
+    await _chooseMeal(tester, 'yesterday-source-meal', l10nEn.dinnerLabel);
+    await tester.tap(find.text('Same').first);
+    await tester.pump();
+    expect(
+      tester
+          .widgetList<CheckboxListTile>(find.byType(CheckboxListTile))
+          .map((tile) => tile.value),
+      [true, false],
+    );
+    await tester.tap(find.text('Same').last);
+    await tester.pump();
+    await _confirm(tester);
+    await _confirm(tester);
+    expect(_copies.written, hasLength(2));
+  });
+
+  group('Reuse yesterday shows only where the day is today:', () {
+    Finder button() =>
+        find.bySemanticsIdentifier('add-meal-reuse-yesterday');
+
+    for (final (name, day, hours, shown) in [
+      ('the Diary on today', DateTime.utc(2026, 10, 18), 0, true),
+      ('the Diary on yesterday', DateTime.utc(2026, 10, 17), 0, false),
+      ('the Diary on tomorrow', DateTime.utc(2026, 10, 19), 0, false),
+      ('Home just now', DateTime(2026, 10, 18, 2), 0, true),
+      ('Home before the day starts', DateTime(2026, 10, 18, 2), 6, true),
+      (
+        'the Diary on the date, before the day starts',
+        DateTime.utc(2026, 10, 18),
+        6,
+        false,
+      ),
+      (
+        'the Diary on the day still running',
+        DateTime.utc(2026, 10, 17),
+        6,
+        true,
+      ),
+    ]) {
+      testWidgets(name, (tester) async {
+        DayBoundaryCalc.clock = () => DateTime(2026, 10, 18, 2);
+        await _register(offsetHours: hours);
+        await tester.pumpWidget(_app([], day: day));
+        await tester.pumpAndSettle();
+        expect(button(), shown ? findsOneWidget : findsNothing);
+      });
+    }
+
+    testWidgets('it goes when the day has passed since', (tester) async {
+      await _register(yesterday: [_yesterdayFood('Dinner food')]);
+      await tester.pumpWidget(_app([]));
+      await tester.pumpAndSettle();
+      DayBoundaryCalc.clock = () => DateTime(2026, 10, 19, 0, 5);
+      await _openYesterday(tester);
+      expect(find.byType(AlertDialog), findsNothing);
+      expect(button(), findsNothing);
+      expect(_copies.written, isEmpty);
+    });
+  });
 
   testWidgets('the three entry methods sit under the search field', (
     tester,
@@ -764,4 +1019,118 @@ void main() {
       );
     });
   }
+
+  testWidgets('the new custom food button says what it does', (tester) async {
+    await _register();
+    await tester.pumpWidget(_app([]));
+    await tester.pumpAndSettle();
+
+    expect(find.byTooltip(l10nEn.newCustomMealLabel), findsOneWidget);
+  });
+
+  // #641: scanning is how many people log, so the way in is a labelled tile
+  // the width of a third of the screen, not an icon inside the search field.
+  // Each case also opens the scanner, so a tile that fits but no longer
+  // reaches its route still fails.
+  for (final (locale, textScale, size) in const [
+    (Locale('en'), 1.0, Size(360, 780)),
+    (Locale('de'), 1.0, Size(360, 780)),
+    (Locale('en'), 1.3, Size(360, 780)),
+    (Locale('en'), 1.0, Size(320, 640)),
+    (Locale('en'), 1.3, Size(320, 640)),
+  ]) {
+    testWidgets('the Barcode tile is a labelled 48 dp tap target that opens '
+        'the scanner ($locale, text x$textScale, $size)', (tester) async {
+      await _register();
+      tester.view.physicalSize = size;
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      final pushed = <RouteSettings>[];
+      await tester.pumpWidget(
+        _app(pushed, locale: locale, textScale: textScale),
+      );
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+
+      final tile = _expectLabelledBarcodeTile(tester, locale);
+      await tester.tap(tile);
+      await tester.pumpAndSettle();
+      expect(pushed.single.name, NavigationOptions.scannerRoute);
+    });
+  }
+
+  // German at 1.3x or on a 320 dp phone overflows the app bar's Quick add
+  // label ("Schnelles Tracking"), a separate bug, so the tile row is checked
+  // on its own there: 288 dp is a 320 dp screen less the 16 dp margins.
+  for (final locale in const [Locale('de'), Locale('es')]) {
+    testWidgets('the Barcode tile fits at 288 dp and text x1.3 ($locale)', (
+      tester,
+    ) async {
+      var scans = 0;
+      await tester.pumpWidget(
+        MaterialApp(
+          locale: locale,
+          localizationsDelegates: const [
+            S.delegate,
+            GlobalMaterialLocalizations.delegate,
+            GlobalWidgetsLocalizations.delegate,
+            GlobalCupertinoLocalizations.delegate,
+          ],
+          supportedLocales: S.supportedLocales,
+          builder: (context, child) => MediaQuery(
+            data: MediaQuery.of(
+              context,
+            ).copyWith(textScaler: const TextScaler.linear(1.3)),
+            child: child!,
+          ),
+          home: Scaffold(
+            body: Center(
+              child: SizedBox(
+                width: 288,
+                child: AddFoodMethodTiles(
+                  onBarcodePressed: () => scans++,
+                  onSnapMealPressed: () {},
+                  onDescribePressed: () {},
+                  describeOpen: false,
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+
+      final tile = _expectLabelledBarcodeTile(tester, locale);
+      await tester.tap(tile);
+      expect(scans, 1);
+    });
+  }
+}
+
+/// Checks the Barcode tile is at least 48x48 dp with its icon and its whole
+/// label inside it, and returns it.
+Finder _expectLabelledBarcodeTile(WidgetTester tester, Locale locale) {
+  final tile = find.bySemanticsIdentifier('add-meal-method-barcode');
+  final tileRect = tester.getRect(tile);
+  expect(tileRect.width, greaterThanOrEqualTo(48));
+  expect(tileRect.height, greaterThanOrEqualTo(48));
+
+  final label = find.descendant(
+    of: tile,
+    matching: find.text(lookupS(locale).customMealBarcodeLabel),
+  );
+  expect(label, findsOneWidget);
+  final labelRect = tester.getRect(label);
+  expect(tileRect.contains(labelRect.topLeft), isTrue);
+  expect(tileRect.contains(labelRect.bottomRight), isTrue);
+  expect(
+    tester.renderObject<RenderParagraph>(label).didExceedMaxLines,
+    isFalse,
+  );
+  expect(
+    find.descendant(of: tile, matching: find.byType(Icon)),
+    findsOneWidget,
+  );
+  return tile;
 }

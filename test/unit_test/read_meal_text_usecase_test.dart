@@ -126,6 +126,17 @@ void main() {
   group('with the feature on', () {
     setUp(() async => credentials.writeApiKey('sk-test'));
 
+    test('the model gets a dictated text as it was punctuated', () async {
+      final interpreter = _FakeInterpreter(
+        result: const MealTextParseResult(items: [], errors: []),
+      );
+      const text = 'Black coffee.\n200 g rice. 150 g chicken.';
+
+      await useCaseWith(interpreter).read(text);
+
+      expect(interpreter.sawInput, text);
+    });
+
     test('uses the model and says so', () async {
       final interpreter = _FakeInterpreter(
         result: const MealTextParseResult(
@@ -234,6 +245,23 @@ void main() {
       expect(reading.modelFailure, MealTextModelFailure.timeout);
     });
 
+    test('reports a reply cut off at its length limit', () async {
+      // #1723. The limit is the same for the next meal, so silence would hide
+      // it for good.
+      final interpreter = _FakeInterpreter(
+        throws: const MealInterpreterException(
+          'reply cut off before the tool call',
+          failure: MealInterpreterFailure.cutOff,
+        ),
+      );
+
+      final reading = await useCaseWith(interpreter).read('100g toast');
+
+      expect(reading.usedModel, isFalse);
+      expect(reading.result.items, hasLength(1));
+      expect(reading.modelFailure, MealTextModelFailure.cutOff);
+    });
+
     test('stays quiet about failures that may fix themselves', () async {
       // The notice is only worth anything if it is rare. A dropped
       // connection resolves on its own, and a banner that fires for those is
@@ -266,6 +294,23 @@ void main() {
         expect(reading.result.items, hasLength(1), reason: '$e');
         expect(reading.modelFailure, isNull, reason: '$e');
       }
+    });
+
+    test('says so when the provider refuses to serve the model', () async {
+      // #1710. The same region block is there tomorrow, so parser rows with
+      // no word about the model would hide it for good.
+      final reading = await useCaseWith(
+        _FakeInterpreter(
+          throws: const MealInterpreterException(
+            'refused',
+            failure: MealInterpreterFailure.forbidden,
+            statusCode: 403,
+          ),
+        ),
+      ).read('100g toast');
+
+      expect(reading.result.items, hasLength(1));
+      expect(reading.modelFailure, MealTextModelFailure.unsupported);
     });
 
     test('says nothing when the model answered', () async {
