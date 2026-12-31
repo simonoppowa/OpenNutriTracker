@@ -220,6 +220,19 @@ class ConfigDBO extends HiveObject {
   // (`DeleteAllUserDataUsecase`). Null means no tip.
   @HiveField(42)
   bool? hasLeftTip;
+  // #1562: the names of the meals the user added next to breakfast, lunch,
+  // dinner and snack, in the order they are listed. Null or empty, the
+  // default, means none. Per profile, like the per-meal kcal shares. Fields
+  // 43 to 55 are in use by open PRs.
+  @HiveField(56)
+  List<String>? extraMeals;
+  // #1311: the equation the TDEE is estimated with, as an
+  // `EnergyEquationEntity.key`. Personal, like the kcal adjustment, so it is
+  // overlaid per profile in `ConfigDataSource._readMerged`. Null means the
+  // user never chose and reads as IOM 2005, which every older config used; a
+  // name this build does not know reads the same way.
+  @HiveField(63)
+  String? energyEquation;
   // #1642: whether meal section headers show the meal's energy target next
   // to what was eaten. Null means shown, as before the field existed.
   // Device-wide like the other view toggles, so it is absent from the
@@ -273,6 +286,48 @@ class ConfigDBO extends HiveObject {
   double? userProteinGoalGrams;
   @HiveField(47)
   double? userFatGoalGrams;
+  // #749: the calorie target of chosen weekdays, in kcal, keyed by ISO
+  // weekday (1 = Monday). A weekday that is not in the map uses the normal
+  // goal, and null or an empty map means no schedule. Per profile, like the
+  // other goals.
+  @HiveField(70)
+  Map<int, int>? weekdayKcalTargets;
+  // #1356: the folder this profile's automatic export writes to, as the URI
+  // the system's folder picker returned. Null means the export is off, which
+  // is every profile that predates the field. Per-profile, so one profile's
+  // diary never reaches a folder another profile picked. Not in the backup:
+  // the access behind the URI ends with the install. (43 to 70 are taken by
+  // open pull requests.)
+  @HiveField(71)
+  String? autoExportFolder;
+  // #1356: how that export is doing (file name, last success, last error,
+  // whether a change still waits), as `AutoExportSettingsEntity` reads and writes
+  // it. Per-profile and not in the backup, like the folder.
+  @HiveField(72)
+  Map<String, String>? autoExportState;
+  // #1312: whether calories, carbs and fat are shown. Null means shown, as
+  // before the field existed. Device-wide like the other view toggles, so it
+  // is absent from the personal-field overlay in
+  // `ConfigDataSource._readMerged` and from the backup's
+  // `goal_settings.json`. Field 64 because open changes claim 43 to 63.
+  @HiveField(64)
+  bool? showEnergyAndMacros;
+  // #1674, #1293: whether this profile sends the totals of a day to an
+  // address the user entered. Null means off, which is every profile that
+  // predates the field. Per-profile, so one profile's totals never go where
+  // another profile sends its own. The address and the secret are not here:
+  // they are in the platform keystore (`DailyTotalsTargetStorage`), so no
+  // export of this config can carry them.
+  @HiveField(74)
+  bool? dailyTotalsEnabled;
+  // How that is going (last success, last error, days still to send), as
+  // `DailyTotalsStatusEntity` reads and writes it. Per-profile like the switch.
+  @HiveField(75)
+  Map<String, String>? dailyTotalsState;
+  // #1753: whether the You tab shows the BMI card. Device-wide like the other
+  // display switches. Null means the user never touched it, which shows it.
+  @HiveField(61)
+  bool? showBmiCard;
   // #538: whether the daily reminder is left out on a day that already has
   // food logged. Device-wide, like the reminder itself. Null means no, so an
   // existing install keeps its reminder every day. Fields 43 to 61 are used
@@ -339,6 +394,8 @@ class ConfigDBO extends HiveObject {
     this.trackedDaysOffsetMinutes,
     this.localeSyncSeeded,
     this.hasLeftTip,
+    this.extraMeals,
+    this.energyEquation,
     this.showMealKcalTargets,
     this.trendsChartOrder,
     this.userFixedKcalGoal,
@@ -346,11 +403,18 @@ class ConfigDBO extends HiveObject {
     this.userCarbGoalGrams,
     this.userProteinGoalGrams,
     this.userFatGoalGrams,
+    this.weekdayKcalTargets,
+    this.showBmiCard,
     this.reminderSkipsLoggedDays,
     this.userNutrientGoals,
     this.shareRecentFoods,
     this.compactLayout,
     this.customTrackersEnabled,
+    this.autoExportFolder,
+    this.autoExportState,
+    this.showEnergyAndMacros,
+    this.dailyTotalsEnabled,
+    this.dailyTotalsState,
   });
 
   factory ConfigDBO.empty() =>

@@ -4,6 +4,7 @@ import 'package:opennutritracker/core/presentation/widgets/app_card.dart';
 import 'package:opennutritracker/core/styles/app_palette.dart';
 import 'package:opennutritracker/core/styles/dimens.dart';
 import 'package:opennutritracker/core/utils/extensions.dart';
+import 'package:opennutritracker/core/utils/energy_macros_visibility.dart';
 import 'package:opennutritracker/generated/l10n.dart';
 import 'package:table_calendar/table_calendar.dart';
 
@@ -168,7 +169,11 @@ class _DiaryTableCalendarState extends State<DiaryTableCalendar> {
                   padding: const EdgeInsets.all(1),
                   decoration: BoxDecoration(
                     shape: BoxShape.circle,
-                    color: trackedDay.getCalendarDayRatingColor(context),
+                    // The rating colour says over or under the calorie
+                    // goal; hidden, a logged day is only a logged day.
+                    color: showsEnergyAndMacros(context)
+                        ? trackedDay.getCalendarDayRatingColor(context)
+                        : palette.textMuted,
                   ),
                   width: 5.0,
                   height: 5.0,

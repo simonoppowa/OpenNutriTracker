@@ -201,6 +201,28 @@ void main() {
     expect(await search('soup'), ['Soup']);
   });
 
+  test('the AI logger finds a saved meal and a logged one-off by the user\'s '
+      'words, where the database is searched in English', () async {
+    await save(_meal('uuid-1', 'Tortilla de mamá'));
+    await log(_meal('uuid-2', 'Gazpacho casero'));
+
+    final resolved = await ResolveParsedMealsUseCase(searchUseCase()).resolve([
+      const ParsedMealItem(
+        query: 'mom\'s omelette',
+        userQuery: 'tortilla de mamá',
+      ),
+      const ParsedMealItem(query: 'cold tomato soup', userQuery: 'gazpacho'),
+      const ParsedMealItem(query: 'bread', userQuery: 'pan'),
+    ]);
+
+    expect(resolved.map((row) => row.selected?.name), [
+      'Tortilla de mamá',
+      'Gazpacho casero',
+      null,
+    ]);
+    expect(resolved.first.isLowConfidence, isFalse);
+  });
+
   test('the Recently list ignores a space after the word and the order of '
       'the words, and stays newest first', () async {
     await log(_meal('uuid-1', 'Nudeln mit Tomate'));

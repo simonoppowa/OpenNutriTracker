@@ -26,15 +26,22 @@ class SwitchProfileUsecase {
   final RefreshTodayGoalsUsecase? _refreshTodayGoalsUsecase;
   final void Function(Object error, StackTrace stackTrace)? _onNoProfileOpen;
 
+  /// Finishes work on the outgoing profile, before the tracked-day lock is
+  /// taken: the automatic export of its last change (#1356) and its waiting
+  /// daily totals (#1674).
+  final Future<void> Function()? _beforeSwitch;
+
   SwitchProfileUsecase(
     this._hiveDBProvider,
     this._secureAppStorageProvider,
     this._configDataSource, {
     Future<TrackedDayGoals> Function()? currentTrackedDayGoals,
     RefreshTodayGoalsUsecase? refreshTodayGoalsUsecase,
+    Future<void> Function()? beforeSwitch,
     void Function(Object error, StackTrace stackTrace)? onNoProfileOpen,
   }) : _currentTrackedDayGoals = currentTrackedDayGoals,
        _refreshTodayGoalsUsecase = refreshTodayGoalsUsecase,
+       _beforeSwitch = beforeSwitch,
        _onNoProfileOpen = onNoProfileOpen;
 
   /// Held under [withTrackedDayLock] from the box swap to the last repair
@@ -50,8 +57,10 @@ class SwitchProfileUsecase {
   /// then, and nothing in [profile] was deleted or repaired. Should that one
   /// not open any more either, no profile is: `onNoProfileOpen` is told, and
   /// every read and write of profile data throws until one is opened.
-  Future<void> switchProfile(ProfileEntity profile) =>
-      withProfileSwitchLock(() => _switchProfile(profile));
+  Future<void> switchProfile(ProfileEntity profile) async {
+    await _beforeSwitch?.call();
+    await withProfileSwitchLock(() => _switchProfile(profile));
+  }
 
   Future<void> _switchProfile(ProfileEntity profile) async {
     final previousId = _hiveDBProvider.activeProfileId;

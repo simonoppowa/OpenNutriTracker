@@ -71,6 +71,8 @@ class _KcalGoal extends Fake implements GetKcalGoalUsecase {
     UserEntity? userEntity,
     double? totalKcalActivitiesParam,
     double? kcalUserAdjustment,
+    DateTime? day,
+    bool applySchedule = true,
   }) async {
     // As the real one: the goal needs the settings.
     await _config.getConfig();

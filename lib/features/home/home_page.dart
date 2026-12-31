@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:logging/logging.dart';
 import 'package:opennutritracker/core/domain/entity/calories_profile_entity.dart';
+import 'package:opennutritracker/core/domain/entity/extra_meal_section.dart';
 import 'package:opennutritracker/core/domain/entity/intake_entity.dart';
 import 'package:opennutritracker/core/domain/entity/user_gender_entity.dart';
 import 'package:opennutritracker/core/presentation/widgets/empty_hint.dart';
@@ -96,6 +97,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
             context,
             state.showDisclaimerDialog,
             state.totalKcalDaily,
+            state.kcalTargetWeekday,
             state.userGender,
             state.userCaloriesProfile,
             state.totalKcalLeft,
@@ -111,6 +113,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
             state.lunchIntakeList,
             state.dinnerIntakeList,
             state.snackIntakeList,
+            state.extraMeals,
             state.userActivityList,
             state.usesImperialUnits,
             state.bodyWeightUnit,
@@ -153,6 +156,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     BuildContext context,
     bool showDisclaimerDialog,
     double totalKcalDaily,
+    int? kcalTargetWeekday,
     UserGenderEntity userGender,
     CaloriesProfileEntity? userCaloriesProfile,
     double totalKcalLeft,
@@ -168,6 +172,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     List<IntakeEntity> lunchIntakeList,
     List<IntakeEntity> dinnerIntakeList,
     List<IntakeEntity> snackIntakeList,
+    List<ExtraMealSection> extraMeals,
     List<UserActivityEntity> userActivities,
     bool usesImperialUnits,
     BodyWeightUnit bodyWeightUnit,
@@ -188,6 +193,9 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     if (showDisclaimerDialog) {
       _showDisclaimerDialog(context);
     }
+    final extraMealTypes = [
+      for (final meal in extraMeals) AddMealType(meal.type),
+    ];
     return Stack(
       children: [
         ListView(
@@ -196,6 +204,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
               fasting: const FastingHomeChip(),
               dashboard: DashboardWidget(
                 totalKcalDaily: totalKcalDaily,
+                kcalTargetWeekday: kcalTargetWeekday,
                 totalKcalLeft: totalKcalLeft,
                 totalKcalSupplied: totalKcalSupplied,
                 totalKcalBurned: totalKcalBurned,
@@ -205,6 +214,14 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                 totalCarbsGoal: totalCarbsGoal,
                 totalFatsGoal: totalFatsGoal,
                 totalProteinsGoal: totalProteinsGoal,
+                intakes: [
+                  ...breakfastIntakeList,
+                  ...lunchIntakeList,
+                  ...dinnerIntakeList,
+                  ...snackIntakeList,
+                  for (final meal in extraMeals) ...meal.intakes,
+                ],
+                usesImperialUnits: usesImperialUnits,
               ),
               quickLog: Padding(
                 padding: const EdgeInsets.fromLTRB(
@@ -242,6 +259,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                 lunchIntakeList.isEmpty &&
                 dinnerIntakeList.isEmpty &&
                 snackIntakeList.isEmpty &&
+                extraMeals.every((meal) => meal.intakes.isEmpty) &&
                 userActivities.isEmpty)
               EmptyHint(
                 icon: Icons.add_circle_outline_rounded,
@@ -286,6 +304,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                 onItemTappedCallback: onIntakeItemTapped,
                 usesImperialUnits: usesImperialUnits,
                 showMealMacros: showMealMacros,
+                extraMealTypes: extraMealTypes,
                 mealKcalTarget: breakfastKcalTarget,
               ),
             if (IntakeVerticalList.isShown(
@@ -303,6 +322,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                 onItemTappedCallback: onIntakeItemTapped,
                 usesImperialUnits: usesImperialUnits,
                 showMealMacros: showMealMacros,
+                extraMealTypes: extraMealTypes,
                 mealKcalTarget: lunchKcalTarget,
               ),
             if (IntakeVerticalList.isShown(
@@ -320,6 +340,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                 onItemTappedCallback: onIntakeItemTapped,
                 usesImperialUnits: usesImperialUnits,
                 showMealMacros: showMealMacros,
+                extraMealTypes: extraMealTypes,
                 mealKcalTarget: dinnerKcalTarget,
               ),
             if (IntakeVerticalList.isShown(
@@ -337,7 +358,23 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                 onItemTappedCallback: onIntakeItemTapped,
                 usesImperialUnits: usesImperialUnits,
                 showMealMacros: showMealMacros,
+                extraMealTypes: extraMealTypes,
                 mealKcalTarget: snackKcalTarget,
+              ),
+            for (final meal in extraMeals)
+              IntakeVerticalList(
+                key: ValueKey(meal.type),
+                day: DateTime.now(),
+                title: meal.name,
+                listIcon: meal.type.getIconData(),
+                addMealType: AddMealType(meal.type),
+                intakeList: meal.intakes,
+                onDeleteIntakeCallback: onDeleteIntake,
+                onItemDragCallback: onIntakeItemDrag,
+                onItemTappedCallback: onIntakeItemTapped,
+                usesImperialUnits: usesImperialUnits,
+                showMealMacros: showMealMacros,
+                extraMealTypes: extraMealTypes,
               ),
             const SizedBox(height: 48.0),
           ],

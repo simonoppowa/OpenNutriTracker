@@ -248,6 +248,7 @@ class ImportDiaryHistoryUsecase {
   Future<void> _addCurrentRow(DateTime day) async {
     final kcalGoal = await _getKcalGoalUsecase.getKcalGoal(
       totalKcalActivitiesParam: 0,
+      day: day,
     );
     await _trackedDayRepository.addNewTrackedDayIfAbsent(
       day,

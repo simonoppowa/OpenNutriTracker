@@ -264,6 +264,7 @@ class _DiaryPageState extends State<DiaryPage> with WidgetsBindingObserver {
                 lunchIntake: state.lunchIntakeList,
                 dinnerIntake: state.dinnerIntakeList,
                 snackIntake: state.snackIntakeList,
+                extraMeals: state.extraMeals,
                 onDeleteIntake: _onDeleteIntakeItem,
                 onDeleteIntakes: _onDeleteIntakeItems,
                 onDeleteActivity: _onDeleteActivityItem,
@@ -661,6 +662,7 @@ class _DiaryPageState extends State<DiaryPage> with WidgetsBindingObserver {
               burnedKcal,
               activity,
               DateTime.now(),
+              sourceReportedKcal: userActivityEntity.sourceReportedKcal,
             );
       }
       if (!written) {

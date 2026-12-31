@@ -263,6 +263,7 @@ void main() {
             library,
             cache,
             favourites.toggle,
+            _Config(imperial),
           );
           var rescanned = await reopenedScanner.searchProductByBarcode(
             _barcode,

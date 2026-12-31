@@ -4,6 +4,7 @@ import 'package:opennutritracker/core/data/dbo/config_dbo.dart';
 import 'package:opennutritracker/core/domain/entity/app_theme_entity.dart';
 import 'package:opennutritracker/core/domain/entity/body_weight_unit_entity.dart';
 import 'package:opennutritracker/core/domain/entity/config_entity.dart';
+import 'package:opennutritracker/core/domain/entity/energy_equation_entity.dart';
 import 'package:opennutritracker/core/domain/entity/trends_chart.dart';
 
 class ConfigRepository {
@@ -89,6 +90,10 @@ class ConfigRepository {
     await _configDataSource.setConfigFixedKcalGoal(kcal);
   }
 
+  Future<void> setConfigEnergyEquation(EnergyEquationEntity equation) async {
+    await _configDataSource.setConfigEnergyEquation(equation.key);
+  }
+
   Future<void> setConfigShowActivityTracking(bool show) async {
     await _configDataSource.setConfigShowActivityTracking(show);
   }
@@ -99,6 +104,14 @@ class ConfigRepository {
 
   Future<void> setConfigShowMealMacros(bool show) async {
     await _configDataSource.setConfigShowMealMacros(show);
+  }
+
+  Future<void> setConfigShowBmiCard(bool show) async {
+    await _configDataSource.setConfigShowBmiCard(show);
+  }
+
+  Future<void> setConfigShowEnergyAndMacros(bool show) async {
+    await _configDataSource.setConfigShowEnergyAndMacros(show);
   }
 
   Future<void> setConfigShowMealKcalTargets(bool show) async {
@@ -126,6 +139,7 @@ class ConfigRepository {
   Future<void> setConfigGoalSettings({
     required double? kcalAdjustment,
     required double? fixedKcalGoal,
+    required EnergyEquationEntity? energyEquation,
     required double? carbGoalPct,
     required double? proteinGoalPct,
     required double? fatGoalPct,
@@ -136,10 +150,12 @@ class ConfigRepository {
     required double? proteinGoalGrams,
     required double? fatGoalGrams,
     required Map<String, double>? nutrientGoals,
+    required Map<int, int>? weekdayKcalTargets,
   }) async {
     await _configDataSource.setConfigGoalSettings(
       kcalAdjustment: kcalAdjustment,
       fixedKcalGoal: fixedKcalGoal,
+      energyEquation: energyEquation?.key,
       carbGoalPct: carbGoalPct,
       proteinGoalPct: proteinGoalPct,
       fatGoalPct: fatGoalPct,
@@ -150,7 +166,12 @@ class ConfigRepository {
       proteinGoalGrams: proteinGoalGrams,
       fatGoalGrams: fatGoalGrams,
       nutrientGoals: nutrientGoals,
+      weekdayKcalTargets: weekdayKcalTargets,
     );
+  }
+
+  Future<void> setConfigWeekdayKcalTargets(Map<int, int> targets) async {
+    await _configDataSource.setConfigWeekdayKcalTargets(targets);
   }
 
   Future<void> setNotificationsEnabled(bool enabled) async {
@@ -208,6 +229,12 @@ class ConfigRepository {
   Future<void> setConfigMealKcalSharesPct(Map<String, int> shares) async {
     await _configDataSource.setConfigMealKcalSharesPct(shares);
   }
+
+  Future<void> setConfigExtraMeals(List<String> names) =>
+      _configDataSource.setConfigExtraMeals(names);
+
+  Future<void> addConfigExtraMeals(List<String> names) =>
+      _configDataSource.addConfigExtraMeals(names);
 
   Future<String?> getCustomMealFormMode() async {
     return await _configDataSource.getCustomMealFormMode();

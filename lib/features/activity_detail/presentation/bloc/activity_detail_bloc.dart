@@ -139,17 +139,22 @@ class ActivityDetailBloc
   /// nothing was stored, so the caller does not report it as added. Throws
   /// [ActivityNotUndoneException] when it failed but the activity is still
   /// there, so the caller does not report it as not added either.
+  ///
+  /// A copy of an imported workout passes its [sourceReportedKcal] on, see
+  /// [_newActivity].
   Future<bool> persistActivity(
     String quantityText,
     double totalKcalBurned,
     PhysicalActivityEntity activityEntity,
-    DateTime day,
-  ) async {
+    DateTime day, {
+    double? sourceReportedKcal,
+  }) async {
     final activity = _newActivity(
       activityEntity,
       double.parse(quantityText),
       totalKcalBurned,
       day,
+      sourceReportedKcal: sourceReportedKcal,
     );
 
     // The entry and its goal credit together, so no reconciliation or
@@ -189,6 +194,7 @@ class ActivityDetailBloc
               physicalActivityEntity: activity,
               :duration,
               :effectiveBurnedKcal,
+              :sourceReportedKcal,
             )
             in activities)
           _newActivity(
@@ -197,6 +203,7 @@ class ActivityDetailBloc
             getTotalKcalBurned(user, activity, duration),
             day,
             customDuration: duration,
+            sourceReportedKcal: sourceReportedKcal,
           ),
       ];
       await _addUserActivitiesUsecase!.addUserActivities(copies);
@@ -209,12 +216,17 @@ class ActivityDetailBloc
   /// A new entry of [activity] on [day]. [quantity] is its minutes, or the
   /// kcal of a Custom activity, for which [totalKcalBurned] is not used and
   /// [customDuration] is the minutes.
+  ///
+  /// [sourceReportedKcal] marks a copy of an imported workout: what comes
+  /// from Apple Health or Health Connect is never sent anywhere. The record's
+  /// id is not copied, or the importer would take the copy for the record.
   UserActivityEntity _newActivity(
     PhysicalActivityEntity activity,
     double quantity,
     double totalKcalBurned,
     DateTime day, {
     double customDuration = 0,
+    double? sourceReportedKcal,
   }) {
     // Custom activities log the kcal directly: a new one has no duration, so
     // we store 0 there, and `userKcal` records the user's entered value so
@@ -227,6 +239,7 @@ class ActivityDetailBloc
       day,
       activity,
       userKcal: isCustom ? quantity : null,
+      sourceReportedKcal: sourceReportedKcal,
     );
   }
 
@@ -328,6 +341,7 @@ class ActivityDetailBloc
       // If the tracked day does not exist, create a new one
       final totalKcalGoal = await _getKcalGoalUsecase.getKcalGoal(
         totalKcalActivitiesParam: 0,
+        day: day,
       ); // Exclude persisted activities
       final totalCarbsGoal = await _getMacroGoalUsecase.getCarbsGoal(
         totalKcalGoal,

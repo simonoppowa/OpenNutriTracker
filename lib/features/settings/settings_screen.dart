@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:opennutritracker/core/domain/entity/app_theme_entity.dart';
 import 'package:opennutritracker/core/domain/entity/body_weight_unit_entity.dart';
+import 'package:opennutritracker/core/domain/entity/energy_equation_entity.dart';
 import 'package:opennutritracker/core/l10n/shipped_locales.dart';
 import 'package:opennutritracker/core/presentation/sources_screen.dart';
 import 'package:opennutritracker/core/presentation/widgets/accent_preset_tooltip.dart';
@@ -21,6 +22,7 @@ import 'package:opennutritracker/core/data/repository/config_repository.dart';
 import 'package:opennutritracker/core/utils/app_locale_sync.dart';
 import 'package:opennutritracker/core/utils/navigation_options.dart';
 import 'package:opennutritracker/core/utils/compact_layout_provider.dart';
+import 'package:opennutritracker/core/utils/energy_macros_visibility.dart';
 import 'package:opennutritracker/core/utils/energy_unit_provider.dart';
 import 'package:opennutritracker/core/utils/locator.dart';
 import 'package:opennutritracker/core/utils/daily_reminder_scheduler.dart';
@@ -36,6 +38,10 @@ import 'package:opennutritracker/features/home/presentation/bloc/home_bloc.dart'
 import 'package:opennutritracker/features/profile/presentation/bloc/profile_bloc.dart';
 import 'package:opennutritracker/features/settings/presentation/bloc/settings_bloc.dart';
 import 'package:opennutritracker/features/trends/presentation/bloc/trends_bloc.dart';
+import 'package:opennutritracker/features/settings/domain/auto_export_service.dart';
+import 'package:opennutritracker/features/settings/presentation/widgets/auto_export_screen.dart';
+import 'package:opennutritracker/features/settings/domain/daily_totals_service.dart';
+import 'package:opennutritracker/features/settings/presentation/widgets/daily_totals_screen.dart';
 import 'package:opennutritracker/features/settings/presentation/widgets/export_import_dialog.dart';
 import 'package:opennutritracker/features/settings/presentation/widgets/import_custom_food_data_dialog.dart';
 import 'package:opennutritracker/features/settings/presentation/widgets/food_sources_screen.dart';
@@ -51,11 +57,14 @@ import 'package:sentry_flutter/sentry_flutter.dart';
 import 'package:opennutritracker/core/utils/safe_url_launcher.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:opennutritracker/features/settings/presentation/widgets/diary_day_boundary_dialog.dart';
+import 'package:opennutritracker/features/settings/presentation/widgets/energy_equation_dialog.dart';
 import 'package:opennutritracker/features/settings/presentation/widgets/kcal_adjustment_dialog.dart';
 import 'package:opennutritracker/features/settings/presentation/widgets/kcal_goal_info_screen.dart';
+import 'package:opennutritracker/features/settings/presentation/widgets/weekday_kcal_targets_screen.dart';
 import 'package:opennutritracker/features/settings/presentation/widgets/macro_split_dialog.dart';
 import 'package:opennutritracker/features/settings/presentation/widgets/notifications_blocked_builder.dart';
 import 'package:opennutritracker/features/settings/presentation/widgets/nutrient_goals_screen.dart';
+import 'package:opennutritracker/features/settings/presentation/widgets/extra_meals_dialog.dart';
 import 'package:opennutritracker/features/settings/presentation/widgets/per_meal_kcal_share_dialog.dart';
 import 'package:opennutritracker/features/settings/presentation/widgets/settings_rows.dart';
 import 'package:opennutritracker/features/settings/presentation/widgets/trends_chart_order_screen.dart';
@@ -351,7 +360,27 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     title: state.usesKilojoules
                         ? S.of(context).settingsKjGoalLabel
                         : S.of(context).settingsKcalGoalLabel,
-                    onTap: () => _showKcalAdjustmentDialog(context),
+                    onTap: () => _showKcalAdjustmentDialog(
+                      context,
+                      state.energyEquation,
+                    ),
+                  ),
+                  SettingsTile(
+                    identifier: 'settings-energy-equation',
+                    palette: palette,
+                    icon: Icons.science_rounded,
+                    title: S.of(context).calculationsTDEELabel,
+                    subtitle: state.energyEquation.getName(context),
+                    onTap: () =>
+                        _showEnergyEquationDialog(context, state.energyEquation),
+                  ),
+                  SettingsTile(
+                    identifier: 'settings-weekday-kcal-targets',
+                    palette: palette,
+                    icon: Icons.calendar_view_week_rounded,
+                    title: S.of(context).settingsWeekdayKcalTargetsLabel,
+                    showChevron: true,
+                    onTap: () => _openWeekdayKcalTargetsScreen(context),
                   ),
                   SettingsTile(
                     identifier: 'settings-macro-split',
@@ -366,6 +395,13 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     icon: Icons.restaurant_menu_rounded,
                     title: S.of(context).settingsPerMealKcalShareLabel,
                     onTap: () => _showPerMealKcalShareDialog(context),
+                  ),
+                  SettingsTile(
+                    identifier: 'settings-extra-meals',
+                    palette: palette,
+                    icon: Icons.playlist_add_rounded,
+                    title: S.of(context).settingsExtraMealsLabel,
+                    onTap: () => _showExtraMealsDialog(context),
                   ),
                   SettingsTile(
                     identifier: 'settings-nutrient-goals',
@@ -392,6 +428,23 @@ class _SettingsScreenState extends State<SettingsScreen> {
               SettingsGroup(
                 palette: palette,
                 tiles: [
+                  _SettingsSwitchTile(
+                    identifier: 'settings-show-energy-and-macros',
+                    palette: palette,
+                    icon: Icons.visibility_rounded,
+                    title: S.of(context).settingsShowEnergyAndMacrosLabel,
+                    subtitle: S.of(context).settingsShowEnergyAndMacrosSubtitle,
+                    value: state.showEnergyAndMacros,
+                    onChanged: (bool value) async {
+                      final visibility =
+                          context.read<EnergyMacrosVisibilityProvider>();
+                      // Stored first: Home reads it back for the widget.
+                      await _settingsBloc.setShowEnergyAndMacros(value);
+                      visibility.update(value);
+                      _settingsBloc.add(LoadSettingsEvent());
+                      _homeBloc.add(LoadItemsEvent());
+                    },
+                  ),
                   _SettingsSwitchTile(
                     palette: palette,
                     icon: Icons.directions_run_rounded,
@@ -496,6 +549,21 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       _settingsBloc.add(LoadSettingsEvent());
                       // The Trends nutrient chart offers more with it (#1507).
                       _trendsBloc.add(const RefreshTrendsEvent());
+                    },
+                  ),
+                  _SettingsSwitchTile(
+                    identifier: 'settings-show-bmi-card',
+                    palette: palette,
+                    icon: Icons.speed_rounded,
+                    title: S.of(context).settingsShowBmiCardLabel,
+                    subtitle: S.of(context).settingsShowBmiCardSubtitle,
+                    value: state.showBmiCard,
+                    onChanged: (bool value) async {
+                      // Both reloads read the flag back, so it must be
+                      // stored first.
+                      await _settingsBloc.setShowBmiCard(value);
+                      _settingsBloc.add(LoadSettingsEvent());
+                      _profileBloc.add(LoadProfileEvent());
                     },
                   ),
                   // #1518: one switch for every AI surface — the Snap meal tile,
@@ -701,6 +769,15 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     icon: Icons.import_export_rounded,
                     title: S.of(context).exportImportAppDataLabel,
                     onTap: () => _showExportImportDialog(context),
+                  ),
+                  if (AutoExportService.isSupported)
+                    AutoExportTile(
+                      service: locator<AutoExportService>(),
+                      palette: palette,
+                    ),
+                  DailyTotalsTile(
+                    service: locator<DailyTotalsService>(),
+                    palette: palette,
                   ),
                   SettingsTile(
                     identifier: 'settings-diary-import',
@@ -1183,13 +1260,44 @@ class _SettingsScreenState extends State<SettingsScreen> {
     }
   }
 
-  void _showKcalAdjustmentDialog(BuildContext context) {
+  void _showEnergyEquationDialog(
+    BuildContext context,
+    EnergyEquationEntity equation,
+  ) {
+    showDialog(
+      context: context,
+      builder: (context) => EnergyEquationDialog(
+        initialEquation: equation,
+        settingsBloc: _settingsBloc,
+        profileBloc: _profileBloc,
+        homeBloc: _homeBloc,
+      ),
+    );
+  }
+
+  void _showKcalAdjustmentDialog(
+    BuildContext context,
+    EnergyEquationEntity equation,
+  ) {
     showDialog(
       context: context,
       builder: (context) => KcalAdjustmentDialog(
         settingsBloc: _settingsBloc,
         profileBloc: _profileBloc,
         homeBloc: _homeBloc,
+        energyEquation: equation,
+      ),
+    );
+  }
+
+  void _openWeekdayKcalTargetsScreen(BuildContext context) {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => WeekdayKcalTargetsScreen(
+          settingsBloc: _settingsBloc,
+          profileBloc: _profileBloc,
+          homeBloc: _homeBloc,
+        ),
       ),
     );
   }
@@ -1206,6 +1314,17 @@ class _SettingsScreenState extends State<SettingsScreen> {
     showDialog(
       context: context,
       builder: (context) => PerMealKcalShareDialog(
+        settingsBloc: _settingsBloc,
+        homeBloc: _homeBloc,
+        calendarDayBloc: _calendarDayBloc,
+      ),
+    );
+  }
+
+  void _showExtraMealsDialog(BuildContext context) {
+    showDialog(
+      context: context,
+      builder: (context) => ExtraMealsDialog(
         settingsBloc: _settingsBloc,
         homeBloc: _homeBloc,
         calendarDayBloc: _calendarDayBloc,
@@ -1638,7 +1757,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                               },
                       ),
                       if (locked) ...[
-                        const SizedBox(height: 8),
+                        const SizedBox(height: Dimens.spacing8),
                         Text(
                           S.of(context).settingsDemoPrivacyNote,
                           style: Theme.of(context).textTheme.bodySmall,
@@ -1707,7 +1826,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
             child: Row(
               children: [
                 const Icon(Icons.code_outlined),
-                const SizedBox(width: 8.0),
+                const SizedBox(width: Dimens.spacing8),
                 Text(S.of(context).settingsSourceCodeLabel),
               ],
             ),
@@ -1719,7 +1838,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
             child: Row(
               children: [
                 const Icon(Icons.policy_outlined),
-                const SizedBox(width: 8.0),
+                const SizedBox(width: Dimens.spacing8),
                 Text(S.of(context).privacyPolicyLabel),
               ],
             ),

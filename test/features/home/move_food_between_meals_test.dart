@@ -128,9 +128,13 @@ class _Intakes extends IntakeDataSource {
   }
 
   @override
-  Future<bool> moveIntake(String intakeId, IntakeTypeDBO type) async {
+  Future<bool> moveIntake(
+    String intakeId,
+    IntakeTypeDBO type, {
+    String? extraMeal,
+  }) async {
     await _hit(_Fails.move);
-    return super.moveIntake(intakeId, type);
+    return super.moveIntake(intakeId, type, extraMeal: extraMeal);
   }
 }
 
@@ -140,6 +144,8 @@ class _KcalGoal extends Fake implements GetKcalGoalUsecase {
     UserEntity? userEntity,
     double? totalKcalActivitiesParam,
     double? kcalUserAdjustment,
+    DateTime? day,
+    bool applySchedule = true,
   }) async => 2000;
 }
 

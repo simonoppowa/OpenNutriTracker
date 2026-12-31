@@ -7,6 +7,7 @@ import 'package:logging/logging.dart';
 import 'package:opennutritracker/core/domain/entity/body_weight_unit_entity.dart';
 import 'package:opennutritracker/core/domain/entity/calories_profile_entity.dart';
 import 'package:opennutritracker/core/domain/entity/config_entity.dart';
+import 'package:opennutritracker/core/domain/entity/extra_meal_section.dart';
 import 'package:opennutritracker/core/domain/entity/intake_entity.dart';
 import 'package:opennutritracker/core/domain/entity/intake_type_entity.dart';
 import 'package:opennutritracker/core/domain/entity/user_gender_entity.dart';
@@ -172,26 +173,35 @@ class HomeBloc extends Bloc<HomeEvent, HomeState> {
       final totalSnackFats = getTotalFats(snackIntakeList);
       final totalSnackProteins = getTotalProteins(snackIntakeList);
 
+      final extraMealIntakes = await _getIntakeUsecase.getTodayExtraMealIntakes(
+        dayStartOffsetHours: dayStartOffsetHours,
+        dayStartOffsetMinutes: dayStartOffsetMinutes,
+      );
+
       final totalKcalIntake =
           totalBreakfastKcal +
           totalLunchKcal +
           totalDinnerKcal +
-          totalSnackKcal;
+          totalSnackKcal +
+          getTotalKcal(extraMealIntakes);
       final totalCarbsIntake =
           totalBreakfastCarbs +
           totalLunchCarbs +
           totalDinnerCarbs +
-          totalSnackCarbs;
+          totalSnackCarbs +
+          getTotalCarbs(extraMealIntakes);
       final totalFatsIntake =
           totalBreakfastFats +
           totalLunchFats +
           totalDinnerFats +
-          totalSnackFats;
+          totalSnackFats +
+          getTotalFats(extraMealIntakes);
       final totalProteinsIntake =
           totalBreakfastProteins +
           totalLunchProteins +
           totalDinnerProteins +
-          totalSnackProteins;
+          totalSnackProteins +
+          getTotalProteins(extraMealIntakes);
 
       final userActivities = await _getUserActivityUsecase.getTodayUserActivity(
         dayStartOffsetHours: dayStartOffsetHours,
@@ -210,8 +220,12 @@ class HomeBloc extends Bloc<HomeEvent, HomeState> {
           .fold<int>(0, (sum, ml) => sum + ml);
 
       final user = await _getUserUsecase.getUserData();
+      // As a UTC label: where clocks change at midnight, [loadDay] can be
+      // 01:00, which would read as a moment and not as the day it names.
+      final dayLabel = DateTime.utc(loadDay.year, loadDay.month, loadDay.day);
       final totalKcalGoal = await _getKcalGoalUsecase.getKcalGoal(
         userEntity: user,
+        day: dayLabel,
       );
       final totalCarbsGoal = await _getMacroGoalUsecase.getCarbsGoal(
         totalKcalGoal,
@@ -257,6 +271,10 @@ class HomeBloc extends Bloc<HomeEvent, HomeState> {
         HomeLoadedState(
           showDisclaimerDialog: showDisclaimerDialog,
           totalKcalDaily: totalKcalGoal,
+          kcalTargetWeekday:
+              configData.weekdayKcalTargets.containsKey(dayLabel.weekday)
+              ? dayLabel.weekday
+              : null,
           totalKcalLeft: totalKcalLeft,
           totalKcalSupplied: totalKcalIntake,
           totalKcalBurned: totalKcalActivities,
@@ -270,6 +288,10 @@ class HomeBloc extends Bloc<HomeEvent, HomeState> {
           lunchIntakeList: lunchIntakeList,
           dinnerIntakeList: dinnerIntakeList,
           snackIntakeList: snackIntakeList,
+          extraMeals: ExtraMealSection.build(
+            configured: configData.extraMeals,
+            dayIntakes: extraMealIntakes,
+          ),
           userActivityList: userActivities,
           usesImperialUnits: usesImperialUnits,
           bodyWeightUnit: bodyWeightUnit,
@@ -301,6 +323,7 @@ class HomeBloc extends Bloc<HomeEvent, HomeState> {
         logicalDay: loadDay,
         offsetMinutes: configData.dayStartOffsetTotalMinutes,
         generation: widgetGeneration,
+        hidden: !configData.showEnergyAndMacros,
       );
       await _publishWaterWidget(
         WaterWidgetSnapshot.fromHome(
@@ -322,6 +345,7 @@ class HomeBloc extends Bloc<HomeEvent, HomeState> {
         offsetMinutes: configData.dayStartOffsetTotalMinutes,
         logicalDay: loadDay,
         generation: widgetGeneration,
+        figuresHidden: !configData.showEnergyAndMacros,
         macros: CalorieWidgetMacros(
           proteinIntakeG: totalProteinsIntake.round(),
           proteinGoalG: totalProteinsGoal.round(),
@@ -356,8 +380,17 @@ class HomeBloc extends Bloc<HomeEvent, HomeState> {
     required DateTime logicalDay,
     required int offsetMinutes,
     required int generation,
+    required bool hidden,
   }) async {
     try {
+      if (hidden) {
+        await _calorieWidgetStore.writeStreak(
+          const StreakWidgetSnapshot.hidden(),
+          CalorieWidgetLabels.appStrings(),
+          generation: generation,
+        );
+        return;
+      }
       final trackedDays = await _getTrackedDayUsecase?.getTrackedDaysByRange(
         DateTime(2000),
         DateTime(logicalDay.year, logicalDay.month, logicalDay.day, 23, 59, 59),
@@ -424,6 +457,7 @@ class HomeBloc extends Bloc<HomeEvent, HomeState> {
     required int offsetMinutes,
     required DateTime logicalDay,
     required int generation,
+    required bool figuresHidden,
     CalorieWidgetMacros? macros,
   }) async {
     final snapshot = CalorieWidgetSnapshot.fromHome(
@@ -432,6 +466,7 @@ class HomeBloc extends Bloc<HomeEvent, HomeState> {
       offsetMinutes: offsetMinutes,
       logicalDay: logicalDay,
       macros: macros,
+      figuresHidden: figuresHidden,
     );
     try {
       await _calorieWidgetStore.write(

@@ -152,11 +152,14 @@ class EditMealBloc extends Bloc<EditMealEvent, EditMealState> {
     bool countedInServings = false,
     // Saved to the user's own foods. A database food becomes a custom one, so
     // the correction is what a scan and Recent offer from then on (#506). A
-    // one-off edit stays a food of its database.
+    // one-off edit stays a food of its database, and an AI estimate always
+    // stays marked as one (#1640).
     bool asOwnFood = false,
   }) {
     final source =
-        asOwnFood && oldMealEntity.source != MealSourceEntity.recipe
+        asOwnFood &&
+            oldMealEntity.source != MealSourceEntity.recipe &&
+            !oldMealEntity.isAiEstimate
         ? MealSourceEntity.custom
         : oldMealEntity.source;
     final double factorTo100g = countedInServings

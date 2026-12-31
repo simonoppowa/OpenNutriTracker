@@ -111,7 +111,8 @@ row's JSON and CSV copies get the same id; and a derived id never repeats an
 `id` another row in the same file already has. The
 goal settings in `goal_settings.json`, when the zip has one, replace the active
 profile's, except that a weekly weight goal or calorie taper missing from the
-file stays as it is on the device. After
+file stays as it is on the device, and its `extraMeals` are only added to the
+list there. After
 any import, today's kcal and macro goals are worked out again from the
 profile and goal settings now on the device, as Home shows them. This applies
 to today's row whether it was already on the device or came in the zip. Past
@@ -146,6 +147,26 @@ have the schemas described here, with fewer rows and fewer files:
 The figures are in kcal and grams, whatever units the app shows. The zip
 imports like any other and leaves other days alone, but it is not a backup.
 
+## Automatic export (Android)
+
+**Settings → Automatic export** keeps one JSON bundle, in exactly the format
+described here, in a folder the user picks
+([#1356](https://github.com/simonoppowa/OpenNutriTracker/issues/1356)). It is off by default.
+
+- **Not encrypted.** Like every export, and unlike the data in the app. Anyone who can read the
+  folder, or a copy of it, can read the file.
+- **One way.** The app writes the file and never reads it back. It is not a sync: restoring it on
+  another device is a normal import there.
+- **One file per profile**, `opennutritracker-export-<8 hex digits>.zip`. The digits are random and
+  made once per profile and install, so two devices that share a folder write two files.
+- **When.** 15 seconds after the last change, or as soon as the app leaves the foreground. Only the
+  active profile is exported. An export with the same content as the last one is not written, unless
+  the user taps **Export now**.
+- **Helper files.** A new export is written to `<name>.part` first. The current file then moves to
+  `<name>.old`, the new one takes its name, and `.old` is deleted. A `.part` or `.old` file that
+  stays behind means the last step was interrupted or failed; the next export cleans it up. A tool that
+  copies the folder can ignore both.
+
 ## JSON schema
 
 The JSON files are direct serializations of the Hive DBO classes via
@@ -164,6 +185,7 @@ Array of intake records:
     "unit": "g",                     // or "ml", "serving", ...
     "amount": 120.0,                 // numeric amount in `unit`
     "type": "breakfast",             // breakfast | lunch | dinner | snack
+    "extraMeal": "Supper",           // only in an extra meal, see below
     "dateTime": "2026-05-13T08:15:00.000",
     "loggedUtcOffsetMinutes": 120,   // see "Entry times" below
     "meal": {
@@ -179,6 +201,7 @@ Array of intake records:
       "servingUnit": "ml",
       "servingSize": "250 ml",
       "source": "off",               // unknown | custom | off | fdc | recipe
+      // "aiEstimate": true,         // only on an AI estimate, see below
       "nutriments": {
         "energyKcal100": 61.0,
         "carbohydrates100": 4.8,
@@ -209,11 +232,29 @@ Array of intake records:
       "detailed": true,               // see "Where a food comes from" below
       "backendSource": null,          // e.g. "bls", with source "fdc"
       "machineTranslatedName": false,
-      "dataVersion": 1                // see "Micronutrient units" below
+      "dataVersion": 1,               // see "Micronutrient units" below
+      "fixedTotals": null             // true only on a Quick Add without a weight; see below
     }
   }
 ]
 ```
+
+#### AI estimates
+
+A food no database has can be logged with the calories and macros an AI model
+estimated for it
+([#1640](https://github.com/simonoppowa/OpenNutriTracker/issues/1640)). Such a
+meal has `"source": "unknown"` and `"aiEstimate": true`; the key is absent on
+every other meal. It is a key of its own because builds from before it refuse
+the whole file over a `source` they do not know, and ignore an unknown key. They
+import the entry and its numbers without the mark. In the CSV the mark is
+`aiEstimate` in `meal_source`, which those builds read as `unknown`.
+
+Only energy, carbohydrates, fat and protein are ever set on an estimate. The
+other nutriments are `null`, meaning unknown. An estimate of a food the user
+only counted has `servingQuantity` `100` and `servingUnit` `gml` as placeholders
+for one serving of unknown weight: its `*100` values are per serving, and
+`amount` is 100 per serving.
 
 #### Custom foods without a weight
 
@@ -241,6 +282,23 @@ The CSV has them as `meal_detailed`, `meal_backend_source` and
 `meal_machine_translated_name`. Builds up to 2.7.0 neither write these columns
 nor read them, so a CSV from one of those builds does not bring the values back.
 
+#### Extra meals
+
+`extraMeal` (and the `extra_meal` column in the CSV) is the name of the meal
+the user added under Settings → Extra meals
+([#1562](https://github.com/simonoppowa/OpenNutriTracker/issues/1562)). The key
+is left out for an entry in one of the four usual meals. `type` is `snack` on
+every such entry the app writes, so a build that predates extra meals ignores
+the name and lists the entry under Snack. Exporting from that older build loses
+the name; the entry stays. Importing such an export does not move an entry that
+is still in its extra meal on the device: a `snack` row without a name keeps the
+name stored under the same `id`. A row with another `type`, or another name,
+replaces it as usual.
+
+The name is the meal's identity: it is compared without regard to case and
+repeated spaces, and a blank one is the same as none. An entry whose meal is not
+in the list on the device is still shown, in a section of that name.
+
 #### Micronutrient units on Open Food Facts rows
 
 The `*100` micronutrient fields are stored in the app's units: milligrams
@@ -262,6 +320,18 @@ launch after the upgrade — the diary, the Open Food Facts cache, the saved
 custom meals and the recipe library. The app itself never saves an `off`
 product for reuse, so the saved custom meals are covered, on the device and on
 import, for completeness rather than for a known row.
+
+#### Quick Add without a weight
+
+A Quick Add entry saved without a weight
+([#705](https://github.com/simonoppowa/OpenNutriTracker/issues/705)) holds
+the totals the user typed as per-100 values, logged at `amount: 100`, and
+its meal carries `"fixedTotals": true` (`meal_fixed_totals` = `true` in the
+CSV). The app then shows it without a weight and does not let its amount
+be changed. The field is absent or `null` everywhere else, including on
+Quick Add entries saved before it existed, which keep showing 100 g/ml. A
+Quick Add saved with a weight is an ordinary entry: per-100 values and the
+real weight as its `amount`.
 
 #### Foods from a pasted JSON import
 
@@ -403,6 +473,7 @@ keeps its own goals. Those older builds ignore the file when they meet it.
   "kcalAdjustment": -300.0,         // kcal added to the daily goal, -1000..1000
   "fixedKcalGoal": 1800.0,          // fixed daily goal in kcal, 500..10000;
                                     //   replaces the calculated goal (#671)
+  "energyEquation": "iom2005",      // or "mifflinStJeor"; the TDEE equation (#1311)
   "carbGoalPct": 0.4,               // macro split as fractions of the kcal goal:
   "proteinGoalPct": 0.3,            //   all three set and adding up to 1
   "fatGoalPct": 0.3,                //   (± 0.05), or all three null
@@ -422,7 +493,12 @@ keeps its own goals. Those older builds ignore the file when they meet it.
   "nutrientGoals": {                // the Nutrient goals new days start with:
     "iron": 30.0,                   //   amounts of 0 or more, in the unit the
     "fibre": 40.0                   //   screen shows; a nutrient left out has
-  }                                 //   no goal of its own
+  },                                //   no goal of its own
+  "weekdayKcalTargets": {           // kcal target of chosen weekdays, 1 = Monday
+    "1": 2400,                      //   to 7 = Sunday, 500..10000; a weekday that
+    "6": 2800                       //   is not listed uses the normal goal
+  },
+  "extraMeals": ["Supper"]          // names of the extra meals, only when there are any
 }
 ```
 
@@ -433,14 +509,17 @@ the split. The grams are exported while the split is in use too
 them, as on the device.
 
 `null`, or a missing key, means the app default — no kcal adjustment, the
-calculated daily goal rather than a fixed one, the 60 / 15 / 25 carbs /
+IOM 2005 equation, calculated daily goal rather than a fixed one, the 60 / 15 / 25 carbs /
 protein / fat split, no gram goals, the 30 / 40 / 20 / 10 meal shares, the
-water goal seeded from the profile, the reference value for each nutrient —
-and importing it puts that goal back to the default. A file with a value
+water goal seeded from the profile, the reference value for each nutrient,
+no weekday targets — and importing it puts that goal back to the default. A file with a value
 outside the ranges above, or a number that is not finite, is rejected, and
 the whole zip with it, before anything on the device changes.
 The tolerances
-allow for rounding in older builds. `version` goes up only for a change an
+allow for rounding in older builds. `extraMeals` is an exception: its names are
+added to the ones on the device, and a missing key changes nothing, so a restore
+never takes a meal off the list. Extra meals have no share of the kcal goal; the
+four shares above still add up to 100 without them. `version` goes up only for a change an
 older build would misread; a build that meets a newer version skips this file
 and imports the rest. Unknown keys are ignored.
 
@@ -449,6 +528,12 @@ ignores the key and restores the calculated goal with `kcalAdjustment`, and a
 file from such a build has no key, so importing it switches a fixed goal back
 to the calculated one. While a fixed goal is set, `kcalAdjustment` is kept but
 not applied, so switching back in Settings restores it.
+
+`energyEquation` came after version 1 without a bump: a build that predates it
+ignores the key and calculates with IOM 2005, the only equation it has. A file
+from such a build has no key, so importing it switches back to IOM 2005, the
+equation its goals were calculated with. Any other name is rejected like an
+out-of-range number, so a third equation would need a new `version`.
 
 `weeklyWeightGoalKg` and `caloriesTaperEnabled`
 ([#1395](https://github.com/simonoppowa/OpenNutriTracker/issues/1395)) came
@@ -750,7 +835,7 @@ Header lookup is case-insensitive.
 | `meal_code`                     | string | no       | Barcode / FDC ID; empty for custom foods.      |
 | `meal_name`                     | string | no       |                                                |
 | `meal_brands`                   | string | no       |                                                |
-| `meal_source`                   | enum   | no       | `unknown` / `custom` / `off` / `fdc` / `recipe`. |
+| `meal_source`                   | enum   | no       | `unknown` / `custom` / `off` / `fdc` / `recipe` / `aiEstimate` ([AI estimates](#ai-estimates)). |
 | `meal_quantity`                 | string | no       | e.g. `100`. Written with a decimal point, never a comma (#1476). |
 | `meal_unit`                     | string | no       | e.g. `g`.                                      |
 | `meal_serving_quantity`         | number | no       |                                                |
@@ -788,6 +873,8 @@ Header lookup is case-insensitive.
 | `meal_detailed`                 | flag   | no       | `detailed` in the JSON. See [Where a food comes from](#where-a-food-comes-from). |
 | `meal_backend_source`           | string | no       | `backendSource` in the JSON, e.g. `bls`.       |
 | `meal_machine_translated_name`  | flag   | no       | `machineTranslatedName` in the JSON.           |
+| `extra_meal`                    | string | no       | Empty for the four usual meals. See [Extra meals](#extra-meals). |
+| `meal_fixed_totals`             | string | no       | `true` on a Quick Add saved without a weight, empty otherwise. See [Quick Add without a weight](#quick-add-without-a-weight). |
 
 ### `user_activity.csv`
 

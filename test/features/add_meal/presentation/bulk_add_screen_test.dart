@@ -18,6 +18,7 @@ import 'package:get_it/get_it.dart';
 import 'package:provider/provider.dart';
 import 'package:opennutritracker/core/domain/entity/app_theme_entity.dart';
 import 'package:opennutritracker/core/domain/entity/intake_type_entity.dart';
+import 'package:opennutritracker/core/utils/energy_macros_visibility.dart';
 import 'package:opennutritracker/core/utils/energy_unit_provider.dart';
 import 'package:opennutritracker/core/utils/navigation_options.dart';
 import 'package:opennutritracker/core/utils/tracked_day_lock.dart';
@@ -37,6 +38,7 @@ import 'package:opennutritracker/features/home/presentation/bloc/home_bloc.dart'
 import 'package:opennutritracker/features/meal_detail/meal_detail_screen.dart';
 import 'package:opennutritracker/features/meal_detail/presentation/bloc/meal_detail_bloc.dart';
 import 'package:opennutritracker/features/profile/presentation/bloc/profile_bloc.dart';
+import 'package:opennutritracker/features/settings/domain/daily_totals_service.dart';
 import 'package:opennutritracker/features/settings/presentation/bloc/settings_bloc.dart';
 import 'package:opennutritracker/features/settings/presentation/widgets/ai_assist_dialog.dart';
 import 'package:opennutritracker/features/settings/settings_screen.dart';
@@ -44,7 +46,9 @@ import 'package:opennutritracker/features/trends/presentation/bloc/trends_bloc.d
 import 'package:opennutritracker/generated/l10n.dart';
 
 import '../../../helpers/amount_field_check.dart';
+import '../../../helpers/fake_daily_totals_service.dart';
 import '../../../helpers/fake_dictation_service.dart';
+import '../../../helpers/shown_text.dart';
 import '../../../helpers/test_l10n.dart';
 
 /// One recorded `addIntake` call: what the screen actually asked to be
@@ -550,8 +554,16 @@ Widget _app({
   LogTray? logTray,
   bool realSettings = false,
   bool kilojoules = false,
-}) => ChangeNotifierProvider<EnergyUnitProvider>(
-  create: (_) => EnergyUnitProvider(usesKilojoules: kilojoules),
+  bool showEnergyAndMacros = true,
+}) => MultiProvider(
+  providers: [
+    ChangeNotifierProvider<EnergyUnitProvider>(
+      create: (_) => EnergyUnitProvider(usesKilojoules: kilojoules),
+    ),
+    ChangeNotifierProvider<EnergyMacrosVisibilityProvider>(
+      create: (_) => EnergyMacrosVisibilityProvider(shown: showEnergyAndMacros),
+    ),
+  ],
   child: MaterialApp(
     localizationsDelegates: const [
       S.delegate,
@@ -655,6 +667,26 @@ void main() {
     await tester.pumpAndSettle(const Duration(seconds: 1));
     expect(find.byIcon(Icons.mic_rounded), findsOneWidget);
   });
+
+  for (final shown in [true, false]) {
+    testWidgets('review rows and the total ${shown ? 'say' : 'leave out'} '
+        'energy, carbs and fat with the setting ${shown ? 'on' : 'off'} '
+        '(#1312)', (tester) async {
+      await _register({
+        'toast': [_meal('Toast', servingQuantity: 30)],
+      });
+      await tester.pumpWidget(_app(showEnergyAndMacros: shown));
+      await _parse(tester, '100g toast');
+
+      expect(find.text('Toast'), findsWidgets);
+      expect(_submitButton(), findsOneWidget);
+      if (shown) {
+        expectEnergyOrMacros(tester);
+      } else {
+        expectNoEnergyOrMacros(tester);
+      }
+    });
+  }
 
   testWidgets('a rejected key is stated, and fits a phone in German', (
     tester,
@@ -1450,6 +1482,26 @@ void main() {
     // The sentence true either way is still there, once.
     expect(
       find.textContaining(l10nEn.bulkAddPhotoDisclosureCommon),
+      findsOneWidget,
+    );
+    // The photo prompt carries the saved recipe names, so the sheet says so.
+    expect(
+      find.textContaining(l10nEn.bulkAddPhotoDisclosureRecipeNames),
+      findsOneWidget,
+    );
+    // Nothing was typed, so nothing typed goes with it.
+    expect(
+      find.textContaining(l10nEn.bulkAddPhotoDisclosureNote),
+      findsNothing,
+    );
+    navigator.pop();
+    await tester.pumpAndSettle();
+
+    await tester.enterText(find.byType(TextField).first, 'the cheese is brie');
+    await tester.tap(find.byIcon(Icons.photo_camera_rounded).first);
+    await tester.pumpAndSettle();
+    expect(
+      find.textContaining(l10nEn.bulkAddPhotoDisclosureNote),
       findsOneWidget,
     );
   });
@@ -3186,7 +3238,7 @@ void main() {
       expect(
         find.descendant(
           of: hint,
-          matching: find.textContaining(l10nEn.aiAssistDisclosureCommon),
+          matching: find.textContaining(l10nEn.aiAssistDisclosureShared),
         ),
         findsNothing,
       );
@@ -3574,8 +3626,12 @@ void main() {
 
       // No second tap on Find foods: the rows are already there, the title
       // says what the screen is for now, and the same button re-reads.
+      // Without a list it logs on its own, so the title names the meal too.
       expect(find.text('Toast'), findsOneWidget);
-      expect(find.text(l10nEn.bulkAddReviewTitle), findsOneWidget);
+      expect(
+        find.text('Breakfast · ${l10nEn.bulkAddReviewTitle}'),
+        findsOneWidget,
+      );
       expect(find.text(l10nEn.bulkAddUpdateMatchesLabel), findsOneWidget);
       expect(find.text(l10nEn.bulkAddSubmitLabel(1)), findsOneWidget);
     });
@@ -3644,7 +3700,12 @@ void main() {
           find.bySemanticsIdentifier('quick-add-add-to-list'),
           findsNothing,
         );
-        await tester.tap(find.bySemanticsIdentifier('quick-add-submit'));
+        // The form, with its weight field and extra section, is taller than
+        // the test screen.
+        final submit = find.bySemanticsIdentifier('quick-add-submit');
+        await tester.ensureVisible(submit);
+        await tester.pumpAndSettle();
+        await tester.tap(submit);
         await tester.pumpAndSettle();
 
         expect(tray.items.map((i) => i.meal.name), ['Stew']);
@@ -3702,6 +3763,7 @@ void main() {
         getIt.registerSingleton<AiEndpointProbeRunner>(
           AiEndpointProbeRunner(storage, _FakeProber()),
         );
+        getIt.registerSingleton<DailyTotalsService>(FakeDailyTotalsService());
         getIt.registerSingleton<SettingsBloc>(_FakeSettingsBloc());
         getIt.registerSingleton<ProfileBloc>(_FakeProfileBloc());
         getIt.registerSingleton<TrendsBloc>(_FakeTrendsBloc());
@@ -3778,7 +3840,13 @@ class _StubPhotoReader implements ReadMealPhotoUseCase {
   Future<MealPhotoReadResult> read(
     MealPhoto photo, {
     String? localeCode,
-  }) async => reading;
+    String? note,
+  }) async {
+    sawNote = note;
+    return reading;
+  }
+
+  String? sawNote;
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);

@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:opennutritracker/core/domain/entity/energy_equation_entity.dart';
 import 'package:opennutritracker/core/domain/entity/kcal_goal_breakdown_entity.dart';
 import 'package:opennutritracker/core/domain/entity/user_entity.dart';
 import 'package:opennutritracker/core/domain/entity/user_gender_entity.dart';
@@ -8,6 +10,7 @@ import 'package:opennutritracker/core/domain/entity/user_pal_entity.dart';
 import 'package:opennutritracker/core/domain/entity/user_weight_goal_entity.dart';
 import 'package:opennutritracker/core/domain/usecase/get_kcal_goal_breakdown_usecase.dart';
 import 'package:opennutritracker/core/utils/energy_unit_provider.dart';
+import 'package:opennutritracker/core/utils/url_const.dart';
 import 'package:opennutritracker/features/settings/presentation/widgets/kcal_goal_info_screen.dart';
 import 'package:opennutritracker/generated/l10n.dart';
 import 'package:provider/provider.dart';
@@ -299,6 +302,48 @@ void main() {
       );
       expect(l10nEn.kcalGoalInfoSummaryEquationLink, contains('IOM 2005'));
     });
+
+    // #1311: the equation can be chosen, so the link follows the choice.
+    for (final (equation, label, url) in [
+      (
+        EnergyEquationEntity.iom2005,
+        l10nEn.kcalGoalInfoSummaryEquationLink,
+        URLConst.sourceEnergyIomDriURL,
+      ),
+      (
+        EnergyEquationEntity.mifflinStJeor,
+        l10nEn.calculationsTDEEMifflinLabel,
+        URLConst.sourceEnergyMifflin1990URL,
+      ),
+    ]) {
+      testWidgets('${equation.name}: the link names and opens its source', (
+        tester,
+      ) async {
+        const channel = MethodChannel('plugins.flutter.io/url_launcher');
+        final messenger = tester.binding.defaultBinaryMessenger;
+        final opened = <Object?>[];
+        messenger.setMockMethodCallHandler(channel, (call) async {
+          if (call.method == 'launch') {
+            opened.add((call.arguments as Map<Object?, Object?>)['url']);
+          }
+          return true;
+        });
+        addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+        await _pump(
+          tester,
+          KcalGoalBreakdownEntity.compute(
+            user: _buildUser(),
+            energyEquation: equation,
+            totalKcalActivities: 0,
+          ),
+        );
+
+        await tester.tap(find.text(label));
+        await tester.pumpAndSettle();
+
+        expect(opened, [url]);
+      });
+    }
 
     testWidgets('text scale 2.0 on a narrow phone does not overflow', (
       tester,

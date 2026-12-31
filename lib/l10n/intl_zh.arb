@@ -8,8 +8,6 @@
   "additionalInfoLabelCustom": "自定义餐食项目",
   "additionalInfoLabelFDC": "更多信息请查看\nFoodData Central",
   "additionalInfoLabelSource": "更多信息请查看\n{sourceName}",
-  "foodSourcesAlwaysEnabledLabel": "始终启用",
-  "foodSourcesHelpText": "搜索结果来自这些食品数据库。Open Food Facts 提供产品和条形码搜索，始终处于启用状态。",
   "machineTranslatedNameHint": "名称为自动翻译",
   "measureUnitBar": "{count, plural, other{条}}",
   "@measureUnitBar": {
@@ -226,7 +224,6 @@
       }
     }
   },
-  "customMealsDeleteConfirmContent": "此档案中使用该食物的所有日记记录也会被一并删除。",
   "customMealsDeleteConfirmTitle": "删除自定义餐食？",
   "customMealsEmptyLabel": "尚未保存自定义餐食。",
   "dailyKcalAdjustmentLabel": "每日卡路里调整：",
@@ -270,17 +267,6 @@
   "dialogOKLabel": "确定",
   "diaryFutureDateWarning": "您正在编辑未来的日期",
   "diaryLabel": "日记",
-  "diaryMealKcalConsumedOfTarget": "{consumed} / {target} 千卡",
-  "@diaryMealKcalConsumedOfTarget": {
-    "placeholders": {
-      "consumed": {
-        "type": "String"
-      },
-      "target": {
-        "type": "String"
-      }
-    }
-  },
   "diaryNutrientPanelDataDisclaimer": "此处仅汇总你已记录餐食中已追踪的营养素。如果某餐缺少某项数值,它就不会计入该营养素的总和,因此总量可能偏低。",
   "diaryNutrientPanelTitle": "今日营养素",
   "driPanelInfoTitle": "参考摄入量",
@@ -538,20 +524,16 @@
   "onboardingActivityQuestionSubtitle": "您的活动水平如何？（不包括锻炼）",
   "onboardingAdultEquationNotice": "热量目标使用成人参考公式计算。未满 19 岁请咨询医生或营养师确认结果。",
   "onboardingBirthdayHint": "输入日期",
-  "onboardingBirthdayQuestionSubtitle": "您的生日是什么时候？",
   "onboardingBlockedActivitySnack": "请选择您的活动水平以继续",
   "onboardingBlockedBodySnack": "请输入有效的身高和体重以继续",
   "onboardingBlockedDemoPolicySnack": "请接受隐私政策以试用演示",
   "onboardingBlockedGoalSnack": "请选择您的体重目标以继续",
   "onboardingBlockedOverviewSnack": "还有信息未填写。请返回并完成前面的步骤。",
   "onboardingBlockedPolicySnack": "请接受隐私政策以继续",
-  "onboardingBlockedProfileSnack": "请选择您的性别并填写出生日期以继续",
-  "onboardingEnterBirthdayLabel": "生日",
   "onboardingGenderQuestionSubtitle": "您的性别是什么？",
   "onboardingGoalQuestionSubtitle": "您当前的体重目标是什么？",
   "onboardingFoodSourcesEnabledCount": "已启用 {total} 个中的 {enabled} 个",
   "onboardingGoalSuggestedBadge": "建议",
-  "onboardingGoalSuggestionBmi": "您的 BMI 为 {bmi}——世界卫生组织：{status}。",
   "onboardingGoalSuggestionTarget": "根据您填写的目标体重。",
   "onboardingHeightExampleHintCm": "例如：170",
   "onboardingHeightExampleHintFt": "例如：5.8",
@@ -1131,17 +1113,6 @@
   "customMealsMergeChooseSurvivorTitle": "保留哪一项?",
   "customMealsMergeContinueAction": "继续",
   "customMealsMergeConfirmTitle": "合并自定义食物?",
-  "customMealsMergeConfirmContent": "这会把所有用 {loser} 记录的条目改为显示 {winner},并把 {loser} 从你的自定义食物中移除。此操作无法撤销。",
-  "@customMealsMergeConfirmContent": {
-    "placeholders": {
-      "loser": {
-        "type": "String"
-      },
-      "winner": {
-        "type": "String"
-      }
-    }
-  },
   "customMealsMergeConfirmAction": "合并",
   "customMealsMergeSuccessSnackbarOne": "已合并 — {winner} 现在有 1 条记录。",
   "@customMealsMergeSuccessSnackbarOne": {
@@ -1230,29 +1201,12 @@
   "aiConsentChangeProviderNote": "你之后可以更换服务商。每个服务商的条款都在设置中，在你使用该功能之前，你输入或拍摄的任何内容都不会被发送。",
   "aiConsentOwnServerCheckNote": "保存你的服务器地址时，还会询问该服务器提供哪些模型，并进行一次配置检查——只发送一行固定的示例文字和一张本应用自带的示例照片，绝不会发送你自己的任何内容。",
   "aiConsentAgreeLabel": "我已了解",
-  "aiAssistDisclosureCommon": "您的日记和您的个人资料永远不会被发送。营养数值始终来自食物数据库，而非模型。密钥仅存储在本设备上：OpenNutriTracker 永远看不到它，也不会为其使用付费。",
   "aiAssistDisclosureAnthropic": "保存密钥后，您在多项添加界面输入的文本——以及您选择在那里识别的任何照片——会发送给 Anthropic。照片仅为该次请求发送，绝不保存。",
   "aiAssistDisclosureOpenRouter": "保存密钥后，您在多项添加界面输入的文本——以及您选择在那里识别的任何照片——会发送给 OpenRouter，再由其转发给提供所选模型的服务商。OpenRouter 还会在每次请求时向该服务商转发一个账户级标识，且无法关闭。除滥用检测、安全、计费或法律合规所需外，OpenRouter 不会在转发请求之外保留您的内容。 提供所选模型的服务商会依据其自身政策保留所收到的内容。",
   "aiAssistDisclosureOpenAI": "保存密钥后，您在多项添加界面输入的文本——以及您选择在那里识别的任何照片——会发送给 OpenAI。OpenAI 会将您发送的内容保留最多 30 天以进行滥用检测；若法律要求，或为保护其服务或第三方免受损害而属合理必要，则保留更久。",
   "aiAssistProviderOwnServerLabel": "您自己的服务器",
   "aiAssistEndpointFieldLabel": "服务器地址",
   "aiAssistModelFieldLabel": "模型名称",
-  "aiAssistDisclosureOwnServerSecure": "保存地址后，您在多项添加界面输入的文本，以及您选择在那里读取的任何照片，会发送到 {host}——由您自己运行的服务器。没有第三方会收到它，本项目与该机器没有任何关系，也无法就其保留内容做出任何承诺。连接是加密的。",
-  "@aiAssistDisclosureOwnServerSecure": {
-    "placeholders": {
-      "host": {
-        "type": "String"
-      }
-    }
-  },
-  "aiAssistDisclosureOwnServerPlaintext": "保存地址后，您在多项添加界面输入的文本，以及您选择在那里读取的任何照片，会发送到 {host}——由您自己运行的服务器。没有第三方会收到它，本项目与该机器没有任何关系，也无法就其保留内容做出任何承诺。该地址为明文 HTTP，因此连接未加密：本手机与该服务器之间网络上的任何设备都能读取所发送的内容。",
-  "@aiAssistDisclosureOwnServerPlaintext": {
-    "placeholders": {
-      "host": {
-        "type": "String"
-      }
-    }
-  },
   "aiAssistEndpointInvalidLabel": "请输入以 http:// 或 https:// 开头的地址",
   "aiAssistModelRequiredLabel": "请填写该服务器要使用的模型名称。",
   "aiAssistEndpointPublicPlaintextLabel": "该地址是公网地址且未加密，因此发往它的请求会被拒绝。请使用 https 或私有地址。",

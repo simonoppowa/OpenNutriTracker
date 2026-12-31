@@ -303,6 +303,47 @@ void main() {
     await Hive.deleteFromDisk();
   });
 
+  group('daily totals (#1674)', () {
+    DeleteAllUserDataUsecase usecase(Future<void> Function() forget) =>
+        DeleteAllUserDataUsecase(
+          provider,
+          DailyReminderScheduler(
+            ConfigRepository(ConfigDataSource(provider)),
+            _SilentNotificationService(),
+          ),
+          credentials,
+          calorieWidgetStore: widgetStore,
+          forgetDailyTotals: forget,
+        );
+
+    test('are stopped before the data goes', () async {
+      final seen = <bool>[];
+      await provider.trackedDay.put('2026-12-24', _row(DateTime(2026, 12, 24)));
+      await usecase(
+        () async => seen.add(provider.trackedDay.isEmpty),
+      ).deleteAll();
+      expect(seen.first, isFalse);
+    });
+
+    test('that cannot be removed do not keep the data, but show', () async {
+      await provider.trackedDay.put('2026-12-24', _row(DateTime(2026, 12, 24)));
+      await expectLater(
+        usecase(() async => throw Exception('keystore')).deleteAll(),
+        throwsException,
+      );
+      expect(provider.trackedDay.isEmpty, isTrue);
+    });
+
+    test('that cannot be removed do not keep the AI credentials', () async {
+      await credentials.writeApiKey('test-key');
+      await expectLater(
+        usecase(() async => throw Exception('keystore')).deleteAll(),
+        throwsException,
+      );
+      expect(await credentials.readApiKey(), isNull);
+    });
+  });
+
   test('takes the AI credentials with it', () async {
     // #892. Every one of these survived the wipe, so a reset landed on
     // onboarding with the provider still selected, still enabled, and a
@@ -351,6 +392,23 @@ void main() {
       isNull,
     );
     expect(await credentials.readModel(provider: AiProvider.ownServer), isNull);
+  });
+
+  test('stops the automatic export before a box is cleared', () async {
+    await configBox.put('ConfigKey', ConfigDBO.empty());
+    var configKept = false;
+    await DeleteAllUserDataUsecase(
+      provider,
+      DailyReminderScheduler(
+        ConfigRepository(ConfigDataSource(provider)),
+        _SilentNotificationService(),
+      ),
+      credentials,
+      calorieWidgetStore: widgetStore,
+      stopAutoExport: () async =>
+          configKept = configBox.containsKey('ConfigKey'),
+    ).deleteAll();
+    expect(configKept, isTrue, reason: 'it still has to read its folder');
   });
 
   test('takes the custom trackers, their entries and their switch with it '

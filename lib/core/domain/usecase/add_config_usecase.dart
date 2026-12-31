@@ -2,6 +2,7 @@ import 'package:opennutritracker/core/data/repository/config_repository.dart';
 import 'package:opennutritracker/core/domain/entity/app_theme_entity.dart';
 import 'package:opennutritracker/core/domain/entity/body_weight_unit_entity.dart';
 import 'package:opennutritracker/core/domain/entity/config_entity.dart';
+import 'package:opennutritracker/core/domain/entity/energy_equation_entity.dart';
 import 'package:opennutritracker/core/domain/entity/trends_chart.dart';
 
 class AddConfigUsecase {
@@ -62,6 +63,10 @@ class AddConfigUsecase {
     await _configRepository.setConfigFixedKcalGoal(kcal);
   }
 
+  Future<void> setConfigEnergyEquation(EnergyEquationEntity equation) async {
+    await _configRepository.setConfigEnergyEquation(equation);
+  }
+
   Future<void> setConfigMacroGoalPct(
     double carbGoalPct,
     double proteinGoalPct,
@@ -103,6 +108,14 @@ class AddConfigUsecase {
     await _configRepository.setConfigShowMealMacros(show);
   }
 
+  Future<void> setConfigShowBmiCard(bool show) async {
+    await _configRepository.setConfigShowBmiCard(show);
+  }
+
+  Future<void> setConfigShowEnergyAndMacros(bool show) async {
+    await _configRepository.setConfigShowEnergyAndMacros(show);
+  }
+
   Future<void> setConfigShowMealKcalTargets(bool show) async {
     await _configRepository.setConfigShowMealKcalTargets(show);
   }
@@ -130,6 +143,13 @@ class AddConfigUsecase {
   Future<void> setConfigMealKcalSharesPct(Map<String, int> shares) async {
     await _configRepository.setConfigMealKcalSharesPct(shares);
   }
+
+  Future<void> setConfigWeekdayKcalTargets(Map<int, int> targets) async {
+    await _configRepository.setConfigWeekdayKcalTargets(targets);
+  }
+
+  Future<void> setConfigExtraMeals(List<String> names) =>
+      _configRepository.setConfigExtraMeals(names);
 
   Future<void> setDiarySortPreference(String mealKey, int sortIndex) async {
     await _configRepository.setDiarySortPreference(mealKey, sortIndex);

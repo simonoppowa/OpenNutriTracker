@@ -86,6 +86,8 @@ class _KcalGoal extends Fake implements GetKcalGoalUsecase {
     dynamic userEntity,
     double? totalKcalActivitiesParam,
     double? kcalUserAdjustment,
+    DateTime? day,
+    bool applySchedule = true,
   }) async => 2000;
 }
 
@@ -371,6 +373,7 @@ void main() {
   }
 
   final onFoods = [
+    l10nEn.copyToOtherMealLabel,
     l10nEn.deleteAllLabel,
     l10nEn.diarySelectEntriesLabel,
     l10nEn.shareMealLabel,

@@ -83,8 +83,9 @@ class _FakeActivityDetailBloc extends Fake implements ActivityDetailBloc {
     String quantityText,
     double totalKcalBurned,
     PhysicalActivityEntity activityEntity,
-    DateTime day,
-  ) async => true;
+    DateTime day, {
+    double? sourceReportedKcal,
+  }) async => true;
 }
 
 class _FakeHomeBloc extends Fake implements HomeBloc {

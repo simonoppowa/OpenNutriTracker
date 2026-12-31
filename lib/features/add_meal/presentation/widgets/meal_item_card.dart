@@ -2,6 +2,7 @@ import 'package:auto_size_text/auto_size_text.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_cache_manager/flutter_cache_manager.dart';
+import 'package:opennutritracker/core/presentation/widgets/ai_estimate_label.dart';
 import 'package:opennutritracker/core/presentation/widgets/app_card.dart';
 import 'package:opennutritracker/core/presentation/widgets/meal_value_unit_text.dart';
 import 'package:opennutritracker/core/presentation/widgets/user_image.dart';
@@ -215,6 +216,10 @@ class MealItemCard extends StatelessWidget {
       );
     }
 
+    if (mealEntity.isAiEstimate) {
+      return const AiEstimateLabel();
+    }
+
     // Remote foods carry their database of origin; show it as a muted chip
     // (Open Food Facts, BLS, FDC SR Legacy...) so users can tell sources
     // apart. OFF products may additionally have a package quantity — keep
@@ -228,7 +233,8 @@ class MealItemCard extends StatelessWidget {
             foreground: palette.textMuted,
           )
         : null;
-    final quantity = mealEntity.mealQuantity != null
+    // A Quick Add without a weight (#705) has only its made-up 100 g/ml.
+    final quantity = mealEntity.mealQuantity != null && !mealEntity.fixedTotals
         ? MealValueUnitText(
             value: mealEntity.mealQuantity?.toLenientDoubleOrNull() ?? 0,
             meal: mealEntity,

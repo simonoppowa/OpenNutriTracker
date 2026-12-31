@@ -94,6 +94,9 @@ class _FakeMealDetailBloc extends Fake implements MealDetailBloc {
 class _FakeActivityDetailBloc extends Fake implements ActivityDetailBloc {
   _FakeActivityDetailBloc([this.outcome]);
 
+  /// What the copies said their health store had reported.
+  final reported = <double?>[];
+
   /// How a copy ends; stored when null.
   final Future<bool> Function()? outcome;
 
@@ -102,14 +105,21 @@ class _FakeActivityDetailBloc extends Fake implements ActivityDetailBloc {
     String quantityText,
     double totalKcalBurned,
     PhysicalActivityEntity activityEntity,
-    DateTime day,
-  ) async => await outcome?.call() ?? true;
+    DateTime day, {
+    double? sourceReportedKcal,
+  }) async {
+    reported.add(sourceReportedKcal);
+    return await outcome?.call() ?? true;
+  }
 
   @override
   Future<bool> copyActivities(
     List<UserActivityEntity> activities,
     DateTime day,
-  ) async => await outcome?.call() ?? true;
+  ) async {
+    reported.addAll(activities.map((activity) => activity.sourceReportedKcal));
+    return await outcome?.call() ?? true;
+  }
 }
 
 /// Reads the profile's weight only once [_gate] opens.
@@ -1005,6 +1015,54 @@ void main() {
     day.onCopyActivity(customActivity(), null);
     await settle(tester);
     expect(reloads, 2);
+  });
+
+  // What Apple Health or Health Connect measured is never sent anywhere, so
+  // a copy has to stay known as theirs.
+  testWidgets('a copy of an imported workout keeps what was reported for it', (
+    tester,
+  ) async {
+    await setUpDiary(yesterdayHasRow: true);
+    final bloc = _FakeActivityDetailBloc();
+    locator.unregister<ActivityDetailBloc>();
+    locator.registerFactory<ActivityDetailBloc>(() => bloc);
+    await openYesterday(tester);
+    final day = tester.widget<DayInfoWidget>(find.byType(DayInfoWidget));
+    final typed = customActivity();
+
+    day.onCopyActivity(
+      UserActivityEntity(
+        'imported',
+        0,
+        200,
+        yesterday,
+        typed.physicalActivityEntity,
+        userKcal: 200,
+        externalId: 'hc-1',
+        sourceReportedKcal: 400,
+      ),
+      null,
+    );
+    await settle(tester);
+    day.onCopyActivity(typed, null);
+    await settle(tester);
+    // Not a Custom activity: copied on another path.
+    locator.registerSingleton<GetUserUsecase>(_SlowGetUser(Future.value()));
+    day.onCopyActivity(
+      UserActivityEntity(
+        'imported-run',
+        30,
+        300,
+        yesterday,
+        PhysicalActivityFixtures.vigorousRunning,
+        externalId: 'hc-2',
+        sourceReportedKcal: 350,
+      ),
+      null,
+    );
+    await settle(tester);
+
+    expect(bloc.reported, [400, null, 350]);
   });
 
   group(

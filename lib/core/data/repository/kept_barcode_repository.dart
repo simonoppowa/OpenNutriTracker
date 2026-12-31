@@ -1,5 +1,4 @@
 import 'package:opennutritracker/core/data/data_source/kept_barcode_data_source.dart';
-import 'package:opennutritracker/core/data/dbo/intake_type_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/kept_barcode_dbo.dart';
 import 'package:opennutritracker/core/domain/entity/intake_type_entity.dart';
 import 'package:opennutritracker/core/domain/entity/kept_barcode_entity.dart';
@@ -21,7 +20,8 @@ class KeptBarcodeRepository {
     KeptBarcodeDBO(
       barcode: barcode,
       day: day,
-      type: IntakeTypeDBO.fromIntakeTypeEntity(intakeType),
+      type: intakeType.storedType,
+      extraMeal: intakeType.extraMeal,
       amount: amount,
       amountInOunces: amount == null ? null : amountInOunces,
     ),

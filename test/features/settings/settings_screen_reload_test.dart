@@ -6,6 +6,7 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get_it/get_it.dart';
 import 'package:opennutritracker/core/domain/entity/app_theme_entity.dart';
+import 'package:opennutritracker/core/domain/entity/energy_equation_entity.dart';
 import 'package:opennutritracker/core/utils/ai_credential_storage.dart';
 import 'package:opennutritracker/core/utils/locator.dart';
 import 'package:opennutritracker/features/add_meal/domain/usecase/probe_ai_endpoint_usecase.dart';
@@ -14,11 +15,13 @@ import 'package:opennutritracker/features/diary/presentation/bloc/calendar_day_b
 import 'package:opennutritracker/features/diary/presentation/bloc/diary_bloc.dart';
 import 'package:opennutritracker/features/home/presentation/bloc/home_bloc.dart';
 import 'package:opennutritracker/features/profile/presentation/bloc/profile_bloc.dart';
+import 'package:opennutritracker/features/settings/domain/daily_totals_service.dart';
 import 'package:opennutritracker/features/settings/presentation/bloc/settings_bloc.dart';
 import 'package:opennutritracker/features/settings/settings_screen.dart';
 import 'package:opennutritracker/features/trends/presentation/bloc/trends_bloc.dart';
 import 'package:opennutritracker/generated/l10n.dart';
 
+import '../../helpers/fake_daily_totals_service.dart';
 import '../../helpers/test_l10n.dart';
 
 /// A settings bloc the test drives by hand: it records what the screen asks
@@ -105,6 +108,7 @@ void main() {
   setUp(() {
     settingsBloc = _DrivenSettingsBloc();
     final getIt = GetIt.instance;
+    getIt.registerSingleton<DailyTotalsService>(FakeDailyTotalsService());
     getIt.registerSingleton<SettingsBloc>(settingsBloc);
     getIt.registerSingleton<ProfileBloc>(_FakeProfileBloc());
     getIt.registerSingleton<HomeBloc>(_FakeHomeBloc());
@@ -248,5 +252,36 @@ void main() {
 
     expect(settingsBloc.showMicronutrients, isTrue);
     expect(trends.events, [const RefreshTrendsEvent()]);
+  });
+
+  testWidgets('the equation row names the chosen equation (#1311)', (
+    tester,
+  ) async {
+    await tester.pumpWidget(_app());
+    await tester.pumpAndSettle();
+    expect(
+      find.text(
+        '${l10nEn.calculationsTDEEIOM2006Label} '
+        '${l10nEn.calculationsRecommendedLabel}',
+      ),
+      findsOneWidget,
+    );
+
+    settingsBloc.push(
+      const SettingsLoadedState(
+        '1.0.0',
+        false,
+        AppThemeEntity.system,
+        false,
+        energyEquation: EnergyEquationEntity.mifflinStJeor,
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text(l10nEn.calculationsTDEEMifflinLabel), findsOneWidget);
+    expect(
+      find.textContaining(l10nEn.calculationsTDEEIOM2006Label),
+      findsNothing,
+    );
   });
 }

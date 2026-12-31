@@ -35,3 +35,11 @@ RoutePredicate bulkReviewOrNamedRoute(String routeName) {
   return (route) =>
       route.settings.name == NavigationOptions.bulkAddRoute || named(route);
 }
+
+/// Closes the screen or sheet [context] is on, and only that one. A plain
+/// `pop` would take a screen that was opened over it in the meantime.
+void closeOwnRoute(BuildContext context) {
+  final navigator = Navigator.of(context);
+  final route = ModalRoute.of(context)!;
+  route.isCurrent ? navigator.pop() : navigator.removeRoute(route);
+}

@@ -91,6 +91,7 @@ class LogUserActivityUsecase {
     if (!hasTrackedDay) {
       final kcalGoal = await _getKcalGoalUsecase.getKcalGoal(
         totalKcalActivitiesParam: 0,
+        day: day,
       );
       await _addTrackedDayUsecase.addNewTrackedDayIfAbsent(
         day,

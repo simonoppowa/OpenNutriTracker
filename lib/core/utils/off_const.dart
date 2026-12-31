@@ -3,6 +3,12 @@ class OFFConst {
   /// result cards in every app language.
   static const offSourceName = "Open Food Facts";
 
+  /// Key of Open Food Facts' switch in [ConfigEntity.foodSourceToggles],
+  /// next to the backend `food_source` codes. Not one of them: the backend
+  /// search builds its source filter from `SPConst.foodSourceDisplayNames`
+  /// only, so this entry never reaches it (#946).
+  static const offSourceCode = "off";
+
   static const offWebsiteUrl = "https://world.openfoodfacts.org/";
 
   /// The page of the product with [code].
@@ -65,6 +71,7 @@ class OFFConst {
   static const _offProductNameUKTag = "product_name_uk";
   static const _offProductNameHUTag = "product_name_hu";
   static const _offProductNameESTag = "product_name_es";
+  static const _offProductNameRUTag = "product_name_ru";
   static const _offLocalizedProductNameTags = [
     _offProductNameCSTag,
     _offProductNameITTag,
@@ -73,6 +80,7 @@ class OFFConst {
     _offProductNameUKTag,
     _offProductNameHUTag,
     _offProductNameESTag,
+    _offProductNameRUTag,
   ];
   static const _offCodeTag = "code";
   static const _offBrandsTag = "brands";

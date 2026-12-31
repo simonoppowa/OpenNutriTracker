@@ -23,6 +23,7 @@ import 'package:opennutritracker/core/data/dbo/app_theme_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/config_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/favourite_meal_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/intake_dbo.dart';
+import 'package:opennutritracker/core/data/dbo/intake_type_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/meal_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/recipe_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/tracked_day_dbo.dart';
@@ -40,6 +41,7 @@ import 'package:opennutritracker/core/data/repository/tracked_day_repository.dar
 import 'package:opennutritracker/core/data/repository/user_activity_repository.dart';
 import 'package:opennutritracker/core/data/repository/user_repository.dart';
 import 'package:opennutritracker/core/data/repository/weight_log_repository.dart';
+import 'package:opennutritracker/core/domain/entity/energy_equation_entity.dart';
 import 'package:opennutritracker/core/domain/usecase/add_config_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/add_tracked_day_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_config_usecase.dart';
@@ -48,7 +50,9 @@ import 'package:opennutritracker/core/domain/usecase/get_macro_goal_usecase.dart
 import 'package:opennutritracker/core/domain/usecase/get_tracked_day_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/set_day_boundary_usecase.dart';
 import 'package:opennutritracker/core/utils/calc/day_boundary_calc.dart';
+import 'package:opennutritracker/core/utils/calc/tdee_calc.dart';
 import 'package:opennutritracker/core/utils/extensions.dart';
+import 'package:opennutritracker/features/add_meal/domain/entity/meal_entity.dart';
 import 'package:opennutritracker/features/settings/domain/export_import_failure.dart';
 import 'package:opennutritracker/features/settings/domain/goal_settings_backup.dart';
 import 'package:opennutritracker/features/settings/domain/usecase/export_data_usecase.dart';
@@ -136,6 +140,7 @@ Map<String, dynamic> _goalsJson() => {
   },
   'dailyWaterGoalMl': 2600,
   'nutrientGoals': {'iron': 30.0, 'fibre': 40},
+  'weekdayKcalTargets': {'1': 2400, '6': 2800},
 };
 
 /// Restoring a backup after a reset or reinstall must bring the goal
@@ -332,6 +337,7 @@ void main() {
   Future<void> setCustomGoals() async {
     await config.setConfigKcalAdjustment(250);
     await config.setConfigFixedKcalGoal(1900);
+    await config.setConfigEnergyEquation('mifflinStJeor');
     await config.setConfigCarbGoalPct(0.5);
     await config.setConfigProteinGoalPct(0.25);
     await config.setConfigFatGoalPct(0.25);
@@ -343,6 +349,7 @@ void main() {
     });
     await config.setConfigDailyWaterGoalMl(3100);
     await config.setConfigUserNutrientGoals({'iron': 30, 'sugars': 0});
+    await config.setConfigWeekdayKcalTargets({2: 2100, 7: 1900});
   }
 
   Future<Map<String, Object?>> goals() async {
@@ -350,12 +357,14 @@ void main() {
     return {
       'kcalAdjustment': c.userKcalAdjustment,
       'fixedKcalGoal': c.userFixedKcalGoal,
+      'energyEquation': c.energyEquation,
       'carbGoalPct': c.userCarbGoalPct,
       'proteinGoalPct': c.userProteinGoalPct,
       'fatGoalPct': c.userFatGoalPct,
       'mealKcalSharesPct': c.mealKcalSharesPct,
       'dailyWaterGoalMl': c.dailyWaterGoalMl,
       'nutrientGoals': c.userNutrientGoals,
+      'weekdayKcalTargets': c.weekdayKcalTargets,
     };
   }
 
@@ -430,6 +439,169 @@ void main() {
     );
 
     expect(archive.findFile(ExportImportBloc.goalSettingsJsonFileName), isNull);
+  });
+
+  group('extra meals (#1562)', () {
+    IntakeDBO logged(String id, {String? extraMeal}) => IntakeDBO(
+      id: id,
+      unit: 'g',
+      amount: 100,
+      type: IntakeTypeDBO.snack,
+      meal: MealDBO.fromMealEntity(MealEntity.empty()),
+      dateTime: DateTime(2026, 12, 24, 10),
+      extraMeal: extraMeal,
+    );
+
+    Future<Archive> export(ExportFormat format) => exporter.assembleArchive(
+      format: format,
+      userActivityJsonFileName: ExportImportBloc.userActivityJsonFileName,
+      userIntakeJsonFileName: ExportImportBloc.userIntakeJsonFileName,
+      trackedDayJsonFileName: ExportImportBloc.trackedDayJsonFileName,
+      recipeJsonFileName: ExportImportBloc.recipeJsonFileName,
+      weightLogJsonFileName: ExportImportBloc.weightLogJsonFileName,
+      customActivityTemplateJsonFileName:
+          ExportImportBloc.customActivityTemplateJsonFileName,
+      goalSettingsJsonFileName: ExportImportBloc.goalSettingsJsonFileName,
+    );
+
+    Map<String, String?> mealById() => {
+      for (final intake in intakeBox.values) intake.id: intake.extraMeal,
+    };
+
+    test('a JSON backup restores the list and the entries, also those of a '
+        'meal that is off the list', () async {
+      await config.setConfigExtraMeals(['Second breakfast', 'Supper']);
+      await intakeBox.addAll([
+        logged('listed', extraMeal: 'Supper'),
+        logged('removed', extraMeal: 'Brunch'),
+        logged('snack'),
+      ]);
+      writeArchive(await export(ExportFormat.json));
+      await intakeBox.clear();
+      await profileConfigBox.clear();
+      await config.initializeConfig();
+
+      expect(await importJson(), isTrue);
+      expect(await importJson(), isTrue);
+
+      expect(mealById(), {
+        'listed': 'Supper',
+        'removed': 'Brunch',
+        'snack': null,
+      });
+      expect((await config.getConfig()).extraMeals, [
+        'Second breakfast',
+        'Supper',
+      ]);
+    });
+
+    test('a CSV backup restores the entries in their meals', () async {
+      await config.setConfigExtraMeals(['Supper']);
+      await intakeBox.addAll([
+        logged('listed', extraMeal: 'Supper'),
+        logged('snack'),
+      ]);
+      writeArchive(await export(ExportFormat.csv));
+      await intakeBox.clear();
+
+      expect(await importer.importDataCsv(), isTrue);
+
+      expect(mealById(), {'listed': 'Supper', 'snack': null});
+    });
+
+    for (final format in ExportFormat.values) {
+      test('a ${format.name} backup that went through an older build leaves '
+          'the entries in their meals', () async {
+        await intakeBox.addAll([
+          logged('supper', extraMeal: 'Supper'),
+          logged('snack'),
+        ]);
+        // An older build reads the rows without the name and exports them so.
+        final onOlderBuild = [logged('supper'), logged('snack')];
+        final onDevice = intakeBox.values.toList();
+        await intakeBox.clear();
+        await intakeBox.addAll(onOlderBuild);
+        writeArchive(await export(format));
+        await intakeBox.clear();
+        await intakeBox.addAll([
+          for (final intake in onDevice)
+            logged(intake.id, extraMeal: intake.extraMeal),
+        ]);
+
+        final imported = switch (format) {
+          ExportFormat.json => await importJson(),
+          ExportFormat.csv => await importer.importDataCsv(),
+        };
+
+        expect(imported, isTrue);
+        expect(mealById(), {'supper': 'Supper', 'snack': null});
+      });
+    }
+
+    test('without extra meals the backup does not mention them', () async {
+      await intakeBox.add(logged('snack'));
+      final archive = await export(ExportFormat.json);
+
+      for (final name in [
+        ExportImportBloc.userIntakeJsonFileName,
+        ExportImportBloc.goalSettingsJsonFileName,
+      ]) {
+        final content = archive.findFile(name)!.content as List<int>;
+        expect(utf8.decode(content), isNot(contains('extraMeal')));
+      }
+    });
+
+    test(
+      'a restore adds to the list on the device and removes nothing',
+      () async {
+        await config.setConfigExtraMeals(['Brunch', 'Supper']);
+        writeZip({
+          ExportImportBloc.goalSettingsJsonFileName: jsonEncode(_goalsJson()),
+        });
+        expect(await importJson(), isTrue);
+        expect((await config.getConfig()).extraMeals, ['Brunch', 'Supper']);
+
+        writeZip({
+          ExportImportBloc.goalSettingsJsonFileName: jsonEncode({
+            ..._goalsJson(),
+            'extraMeals': ['supper', ' ', 'Pre-workout'],
+          }),
+        });
+        expect(await importJson(), isTrue);
+        expect((await config.getConfig()).extraMeals, [
+          'Brunch',
+          'Supper',
+          'Pre-workout',
+        ]);
+      },
+    );
+
+    for (final bad in <Object>[
+      'Supper',
+      [1, 2],
+      {'name': 'Supper'},
+    ]) {
+      test('a list that is not one of names ($bad) rejects the zip before '
+          'anything changes', () async {
+        await config.setConfigExtraMeals(['Brunch']);
+        final before = await goals();
+        writeZip({
+          ExportImportBloc.userIntakeJsonFileName: jsonEncode([
+            logged('new').toJson(),
+          ]),
+          ExportImportBloc.goalSettingsJsonFileName: jsonEncode({
+            ..._goalsJson(),
+            'extraMeals': bad,
+          }),
+        });
+
+        await expectLater(importJson(), throwsA(isA<ExportImportFailure>()));
+
+        expect(intakeBox.isEmpty, isTrue);
+        expect(await goals(), before);
+        expect((await config.getConfig()).extraMeals, ['Brunch']);
+      });
+    }
   });
 
   test('an archive from before #1363, without goal settings, imports as '
@@ -580,6 +752,22 @@ void main() {
     });
   });
 
+  test('a backup from before the weekday targets (#749) imports, and puts '
+      'them back to the default like any missing goal', () async {
+    await setCustomGoals();
+    writeZip({
+      ExportImportBloc.goalSettingsJsonFileName: jsonEncode(
+        _goalsJson()..remove('weekdayKcalTargets'),
+      ),
+    });
+
+    expect(await importJson(), isTrue);
+
+    final restored = await goals();
+    expect(restored['kcalAdjustment'], -300);
+    expect(restored['weekdayKcalTargets'], isNull);
+  });
+
   test('goal settings from a newer format are skipped and the rest of the '
       'archive still imports', () async {
     await setCustomGoals();
@@ -698,6 +886,26 @@ void main() {
       'nutrient goal negative': jsonEncode({
         ..._goalsJson(),
         'nutrientGoals': {'iron': -1},
+      }),
+      'weekday targets not an object': jsonEncode({
+        ..._goalsJson(),
+        'weekdayKcalTargets': [2400],
+      }),
+      'weekday target for an eighth day': jsonEncode({
+        ..._goalsJson(),
+        'weekdayKcalTargets': {'8': 2400},
+      }),
+      'weekday target under a day name': jsonEncode({
+        ..._goalsJson(),
+        'weekdayKcalTargets': {'monday': 2400},
+      }),
+      'weekday target out of range': jsonEncode({
+        ..._goalsJson(),
+        'weekdayKcalTargets': {'1': 2400, '2': 100},
+      }),
+      'weekday target not a whole number': jsonEncode({
+        ..._goalsJson(),
+        'weekdayKcalTargets': {'1': 2400.5},
       }),
     };
     final intake = jsonEncode([
@@ -1034,6 +1242,28 @@ void main() {
       },
     );
 
+    test('a day logged ahead follows the weekday target the backup '
+        'restores (#749)', () async {
+      final ahead = today.add(const Duration(days: 9));
+      final label = DateTime.utc(ahead.year, ahead.month, ahead.day);
+      await trackedDayBox.put(
+        label.toParsedDay(),
+        TrackedDayDBO(day: label, calorieGoal: 2744, caloriesTracked: 640),
+      );
+      writeZip({
+        ExportImportBloc.goalSettingsJsonFileName: jsonEncode({
+          ..._goalsJson(),
+          'weekdayKcalTargets': {'${label.weekday}': 2350},
+        }),
+      });
+
+      expect(await runImport(), isA<ExportImportSuccess>());
+
+      final row = trackedDayBox.get(label.toParsedDay())!;
+      expect(row.calorieGoal, 2350);
+      expect(row.caloriesTracked, 640);
+    });
+
     test("a rejected archive leaves today's row alone", () async {
       await trackedDayBox.put(today.toParsedDay(), staleToday());
       writeZip({ExportImportBloc.goalSettingsJsonFileName: '[]'});
@@ -1041,6 +1271,98 @@ void main() {
       expect(await runImport(), isA<ExportImportError>());
 
       expect(trackedDayBox.get(today.toParsedDay())!.calorieGoal, 2744);
+    });
+  });
+
+  group('energy equation (#1311)', () {
+    late DateTime today;
+    late DateTime yesterday;
+
+    setUp(() {
+      final now = DateTime.now();
+      today = DateTime(now.year, now.month, now.day);
+      yesterday = DateTime(now.year, now.month, now.day - 1);
+    });
+
+    Future<double> todayAfter(EnergyEquationEntity equation) async {
+      await settingsBloc.setEnergyEquation(equation);
+      await settingsBloc.updateTrackedDay(
+        await settingsBloc.getCurrentLogicalDay(),
+      );
+      return trackedDayBox.get(today.toParsedDay())!.calorieGoal;
+    }
+
+    test("switching rewrites today's goal and macros, switching back "
+        'restores them, and past days are left alone', () async {
+      await trackedDayBox.put(
+        yesterday.toParsedDay(),
+        TrackedDayDBO(day: yesterday, calorieGoal: 2744, caloriesTracked: 640),
+      );
+      final user = await UserRepository(UserDataSource(provider)).getUserData();
+      final iom = TDEECalc.getTDEEKcalIOM2005(user);
+      // 10×62 + 6.25×175 − 5×age + 5, × 1.8 for Active.
+      final mifflin = (1718.75 - 5 * user.age) * 1.8;
+
+      expect(await todayAfter(EnergyEquationEntity.iom2005), iom);
+      final before = trackedDayBox.get(today.toParsedDay())!.toJson();
+
+      expect(
+        await todayAfter(EnergyEquationEntity.mifflinStJeor),
+        closeTo(mifflin, 0.001),
+      );
+      final row = trackedDayBox.get(today.toParsedDay())!;
+      expect(row.carbsGoal, closeTo(mifflin * 0.6 / 4, 0.001));
+
+      expect(await todayAfter(EnergyEquationEntity.iom2005), iom);
+      expect(trackedDayBox.get(today.toParsedDay())!.toJson(), before);
+      expect(trackedDayBox.get(yesterday.toParsedDay())!.calorieGoal, 2744);
+    });
+
+    test('a profile calculates with IOM 2005 again after a reset', () async {
+      await config.setConfigEnergyEquation('mifflinStJeor');
+      await profileConfigBox.clear();
+      expect((await config.getConfig()).energyEquation, isNull);
+      await config.initializeConfig();
+      expect((await config.getConfig()).energyEquation, isNull);
+    });
+
+    test('a backup from a build without the setting restores IOM 2005, the '
+        'equation its goals were calculated with', () async {
+      await config.setConfigEnergyEquation('mifflinStJeor');
+      writeZip({
+        ExportImportBloc.goalSettingsJsonFileName: jsonEncode(_goalsJson()),
+      });
+
+      expect(await importJson(), isTrue);
+
+      final restored = await goals();
+      expect(restored['kcalAdjustment'], -300);
+      expect(restored['energyEquation'], isNull);
+    });
+
+    for (final bad in ['', 'nasem2023', 1, true, <String>[]]) {
+      test('an unknown equation ($bad) rejects the archive before anything '
+          'is written', () async {
+        await setCustomGoals();
+        final before = await goals();
+        writeZip({
+          ExportImportBloc.goalSettingsJsonFileName: jsonEncode({
+            ..._goalsJson(),
+            'energyEquation': bad,
+          }),
+        });
+
+        await expectLater(importJson(), throwsA(isA<ExportImportFailure>()));
+
+        expect(await goals(), before);
+      });
+    }
+
+    test('an unknown stored name is exported as null', () {
+      final stored = ConfigDBO.empty()..energyEquation = 'nasem2023';
+      final json = GoalSettingsBackup.fromConfigDBO(stored).toJson();
+      expect(json['energyEquation'], isNull);
+      expect(GoalSettingsBackup.fromJson(json), isNotNull);
     });
   });
 
@@ -1054,7 +1376,8 @@ void main() {
         ..userProteinGoalPct = 0.6
         ..userFatGoalPct = 0.6
         ..mealKcalSharesPct = {'breakfast': 100}
-        ..dailyWaterGoalMl = 20;
+        ..dailyWaterGoalMl = 20
+        ..weekdayKcalTargets = {0: 2000, 1: 2400, 2: 3};
 
       final backup = GoalSettingsBackup.fromConfigDBO(stored);
       final reread = GoalSettingsBackup.fromJson(
@@ -1068,6 +1391,7 @@ void main() {
       expect(reread.fatGoalPct, isNull);
       expect(reread.mealKcalSharesPct, isNull);
       expect(reread.dailyWaterGoalMl, isNull);
+      expect(reread.weekdayKcalTargets, {1: 2400});
     });
 
     test('writes a non-finite stored kcal adjustment or macro as null, so '
@@ -1105,6 +1429,7 @@ void main() {
         'version',
         'kcalAdjustment',
         'fixedKcalGoal',
+        'energyEquation',
         'carbGoalPct',
         'proteinGoalPct',
         'fatGoalPct',
@@ -1115,6 +1440,7 @@ void main() {
         'proteinGoalGrams',
         'fatGoalGrams',
         'nutrientGoals',
+        'weekdayKcalTargets',
       });
     });
   });
