@@ -1,20 +1,3 @@
-import 'package:opennutritracker/features/add_meal/util/soft_text_score.dart';
-
-/// Whether every word of [query] is a word of [name], in any order and up
-/// to an ending ([wordsAgree]).
-///
-/// The search's substring match finds "Tomato Soup" for "tomato so" but
-/// not for "soup tomato", nor "Pancake" for "pancakes". The user's own
-/// meals and recipes are matched by this too, beside the substring match
-/// and never instead of it, so a half-typed word ("toma") still finds the
-/// recipe.
-bool nameHasQueryWords(String? name, String query) {
-  final queryWords = tokenize(query);
-  if (queryWords.isEmpty) return false;
-  final nameWords = tokenize(name);
-  return queryWords.every((q) => nameWords.any((t) => wordsAgree(q, t)));
-}
-
 /// Whether query word [q] and name word [t] are the same word up to an
 /// ending: one is the other plus at most two letters (`egg`/`eggs`,
 /// `potato`/`potatoes`; one letter for a three-letter word, so `fan` is not

@@ -1,8 +1,10 @@
 import 'package:auto_size_text/auto_size_text.dart';
 import 'package:flutter/material.dart';
+import 'package:opennutritracker/core/presentation/widgets/ai_estimate_label.dart';
 import 'package:opennutritracker/core/styles/app_palette.dart';
 import 'package:opennutritracker/core/styles/dimens.dart';
 import 'package:opennutritracker/core/utils/energy_display.dart';
+import 'package:opennutritracker/core/utils/energy_macros_visibility.dart';
 import 'package:opennutritracker/features/add_meal/presentation/log_tray.dart';
 import 'package:opennutritracker/generated/l10n.dart';
 
@@ -146,14 +148,18 @@ class _LogTrayRow extends StatelessWidget {
                       ),
                     ),
                     Text(
-                      '${item.amountLabel} · '
-                      '${logTrayKcalLabel(context, item.kcal)}',
+                      [
+                        item.amountLabel,
+                        if (showsEnergyAndMacros(context))
+                          logTrayKcalLabel(context, item.kcal),
+                      ].join(' · '),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: textTheme.bodyMedium?.copyWith(
                         color: palette.textMuted,
                       ),
                     ),
+                    if (item.meal.isAiEstimate) const AiEstimateLabel(),
                   ],
                 ),
               ),
@@ -230,7 +236,8 @@ class LogTrayLogButton extends StatelessWidget {
                 Flexible(child: Text(label)),
               ],
             ),
-            Text(kcal, style: const TextStyle(fontWeight: FontWeight.w600)),
+            if (showsEnergyAndMacros(context))
+              Text(kcal, style: const TextStyle(fontWeight: FontWeight.w600)),
           ],
         ),
       ),

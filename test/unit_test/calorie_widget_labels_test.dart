@@ -33,6 +33,11 @@ void main() {
       'carbs': 'carbs',
       'fat': 'fat',
       'gram': 'g',
+      // What a screen reader says for the Android widget's buttons (#832).
+      'actionScan': 'Scan barcode',
+      'actionFood': 'Add food',
+      'actionWater': 'Log water intake',
+      'actionWeight': 'Weight',
     });
     expect(labels.figureJson(), {
       'goal': 'of 2001',
