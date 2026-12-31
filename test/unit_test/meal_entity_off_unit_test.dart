@@ -65,6 +65,26 @@ void main() {
       expect(meal.isLiquid, isFalse);
     });
 
+    test('a serving text without a unit leaves it to the package', () {
+      for (final servingSize in ['', '1 can', '1 slice']) {
+        String? unitOf(String? quantity) => MealEntity.fromOFFProduct(
+          _product(servingSize: servingSize, quantity: quantity),
+        ).mealUnit;
+        expect(unitOf('330 ml'), 'ml', reason: servingSize);
+        expect(unitOf('12 fl oz'), 'ml', reason: servingSize);
+        expect(unitOf('12 fl. oz (355 ml)'), 'ml', reason: servingSize);
+        expect(unitOf('250 g'), 'g', reason: servingSize);
+        expect(unitOf('1.48 oz'), 'g', reason: servingSize);
+        expect(unitOf(null), 'g', reason: servingSize);
+      }
+      expect(
+        MealEntity.fromOFFProduct(
+          _product(servingSize: '15 g', quantity: '1 L'),
+        ).mealUnit,
+        'g',
+      );
+    });
+
     test('household serving descriptions containing "l" stay solid', () {
       for (final servingSize in [
         '1 slice (38 g)',

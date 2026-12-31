@@ -5,6 +5,7 @@ import 'package:hive_ce/hive.dart';
 import 'package:opennutritracker/core/data/data_source/custom_meal_data_source.dart';
 import 'package:opennutritracker/core/data/data_source/favourite_meal_data_source.dart';
 import 'package:opennutritracker/core/data/data_source/intake_data_source.dart';
+import 'package:opennutritracker/core/data/data_source/meal_photo_usage_data_source.dart';
 import 'package:opennutritracker/core/data/data_source/recipe_data_source.dart';
 import 'package:opennutritracker/core/data/data_source/tracked_day_data_source.dart';
 import 'package:opennutritracker/core/data/dbo/favourite_meal_dbo.dart';
@@ -16,6 +17,7 @@ import 'package:opennutritracker/core/data/dbo/tracked_day_dbo.dart';
 import 'package:opennutritracker/core/data/repository/config_repository.dart';
 import 'package:opennutritracker/core/data/repository/favourite_meal_repository.dart';
 import 'package:opennutritracker/core/data/repository/intake_repository.dart';
+import 'package:opennutritracker/core/data/repository/prepared_food_repository.dart';
 import 'package:opennutritracker/core/data/repository/recipe_repository.dart';
 import 'package:opennutritracker/core/data/repository/tracked_day_repository.dart';
 import 'package:opennutritracker/core/domain/entity/recipe_entity.dart';
@@ -23,6 +25,7 @@ import 'package:opennutritracker/core/domain/usecase/add_tracked_day_usecase.dar
 import 'package:opennutritracker/core/domain/usecase/delete_recipe_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_config_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/merge_custom_meals_usecase.dart';
+import 'package:opennutritracker/core/domain/usecase/other_profile_diaries_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/toggle_favourite_meal_usecase.dart';
 import 'package:opennutritracker/core/utils/hive_db_provider.dart';
 import 'package:opennutritracker/core/utils/tracked_day_lock.dart';
@@ -69,6 +72,21 @@ class _ProfilesProvider extends FakeHiveDBProvider {
 }
 
 /// A custom-meal save that waits for the test to let it land.
+/// The diaries here are the active profile's only.
+class _NoOtherProfileDiaries implements OtherProfileDiariesUsecase {
+  @override
+  Future<void> forEachLoggingCustomMeal(
+    String mealKey,
+    Future<void> Function(
+      IntakeRepository,
+      AddTrackedDayUsecase,
+      PreparedFoodRepository,
+    )
+    action, {
+    required Future<void> Function() onActive,
+  }) => onActive();
+}
+
 class _GatedCustomMealDataSource extends CustomMealDataSource {
   _GatedCustomMealDataSource(super.db);
 
@@ -252,6 +270,7 @@ void main() {
       await DeleteRecipeUseCase(
         RecipeRepository(recipes),
         repository,
+        MealPhotoUsageDataSource(provider),
       ).delete('r1');
 
       expect(recipeBox.isEmpty, isTrue);
@@ -300,6 +319,7 @@ void main() {
           ),
         ),
         repository,
+        _NoOtherProfileDiaries(),
       ).merge(loserKey: 'L', winnerKey: 'W');
 
       for (final id in ['a', 'b', 'c']) {

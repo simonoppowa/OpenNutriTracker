@@ -32,6 +32,8 @@ import 'package:opennutritracker/core/utils/calc/day_boundary_calc.dart';
 import 'package:opennutritracker/core/utils/widget/calorie_widget_labels.dart';
 import 'package:opennutritracker/core/utils/widget/calorie_widget_snapshot.dart';
 import 'package:opennutritracker/core/utils/widget/calorie_widget_writer.dart';
+import 'package:opennutritracker/core/utils/widget/streak_widget_snapshot.dart';
+import 'package:opennutritracker/core/utils/widget/water_widget_snapshot.dart';
 import 'package:opennutritracker/features/add_meal/domain/entity/meal_entity.dart';
 import 'package:opennutritracker/features/add_meal/domain/entity/meal_nutriments_entity.dart';
 import 'package:opennutritracker/features/diary/presentation/widgets/daily_nutrient_panel.dart';
@@ -48,8 +50,14 @@ class _Intake extends Fake implements GetIntakeUsecase {
   final void Function() duringLoad;
   final List<IntakeEntity> breakfast;
   final List<IntakeEntity> lunch;
+  final List<IntakeEntity> extraMeals;
 
-  _Intake(this.duringLoad, {this.breakfast = const [], this.lunch = const []});
+  _Intake(
+    this.duringLoad, {
+    this.breakfast = const [],
+    this.lunch = const [],
+    this.extraMeals = const [],
+  });
 
   @override
   Future<List<IntakeEntity>> getTodayBreakfastIntake({
@@ -77,6 +85,12 @@ class _Intake extends Fake implements GetIntakeUsecase {
     int dayStartOffsetHours = 0,
     int dayStartOffsetMinutes = 0,
   }) async => [];
+
+  @override
+  Future<List<IntakeEntity>> getTodayExtraMealIntakes({
+    int dayStartOffsetHours = 0,
+    int dayStartOffsetMinutes = 0,
+  }) async => extraMeals;
 }
 
 class _NoActivities extends Fake implements GetUserActivityUsecase {
@@ -88,14 +102,21 @@ class _NoActivities extends Fake implements GetUserActivityUsecase {
 }
 
 class _Water extends Fake implements GetWaterIntakeUsecase {
-  final List<WaterIntakeEntity> entries;
+  final List<int> amountsMl;
 
-  _Water([this.entries = const []]);
+  _Water(this.amountsMl);
 
   @override
   Future<List<WaterIntakeEntity>> getTodayEntries({
     required int dayStartOffsetTotalMinutes,
-  }) async => entries;
+  }) async => [
+    for (final (i, ml) in amountsMl.indexed)
+      WaterIntakeEntity(
+        id: '$i',
+        dateTime: DateTime(2026, 10, 5, 12),
+        amountMl: ml,
+      ),
+  ];
 }
 
 /// The day's own goals, as the nutrient panel reads them.
@@ -150,12 +171,23 @@ class _User extends Fake implements GetUserUsecase {
 }
 
 class _KcalGoal extends Fake implements GetKcalGoalUsecase {
+  final double goal;
+
+  _KcalGoal([this.goal = 2000]);
+
+  final requestedDays = <DateTime?>[];
+
   @override
   Future<double> getKcalGoal({
     UserEntity? userEntity,
     double? totalKcalActivitiesParam,
     double? kcalUserAdjustment,
-  }) async => 2000;
+    DateTime? day,
+    bool applySchedule = true,
+  }) async {
+    requestedDays.add(day);
+    return goal;
+  }
 }
 
 class _MacroGoal extends Fake implements GetMacroGoalUsecase {
@@ -175,9 +207,31 @@ class _MacroGoal extends Fake implements GetMacroGoalUsecase {
   Future<double> getProteinsGoal(double totalCalorieGoal) async => proteins;
 }
 
+class _TrackedDays extends Fake implements GetTrackedDayUsecase {
+  final List<TrackedDayEntity>? days;
+  late DateTime end;
+
+  /// Without [days] the read fails.
+  _TrackedDays(this.days);
+
+  @override
+  Future<List<TrackedDayEntity>> getTrackedDaysByRange(
+    DateTime start,
+    DateTime end,
+  ) async {
+    this.end = end;
+    return days ?? (throw StateError('box closed'));
+  }
+}
+
 /// Drops a write from before a clear, as [HomeWidgetCalorieStore] does.
 class _RecordingStore implements CalorieWidgetStore {
   final written = <CalorieWidgetSnapshot>[];
+  final streaks = <StreakWidgetSnapshot>[];
+  final water = <WaterWidgetSnapshot>[];
+  final bool waterFails;
+
+  _RecordingStore({this.waterFails = false});
 
   @override
   int generation = 0;
@@ -193,6 +247,27 @@ class _RecordingStore implements CalorieWidgetStore {
   }
 
   @override
+  Future<void> writeStreak(
+    StreakWidgetSnapshot streak,
+    S s, {
+    int? generation,
+  }) async {
+    if (generation != null && generation != this.generation) return;
+    streaks.add(streak);
+  }
+
+  @override
+  Future<void> writeWater(
+    WaterWidgetSnapshot water,
+    S s, {
+    int? generation,
+  }) async {
+    if (generation != null && generation != this.generation) return;
+    if (waterFails) throw StateError('no widget');
+    this.water.add(water);
+  }
+
+  @override
   Future<void> clear() async => generation++;
 
   @override
@@ -205,16 +280,23 @@ void main() {
   tearDown(() => DayBoundaryCalc.clock = DateTime.now);
 
   var boxTag = 0;
+  late ConfigDataSource configs;
 
   /// A Home whose load runs [duringLoad] at its first intake read.
   Future<HomeBloc> home(
     CalorieWidgetStore store, {
     void Function()? duringLoad,
-    GetWaterIntakeUsecase? water,
+    bool showEnergyAndMacros = true,
+    GetTrackedDayUsecase? trackedDays,
+    List<int> waterMl = const [],
+    _KcalGoal? kcalGoal,
+    int? waterGoalMl,
+    bool showMealKcalTargets = true,
+    Map<int, int> weekdayKcalTargets = const {},
     GetMacroGoalUsecase? macroGoals,
     List<IntakeEntity> breakfast = const [],
     List<IntakeEntity> lunch = const [],
-    GetTrackedDayUsecase? trackedDay,
+    List<IntakeEntity> extraMeals = const [],
     Map<String, bool>? nutrientVisibility,
   }) async {
     final db = FakeHiveDBProvider(
@@ -223,9 +305,15 @@ void main() {
         bytes: Uint8List(0),
       ),
     );
-    final configs = ConfigDataSource(db);
+    configs = ConfigDataSource(db);
     await configs.initializeConfig();
     await configs.setConfigDayStartOffsetHours(4);
+    if (!showEnergyAndMacros) await configs.setConfigShowEnergyAndMacros(false);
+    if (waterGoalMl != null) {
+      await configs.setConfigDailyWaterGoalMl(waterGoalMl);
+    }
+    await configs.setConfigShowMealKcalTargets(showMealKcalTargets);
+    await configs.setConfigWeekdayKcalTargets(weekdayKcalTargets);
     if (nutrientVisibility != null) {
       await configs.setConfigNutrientPanelVisibility(nutrientVisibility);
     }
@@ -234,21 +322,26 @@ void main() {
     final bloc = HomeBloc(
       GetConfigUsecase(configRepository),
       AddConfigUsecase(configRepository),
-      _Intake(duringLoad ?? () {}, breakfast: breakfast, lunch: lunch),
+      _Intake(
+        duringLoad ?? () {},
+        breakfast: breakfast,
+        lunch: lunch,
+        extraMeals: extraMeals,
+      ),
       _UnusedDeleteIntakeUsecase(),
       _UnusedUpdateIntakeUsecase(),
       _NoActivities(),
       _UnusedDeleteUserActivityUsecase(),
       _UnusedAddTrackedDayUsecase(),
-      _KcalGoal(),
+      kcalGoal ?? _KcalGoal(),
       macroGoals ?? _MacroGoal(),
       _UnusedUpdateUserActivityUsecase(),
       _User(),
-      water ?? _Water(),
+      _Water(waterMl),
       _UnusedAddWaterIntakeUsecase(),
       _UnusedDeleteWaterIntakeUsecase(),
       calorieWidgetStore: store,
-      getTrackedDayUsecase: trackedDay,
+      getTrackedDayUsecase: trackedDays,
     );
     addTearDown(bloc.close);
     return bloc;
@@ -259,6 +352,64 @@ void main() {
     await bloc.stream.firstWhere((state) => state is HomeLoadedState);
     await pumpEventQueue();
   }
+
+  for (final (shown, targets) in [
+    (true, [600, 800, 400, 200]),
+    (false, [0, 0, 0, 0]),
+  ]) {
+    test('per-meal targets are $targets when their switch is $shown, with '
+        'the shares and the daily goal unchanged (#1642)', () async {
+      final bloc = await home(_RecordingStore(), showMealKcalTargets: shown);
+      await load(bloc);
+
+      final state = bloc.state as HomeLoadedState;
+      expect([
+        state.breakfastKcalTarget,
+        state.lunchKcalTarget,
+        state.dinnerKcalTarget,
+        state.snackKcalTarget,
+      ], targets);
+      expect(
+        [
+          state.breakfastSharePct,
+          state.lunchSharePct,
+          state.dinnerSharePct,
+          state.snackSharePct,
+        ],
+        [30, 40, 20, 10],
+      );
+      expect(state.totalKcalDaily, 2000);
+    });
+  }
+
+  test('switching the per-meal targets off while Home is still loading '
+      'leaves them off (#1642)', () async {
+    late final HomeBloc bloc;
+    var switched = false;
+    bloc = await home(
+      _RecordingStore(),
+      // The load has already read the config with the targets on.
+      duringLoad: () {
+        if (switched) return;
+        switched = true;
+        unawaited(configs.setConfigShowMealKcalTargets(false));
+        bloc.add(const LoadItemsEvent());
+      },
+    );
+
+    await load(bloc);
+
+    final state = bloc.state as HomeLoadedState;
+    expect(
+      [
+        state.breakfastKcalTarget,
+        state.lunchKcalTarget,
+        state.dinnerKcalTarget,
+        state.snackKcalTarget,
+      ],
+      [0, 0, 0, 0],
+    );
+  });
 
   test('a load that crosses the day boundary stamps the widget with the day '
       'it read, not the one it finished in', () async {
@@ -282,6 +433,30 @@ void main() {
     );
   });
 
+  test('a load that crosses the day boundary asks for the goal of the day it '
+      'read, and names that weekday if it has a target (#749)', () async {
+    // 2026-10-04 is a Sunday.
+    for (final (targets, weekday) in [
+      ({DateTime.sunday: 2000}, DateTime.sunday),
+      ({DateTime.monday: 2000}, null),
+    ]) {
+      DayBoundaryCalc.clock = () => DateTime(2026, 10, 5, 3, 59, 59);
+      final kcalGoal = _KcalGoal();
+      final bloc = await home(
+        _RecordingStore(),
+        duringLoad: () =>
+            DayBoundaryCalc.clock = () => DateTime(2026, 10, 5, 4, 0, 1),
+        kcalGoal: kcalGoal,
+        weekdayKcalTargets: targets,
+      );
+
+      await load(bloc);
+
+      expect(kcalGoal.requestedDays, [DateTime.utc(2026, 10, 4)]);
+      expect((bloc.state as HomeLoadedState).kcalTargetWeekday, weekday);
+    }
+  });
+
   test(
     'a load publishes macro goals and today\'s water beside the ring',
     () async {
@@ -289,18 +464,7 @@ void main() {
       final bloc = await home(
         store,
         macroGoals: _MacroGoal(carbs: 300.4, fats: 66.6, proteins: 75),
-        water: _Water([
-          WaterIntakeEntity(
-            id: 'a',
-            dateTime: DateTime(2026, 10, 5, 9),
-            amountMl: 250,
-          ),
-          WaterIntakeEntity(
-            id: 'b',
-            dateTime: DateTime(2026, 10, 5, 11),
-            amountMl: 500,
-          ),
-        ]),
+        waterMl: [250, 500],
       );
 
       await load(bloc);
@@ -356,7 +520,7 @@ void main() {
         store,
         breakfast: [_fibreRichIntake()],
         lunch: [_fibreRichIntake()],
-        trackedDay: tracked,
+        trackedDays: tracked,
       );
 
       await load(bloc);
@@ -373,11 +537,29 @@ void main() {
       expect(sodium.unit, 'mg');
     });
 
+    test('food logged in a meal of the user\'s own counts too', () async {
+      final store = _RecordingStore();
+      final bloc = await home(
+        store,
+        breakfast: [_fibreRichIntake()],
+        extraMeals: [_fibreRichIntake()],
+      );
+
+      await load(bloc);
+
+      final snapshot = store.written.single;
+      expect(snapshot.consumedKcal, 400);
+      expect(
+        snapshot.nutrients.firstWhere((n) => n.id == 'fiber').consumed,
+        20,
+      );
+    });
+
     test('the day it asks the goals of is the day the load read', () async {
       DayBoundaryCalc.clock = () => DateTime(2026, 10, 5, 3, 59, 59);
       final tracked = _TrackedDay(null);
       final store = _RecordingStore();
-      final bloc = await home(store, trackedDay: tracked);
+      final bloc = await home(store, trackedDays: tracked);
 
       await load(bloc);
 
@@ -418,7 +600,7 @@ void main() {
       final store = _RecordingStore();
       final bloc = await home(
         store,
-        trackedDay: _TrackedDay(null, fails: true),
+        trackedDays: _TrackedDay(null, fails: true),
         breakfast: [_fibreRichIntake()],
       );
 
@@ -469,9 +651,135 @@ void main() {
 
     await load(bloc);
     expect(store.written, isEmpty);
+    expect(store.water, isEmpty);
 
     await load(bloc);
     expect(store.written, hasLength(1), reason: 'the next load still writes');
+    expect(store.water, hasLength(1));
+  });
+
+  group('the water widget (#532)', () {
+    test('gets the water, the goal and the logical day of the load', () async {
+      DayBoundaryCalc.clock = () => DateTime(2026, 10, 5, 3, 59);
+      final store = _RecordingStore();
+
+      await load(
+        await home(store, waterMl: const [250, 500], waterGoalMl: 1800),
+      );
+
+      final water = store.water.single;
+      expect(water.intakeMl, 750);
+      expect(water.goalMl, 1800);
+      expect(water.dayId, '2026-10-04');
+      expect(water.offsetMinutes, 4 * 60);
+      expect(water.usesFluidOunces, isFalse);
+    });
+
+    test('still gets the water when there is no calorie goal', () async {
+      final store = _RecordingStore();
+
+      await load(await home(store, waterMl: const [250], kcalGoal: _KcalGoal(0)));
+
+      expect(store.written.single.hasData, isFalse);
+      expect(store.water.single.intakeMl, 250);
+    });
+
+    test('a write that fails keeps neither Home nor the calorie widget from '
+        'loading', () async {
+      final store = _RecordingStore(waterFails: true);
+
+      await load(await home(store));
+
+      expect(store.water, isEmpty);
+      expect(store.written, hasLength(1));
+    });
+  });
+
+  group('the streak widget (#533)', () {
+    test('gets the streak of the logical day the load read', () async {
+      // 03:59 under a 04:00 boundary is still the 4th.
+      DayBoundaryCalc.clock = () => DateTime(2026, 10, 5, 3, 59);
+      final store = _RecordingStore();
+      final trackedDays = _TrackedDays([
+        for (final day in [3, 4])
+          TrackedDayEntity(
+            day: DateTime(2026, 10, day),
+            calorieGoal: 2000,
+            caloriesTracked: 2000,
+          ),
+      ]);
+
+      await load(await home(store, trackedDays: trackedDays));
+
+      final streak = store.streaks.single;
+      expect(streak.dayId, '2026-10-04');
+      expect(streak.offsetMinutes, 4 * 60);
+      expect(streak.days.first, (streak: 2, counted: true));
+      expect(trackedDays.end, DateTime(2026, 10, 4, 23, 59, 59));
+    });
+
+    test('is not written for a profile that is no longer active', () async {
+      final store = _RecordingStore();
+      final bloc = await home(
+        store,
+        duringLoad: store.clear,
+        trackedDays: _TrackedDays(const []),
+      );
+
+      await load(bloc);
+
+      expect(store.streaks, isEmpty);
+    });
+
+    test('a failed read keeps neither Home nor the calorie widget from '
+        'loading', () async {
+      final store = _RecordingStore();
+
+      await load(await home(store, trackedDays: _TrackedDays(null)));
+
+      expect(store.streaks, isEmpty);
+      expect(store.written, hasLength(1));
+    });
+  });
+
+  test('Home writes no figure for the widget while calories and macros are '
+      'hidden (#1312)', () async {
+    final shown = _RecordingStore();
+    await load(await home(shown));
+    expect(shown.written.single.goalKcal, 2000);
+    expect(shown.written.single.macros, isNotNull);
+
+    final hidden = _RecordingStore();
+    await load(
+      await home(
+        hidden,
+        showEnergyAndMacros: false,
+        macroGoals: _MacroGoal(carbs: 300, fats: 67, proteins: 75),
+        waterMl: [250],
+        breakfast: [_fibreRichIntake()],
+        trackedDays: _TrackedDays([
+          TrackedDayEntity(
+            day: DateTime(2026, 10, 4),
+            calorieGoal: 2000,
+            caloriesTracked: 2000,
+          ),
+        ]),
+      ),
+    );
+    expect(hidden.streaks.single.hidden, isTrue);
+    expect(hidden.streaks.single.days, isEmpty);
+    final snapshot = hidden.written.single;
+    expect(snapshot.figuresHidden, isTrue);
+    expect(snapshot.hasData, isFalse);
+    expect(snapshot.goalKcal, 0);
+    // As on Home: the protein, the water and the nutrients stay.
+    final json = snapshot.toJson();
+    expect(json['macros'], {
+      'protein': {'g': 0, 'goalG': 75},
+    });
+    expect(json['water'], {'ml': 250, 'goalMl': 1900});
+    expect(snapshot.nutrients.map((n) => n.id), NutrientPanelKeys.all);
+    expect(snapshot.nutrients.first.consumed, 10);
   });
 }
 

@@ -56,9 +56,20 @@ If the chosen nutrient is not in the snapshot, the widget shows its name and a l
 
 ### Placeholders and the gallery
 
-Every widget shows its own name as the title of its placeholder: Calories or the chosen nutrient, Macros, Water, or Nutrition. The line under it is "Open the app", except for two cases. A nutrient that the app does not show says "Not shown in the app". Water with no daily goal says "No water goal set". Both lines are language-only labels, written by the app. A write from an older app has neither, so the widget says "Open the app".
+Every widget shows its own name as the title of its placeholder: Calories or the chosen nutrient, Macros, Water, or Nutrition. The line under it is "Open the app", except while a figure is hidden (see below) and in two more cases. A nutrient that the app does not show says "Not shown in the app". Water with no daily goal says "No water goal set". Both lines are language-only labels, written by the app. A write from an older app has neither, so the widget says "Open the app".
 
 In the widget gallery and the Edit Widget picker, a widget with no current figures shows a made-up sample with numbers. The sample covers all four kinds and every nutrient the picker offers. It is never used on a Home Screen. Its names and goal phrases are English until the app has written its own names.
+
+### Calories and macros hidden in Settings
+
+With "Show calories and macros" off, the app hides calories, carbs and fat. Protein, water and the other nutrients stay (`showsEnergyAndMacros`). The widgets follow the same rule:
+
+- Calories, or carbs or fat chosen in the picker: the placeholder says "Hidden in Settings".
+- Macros: the protein row alone.
+- Nutrition: protein and water, without the ring.
+- Water, protein and the other nutrients: as always.
+
+No hidden figure is stored. `hasData` is false, `consumed` and `goal` are 0, `macros` holds `protein` alone, and the stored sentences name only what is left. `hasData` is about the calories only: water and `nutrients` are written without it. The language labels carry `figuresHidden`, and the picker and the gallery sample leave out the hidden figures too. `openApp` then holds "Hidden in Settings", and `openAppHint` always holds "Open the app".
 
 ### Macros and water
 

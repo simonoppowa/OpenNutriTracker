@@ -69,6 +69,7 @@ class _FakeInterpreter implements MealPhotoInterpreter {
 
   MealPhoto? sawPhoto;
   String? sawLocale;
+  String? sawNote;
   var calls = 0;
   final entered = Completer<void>();
 
@@ -78,10 +79,12 @@ class _FakeInterpreter implements MealPhotoInterpreter {
   Future<MealTextParseResult> interpret(
     MealPhoto photo, {
     String? localeCode,
+    String? note,
   }) async {
     calls++;
     sawPhoto = photo;
     sawLocale = localeCode;
+    sawNote = note;
     if (!entered.isCompleted) entered.complete();
     if (waitUntilReleased != null) await waitUntilReleased;
     if (throws != null) throw throws!;
@@ -188,6 +191,14 @@ void main() {
       expect(s.interpreter.sawLocale, 'de');
     });
 
+    test("passes the user's note through", () async {
+      final s = subject(apiKey: 'k', result: _oneItem);
+
+      await s.useCase.read(_photo, note: '2 eggs');
+
+      expect(s.interpreter.sawNote, '2 eggs');
+    });
+
     test('an empty answer is a reading, not a failure', () async {
       // The model looked and found no food. Same rule the text path settled
       // on in #647 — overriding an answer is not the same as handling a
@@ -233,6 +244,23 @@ void main() {
 
       expect(reading, isA<MealPhotoFailed>());
       expect((reading as MealPhotoFailed).failure, MealPhotoFailure.billing);
+    });
+
+    test('a refusal by the provider is not blamed on the image', () async {
+      // #1710: a region block answered 403 and told the user to try another
+      // photo, which it refuses as well.
+      final s = subject(
+        apiKey: 'k',
+        throws: const MealInterpreterException(
+          'refused',
+          failure: MealInterpreterFailure.forbidden,
+          statusCode: 403,
+        ),
+      );
+
+      final reading = await s.useCase.read(_photo);
+
+      expect((reading as MealPhotoFailed).failure, MealPhotoFailure.forbidden);
     });
 
     test('a refused image is not offered as retryable', () async {
@@ -406,9 +434,11 @@ void main() {
         for (final failure in [
           MealInterpreterFailure.transient,
           MealInterpreterFailure.timeout,
+          MealInterpreterFailure.cutOff,
           MealInterpreterFailure.auth,
           MealInterpreterFailure.billing,
           MealInterpreterFailure.rejected,
+          MealInterpreterFailure.forbidden,
           MealInterpreterFailure.insecureDestination,
         ]) {
           final s = subject(

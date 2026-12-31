@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:ui' show Locale;
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:opennutritracker/core/utils/app_locale.dart';
@@ -9,6 +10,10 @@ import 'package:opennutritracker/core/utils/widget/calorie_widget_labels.dart';
 import 'package:opennutritracker/core/utils/widget/calorie_widget_nutrients.dart';
 import 'package:opennutritracker/core/utils/widget/calorie_widget_snapshot.dart';
 import 'package:opennutritracker/core/utils/widget/calorie_widget_writer.dart';
+import 'package:opennutritracker/core/utils/widget/streak_widget_snapshot.dart';
+import 'package:opennutritracker/core/utils/widget/water_widget_snapshot.dart';
+import 'package:opennutritracker/features/diary/presentation/widgets/daily_nutrient_panel.dart'
+    show NutrientPanelKeys;
 import 'package:opennutritracker/generated/l10n.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 
@@ -164,13 +169,12 @@ void main() {
     final store = HomeWidgetCalorieStore();
 
     await store.write(snapshot, german);
-    calls.clear();
+    updates.clear();
 
     await store.clear();
 
     // A placed Android widget drops the figures the same moment the
     // extension does.
-    expect(calls.last, 'updateWidget');
     // The qualified name is identical for both flavours, so a develop
     // install reaches its own provider without the suffix problem.
     expect(
@@ -180,6 +184,11 @@ void main() {
     expect(updates.first['ios'], CalorieWidgetSnapshot.iosWidgetKind);
   });
 
+  void onPlatform(TargetPlatform platform) {
+    debugDefaultTargetPlatformOverride = platform;
+    addTearDown(() => debugDefaultTargetPlatformOverride = null);
+  }
+
   final allKinds = [
     CalorieWidgetSnapshot.iosWidgetKind,
     CalorieWidgetSnapshot.nutritionRowIosWidgetKind,
@@ -188,6 +197,7 @@ void main() {
   ];
 
   test('a write reloads every iOS widget kind, existing ones first', () async {
+    onPlatform(TargetPlatform.iOS);
     final store = HomeWidgetCalorieStore();
 
     await store.write(snapshot, german);
@@ -202,6 +212,7 @@ void main() {
   });
 
   test('a clear and a relabel reload every iOS widget kind too', () async {
+    onPlatform(TargetPlatform.iOS);
     final store = HomeWidgetCalorieStore();
     await store.write(snapshot, german);
 
@@ -214,7 +225,21 @@ void main() {
     expect(updates.map((args) => args['ios']), allKinds);
   });
 
+  test('on Android a write reloads the calorie widget once', () async {
+    onPlatform(TargetPlatform.android);
+    final store = HomeWidgetCalorieStore();
+
+    await store.write(snapshot, german);
+
+    expect(updates, hasLength(1));
+    expect(
+      updates.single['qualifiedAndroidName'],
+      CalorieWidgetSnapshot.androidWidgetQualifiedName,
+    );
+  });
+
   test('only the ring widget names the Android provider', () async {
+    onPlatform(TargetPlatform.iOS);
     final store = HomeWidgetCalorieStore();
 
     await store.write(snapshot, german);
@@ -228,6 +253,7 @@ void main() {
   });
 
   test('a reload that fails does not stop the other one', () async {
+    onPlatform(TargetPlatform.iOS);
     // The extension may not carry one of the kinds, for example an older
     // build still on a device.
     final store = HomeWidgetCalorieStore();
@@ -240,6 +266,7 @@ void main() {
   });
 
   test('each small widget kind can fail alone, losing nothing', () async {
+    onPlatform(TargetPlatform.iOS);
     for (final kind in allKinds.skip(1)) {
       updates.clear();
       failUpdateOf = kind;
@@ -253,8 +280,7 @@ void main() {
   });
 
   test('a failing second reload is swallowed like the first', () async {
-    // On Android the plugin has no class for the iOS name and answers
-    // with a PlatformException; the write still succeeds.
+    onPlatform(TargetPlatform.iOS);
     final store = HomeWidgetCalorieStore();
     failUpdateOf = CalorieWidgetSnapshot.nutritionRowIosWidgetKind;
 
@@ -362,7 +388,7 @@ void main() {
     await store.write(snapshot, german);
 
     final names = jsonDecode(stored[labelsKey]! as String)['nutrients'];
-    expect(names, hasLength(14));
+    expect(names, hasLength(4 + NutrientPanelKeys.all.length));
     expect(names.first, {'id': 'calories', 'name': german.title});
   });
 
@@ -508,8 +534,104 @@ void main() {
       expect(stored, {
         labelsKey: german.encodeLanguage(),
         snapshotKey: snapshot.encode(german),
+        StreakWidgetSnapshot.labelsStorageKey:
+            StreakWidgetSnapshot.encodeLabels(lookupS(const Locale('de'))),
+        WaterWidgetSnapshot.labelsStorageKey: WaterWidgetSnapshot.encodeLabels(
+          lookupS(const Locale('de')),
+        ),
       });
       expect(calls.last, 'updateWidget');
+    });
+
+    test('no hidden figure is stored, in a number or in a sentence, and '
+        'the rest is (#1312)', () async {
+      final store = HomeWidgetCalorieStore();
+      final hidden = CalorieWidgetSnapshot.fromHome(
+        consumedKcal: 777,
+        goalKcal: 2222,
+        offsetMinutes: 0,
+        figuresHidden: true,
+        macros: const CalorieWidgetMacros(
+          proteinIntakeG: 91,
+          proteinGoalG: 75,
+          carbsIntakeG: 333,
+          carbsGoalG: 444,
+          fatsIntakeG: 555,
+          fatsGoalG: 66,
+        ),
+        water: const CalorieWidgetWater(intakeMl: 750, goalMl: 1900),
+        nutrients: const [
+          CalorieWidgetNutrient(id: 'fiber', consumed: 12, goal: 30, unit: 'g'),
+        ],
+      );
+      final en = lookupS(const Locale('en'));
+      final de = lookupS(const Locale('de'));
+
+      void expectStored(S s) {
+        final all = stored.values.join();
+        for (final figure in ['777', '2222', '333', '444', '555', '66']) {
+          expect(all, isNot(contains(figure)), reason: '$figure in $all');
+        }
+        final json = jsonDecode(stored[snapshotKey]! as String) as Map;
+        final labels = json['labels'] as Map;
+        expect((labels['nutrients'] as Map).keys, ['fiber', 'protein']);
+        final protein = labels['nutrients']['protein']['accessibility'];
+        expect(protein, contains('91'));
+        expect(labels['macrosAccessibility'], protein);
+        expect(labels['waterAccessibility'], contains('750'));
+        expect(
+          labels['rowAccessibility'],
+          '$protein ${labels['waterAccessibility']}',
+        );
+        final language = jsonDecode(stored[labelsKey]! as String) as Map;
+        expect(language['openApp'], s.calorieWidgetHiddenHint);
+        expect(language['openAppHint'], s.calorieWidgetOpenAppHint);
+      }
+
+      await store.write(hidden, CalorieWidgetLabels.of(en, hidden));
+      expectStored(en);
+
+      await store.relabel(de);
+      expectStored(de);
+    });
+
+    test('relabel keeps hidden figures and the neutral title (#1312)', () async {
+      final store = HomeWidgetCalorieStore();
+      final hidden = CalorieWidgetSnapshot.fromHome(
+        consumedKcal: 777,
+        goalKcal: 2222,
+        offsetMinutes: 0,
+        figuresHidden: true,
+      );
+      final en = lookupS(const Locale('en'));
+      final de = lookupS(const Locale('de'));
+      await store.write(hidden, CalorieWidgetLabels.of(en, hidden));
+
+      await store.relabel(de);
+
+      final all = stored.values.join();
+      expect(all, isNot(contains('777')));
+      expect(all, isNot(contains('2222')));
+      expect(jsonDecode(stored[labelsKey]! as String)['title'], de.appTitle);
+
+      // A profile switch or reset wipes the figures, not the setting.
+      await store.clear();
+      await store.relabel(en);
+      final labels = jsonDecode(stored[labelsKey]! as String) as Map;
+      expect(labels['title'], en.appTitle);
+      expect(labels['openApp'], en.calorieWidgetHiddenHint);
+
+      // Shown again, the next write brings the usual labels back.
+      final shown = CalorieWidgetSnapshot.fromHome(
+        consumedKcal: 777,
+        goalKcal: 2222,
+        offsetMinutes: 0,
+      );
+      await store.write(shown, CalorieWidgetLabels.of(en, shown));
+      await store.relabel(de);
+      final after = jsonDecode(stored[labelsKey]! as String) as Map;
+      expect(after['title'], de.trendsCaloriesLabel);
+      expect(after['openApp'], de.calorieWidgetOpenAppHint);
     });
 
     test('relabel after a wipe writes no figure labels', () async {
@@ -519,7 +641,14 @@ void main() {
 
       await store.relabel(lookupS(const Locale('de')));
 
-      expect(stored, {labelsKey: german.encodeLanguage()});
+      expect(stored, {
+        labelsKey: german.encodeLanguage(),
+        StreakWidgetSnapshot.labelsStorageKey:
+            StreakWidgetSnapshot.encodeLabels(lookupS(const Locale('de'))),
+        WaterWidgetSnapshot.labelsStorageKey: WaterWidgetSnapshot.encodeLabels(
+          lookupS(const Locale('de')),
+        ),
+      });
     });
 
     test('the language picker relabels the widget', () async {
@@ -597,6 +726,20 @@ class _RecordingStore implements CalorieWidgetStore {
   Future<void> write(
     CalorieWidgetSnapshot snapshot,
     CalorieWidgetLabels labels, {
+    int? generation,
+  }) async {}
+
+  @override
+  Future<void> writeStreak(
+    StreakWidgetSnapshot streak,
+    S s, {
+    int? generation,
+  }) async {}
+
+  @override
+  Future<void> writeWater(
+    WaterWidgetSnapshot water,
+    S s, {
     int? generation,
   }) async {}
 

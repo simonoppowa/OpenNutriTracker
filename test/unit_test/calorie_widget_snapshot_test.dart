@@ -7,6 +7,77 @@ import 'package:opennutritracker/core/utils/widget/calorie_widget_snapshot.dart'
 
 void main() {
   group('CalorieWidgetSnapshot.fromHome', () {
+    test('hidden figures are not in what is written (#1312)', () {
+      CalorieWidgetSnapshot snapshot({required bool hidden}) =>
+          CalorieWidgetSnapshot.fromHome(
+            consumedKcal: 777,
+            goalKcal: 2222,
+            offsetMinutes: 0,
+            figuresHidden: hidden,
+          );
+
+      expect(snapshot(hidden: false).toJson()['consumed'], 777);
+
+      final json = snapshot(hidden: true).toJson();
+      expect(json['hasData'], isFalse);
+      expect(json['consumed'], 0);
+      expect(json['goal'], 0);
+      expect(json.keys, isNot(contains('macros')));
+    });
+
+    test('hiding takes calories, carbs and fat, and leaves protein, water and '
+        'the nutrients (#1312)', () {
+      final json = CalorieWidgetSnapshot.fromHome(
+        consumedKcal: 777,
+        goalKcal: 2222,
+        offsetMinutes: 0,
+        now: DateTime(2026, 9, 23, 13, 0),
+        figuresHidden: true,
+        macros: const CalorieWidgetMacros(
+          proteinIntakeG: 9,
+          proteinGoalG: 75,
+          carbsIntakeG: 20,
+          carbsGoalG: 300,
+          fatsIntakeG: 4,
+          fatsGoalG: 67,
+        ),
+        water: const CalorieWidgetWater(intakeMl: 750, goalMl: 1900),
+        nutrients: const [
+          CalorieWidgetNutrient(id: 'fiber', consumed: 12, unit: 'g'),
+        ],
+      ).toJson();
+
+      expect(json, {
+        'hasData': false,
+        'day': '2026-09-23',
+        'offsetMinutes': 0,
+        'consumed': 0,
+        'goal': 0,
+        'macros': {
+          'protein': {'g': 9, 'goalG': 75},
+        },
+        'water': {'ml': 750, 'goalMl': 1900},
+        'nutrients': [
+          {'id': 'fiber', 'consumed': 12.0, 'unit': 'g'},
+        ],
+      });
+      // Read back for a language change, it is still the protein alone.
+      expect(
+        CalorieWidgetMacros.fromJson(json['macros'])?.toJson(),
+        json['macros'],
+      );
+    });
+
+    test('macros with only one of carbs and fat are not read', () {
+      expect(
+        CalorieWidgetMacros.fromJson({
+          'protein': {'g': 9, 'goalG': 75},
+          'carbs': {'g': 20, 'goalG': 300},
+        }),
+        isNull,
+      );
+    });
+
     test('maps supplied intake and goal to rounded kilocalories', () {
       final snapshot = CalorieWidgetSnapshot.fromHome(
         consumedKcal: 180.4,
@@ -155,13 +226,14 @@ void main() {
       }
     });
 
-    test('a snapshot without a calorie goal carries no water', () {
+    test('water does not need a calorie goal', () {
       final snapshot = fromHome(
         goalKcal: 0,
         water: const CalorieWidgetWater(intakeMl: 300, goalMl: 1900),
       );
 
-      expect(snapshot.water, isNull);
+      expect(snapshot.hasData, isFalse);
+      expect(snapshot.toJson()['water'], {'ml': 300, 'goalMl': 1900});
     });
 
     test('water and macros travel together beside the ring keys', () {
@@ -277,11 +349,11 @@ void main() {
       expect(CalorieWidgetNutrient.listFromJson(decoded), [fiber, sodium]);
     });
 
-    test('a snapshot without a calorie goal carries no nutrients', () {
+    test('the nutrients do not need a calorie goal', () {
       final snapshot = fromHome(goalKcal: 0, nutrients: [fiber]);
 
-      expect(snapshot.nutrients, isEmpty);
-      expect(snapshot.toJson().containsKey('nutrients'), isFalse);
+      expect(snapshot.hasData, isFalse);
+      expect(snapshot.nutrients, [fiber]);
     });
 
     test('a snapshot written before nutrients existed reads without them', () {
@@ -353,6 +425,27 @@ void main() {
       );
 
       expect(snapshot.nextBoundary(), DateTime(2026, 9, 23, 4, 0));
+    });
+
+    test('the boundary is a clock time when the clocks change', () {
+      // Both 2026 changes in Berlin; a plain day in other zones.
+      for (final (now, end) in [
+        (DateTime(2026, 10, 25, 1), DateTime(2026, 10, 25, 4)),
+        (DateTime(2026, 3, 29, 1), DateTime(2026, 3, 29, 4)),
+      ]) {
+        final snapshot = CalorieWidgetSnapshot.fromHome(
+          consumedKcal: 100,
+          goalKcal: 2000,
+          offsetMinutes: 4 * 60,
+          now: now,
+        );
+        expect(snapshot.nextBoundary(), end);
+        expect(snapshot.isCurrentAt(end), isFalse);
+        expect(
+          snapshot.isCurrentAt(end.subtract(const Duration(seconds: 1))),
+          isTrue,
+        );
+      }
     });
 
     test('isCurrentAt follows DayBoundaryCalc for the stored offset', () {

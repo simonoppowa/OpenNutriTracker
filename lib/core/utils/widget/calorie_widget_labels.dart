@@ -39,6 +39,10 @@ class CalorieWidgetLabels {
   final String goal;
   final String accessibility;
   final String openApp;
+
+  /// "Open the app", also while the calories are hidden and [openApp] says
+  /// that instead: water and the other nutrients are not hidden with them.
+  final String openAppHint;
   final String description;
 
   /// Macro-row names and the gram unit, so an Android widget composes
@@ -48,6 +52,15 @@ class CalorieWidgetLabels {
   final String carbs;
   final String fat;
   final String gram;
+
+  /// True while the user hides calories, carbs and fat (#1312). Stored with
+  /// the language labels, which a wipe of the figures leaves in place, so a
+  /// later language change still knows it.
+  final bool figuresHidden;
+
+  /// What a screen reader says for the buttons of the Android widget (#832),
+  /// by their key in `QuickAction.kt`.
+  final Map<String, String> actions;
 
   /// The one-row widget: the water name and its unit, and the name and
   /// text the widget gallery shows. Language-only as well.
@@ -59,6 +72,7 @@ class CalorieWidgetLabels {
   /// One VoiceOver sentence for the one-row widget, with every figure.
   /// Empty when the snapshot has no macros or no water, so the reader
   /// falls back to [accessibility] rather than speak a figure it lacks.
+  /// Without calorie figures it is what is left: protein and water.
   final String rowAccessibility;
 
   /// The small macros widget's gallery text, and the small water widget's
@@ -104,11 +118,14 @@ class CalorieWidgetLabels {
     required this.goal,
     required this.accessibility,
     required this.openApp,
+    this.openAppHint = '',
     required this.description,
     this.protein = '',
     this.carbs = '',
     this.fat = '',
     this.gram = '',
+    this.figuresHidden = false,
+    this.actions = const {},
     this.water = '',
     this.milliliter = '',
     this.rowTitle = '',
@@ -135,6 +152,7 @@ class CalorieWidgetLabels {
         s,
         consumedKcal: snapshot.consumedKcal,
         goalKcal: snapshot.goalKcal,
+        figuresHidden: snapshot.figuresHidden,
         macros: snapshot.macros,
         water: snapshot.water,
         nutrients: snapshot.nutrients,
@@ -146,6 +164,7 @@ class CalorieWidgetLabels {
     S s, {
     required int consumedKcal,
     required int goalKcal,
+    bool figuresHidden = false,
     CalorieWidgetMacros? macros,
     CalorieWidgetWater? water,
     List<CalorieWidgetNutrient> nutrients = const [],
@@ -162,8 +181,36 @@ class CalorieWidgetLabels {
         s.carbsLabel,
     ];
     final waterOver = water != null && _isOver(water.intakeMl, water.goalMl);
+    final nutrientFigures = _nutrientFigures(s, macros, nutrients);
+    final macrosAccessibility = macros == null
+        ? ''
+        : macros.proteinOnly
+        ? nutrientFigures[CalorieWidgetNutrientIds.protein]!['accessibility']!
+        : _withOver(
+            s,
+            s.macrosSmallWidgetAccessibilityLabel(
+              '${macros.proteinIntakeG}',
+              '${macros.proteinGoalG}',
+              '${macros.fatsIntakeG}',
+              '${macros.fatsGoalG}',
+              '${macros.carbsIntakeG}',
+              '${macros.carbsGoalG}',
+            ),
+            macrosOver,
+          );
+    final waterAccessibility = water == null
+        ? ''
+        : _withOver(
+            s,
+            s.waterSmallWidgetAccessibilityLabel(
+              '${water.intakeMl}',
+              '${water.goalMl}',
+            ),
+            [if (waterOver) s.trendsWaterLabel],
+          );
     return CalorieWidgetLabels(
-      title: s.trendsCaloriesLabel,
+      // The placeholder's heading: not "Calories" while those are hidden.
+      title: figuresHidden ? s.appTitle : s.trendsCaloriesLabel,
       unit: s.kcalLabel,
       goal: s.calorieWidgetGoalLabel(goal),
       accessibility: _withOver(
@@ -171,17 +218,29 @@ class CalorieWidgetLabels {
         s.calorieWidgetAccessibilityLabel(consumed, goal),
         [if (caloriesOver) s.trendsCaloriesLabel],
       ),
-      openApp: s.calorieWidgetOpenAppHint,
+      openApp: figuresHidden
+          ? s.calorieWidgetHiddenHint
+          : s.calorieWidgetOpenAppHint,
+      openAppHint: s.calorieWidgetOpenAppHint,
       description: s.calorieWidgetDescription,
       protein: s.proteinLabel,
       carbs: s.carbsLabel,
       fat: s.fatLabel,
       gram: s.gramUnit,
+      figuresHidden: figuresHidden,
+      actions: {
+        'actionScan': s.noResultsScanBarcode,
+        'actionFood': s.calorieWidgetAddFoodLabel,
+        'actionWater': s.logWaterDialogTitle,
+        'actionWeight': s.weightHistoryWeightLabel,
+      },
       water: s.trendsWaterLabel,
       milliliter: s.mlLabel,
       rowTitle: s.nutritionRowWidgetDisplayName,
       rowDescription: s.nutritionRowWidgetDescription,
-      rowAccessibility: macros == null || water == null
+      rowAccessibility: goalKcal <= 0
+          ? _joined([macrosAccessibility, waterAccessibility])
+          : macros == null || water == null
           ? ''
           : _withOver(
               s,
@@ -210,34 +269,12 @@ class CalorieWidgetLabels {
       waterNoGoal: s.waterSmallWidgetNoGoalLabel,
       nutrientNames: _nutrientNames(s),
       styleNames: _styleNames(s),
-      macrosAccessibility: macros == null
-          ? ''
-          : _withOver(
-              s,
-              s.macrosSmallWidgetAccessibilityLabel(
-                '${macros.proteinIntakeG}',
-                '${macros.proteinGoalG}',
-                '${macros.fatsIntakeG}',
-                '${macros.fatsGoalG}',
-                '${macros.carbsIntakeG}',
-                '${macros.carbsGoalG}',
-              ),
-              macrosOver,
-            ),
-      waterAccessibility: water == null
-          ? ''
-          : _withOver(
-              s,
-              s.waterSmallWidgetAccessibilityLabel(
-                '${water.intakeMl}',
-                '${water.goalMl}',
-              ),
-              [if (waterOver) s.trendsWaterLabel],
-            ),
+      macrosAccessibility: macrosAccessibility,
+      waterAccessibility: waterAccessibility,
       waterGoal: water == null
           ? ''
           : s.calorieWidgetGoalLabel(_figure(water.goalMl.toDouble())),
-      nutrientFigures: _nutrientFigures(s, macros, nutrients),
+      nutrientFigures: nutrientFigures,
     );
   }
 
@@ -252,6 +289,15 @@ class CalorieWidgetLabels {
     final joiner = sentence.endsWith('.') ? ' ' : '. ';
     return '$sentence$joiner${over.map(s.widgetOverGoalLabel).join(' ')}';
   }
+
+  /// [sentences] as one text, without the empty ones. Not each of them ends
+  /// with a full stop.
+  static String _joined(List<String> sentences) => sentences
+      .where((sentence) => sentence.isNotEmpty)
+      .fold('', (text, sentence) {
+        if (text.isEmpty) return sentence;
+        return '$text${text.endsWith('.') ? ' ' : '. '}$sentence';
+      });
 
   /// The widget background styles' names, in the order the Edit Widget
   /// sheet offers them.
@@ -279,6 +325,12 @@ class CalorieWidgetLabels {
     NutrientPanelKeys.vitaminD: s.vitaminDLabel,
     NutrientPanelKeys.vitaminB12: s.vitaminB12Label,
     NutrientPanelKeys.magnesium: s.magnesiumLabel,
+    NutrientPanelKeys.zinc: s.zincLabel,
+    NutrientPanelKeys.phosphorus: s.phosphorusLabel,
+    NutrientPanelKeys.vitaminA: s.vitaminALabel,
+    NutrientPanelKeys.vitaminC: s.vitaminCLabel,
+    NutrientPanelKeys.vitaminB6: s.vitaminB6Label,
+    NutrientPanelKeys.niacin: s.niacinLabel,
   };
 
   /// The goal phrase and the sentence for each macro and panel nutrient
@@ -349,22 +401,24 @@ class CalorieWidgetLabels {
           ),
           writesValue: false,
         ),
-        CalorieWidgetNutrientIds.carbs: figure(
-          gram(
-            CalorieWidgetNutrientIds.carbs,
-            macros.carbsIntakeG,
-            macros.carbsGoalG,
+        if (!macros.proteinOnly) ...{
+          CalorieWidgetNutrientIds.carbs: figure(
+            gram(
+              CalorieWidgetNutrientIds.carbs,
+              macros.carbsIntakeG,
+              macros.carbsGoalG,
+            ),
+            writesValue: false,
           ),
-          writesValue: false,
-        ),
-        CalorieWidgetNutrientIds.fat: figure(
-          gram(
-            CalorieWidgetNutrientIds.fat,
-            macros.fatsIntakeG,
-            macros.fatsGoalG,
+          CalorieWidgetNutrientIds.fat: figure(
+            gram(
+              CalorieWidgetNutrientIds.fat,
+              macros.fatsIntakeG,
+              macros.fatsGoalG,
+            ),
+            writesValue: false,
           ),
-          writesValue: false,
-        ),
+        },
       },
     };
   }
@@ -400,6 +454,7 @@ class CalorieWidgetLabels {
     'title': title,
     'unit': unit,
     'openApp': openApp,
+    'openAppHint': openAppHint,
     'description': description,
     // Empty strings rather than absent keys: a wipe keeps the labels
     // storage, so the reader must not branch on key presence for text
@@ -408,6 +463,8 @@ class CalorieWidgetLabels {
     'carbs': carbs,
     'fat': fat,
     'gram': gram,
+    if (figuresHidden) 'figuresHidden': true,
+    ...actions,
     'water': water,
     'milliliter': milliliter,
     'rowTitle': rowTitle,

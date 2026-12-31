@@ -17,6 +17,10 @@ class CalorieWidgetMacros {
   final int fatsIntakeG;
   final int fatsGoalG;
 
+  /// True for the protein alone, while carbs and fat are hidden (#1312).
+  /// Their figures are zero here and are not written.
+  final bool proteinOnly;
+
   const CalorieWidgetMacros({
     required this.proteinIntakeG,
     required this.proteinGoalG,
@@ -24,14 +28,30 @@ class CalorieWidgetMacros {
     required this.carbsGoalG,
     required this.fatsIntakeG,
     required this.fatsGoalG,
-  });
+  }) : proteinOnly = false;
+
+  const CalorieWidgetMacros.protein({
+    required this.proteinIntakeG,
+    required this.proteinGoalG,
+  }) : carbsIntakeG = 0,
+       carbsGoalG = 0,
+       fatsIntakeG = 0,
+       fatsGoalG = 0,
+       proteinOnly = true;
+
+  CalorieWidgetMacros withoutCarbsAndFat() => CalorieWidgetMacros.protein(
+    proteinIntakeG: proteinIntakeG,
+    proteinGoalG: proteinGoalG,
+  );
 
   /// One value is one write ([CalorieWidgetSnapshot.storageKey]), so a
-  /// reader either sees all three rows or none of them.
+  /// reader either sees all the rows or none of them.
   Map<String, Object> toJson() => {
     'protein': {'g': proteinIntakeG, 'goalG': proteinGoalG},
-    'carbs': {'g': carbsIntakeG, 'goalG': carbsGoalG},
-    'fat': {'g': fatsIntakeG, 'goalG': fatsGoalG},
+    if (!proteinOnly) ...{
+      'carbs': {'g': carbsIntakeG, 'goalG': carbsGoalG},
+      'fat': {'g': fatsIntakeG, 'goalG': fatsGoalG},
+    },
   };
 
   /// Reads the shape [toJson] wrote; older snapshots without a `macros`
@@ -46,7 +66,14 @@ class CalorieWidgetMacros {
     final protein = row('protein');
     final carbs = row('carbs');
     final fat = row('fat');
-    if (protein == null || carbs == null || fat == null) return null;
+    if (protein == null) return null;
+    if (value['carbs'] == null && value['fat'] == null) {
+      return CalorieWidgetMacros.protein(
+        proteinIntakeG: _nonNegative(protein['g']),
+        proteinGoalG: _nonNegative(protein['goalG']),
+      );
+    }
+    if (carbs == null || fat == null) return null;
     return CalorieWidgetMacros(
       proteinIntakeG: _nonNegative(protein['g']),
       proteinGoalG: _nonNegative(protein['goalG']),
@@ -71,7 +98,8 @@ class CalorieWidgetMacros {
       other.carbsIntakeG == carbsIntakeG &&
       other.carbsGoalG == carbsGoalG &&
       other.fatsIntakeG == fatsIntakeG &&
-      other.fatsGoalG == fatsGoalG;
+      other.fatsGoalG == fatsGoalG &&
+      other.proteinOnly == proteinOnly;
 
   @override
   int get hashCode => Object.hash(
@@ -81,6 +109,7 @@ class CalorieWidgetMacros {
         carbsGoalG,
         fatsIntakeG,
         fatsGoalG,
+        proteinOnly,
       );
 }
 
@@ -157,23 +186,30 @@ class CalorieWidgetSnapshot {
   /// never a mix of the two.
   static const storageKey = 'ont_calorie_snapshot';
 
+  /// Whether there are calorie figures: false without a calorie goal and
+  /// while [figuresHidden].
   final bool hasData;
   final String dayId;
   final int offsetMinutes;
   final int consumedKcal;
   final int goalKcal;
 
-  /// Null when Home had no macro figures, or when the snapshot was
-  /// decoded from an older write.
+  /// Null when Home had no macro figures or no calorie goal. The protein
+  /// alone while [figuresHidden].
   final CalorieWidgetMacros? macros;
 
-  /// Null when Home had no water figures, when the water goal is zero or
-  /// less, or when the snapshot was decoded from an older write.
+  /// True while the user hides calories, carbs and fat (#1312). None of
+  /// those is written then, so nothing hidden is left in the shared storage
+  /// and the calorie widget shows its placeholder. Protein, water and the
+  /// nutrients are not hidden and are written, see `showsEnergyAndMacros`.
+  final bool figuresHidden;
+
+  /// Null when Home had no water figures, or when the water goal is zero or
+  /// less. Does not depend on [hasData].
   final CalorieWidgetWater? water;
 
   /// The panel nutrients the person has not hidden, for the nutrient
-  /// widget. Empty when Home had none, when the calorie goal is zero, or
-  /// when the snapshot was decoded from an older write.
+  /// widget. Does not depend on [hasData].
   final List<CalorieWidgetNutrient> nutrients;
 
   const CalorieWidgetSnapshot({
@@ -183,6 +219,7 @@ class CalorieWidgetSnapshot {
     required this.consumedKcal,
     required this.goalKcal,
     this.macros,
+    this.figuresHidden = false,
     this.water,
     this.nutrients = const [],
   });
@@ -202,6 +239,7 @@ class CalorieWidgetSnapshot {
     required double goalKcal,
     required int offsetMinutes,
     CalorieWidgetMacros? macros,
+    bool figuresHidden = false,
     CalorieWidgetWater? water,
     List<CalorieWidgetNutrient> nutrients = const [],
     DateTime? logicalDay,
@@ -212,16 +250,21 @@ class CalorieWidgetSnapshot {
         logicalDay ??
         DayBoundaryCalc.logicalDayOfMinutes(now ?? DateTime.now(), offset);
     final goal = goalKcal.round();
-    final hasData = goal > 0;
+    final hasData = goal > 0 && !figuresHidden;
     return CalorieWidgetSnapshot(
       hasData: hasData,
       dayId: formatDayId(day),
       offsetMinutes: offset,
       consumedKcal: hasData ? consumedKcal.round() : 0,
       goalKcal: hasData ? goal : 0,
-      macros: hasData ? macros : null,
-      water: hasData && water != null && water.goalMl > 0 ? water : null,
-      nutrients: hasData ? nutrients : const [],
+      macros: hasData
+          ? macros
+          : figuresHidden
+          ? macros?.withoutCarbsAndFat()
+          : null,
+      figuresHidden: figuresHidden,
+      water: water != null && water.goalMl > 0 ? water : null,
+      nutrients: nutrients,
     );
   }
 
@@ -242,8 +285,9 @@ class CalorieWidgetSnapshot {
     final year = int.parse(parts[0]);
     final month = int.parse(parts[1]);
     final day = int.parse(parts[2]);
-    final start = DateTime(year, month, day);
-    return start.add(Duration(days: 1, minutes: offsetMinutes));
+    // The clock time the day ends at, not midnight plus elapsed minutes:
+    // `DayBoundaryCalc` reads the boundary off the clock too.
+    return DateTime(year, month, day + 1, 0, offsetMinutes);
   }
 
   Map<String, Object> toJson() => {

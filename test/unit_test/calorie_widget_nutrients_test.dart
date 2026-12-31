@@ -1,12 +1,17 @@
+import 'dart:io';
+import 'dart:ui' show Locale;
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:opennutritracker/core/domain/entity/intake_entity.dart';
 import 'package:opennutritracker/core/domain/entity/intake_type_entity.dart';
 import 'package:opennutritracker/core/domain/entity/tracked_day_entity.dart';
 import 'package:opennutritracker/core/utils/calc/dri_reference.dart';
+import 'package:opennutritracker/core/utils/widget/calorie_widget_labels.dart';
 import 'package:opennutritracker/core/utils/widget/calorie_widget_nutrients.dart';
 import 'package:opennutritracker/features/add_meal/domain/entity/meal_entity.dart';
 import 'package:opennutritracker/features/add_meal/domain/entity/meal_nutriments_entity.dart';
 import 'package:opennutritracker/features/diary/presentation/widgets/daily_nutrient_panel.dart';
+import 'package:opennutritracker/generated/l10n.dart';
 
 import '../fixture/user_entity_fixtures.dart';
 
@@ -15,6 +20,7 @@ IntakeEntity _intake({
   double? fiber,
   double? sodium,
   double? vitaminB12,
+  MealNutrimentsEntity? nutriments,
 }) => IntakeEntity(
   id: 'i-$grams',
   unit: 'g',
@@ -31,17 +37,19 @@ IntakeEntity _intake({
     servingUnit: 'g',
     servingSize: null,
     source: MealSourceEntity.custom,
-    nutriments: MealNutrimentsEntity(
-      energyKcal100: 100,
-      carbohydrates100: 0,
-      fat100: 0,
-      proteins100: 0,
-      sugars100: null,
-      saturatedFat100: null,
-      fiber100: fiber,
-      sodium100: sodium,
-      vitaminB12100: vitaminB12,
-    ),
+    nutriments:
+        nutriments ??
+        MealNutrimentsEntity(
+          energyKcal100: 100,
+          carbohydrates100: 0,
+          fat100: 0,
+          proteins100: 0,
+          sugars100: null,
+          saturatedFat100: null,
+          fiber100: fiber,
+          sodium100: sodium,
+          vitaminB12100: vitaminB12,
+        ),
   ),
 );
 
@@ -190,6 +198,13 @@ void main() {
         'µg',
         'µg',
         'mg',
+        // Zinc, phosphorus, vitamin A, vitamin C, vitamin B6, niacin.
+        'mg',
+        'mg',
+        'µg',
+        'mg',
+        'mg',
+        'mg',
       ]);
     });
 
@@ -312,6 +327,99 @@ void main() {
 
       expect(_byId(list, NutrientPanelKeys.sodium).goal, isNull);
     });
+  });
+
+  // Every place that lists the nutrients one by one. A nutrient added to the
+  // panel later fails here until each of them knows it.
+  group('every nutrient of the panel', () {
+    /// A different amount per 100 g for each nutrient, so one that is read
+    /// from another's total is noticed.
+    final amounts = <String, double>{
+      NutrientPanelKeys.fiber: 1,
+      NutrientPanelKeys.sodium: 2,
+      NutrientPanelKeys.saturatedFat: 3,
+      NutrientPanelKeys.sugar: 4,
+      NutrientPanelKeys.calcium: 5,
+      NutrientPanelKeys.iron: 6,
+      NutrientPanelKeys.potassium: 7,
+      NutrientPanelKeys.vitaminD: 8,
+      NutrientPanelKeys.vitaminB12: 9,
+      NutrientPanelKeys.magnesium: 10,
+      NutrientPanelKeys.zinc: 11,
+      NutrientPanelKeys.phosphorus: 12,
+      NutrientPanelKeys.vitaminA: 13,
+      NutrientPanelKeys.vitaminC: 14,
+      NutrientPanelKeys.vitaminB6: 15,
+      NutrientPanelKeys.niacin: 16,
+    };
+    final everything = _intake(
+      grams: 100,
+      nutriments: MealNutrimentsEntity(
+        energyKcal100: 100,
+        carbohydrates100: 0,
+        fat100: 0,
+        proteins100: 0,
+        fiber100: 1,
+        sodium100: 2,
+        saturatedFat100: 3,
+        sugars100: 4,
+        calcium100: 5,
+        iron100: 6,
+        potassium100: 7,
+        vitaminD100: 8,
+        vitaminB12100: 9,
+        magnesium100: 10,
+        zinc100: 11,
+        phosphorus100: 12,
+        vitaminA100: 13,
+        vitaminC100: 14,
+        vitaminB6100: 15,
+        niacin100: 16,
+      ),
+    );
+    final listed = {
+      for (final nutrient in CalorieWidgetNutrients.forDay(
+        intakes: [everything],
+        visibility: const {},
+      ))
+        nutrient.id: nutrient,
+    };
+    final en = lookupS(const Locale('en'));
+    final names = CalorieWidgetLabels.forFigures(
+      en,
+      consumedKcal: 0,
+      goalKcal: 0,
+    ).nutrientNames;
+    final swift = File(
+      'ios/CalorieWidget/CalorieWidget.swift',
+    ).readAsStringSync();
+
+    for (final key in NutrientPanelKeys.all) {
+      test('$key has its own amount, a unit, a goal and a name', () {
+        expect(amounts, contains(key), reason: 'add it to this test');
+        expect(listed[key]?.consumed, amounts[key]);
+        expect(listed[key]?.unit, isNotEmpty);
+        expect(
+          listed[key]?.goal,
+          DailyNutrientPanel.referenceFor(key, null, null),
+        );
+        expect(listed[key]?.goal, isNotNull);
+        expect(names[key], isNotNull);
+      });
+
+      test('$key has an English name and a sample in the extension', () {
+        expect(swift, contains('"$key": "'));
+        expect(
+          swift,
+          matches(
+            RegExp(
+              '"$key": NutrientReading\\(value: [0-9.]+, goal: [0-9.]+, '
+              'unit: "${listed[key]?.unit}"\\)',
+            ),
+          ),
+        );
+      });
+    }
   });
 
   group('DailyNutrientPanel.referenceFor', () {

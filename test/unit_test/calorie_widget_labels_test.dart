@@ -6,6 +6,8 @@ import 'package:opennutritracker/core/utils/app_locale.dart';
 import 'package:opennutritracker/core/utils/widget/calorie_widget_labels.dart';
 import 'package:opennutritracker/core/utils/widget/calorie_widget_nutrients.dart';
 import 'package:opennutritracker/core/utils/widget/calorie_widget_snapshot.dart';
+import 'package:opennutritracker/features/diary/presentation/widgets/daily_nutrient_panel.dart'
+    show NutrientPanelKeys;
 import 'package:opennutritracker/generated/l10n.dart';
 
 void main() {
@@ -28,6 +30,7 @@ void main() {
       'title': 'Calories',
       'unit': 'kcal',
       'openApp': 'Open the app',
+      'openAppHint': 'Open the app',
       'description': "Today's calories eaten and your goal.",
       // The macro-row names and the gram unit, for an Android widget that
       // composes its rows without any Swift-side or Kotlin-side strings.
@@ -35,6 +38,11 @@ void main() {
       'carbs': 'carbs',
       'fat': 'fat',
       'gram': 'g',
+      // What a screen reader says for the Android widget's buttons (#832).
+      'actionScan': 'Scan barcode',
+      'actionFood': 'Add food',
+      'actionWater': 'Log water intake',
+      'actionWeight': 'Weight',
       // The one-row widget: water name, its unit, and the gallery text.
       'water': 'Water',
       'milliliter': 'ml',
@@ -64,6 +72,12 @@ void main() {
         {'id': 'vitamin_d', 'name': 'vitamin D'},
         {'id': 'vitamin_b12', 'name': 'vitamin B12'},
         {'id': 'magnesium', 'name': 'magnesium'},
+        {'id': 'zinc', 'name': 'zinc'},
+        {'id': 'phosphorus', 'name': 'phosphorus'},
+        {'id': 'vitamin_a', 'name': 'vitamin A'},
+        {'id': 'vitamin_c', 'name': 'vitamin C'},
+        {'id': 'vitamin_b6', 'name': 'vitamin B6'},
+        {'id': 'niacin', 'name': 'niacin (B3)'},
       ],
       // The background styles the Edit Widget sheet offers, in order.
       'styles': [
@@ -305,7 +319,10 @@ void main() {
       );
 
       expect(without.nutrientNames, withFigures.nutrientNames);
-      expect(without.nutrientNames, hasLength(14));
+      expect(
+        without.nutrientNames,
+        hasLength(4 + NutrientPanelKeys.all.length),
+      );
       expect(
         without.nutrientNames.values.every((name) => name.isNotEmpty),
         isTrue,

@@ -53,6 +53,11 @@ private struct StoredLanguageLabels: Decodable {
     var title: String?
     var unit: String?
     var openApp: String?
+    /// "Open the app", also while the calories are hidden and `openApp`
+    /// says that instead. Absent in a write from an older app.
+    var openAppHint: String?
+    /// True while the person hides calories, carbs and fat in the app.
+    var figuresHidden: Bool?
     var description: String?
     // Added for the one-row widget. Absent in a write from an older app.
     var protein: String?
@@ -155,6 +160,10 @@ private struct CalorieLabels {
     var goal: String
     var accessibility: String
     var openApp: String
+    var openAppHint: String
+    /// Calories, carbs and fat are hidden in the app. Their figures are not
+    /// written then. Protein, water and the other nutrients are not hidden.
+    var figuresHidden: Bool
     var description: String
     // The one-row widget. Read from the same stored values.
     var protein: String
@@ -208,6 +217,8 @@ private struct CalorieLabels {
             goal: stored(reading?.goalLabel, or: "of \(goal)"),
             accessibility: accessibility,
             openApp: stored(language?.openApp, or: "Open the app"),
+            openAppHint: stored(language?.openAppHint, or: "Open the app"),
+            figuresHidden: language?.figuresHidden ?? false,
             description: stored(
                 language?.description,
                 or: "Today's calories eaten and your goal."
@@ -227,7 +238,12 @@ private struct CalorieLabels {
             // the calorie sentence is read instead of a missing figure.
             rowAccessibility: stored(
                 reading?.rowAccessibilityLabel,
-                or: accessibility
+                or: reading?.hasCalories ?? false
+                    ? accessibility
+                    : [
+                        Self.macrosFallbackSentence(reading),
+                        Self.waterFallbackSentence(reading),
+                    ].filter { !$0.isEmpty }.joined(separator: ". ")
             ),
             nutrientNames: NutrientName.list(from: language?.nutrients?.value),
             styleNames: NutrientName.list(from: language?.styles?.value),
@@ -334,6 +350,10 @@ private enum NutrientId {
     static let protein = "protein"
     static let carbs = "carbs"
     static let fat = "fat"
+
+    /// What the app's setting "Show calories and macros" hides. The rule is
+    /// the app's: `showsEnergyAndMacros` in Dart.
+    static let hideable: Set<String> = [calories, carbs, fat]
 }
 
 // MARK: - Readings and figures
@@ -463,16 +483,33 @@ private struct CalorieReading {
         )
     }
 
+    /// Whether the calorie figures are there. They are not while they are
+    /// hidden in the app or without a goal, and water, protein and the
+    /// nutrients still are.
+    var hasCalories: Bool { hasData && goal > 0 }
+
     func isCurrent(at moment: Date) -> Bool {
-        guard hasData, goal > 0, !dayId.isEmpty else { return false }
+        guard !dayId.isEmpty else { return false }
         return dayId == Self.dayId(for: moment, offsetMinutes: offsetMinutes)
     }
 
+    /// The next time the clock reads the boundary and the day has changed.
+    /// A boundary the clocks skip that night resolves to the moment they
+    /// skip to, which is past it. One they repeat is read twice, and the
+    /// second reading starts no new day.
     func nextBoundary(after moment: Date) -> Date {
         let offset = Self.sanitisedOffset(offsetMinutes)
-        let start = Self.logicalDayStart(for: moment, offsetMinutes: offset)
-        let nextDay = Self.calendar.date(byAdding: .day, value: 1, to: start) ?? moment
-        return nextDay.addingTimeInterval(TimeInterval(offset * 60))
+        let day = Self.dayId(for: moment, offsetMinutes: offset)
+        var boundary = moment
+        repeat {
+            guard let next = Self.calendar.nextDate(
+                after: boundary,
+                matching: DateComponents(hour: offset / 60, minute: offset % 60, second: 0),
+                matchingPolicy: .nextTime
+            ) else { return moment.addingTimeInterval(24 * 60 * 60) }
+            boundary = next
+        } while Self.dayId(for: boundary, offsetMinutes: offset) == day
+        return boundary
     }
 
     /// Dart's `DateTime` is always Gregorian, so the day id has to be too.
@@ -489,20 +526,25 @@ private struct CalorieReading {
         return minutes
     }
 
-    private static func logicalDayStart(for moment: Date, offsetMinutes: Int) -> Date {
-        let offset = sanitisedOffset(offsetMinutes)
-        let shifted = moment.addingTimeInterval(TimeInterval(-offset * 60))
-        return calendar.startOfDay(for: shifted)
-    }
-
+    /// Same rule as `DayBoundaryCalc` on the Dart side: the offset comes off
+    /// the clock reading, not off elapsed time, so a clock change the same
+    /// night does not move the boundary. UTC has no change to cross.
     private static func dayId(for moment: Date, offsetMinutes: Int) -> String {
-        let start = logicalDayStart(for: moment, offsetMinutes: offsetMinutes)
+        let clock = calendar.dateComponents(
+            [.year, .month, .day, .hour, .minute, .second],
+            from: moment
+        )
+        var utc = Calendar(identifier: .gregorian)
+        utc.timeZone = TimeZone(secondsFromGMT: 0)!
+        let reading = utc.date(from: clock) ?? moment
+        let offset = sanitisedOffset(offsetMinutes)
+        let shifted = reading.addingTimeInterval(TimeInterval(-offset * 60))
         let formatter = DateFormatter()
-        formatter.calendar = calendar
+        formatter.calendar = utc
         formatter.locale = Locale(identifier: "en_US_POSIX")
-        formatter.timeZone = calendar.timeZone
+        formatter.timeZone = utc.timeZone
         formatter.dateFormat = "yyyy-MM-dd"
-        return formatter.string(from: start)
+        return formatter.string(from: shifted)
     }
 }
 
@@ -512,6 +554,8 @@ private struct CalorieEntry: TimelineEntry {
     var date: Date
     var reading: CalorieReading
     var labels: CalorieLabels
+    /// The reading is today's. Each view still checks that its own figure
+    /// is in it.
     var showsNumbers: Bool
     /// Which nutrient the small calorie widget shows. Calories until the
     /// person picks another one (iOS 17 and later).
@@ -536,6 +580,12 @@ private enum SampleReading {
         "vitamin_d": "vitamin D",
         "vitamin_b12": "vitamin B12",
         "magnesium": "magnesium",
+        "zinc": "zinc",
+        "phosphorus": "phosphorus",
+        "vitamin_a": "vitamin A",
+        "vitamin_c": "vitamin C",
+        "vitamin_b6": "vitamin B6",
+        "niacin": "niacin (B3)",
     ]
 
     static let reading = CalorieReading(
@@ -559,8 +609,25 @@ private enum SampleReading {
             "vitamin_d": NutrientReading(value: 8, goal: 15, unit: "µg"),
             "vitamin_b12": NutrientReading(value: 1.6, goal: 2.4, unit: "µg"),
             "magnesium": NutrientReading(value: 220, goal: 355, unit: "mg"),
+            "zinc": NutrientReading(value: 6, goal: 9.5, unit: "mg"),
+            "phosphorus": NutrientReading(value: 480, goal: 700, unit: "mg"),
+            "vitamin_a": NutrientReading(value: 520, goal: 800, unit: "µg"),
+            "vitamin_c": NutrientReading(value: 55, goal: 82.5, unit: "mg"),
+            "vitamin_b6": NutrientReading(value: 0.9, goal: 1.3, unit: "mg"),
+            "niacin": NutrientReading(value: 10, goal: 15, unit: "mg"),
         ]
     )
+
+    /// The sample without what the person hides in the app, made-up or not.
+    static let withoutHidden: CalorieReading = {
+        var sample = reading
+        sample.hasData = false
+        sample.consumed = 0
+        sample.goal = 0
+        sample.carbs = nil
+        sample.fat = nil
+        return sample
+    }()
 }
 
 /// The one place the day boundary and the placeholder are decided. The
@@ -604,11 +671,13 @@ private enum CalorieEntries {
         let reading = CalorieReading.load()
         let now = Date()
         let current = reading.isCurrent(at: now)
-        if isPreview && !current {
+        let hidden = CalorieLabels.load().figuresHidden
+        if isPreview && !(current && (reading.hasCalories || hidden)) {
+            let sample = hidden ? SampleReading.withoutHidden : SampleReading.reading
             return CalorieEntry(
                 date: now,
-                reading: SampleReading.reading,
-                labels: CalorieLabels.load(for: SampleReading.reading),
+                reading: sample,
+                labels: CalorieLabels.load(for: sample),
                 showsNumbers: true,
                 nutrientId: nutrientId,
                 styleId: style
@@ -690,6 +759,7 @@ private struct NutrientDisplay {
     static func make(id: String, reading: CalorieReading, labels: CalorieLabels) -> NutrientDisplay? {
         switch id {
         case NutrientId.calories:
+            guard reading.hasCalories else { return nil }
             let goal = max(reading.goal, 1)
             return NutrientDisplay(
                 name: nil,
@@ -872,6 +942,18 @@ private struct RingFigureView: View {
 private struct CalorieWidgetView: View {
     var entry: CalorieEntry
 
+    /// What stands in for a missing figure. Calories, carbs and fat say that
+    /// they are hidden while they are. Any other nutrient that is not in
+    /// today's figures says so instead of asking to open the app.
+    private var placeholderMessage: String {
+        let labels = entry.labels
+        if entry.nutrientId == NutrientId.calories
+            || (labels.figuresHidden && NutrientId.hideable.contains(entry.nutrientId)) {
+            return labels.openApp
+        }
+        return (entry.showsNumbers ? labels.nutrientNotShown : nil) ?? labels.openAppHint
+    }
+
     var body: some View {
         Group {
             if entry.showsNumbers,
@@ -891,12 +973,10 @@ private struct CalorieWidgetView: View {
                     overGoal: display.overGoal
                 )
             } else {
-                // The nutrient's name stays. With current figures but not
-                // this one, say so instead of asking to open the app.
+                // The nutrient's name stays.
                 CalorieWidgetPlaceholder(
                     title: entry.labels.heading(forNutrient: entry.nutrientId),
-                    message: (entry.showsNumbers ? entry.labels.nutrientNotShown : nil)
-                        ?? entry.labels.openApp
+                    message: placeholderMessage
                 )
             }
         }
@@ -1294,18 +1374,25 @@ private struct WaterLevel: View {
 }
 
 /// The wide widget, left to right: calories in a ring, the three macros
-/// stacked, and water as a level at the trailing edge.
+/// stacked, and water as a level at the trailing edge. While calories, carbs
+/// and fat are hidden in the app, protein and water are left.
 private struct NutritionRowView: View {
     var entry: CalorieEntry
 
+    private var hasFigures: Bool {
+        let reading = entry.reading
+        return entry.showsNumbers
+            && (reading.hasCalories || reading.protein != nil || reading.water != nil)
+    }
+
     var body: some View {
         Group {
-            if entry.showsNumbers {
+            if hasFigures {
                 NutritionRowContent(entry: entry)
             } else {
                 CalorieWidgetPlaceholder(
                     title: entry.labels.rowTitle,
-                    message: entry.labels.openApp
+                    message: entry.labels.openAppHint
                 )
             }
         }
@@ -1368,16 +1455,18 @@ private struct NutritionRowContent: View {
         let caloriesOver = entry.reading.goal > 0
             && entry.reading.consumed > entry.reading.goal
         return HStack(spacing: spacing) {
-            ProgressRing(progress: calorieProgress, color: NutritionRowColors.ring) {
-                FigureText(
-                    value: "\(entry.reading.consumed)",
-                    unit: caloriesOver ? "\(WidgetCue.over) \(labels.unit)" : labels.unit,
-                    font: .system(size: calorieSize)
-                )
+            if entry.reading.hasCalories {
+                ProgressRing(progress: calorieProgress, color: NutritionRowColors.ring) {
+                    FigureText(
+                        value: "\(entry.reading.consumed)",
+                        unit: caloriesOver ? "\(WidgetCue.over) \(labels.unit)" : labels.unit,
+                        font: .system(size: calorieSize)
+                    )
+                }
+                .frame(width: ring, height: ring)
+                .padding(4)
+                .layoutPriority(1)
             }
-            .frame(width: ring, height: ring)
-            .padding(4)
-            .layoutPriority(1)
             if !macroRows.isEmpty {
                 VStack(spacing: 10) {
                     ForEach(Array(macroRows.enumerated()), id: \.offset) { _, row in
@@ -1488,7 +1577,8 @@ private struct MacroRow: View {
     }
 }
 
-/// Protein, fat and carbs as three stacked rows. It reads the same macros
+/// Protein, fat and carbs as three stacked rows, or the protein alone while
+/// carbs and fat are hidden in the app. It reads the same macros
 /// the one-row widget reads. If the app wrote none, it shows the same
 /// placeholder as the other widgets.
 private struct MacrosSmallView: View {
@@ -1523,7 +1613,7 @@ private struct MacrosSmallView: View {
             } else {
                 CalorieWidgetPlaceholder(
                     title: entry.labels.macrosTitle,
-                    message: entry.labels.openApp
+                    message: entry.labels.openAppHint
                 )
             }
         }
@@ -1560,7 +1650,7 @@ private struct WaterSmallView: View {
                     // Water is left out when there is no daily goal. If the
                     // app is up to date, say so instead of "Open the app".
                     message: (entry.showsNumbers && entry.reading.water == nil
-                        ? entry.labels.waterNoGoal : nil) ?? entry.labels.openApp
+                        ? entry.labels.waterNoGoal : nil) ?? entry.labels.openAppHint
                 )
             }
         }
@@ -1796,13 +1886,15 @@ struct NutrientQuery: EntityQuery {
     }
 
     /// Calories, the three macros, and the nutrients that are in the
-    /// snapshot now, so the picker does not list ones the app hides. The
+    /// snapshot now, so the picker does not list ones the app hides, nor
+    /// calories, carbs and fat while the app hides those. The
     /// order is the app's. Before the app has written a list, only
     /// calories and the macros are offered.
     func suggestedEntities() async throws -> [NutrientEntity] {
         let labels = CalorieLabels.load()
         let present = Set(CalorieReading.load().nutrients.keys)
         let fixed = [NutrientId.calories, NutrientId.protein, NutrientId.carbs, NutrientId.fat]
+            .filter { !(labels.figuresHidden && NutrientId.hideable.contains($0)) }
         var ids = fixed
         for entry in labels.nutrientNames where present.contains(entry.id) && !ids.contains(entry.id) {
             ids.append(entry.id)

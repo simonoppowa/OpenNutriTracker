@@ -112,18 +112,26 @@ class CalorieWidgetNutrientIds {
 class CalorieWidgetNutrients {
   CalorieWidgetNutrients._();
 
-  /// The unit the panel prints for each key.
-  static const Map<String, String> units = {
-    NutrientPanelKeys.fiber: 'g',
-    NutrientPanelKeys.sodium: 'mg',
-    NutrientPanelKeys.saturatedFat: 'g',
-    NutrientPanelKeys.sugar: 'g',
-    NutrientPanelKeys.calcium: 'mg',
-    NutrientPanelKeys.iron: 'mg',
-    NutrientPanelKeys.potassium: 'mg',
-    NutrientPanelKeys.vitaminD: 'µg',
-    NutrientPanelKeys.vitaminB12: 'µg',
-    NutrientPanelKeys.magnesium: 'mg',
+  /// The unit the panel prints for each key, and its total for the day.
+  /// It has every key of [NutrientPanelKeys.all]; a test holds it to that.
+  static final Map<String, (String, double Function(NutrientPanelTotals))>
+  _figures = {
+    NutrientPanelKeys.fiber: ('g', (totals) => totals.fiberG),
+    NutrientPanelKeys.sodium: ('mg', (totals) => totals.sodiumMg),
+    NutrientPanelKeys.saturatedFat: ('g', (totals) => totals.saturatedFatG),
+    NutrientPanelKeys.sugar: ('g', (totals) => totals.sugarG),
+    NutrientPanelKeys.calcium: ('mg', (totals) => totals.calciumMg),
+    NutrientPanelKeys.iron: ('mg', (totals) => totals.ironMg),
+    NutrientPanelKeys.potassium: ('mg', (totals) => totals.potassiumMg),
+    NutrientPanelKeys.vitaminD: ('µg', (totals) => totals.vitaminDMcg),
+    NutrientPanelKeys.vitaminB12: ('µg', (totals) => totals.vitaminB12Mcg),
+    NutrientPanelKeys.magnesium: ('mg', (totals) => totals.magnesiumMg),
+    NutrientPanelKeys.zinc: ('mg', (totals) => totals.zincMg),
+    NutrientPanelKeys.phosphorus: ('mg', (totals) => totals.phosphorusMg),
+    NutrientPanelKeys.vitaminA: ('µg', (totals) => totals.vitaminAMcg),
+    NutrientPanelKeys.vitaminC: ('mg', (totals) => totals.vitaminCMg),
+    NutrientPanelKeys.vitaminB6: ('mg', (totals) => totals.vitaminB6Mg),
+    NutrientPanelKeys.niacin: ('mg', (totals) => totals.niacinMg),
   };
 
   /// The panel nutrients that are visible, in the panel's order. A
@@ -140,27 +148,14 @@ class CalorieWidgetNutrients {
     TrackedDayEntity? trackedDay,
   }) {
     final totals = NutrientPanelTotals.fromIntakes(intakes);
-    double consumedOf(String key) => switch (key) {
-      NutrientPanelKeys.fiber => totals.fiberG,
-      NutrientPanelKeys.sodium => totals.sodiumMg,
-      NutrientPanelKeys.saturatedFat => totals.saturatedFatG,
-      NutrientPanelKeys.sugar => totals.sugarG,
-      NutrientPanelKeys.calcium => totals.calciumMg,
-      NutrientPanelKeys.iron => totals.ironMg,
-      NutrientPanelKeys.potassium => totals.potassiumMg,
-      NutrientPanelKeys.vitaminD => totals.vitaminDMcg,
-      NutrientPanelKeys.vitaminB12 => totals.vitaminB12Mcg,
-      _ => totals.magnesiumMg,
-    };
-
     return [
-      for (final key in NutrientPanelKeys.all)
+      for (final MapEntry(:key, value: (unit, consumedOf)) in _figures.entries)
         if (visibility[key] ?? true)
           CalorieWidgetNutrient.normalised(
             id: key,
-            consumed: consumedOf(key),
+            consumed: consumedOf(totals),
             goal: DailyNutrientPanel.referenceFor(key, user, trackedDay),
-            unit: units[key]!,
+            unit: unit,
           ),
     ];
   }
