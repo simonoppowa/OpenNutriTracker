@@ -1912,5 +1912,25 @@
         "type": "int"
       }
     }
+  },
+  "foodSourcesIntroText": "Os resultados da pesquisa vêm dessas bases de dados alimentares. O Open Food Facts alimenta a pesquisa de produtos e códigos de barras. Com ele fora, uma varredura de código de barras só encontra seus próprios alimentos.",
+  "foodSourcesOffSubtitle": "Produtos de marca e varreduras de código de barras",
+  "bmiDetailsLabel": "Fórmula de IMC e categoria da OMS",
+  "bmiInfoYourCategory": "Sua categoria: {category}",
+  "@bmiInfoYourCategory": {
+    "placeholders": {
+      "category": {
+        "type": "String"
+      }
+    }
+  },
+  "calculationsTDEEMifflinLabel": "Mifflin-St Jeor Equation (1990)",
+  "@calculationsTDEEMifflinLabel": {
+    "description": "Name of the alternative to calculationsTDEEIOM2006Label in Settings. Mifflin-St Jeor is a proper name."
+  },
+  "energyEquationMifflinDescription": "Estima sua energia em repouso e multiplica-a pelo seu nível de atividade. Derivado de adultos de 19 a 78 anos.",
+  "calorieWidgetHiddenHint": "Escondido em Configurações",
+  "@calorieWidgetHiddenHint": {
+    "description": "Calorie widget text in place of the figures while 'Show calories and macros' is off in Settings."
   }
 }
