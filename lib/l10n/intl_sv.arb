@@ -1511,7 +1511,6 @@
   "bulkAddPhotoUnsupportedLabel": "Modellen kan inte tolka foton. Välj en annan i Inställningar eller skriv in livsmedlen i stället.",
   "bulkAddPhotoNoCreditLabel": "Förfrågan kunde inte betalas: saldot på ditt konto hos leverantören är slut. Fyll på saldot hos leverantören eller skriv in livsmedlen i stället.",
   "bulkAddPhotoNoFoodLabel": "Inga livsmedel hittades i fotot. Prova ett annat foto eller skriv in livsmedlen i stället.",
-  "settingsHealthSyncSubtitle": "Importera träningspass",
   "healthSyncAutoImportLabel": "Importera träningspass automatiskt från {platform}",
   "@healthSyncAutoImportLabel": {
     "placeholders": {
@@ -1582,14 +1581,6 @@
   },
   "healthSyncDisclosureBodyFatAddendum": "OpenNutriTracker läser också den senast registrerade kroppsfettprocenten i {platform}. Värdet används för att föreslå hur stor andelen ska vara.",
   "@healthSyncDisclosureBodyFatAddendum": {
-    "placeholders": {
-      "platform": {
-        "type": "String"
-      }
-    }
-  },
-  "healthSyncDisclosureFooter": "Inget skrivs tillbaka till {platform}, och inget skickas någonstans – allt stannar på den här enheten.\n\nDu kan stänga av funktionen när som helst. Då slutar appen läsa in uppgifter.",
-  "@healthSyncDisclosureFooter": {
     "placeholders": {
       "platform": {
         "type": "String"

@@ -1702,7 +1702,6 @@
   "logTrayEditAmountLabel": "Canvia la quantitat",
   "logTrayAddedLabel": "S'ha afegit a la llista",
   "logTrayLogFailedLabel": "No s'han pogut registrar aquests aliments. Torneu-ho a provar.",
-  "settingsHealthSyncSubtitle": "Importació d'entrenaments",
   "healthSyncAutoImportLabel": "Importa automàticament els entrenaments de {platform}",
   "@healthSyncAutoImportLabel": {
     "placeholders": {
@@ -1773,14 +1772,6 @@
   },
   "healthSyncDisclosureBodyFatAddendum": "OpenNutriTracker també llegirà el percentatge de greix corporal més recent que tingui {platform}. Aquesta dada de greix corporal s'utilitza per suggerir quina hauria de ser aquesta proporció.",
   "@healthSyncDisclosureBodyFatAddendum": {
-    "placeholders": {
-      "platform": {
-        "type": "String"
-      }
-    }
-  },
-  "healthSyncDisclosureFooter": "No s'escriu res a {platform} i no s'envia res enlloc: tot es queda en aquest dispositiu.\n\nPodeu desactivar-ho en qualsevol moment i, si ho feu, ja no es llegirà res més.",
-  "@healthSyncDisclosureFooter": {
     "placeholders": {
       "platform": {
         "type": "String"

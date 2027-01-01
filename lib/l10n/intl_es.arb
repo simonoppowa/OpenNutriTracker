@@ -1509,7 +1509,6 @@
   "bulkAddPhotoUnsupportedLabel": "Ese modelo no puede leer fotos. Elige otro en Ajustes, o escribe los elementos en su lugar.",
   "bulkAddPhotoNoCreditLabel": "Esa solicitud no se pudo pagar: a tu cuenta de proveedor no le queda crédito. Recarga saldo con tu proveedor, o escribe los elementos en su lugar.",
   "bulkAddPhotoNoFoodLabel": "No se encontró comida en esa foto. Prueba con otra foto, o escribe los elementos en su lugar.",
-  "settingsHealthSyncSubtitle": "Importar entrenamientos",
   "healthSyncAutoImportLabel": "Importar entrenamientos automáticamente desde {platform}",
   "@healthSyncAutoImportLabel": {
     "placeholders": {
@@ -1580,14 +1579,6 @@
   },
   "healthSyncDisclosureBodyFatAddendum": "OpenNutriTracker también leerá el porcentaje de grasa corporal más reciente que tenga {platform}. La lectura de grasa corporal se usa para sugerir cuál debería ser esa proporción.",
   "@healthSyncDisclosureBodyFatAddendum": {
-    "placeholders": {
-      "platform": {
-        "type": "String"
-      }
-    }
-  },
-  "healthSyncDisclosureFooter": "No se escribe nada de vuelta en {platform} y nada de esto se envía a ningún sitio — se queda en este dispositivo.\n\nPuedes desactivarlo en cualquier momento, y al hacerlo se detiene cualquier lectura posterior.",
-  "@healthSyncDisclosureFooter": {
     "placeholders": {
       "platform": {
         "type": "String"

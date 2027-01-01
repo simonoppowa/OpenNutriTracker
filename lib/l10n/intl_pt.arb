@@ -1701,7 +1701,6 @@
   "logTrayRemoveLabel": "Remover da lista",
   "logTrayAddedLabel": "Adicionado à lista",
   "logTrayLogFailedLabel": "Não foi possível registrar estes itens. Tente novamente.",
-  "settingsHealthSyncSubtitle": "Importar treinos",
   "healthSyncAutoImportLabel": "Importar treinos automaticamente de {platform}",
   "@healthSyncAutoImportLabel": {
     "placeholders": {
@@ -1772,14 +1771,6 @@
   },
   "healthSyncDisclosureBodyFatAddendum": "O OpenNutriTracker também lerá o percentual de gordura corporal mais recente que o {platform} possui. A leitura de gordura corporal é usada para sugerir qual deve ser essa parcela.",
   "@healthSyncDisclosureBodyFatAddendum": {
-    "placeholders": {
-      "platform": {
-        "type": "String"
-      }
-    }
-  },
-  "healthSyncDisclosureFooter": "Nada é escrito de volta ao {platform}, e nada disso é enviado a lugar algum — fica neste dispositivo.\n\nVocê pode desativar isso a qualquer momento, e fazer isso interrompe qualquer leitura adicional.",
-  "@healthSyncDisclosureFooter": {
     "placeholders": {
       "platform": {
         "type": "String"
