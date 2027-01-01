@@ -768,7 +768,7 @@ class ExportDiaryToHealthUsecase {
   }
 
   /// What Health Connect takes for one record (`NutritionRecord` and
-  /// `HydrationRecord` of connect-client 1.2.0-alpha02). A value outside
+  /// `HydrationRecord` of connect-client 1.2.0-alpha06). A value outside
   /// refuses the whole record, and with it the rest of its day.
   static const _maxEnergyKcal = 100000.0;
   static const _maxNutrientGram = 100000.0;

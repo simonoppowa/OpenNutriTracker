@@ -66,6 +66,7 @@ class _FakeHealth extends Fake implements Health {
     required DateTime endTime,
     Map<HealthDataType, HealthDataUnit>? preferredUnits,
     List<RecordingMethod> recordingMethodsToFilter = const [],
+    int? limit,
   }) async {
     queriedTypes.add(types);
     return dataPoints;

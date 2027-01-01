@@ -277,9 +277,9 @@ class HealthPackageService implements HealthService {
     required DateTime from,
     required DateTime to,
   }) async {
-    // The plugin swallows a SecurityException from a partially-revoked grant
-    // and answers with an empty list, which upstream would file as "nothing
-    // new" and advance the watermark. Check first and fail loudly instead.
+    // Check first, so that a partially-revoked grant is reported as one. An
+    // empty list in its place would be filed as "nothing new" upstream and
+    // advance the watermark.
     // hasPermissions answers null where the platform will not say (iOS never
     // reports read grants); only a definite refusal aborts.
     final hasPermissions = await _hasWorkoutReadPermissions();
