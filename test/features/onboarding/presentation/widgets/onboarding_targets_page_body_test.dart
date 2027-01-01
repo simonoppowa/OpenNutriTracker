@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:opennutritracker/core/presentation/widgets/low_kcal_warning_card.dart';
+import 'package:opennutritracker/core/utils/energy_unit.dart';
 import 'package:opennutritracker/core/utils/energy_unit_provider.dart';
 import 'package:opennutritracker/features/onboarding/domain/entity/onboarding_targets_entity.dart';
 import 'package:opennutritracker/features/onboarding/presentation/widgets/onboarding_targets_page_body.dart';
@@ -20,14 +21,14 @@ void main() {
 
   Future<void> pump(
     WidgetTester tester, {
-    bool kj = false,
+    EnergyUnit unit = EnergyUnit.kcal,
     OnboardingTargetsEntity? initial,
     double textScale = 1,
   }) async {
     targets = initial;
     await tester.pumpWidget(
       ChangeNotifierProvider(
-        create: (_) => EnergyUnitProvider(usesKilojoules: kj),
+        create: (_) => EnergyUnitProvider(energyUnit: unit),
         child: MaterialApp(
           localizationsDelegates: S.localizationsDelegates,
           supportedLocales: S.supportedLocales,
@@ -104,24 +105,49 @@ void main() {
     expect(kcalError, findsOneWidget);
   });
 
-  testWidgets('kilojoules are stored in kcal, and an untouched goal exactly', (
-    tester,
-  ) async {
-    await pump(tester, kj: true);
-    await type(tester, 'kcal', '8368');
-    expect(targets!.kcal, closeTo(2000, 0.5));
+  for (final (unit, typed, label, unitLabel, min, max) in [
+    (EnergyUnit.kJ, '8368', l10nEn.settingsKjGoalLabel, 'kJ', '2092', '41840'),
+    (EnergyUnit.wh, '2324', l10nEn.settingsWhGoalLabel, 'Wh', '581', '11622'),
+  ]) {
+    testWidgets('$unitLabel is stored in kcal, and an untouched goal '
+        'exactly', (tester) async {
+      await pump(tester, unit: unit);
+      expect(find.text(label), findsOneWidget);
+      await type(tester, 'kcal', typed);
+      expect(targets!.kcal, closeTo(2000, 0.5));
 
-    await tester.pumpWidget(const SizedBox());
-    await pump(
+      await tester.pumpWidget(const SizedBox());
+      await pump(
+        tester,
+        unit: unit,
+        initial: const OnboardingTargetsEntity(kcal: 1901),
+      );
+      await type(tester, 'carbs', '200');
+      await type(tester, 'protein', '100');
+      await type(tester, 'fat', '50');
+      expect(targets!.kcal, 1901);
+    });
+
+    testWidgets('the limits the error names in $unitLabel are goals', (
       tester,
-      kj: true,
-      initial: const OnboardingTargetsEntity(kcal: 1901),
-    );
-    await type(tester, 'carbs', '200');
-    await type(tester, 'protein', '100');
-    await type(tester, 'fat', '50');
-    expect(targets!.kcal, 1901);
-  });
+    ) async {
+      await pump(tester, unit: unit);
+      for (final outside in [int.parse(min) - 1, int.parse(max) + 1]) {
+        await type(tester, 'kcal', '$outside');
+        blockedTaps.value++;
+        await tester.pumpAndSettle();
+        expect(targets, isNull);
+        expect(
+          find.text(l10nEn.onboardingTargetsKcalError(min, max, unitLabel)),
+          findsOneWidget,
+        );
+      }
+      await type(tester, 'kcal', min);
+      expect(targets?.kcal, 500);
+      await type(tester, 'kcal', max);
+      expect(targets?.kcal, 10000);
+    });
+  }
 
   testWidgets('a goal below the recommended minimum warns but is allowed', (
     tester,

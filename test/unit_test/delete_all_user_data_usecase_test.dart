@@ -303,6 +303,47 @@ void main() {
     await Hive.deleteFromDisk();
   });
 
+  group('daily totals (#1674)', () {
+    DeleteAllUserDataUsecase usecase(Future<void> Function() forget) =>
+        DeleteAllUserDataUsecase(
+          provider,
+          DailyReminderScheduler(
+            ConfigRepository(ConfigDataSource(provider)),
+            _SilentNotificationService(),
+          ),
+          credentials,
+          calorieWidgetStore: widgetStore,
+          forgetDailyTotals: forget,
+        );
+
+    test('are stopped before the data goes', () async {
+      final seen = <bool>[];
+      await provider.trackedDay.put('2026-12-24', _row(DateTime(2026, 12, 24)));
+      await usecase(
+        () async => seen.add(provider.trackedDay.isEmpty),
+      ).deleteAll();
+      expect(seen.first, isFalse);
+    });
+
+    test('that cannot be removed do not keep the data, but show', () async {
+      await provider.trackedDay.put('2026-12-24', _row(DateTime(2026, 12, 24)));
+      await expectLater(
+        usecase(() async => throw Exception('keystore')).deleteAll(),
+        throwsException,
+      );
+      expect(provider.trackedDay.isEmpty, isTrue);
+    });
+
+    test('that cannot be removed do not keep the AI credentials', () async {
+      await credentials.writeApiKey('test-key');
+      await expectLater(
+        usecase(() async => throw Exception('keystore')).deleteAll(),
+        throwsException,
+      );
+      expect(await credentials.readApiKey(), isNull);
+    });
+  });
+
   test('takes the AI credentials with it', () async {
     // #892. Every one of these survived the wipe, so a reset landed on
     // onboarding with the provider still selected, still enabled, and a
@@ -420,6 +461,76 @@ void main() {
     await sut.deleteAll();
 
     expect(provider.bodyFat.values, isEmpty);
+  });
+
+  group('the health export', () {
+    DeleteAllUserDataUsecase withClear(Future<bool> Function(String) clear) =>
+        DeleteAllUserDataUsecase(
+          provider,
+          DailyReminderScheduler(
+            ConfigRepository(ConfigDataSource(provider)),
+            _SilentNotificationService(),
+          ),
+          credentials,
+          calorieWidgetStore: widgetStore,
+          clearHealthExport: clear,
+        );
+
+    test('is cleared for the active profile before its boxes are', () async {
+      await provider.trackedDay.put('2026-10-04', _row(DateTime(2026, 10, 4)));
+      final calls = <(String, bool)>[];
+
+      final cleared = await withClear((id) async {
+        calls.add((id, provider.trackedDay.isEmpty));
+        return true;
+      }).deleteAll();
+
+      expect(calls, [(provider.activeProfileId, false)]);
+      expect(cleared, isTrue);
+      expect(provider.trackedDay.isEmpty, isTrue);
+    });
+
+    test('is cleared when only the active profile is, as the demo does, and '
+        'reported', () async {
+      final calls = <String>[];
+
+      final cleared = await withClear((id) async {
+        calls.add(id);
+        return false;
+      }).clearActiveProfile();
+
+      expect(calls, [provider.activeProfileId]);
+      expect(cleared, isFalse);
+    });
+
+    test('is cleared once the automatic export and the daily totals have '
+        'stopped', () async {
+      final calls = <String>[];
+      await DeleteAllUserDataUsecase(
+        provider,
+        DailyReminderScheduler(
+          ConfigRepository(ConfigDataSource(provider)),
+          _SilentNotificationService(),
+        ),
+        credentials,
+        calorieWidgetStore: widgetStore,
+        stopAutoExport: () async => calls.add('export'),
+        forgetDailyTotals: () async => calls.add('totals'),
+        clearHealthExport: (_) async {
+          calls.add('health');
+          return true;
+        },
+      ).deleteAll();
+
+      expect(calls, ['export', 'totals', 'health', 'totals']);
+    });
+
+    test('left behind does not stop the wipe, and is reported', () async {
+      await provider.trackedDay.put('2026-10-04', _row(DateTime(2026, 10, 4)));
+
+      expect(await withClear((_) async => false).deleteAll(), isFalse);
+      expect(provider.trackedDay.isEmpty, isTrue);
+    });
   });
 
   test('still clears the active profile boxes', () async {

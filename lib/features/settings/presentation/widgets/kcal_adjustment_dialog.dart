@@ -7,7 +7,7 @@ import 'package:opennutritracker/core/domain/entity/user_gender_entity.dart';
 import 'package:opennutritracker/core/presentation/widgets/calories_profile_info_dialog.dart';
 import 'package:opennutritracker/core/utils/bounds/ranges_const.dart';
 import 'package:opennutritracker/core/utils/calc/calorie_goal_calc.dart';
-import 'package:opennutritracker/core/utils/calc/unit_calc.dart';
+import 'package:opennutritracker/core/utils/energy_unit.dart';
 import 'package:opennutritracker/core/utils/energy_unit_provider.dart';
 import 'package:opennutritracker/core/utils/goal_input_parser.dart';
 import 'package:opennutritracker/core/utils/number_with_unit_formatter.dart';
@@ -20,7 +20,7 @@ import 'package:provider/provider.dart';
 
 /// The daily kcal goal, either calculated or fixed (#671).
 ///
-/// Calculated: the daily kcal/kJ adjustment slider, paired with the TDEE
+/// Calculated: the daily adjustment slider, paired with the TDEE
 /// reference and (for non-binary users) the calorie-profile picker that
 /// decides which reference equation is used. Fixed: one number the user
 /// types in, which replaces the calculation; logged activities are still
@@ -126,10 +126,10 @@ class _KcalAdjustmentDialogState extends State<KcalAdjustmentDialog> {
     _applyFixedInput();
   }
 
-  bool get _usesKj =>
-      Provider.of<EnergyUnitProvider>(context, listen: false).usesKilojoules;
+  EnergyUnit get _energyUnit =>
+      Provider.of<EnergyUnitProvider>(context, listen: false).energyUnit;
 
-  double _toDisplay(double kcal) => _usesKj ? UnitCalc.kcalToKj(kcal) : kcal;
+  double _toDisplay(double kcal) => _energyUnit.fromKcal(kcal);
 
   Future<void> _load() async {
     final kcal = await widget.settingsBloc.getKcalAdjustment();
@@ -195,8 +195,8 @@ class _KcalAdjustmentDialogState extends State<KcalAdjustmentDialog> {
   }
 
   /// Applies the typed fixed goal. Text that is not a number snaps back to
-  /// the last good value, and so does the number already shown: in kJ that
-  /// is rounded, so converting it back would shift the stored goal. A number
+  /// the last good value, and so does the number already shown: in kJ and
+  /// Wh that is rounded, so converting it back would shift the stored goal. A number
   /// outside the range is moved to its nearest end, like the adjustment
   /// field does.
   void _applyFixedInput() {
@@ -209,7 +209,7 @@ class _KcalAdjustmentDialogState extends State<KcalAdjustmentDialog> {
       _fixedController.text = shown.toString();
       return;
     }
-    final asKcal = _usesKj ? UnitCalc.kjToKcal(parsed) : parsed;
+    final asKcal = _energyUnit.toKcal(parsed);
     final clamped = asKcal.clamp(
       Ranges.minFixedDailyKcalGoal,
       Ranges.maxFixedDailyKcalGoal,
@@ -224,22 +224,16 @@ class _KcalAdjustmentDialogState extends State<KcalAdjustmentDialog> {
     // The text field always reads in whichever unit the user is
     // seeing; convert back to kcal once for storage so the persisted
     // value stays consistent across unit toggles.
-    final usesKj =
-        Provider.of<EnergyUnitProvider>(context, listen: false).usesKilojoules;
     final parsed = int.tryParse(_kcalController.text);
     if (parsed == null) {
       // Bad input — snap the field back to the last good value.
-      final display =
-          usesKj ? UnitCalc.kcalToKj(_kcalAdjustment) : _kcalAdjustment;
-      _kcalController.text = display.round().toString();
+      _kcalController.text = _toDisplay(_kcalAdjustment).round().toString();
       return;
     }
-    final asKcal =
-        usesKj ? UnitCalc.kjToKcal(parsed.toDouble()) : parsed.toDouble();
+    final asKcal = _energyUnit.toKcal(parsed.toDouble());
     final clamped = asKcal.clamp(_minKcalAdjustment, _maxKcalAdjustment);
-    final clampedDisplay = usesKj ? UnitCalc.kcalToKj(clamped) : clamped;
     setState(() => _kcalAdjustment = clamped);
-    _kcalController.text = clampedDisplay.round().toString();
+    _kcalController.text = _toDisplay(clamped).round().toString();
   }
 
   Future<void> _openCaloriesProfileDialog() async {
@@ -316,9 +310,11 @@ class _KcalAdjustmentDialogState extends State<KcalAdjustmentDialog> {
         children: [
           Expanded(
             child: Text(
-              context.watch<EnergyUnitProvider>().usesKilojoules
-                  ? s.settingsKjGoalLabel
-                  : s.settingsKcalGoalLabel,
+              switch (context.watch<EnergyUnitProvider>().energyUnit) {
+                EnergyUnit.kcal => s.settingsKcalGoalLabel,
+                EnergyUnit.kJ => s.settingsKjGoalLabel,
+                EnergyUnit.wh => s.settingsWhGoalLabel,
+              },
               maxLines: 2,
               overflow: TextOverflow.ellipsis,
             ),
@@ -402,22 +398,17 @@ class _KcalAdjustmentDialogState extends State<KcalAdjustmentDialog> {
                     const SizedBox(height: 24),
                   if (_showsCalculation)
                   Builder(builder: (context) {
-                    final usesKj =
-                        context.watch<EnergyUnitProvider>().usesKilojoules;
-                    final unitLabel =
-                        usesKj ? s.kjLabel : s.kcalLabel;
-                    final headingLabel = usesKj
-                        ? s.dailyKjAdjustmentLabel
-                        : s.dailyKcalAdjustmentLabel;
-                    final display = usesKj
-                        ? UnitCalc.kcalToKj(_kcalAdjustment)
-                        : _kcalAdjustment;
-                    final displayMin = usesKj
-                        ? UnitCalc.kcalToKj(_minKcalAdjustment)
-                        : _minKcalAdjustment;
-                    final displayMax = usesKj
-                        ? UnitCalc.kcalToKj(_maxKcalAdjustment)
-                        : _maxKcalAdjustment;
+                    final energyUnit =
+                        context.watch<EnergyUnitProvider>().energyUnit;
+                    final unitLabel = energyUnit.label(s);
+                    final headingLabel = switch (energyUnit) {
+                      EnergyUnit.kcal => s.dailyKcalAdjustmentLabel,
+                      EnergyUnit.kJ => s.dailyKjAdjustmentLabel,
+                      EnergyUnit.wh => s.dailyWhAdjustmentLabel,
+                    };
+                    final display = energyUnit.fromKcal(_kcalAdjustment);
+                    final displayMin = energyUnit.fromKcal(_minKcalAdjustment);
+                    final displayMax = energyUnit.fromKcal(_maxKcalAdjustment);
                     return Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
@@ -475,9 +466,7 @@ class _KcalAdjustmentDialogState extends State<KcalAdjustmentDialog> {
                             value: display.clamp(displayMin, displayMax),
                             label: '${display.round()} $unitLabel',
                             onChanged: (value) {
-                              final asKcal = usesKj
-                                  ? UnitCalc.kjToKcal(value)
-                                  : value;
+                              final asKcal = energyUnit.toKcal(value);
                               setState(() => _kcalAdjustment = asKcal);
                               _kcalController.text = value.round().toString();
                               _kcalTextEdited = false;
@@ -532,7 +521,7 @@ class _KcalAdjustmentDialogState extends State<KcalAdjustmentDialog> {
 
   Widget _buildFixedGoal(BuildContext context) {
     final s = S.of(context);
-    final usesKj = context.watch<EnergyUnitProvider>().usesKilojoules;
+    final energyUnit = context.watch<EnergyUnitProvider>().energyUnit;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -550,12 +539,12 @@ class _KcalAdjustmentDialogState extends State<KcalAdjustmentDialog> {
             // 16605; [parseEnergyGoalInput] decides what it means.
             inputFormatters: [
               NumberWithUnitFormatter(
-                usesKj ? [s.kjLabel, 'kJ'] : [s.kcalLabel, 'kcal'],
+                [energyUnit.label(s), energyUnit.name],
               ),
             ],
             decoration: InputDecoration(
               labelText: s.fixedKcalGoalLabel,
-              suffixText: usesKj ? s.kjLabel : s.kcalLabel,
+              suffixText: energyUnit.label(s),
             ),
             onChanged: (_) => _fixedTextEdited = true,
             onSubmitted: (_) => _applyFixedInput(),

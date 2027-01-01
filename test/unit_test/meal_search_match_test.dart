@@ -52,6 +52,23 @@ void main() {
     expect(matches(null, 'barilla', brands: 'Barilla'), isTrue);
   });
 
+  test('a word with another ending, alone or among others', () {
+    expect(matches('Pancake', 'pancakes'), isTrue);
+    expect(matches('Mixed berry bowl', 'berries'), isTrue);
+    expect(matches('Überbackene Kartoffel', 'kartoffeln überbackene'), isTrue);
+    expect(matches('Grey peas', 'green peas'), isFalse);
+    // Nor may one find a different dish in a script without word ends.
+    expect(matches('牛肉面', '牛肉面包'), isFalse);
+  });
+
+  test('a word with another ending is listed after the others', () {
+    final meals = [_meal('Pancake', null), _meal('Banana pancakes', null)];
+    expect(mealsMatchingSearch(meals, 'pancakes').map((meal) => meal.name), [
+      'Banana pancakes',
+      'Pancake',
+    ]);
+  });
+
   test('nothing to search for, or in', () {
     expect(matches('Nudeln', ''), isFalse);
     expect(matches('Nudeln', '   '), isFalse);

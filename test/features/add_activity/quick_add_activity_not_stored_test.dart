@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:opennutritracker/core/domain/entity/user_activity_entity.dart';
 import 'package:opennutritracker/core/domain/usecase/log_user_activity_usecase.dart';
+import 'package:opennutritracker/core/utils/energy_unit.dart';
 import 'package:opennutritracker/core/utils/energy_unit_provider.dart';
 import 'package:opennutritracker/core/utils/locator.dart';
 import 'package:opennutritracker/core/utils/navigation_options.dart';
@@ -55,13 +56,16 @@ void main() {
       find.descendant(of: find.byType(SnackBar), matching: finder);
 
   /// Main screen, activity page and the filled sheet on top, as in the app.
-  Future<void> openFilledSheet(WidgetTester tester) async {
+  Future<void> openFilledSheet(
+    WidgetTester tester, {
+    EnergyUnit energyUnit = EnergyUnit.kcal,
+  }) async {
     tester.view.physicalSize = const Size(360, 640);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     await tester.pumpWidget(
       ChangeNotifierProvider<EnergyUnitProvider>(
-        create: (_) => EnergyUnitProvider(),
+        create: (_) => EnergyUnitProvider(energyUnit: energyUnit),
         child: MaterialApp(
           localizationsDelegates: S.localizationsDelegates,
           supportedLocales: S.supportedLocales,
@@ -129,6 +133,18 @@ void main() {
     expect(inSnackBar(added), findsOneWidget);
     expect(find.text('main screen'), findsOneWidget);
     expect(reloads.diaryReloaded, isTrue);
+  });
+
+  testWidgets('energy typed in Wh is stored in kcal', (tester) async {
+    await openFilledSheet(tester, energyUnit: EnergyUnit.wh);
+    expect(find.textContaining(l10nEn.quickAddActivityEnergyLabelWh), findsOneWidget);
+
+    await tester.tap(submitButton());
+    await tester.pumpAndSettle();
+
+    // 150 Wh is 540 kJ.
+    expect(log.logged.single.burnedKcal, closeTo(540 / 4.184, 1e-9));
+    expect(log.logged.single.userKcal, closeTo(540 / 4.184, 1e-9));
   });
 
   testWidgets('the message of the last attempt goes away while the next one '

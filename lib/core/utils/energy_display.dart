@@ -1,34 +1,32 @@
 import 'package:flutter/widgets.dart';
-import 'package:opennutritracker/core/utils/calc/unit_calc.dart';
 import 'package:opennutritracker/core/utils/energy_unit_provider.dart';
 import 'package:opennutritracker/generated/l10n.dart';
 import 'package:provider/provider.dart';
 
-/// Display-layer helpers for rendering energy values in either kcal or
-/// kJ, depending on the user's setting (#177). Internal storage stays
-/// in kcal everywhere — these helpers only translate at the point
+/// Display-layer helpers for rendering energy values in kcal, kJ or
+/// Wh, depending on the user's setting (#177, #1716). Internal storage
+/// stays in kcal everywhere — these helpers only translate at the point
 /// values are shown.
 class EnergyDisplay {
-  /// Returns the localised energy unit suffix ("kcal" or "kJ").
+  /// Returns the localised energy unit suffix ("kcal", "kJ" or "Wh").
   static String unitLabel(BuildContext context) {
-    final useKj = context.watch<EnergyUnitProvider>().usesKilojoules;
-    return useKj ? S.of(context).kjLabel : S.of(context).kcalLabel;
+    final energyUnit = context.watch<EnergyUnitProvider>().energyUnit;
+    return energyUnit.label(S.of(context));
   }
 
   /// Same as [unitLabel] but reads the provider without subscribing —
   /// safe to call from event handlers that don't need to rebuild on
   /// change.
   static String unitLabelStatic(BuildContext context) {
-    final useKj =
-        Provider.of<EnergyUnitProvider>(context, listen: false).usesKilojoules;
-    return useKj ? S.of(context).kjLabel : S.of(context).kcalLabel;
+    final energyUnit =
+        Provider.of<EnergyUnitProvider>(context, listen: false).energyUnit;
+    return energyUnit.label(S.of(context));
   }
 
   /// Convert a stored kcal value into the display value for the
   /// currently-selected unit.
   static double convert(BuildContext context, double kcal) {
-    final useKj = context.watch<EnergyUnitProvider>().usesKilojoules;
-    return useKj ? UnitCalc.kcalToKj(kcal) : kcal;
+    return context.watch<EnergyUnitProvider>().energyUnit.fromKcal(kcal);
   }
 
   /// The whole number a stored kcal value shows as in the

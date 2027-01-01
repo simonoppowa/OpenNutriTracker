@@ -28,6 +28,7 @@ import 'package:opennutritracker/generated/l10n.dart';
 import 'package:provider/provider.dart';
 
 import '../../helpers/test_l10n.dart';
+import '../../helpers/trends_tiles.dart';
 
 // #1507: the Trends page runs the real bloc over fake reads, so these cover
 // the wiring from the logged days to the figures on the card.
@@ -176,6 +177,7 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
+    await openTrendsTile(tester, 'calories');
   }
 
   Finder inCard(Finder matching) =>

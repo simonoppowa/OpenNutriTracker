@@ -645,6 +645,8 @@ void main() {
     });
 
     test('a user_intake.csv without the version column is scaled', () {
+      // A pre-#1152 export had neither `meal_data_version` nor any column
+      // appended after it (#1309, #705).
       final legacyColumns = CsvDataExporter.intakeColumns
           .takeWhile((c) => c != 'meal_data_version')
           .toList();

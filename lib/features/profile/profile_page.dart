@@ -5,7 +5,6 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:logging/logging.dart';
 import 'package:opennutritracker/core/domain/entity/body_weight_unit_entity.dart';
 import 'package:opennutritracker/core/domain/entity/calories_profile_entity.dart';
-import 'package:opennutritracker/core/domain/entity/user_bmi_entity.dart';
 import 'package:opennutritracker/core/domain/entity/user_entity.dart';
 import 'package:opennutritracker/core/domain/entity/user_gender_entity.dart';
 import 'package:opennutritracker/core/domain/entity/user_pal_entity.dart';
@@ -86,16 +85,7 @@ class _ProfilePageState extends State<ProfilePage> {
             retryIdentifier: 'profile-retry',
           );
         } else if (state is ProfileLoadedState) {
-          return _getLoadedContent(
-            context,
-            state.userBMI,
-            state.userEntity,
-            state.bodyWeightUnit,
-            state.usesImperialHeightUnits,
-            state.effectiveWaterGoalMl,
-            state.usesImperialFoodUnits,
-            state.waistToHeightRatio,
-          );
+          return _getLoadedContent(context, state);
         } else {
           return _getLoadingContent();
         }
@@ -107,16 +97,15 @@ class _ProfilePageState extends State<ProfilePage> {
     return const Center(child: CircularProgressIndicator());
   }
 
-  Widget _getLoadedContent(
-    BuildContext context,
-    UserBMIEntity? userBMIEntity,
-    UserEntity user,
-    BodyWeightUnit bodyWeightUnit,
-    bool usesImperialHeightUnits,
-    int effectiveWaterGoalMl,
-    bool usesImperialFoodUnits,
-    double? waistToHeightRatio,
-  ) {
+  Widget _getLoadedContent(BuildContext context, ProfileLoadedState state) {
+    // Null when it is hidden (#1753) or can't be worked out (#1754).
+    final userBMIEntity = state.showBmiCard ? state.userBMI : null;
+    final user = state.userEntity;
+    final bodyWeightUnit = state.bodyWeightUnit;
+    final usesImperialHeightUnits = state.usesImperialHeightUnits;
+    final effectiveWaterGoalMl = state.effectiveWaterGoalMl;
+    final usesImperialFoodUnits = state.usesImperialFoodUnits;
+    final waistToHeightRatio = state.waistToHeightRatio;
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final palette = isDark ? AppPalette.dark : AppPalette.light;
     // For what the user hasn't entered yet (#1754). Tapping the row adds it.
@@ -134,18 +123,24 @@ class _ProfilePageState extends State<ProfilePage> {
       children: [
         const ProfileSwitcherHeader(),
         const SizedBox(height: Dimens.spacing24),
-        // One slot whether shown or not, here and below, so the rows after it
-        // keep their index and the inline Settings its state.
-        userBMIEntity == null
-            ? const SizedBox.shrink()
-            : BMIOverview(
-                bmiValue: userBMIEntity.bmiValue,
-                nutritionalStatus: userBMIEntity.nutritionalStatus,
-              ),
-        waistToHeightRatio == null
-            ? const SizedBox.shrink()
-            : WaistToHeightRatioLabel(ratio: waistToHeightRatio),
-        const SizedBox(height: Dimens.spacing32),
+        // One slot whether shown or not (#1753), as for the ratio below. The
+        // rows after them keep their index, so the inline Settings stays open
+        // while its switch is used.
+        if (userBMIEntity != null)
+          BMIOverview(
+            bmiValue: userBMIEntity.bmiValue,
+            nutritionalStatus: userBMIEntity.nutritionalStatus,
+          )
+        else
+          const SizedBox.shrink(),
+        if (waistToHeightRatio != null)
+          WaistToHeightRatioLabel(ratio: waistToHeightRatio)
+        else
+          const SizedBox.shrink(),
+        if (userBMIEntity != null || waistToHeightRatio != null)
+          const SizedBox(height: Dimens.spacing32)
+        else
+          const SizedBox.shrink(),
         SectionHeader(label: S.of(context).goalLabel, palette: palette),
         const SizedBox(height: Dimens.spacing12),
         SectionGroup(

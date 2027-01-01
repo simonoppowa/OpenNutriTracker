@@ -19,6 +19,7 @@ import 'package:opennutritracker/core/domain/usecase/get_profiles_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_weight_log_usecase.dart';
 import 'package:opennutritracker/core/utils/bounds/ranges_const.dart';
 import 'package:opennutritracker/core/utils/locale_units.dart';
+import 'package:opennutritracker/core/utils/off_const.dart';
 import 'package:opennutritracker/core/utils/calc/calorie_goal_calc.dart';
 import 'package:opennutritracker/core/utils/calc/macro_calc.dart';
 import 'package:opennutritracker/core/utils/daily_reminder_scheduler.dart';
@@ -128,18 +129,21 @@ class OnboardingBloc extends Bloc<OnboardingEvent, OnboardingState> {
   /// first run falls back to the locale. With other profiles there, having
   /// stored nothing means every database is on, and that is kept too: the
   /// locale would switch some of them off for everyone.
+  /// Open Food Facts' switch (#946) is kept either way.
   Future<void> _seedFoodSourceSelection() async {
+    final config = await _getConfigUsecase.getConfig();
     if (_otherProfilesExist ||
         await _getConfigUsecase.hasExplicitFoodSourceToggles()) {
-      final config = await _getConfigUsecase.getConfig();
       userSelection.foodSourceToggles = Map<String, bool>.from(
         config.foodSourceToggles,
       );
       return;
     }
-    userSelection.foodSourceToggles = defaultFoodSourceToggles(
-      _localeName ?? Platform.localeName,
-    );
+    final off = config.foodSourceToggles[OFFConst.offSourceCode];
+    userSelection.foodSourceToggles = {
+      ...defaultFoodSourceToggles(_localeName ?? Platform.localeName),
+      OFFConst.offSourceCode: ?off,
+    };
   }
 
   /// Starts the theme and accent on the stored choices. All profiles share

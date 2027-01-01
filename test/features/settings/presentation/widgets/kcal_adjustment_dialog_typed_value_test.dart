@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:opennutritracker/core/domain/entity/user_entity.dart';
+import 'package:opennutritracker/core/utils/energy_unit.dart';
 import 'package:opennutritracker/core/utils/energy_unit_provider.dart';
 import 'package:opennutritracker/core/utils/locator.dart';
 import 'package:opennutritracker/features/home/presentation/bloc/home_bloc.dart';
@@ -68,11 +69,11 @@ void main() {
 
   Future<void> openDialog(
     WidgetTester tester, {
-    bool usesKilojoules = false,
+    EnergyUnit energyUnit = EnergyUnit.kcal,
   }) async {
     await tester.pumpWidget(
       ChangeNotifierProvider<EnergyUnitProvider>(
-        create: (_) => EnergyUnitProvider(usesKilojoules: usesKilojoules),
+        create: (_) => EnergyUnitProvider(energyUnit: energyUnit),
         child: MaterialApp(
           localizationsDelegates: const [S.delegate],
           supportedLocales: S.supportedLocales,
@@ -117,7 +118,7 @@ void main() {
   testWidgets('converts a typed kJ adjustment to kcal on OK without Done', (
     tester,
   ) async {
-    await openDialog(tester, usesKilojoules: true);
+    await openDialog(tester, energyUnit: EnergyUnit.kJ);
 
     await tester.enterText(find.byType(TextField), '1000');
     await tester.tap(find.text(l10nEn.dialogOKLabel));
@@ -133,13 +134,62 @@ void main() {
   testWidgets('keeps a stored kcal adjustment when OK is tapped unedited in '
       'kJ mode', (tester) async {
     settingsBloc.storedAdjustment = 100;
-    await openDialog(tester, usesKilojoules: true);
+    await openDialog(tester, energyUnit: EnergyUnit.kJ);
 
     expect(find.widgetWithText(TextField, '418'), findsOneWidget);
     await tester.tap(find.text(l10nEn.dialogOKLabel));
     await tester.pumpAndSettle();
 
     expect(settingsBloc.savedAdjustments, [100]);
+  });
+
+  testWidgets('converts a typed Wh adjustment to kcal', (tester) async {
+    await openDialog(tester, energyUnit: EnergyUnit.wh);
+    expect(find.text(l10nEn.dailyWhAdjustmentLabel), findsOneWidget);
+
+    await tester.enterText(find.byType(TextField), '-500');
+    await tester.tap(find.text(l10nEn.dialogOKLabel));
+    await tester.pumpAndSettle();
+
+    // -500 Wh / 1.16222 = -430.2 kcal, stored as a whole number.
+    expect(settingsBloc.savedAdjustments, [-430]);
+  });
+
+  testWidgets('clamps a typed Wh adjustment at 1000 kcal', (tester) async {
+    await openDialog(tester, energyUnit: EnergyUnit.wh);
+
+    await tester.enterText(find.byType(TextField), '1163');
+    await tester.tap(find.text(l10nEn.dialogOKLabel));
+    await tester.pumpAndSettle();
+
+    expect(settingsBloc.savedAdjustments, [1000]);
+  });
+
+  testWidgets('keeps a stored kcal adjustment when OK is tapped unedited in '
+      'Wh mode', (tester) async {
+    settingsBloc.storedAdjustment = 100;
+    await openDialog(tester, energyUnit: EnergyUnit.wh);
+
+    expect(find.widgetWithText(TextField, '116'), findsOneWidget);
+    await tester.tap(find.text(l10nEn.dialogOKLabel));
+    await tester.pumpAndSettle();
+
+    expect(settingsBloc.savedAdjustments, [100]);
+  });
+
+  testWidgets('a slider-set value in Wh mode is saved exactly', (tester) async {
+    await openDialog(tester, energyUnit: EnergyUnit.wh);
+
+    // The step for 50 kcal.
+    tester
+        .widget<Slider>(find.byType(Slider))
+        .onChanged!(EnergyUnit.wh.fromKcal(50));
+    await tester.pump();
+    expect(find.widgetWithText(TextField, '58'), findsOneWidget);
+    await tester.tap(find.text(l10nEn.dialogOKLabel));
+    await tester.pumpAndSettle();
+
+    expect(settingsBloc.savedAdjustments, [50]);
   });
 
   // #1324: the iOS number pad has no return key. Once the keyboard is
@@ -162,7 +212,7 @@ void main() {
     tester,
   ) async {
     settingsBloc.storedAdjustment = 100;
-    await openDialog(tester, usesKilojoules: true);
+    await openDialog(tester, energyUnit: EnergyUnit.kJ);
 
     await tester.tap(find.byType(TextField));
     await tester.pump();
@@ -200,7 +250,7 @@ void main() {
   });
 
   testWidgets('a slider-set value in kJ mode is saved exactly', (tester) async {
-    await openDialog(tester, usesKilojoules: true);
+    await openDialog(tester, energyUnit: EnergyUnit.kJ);
 
     // 209.2 kJ is a slider step (5 × 41.84) = 50 kcal, but the division
     // gives 49.999…, which truncation would save as 49.

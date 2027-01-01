@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:opennutritracker/core/domain/entity/body_weight_unit_entity.dart';
+import 'package:opennutritracker/features/profile/presentation/widgets/horizontal_picker.dart';
 import 'package:opennutritracker/features/profile/presentation/widgets/set_height_dialog.dart';
 import 'package:opennutritracker/features/profile/presentation/widgets/set_target_weight_dialog.dart';
 import 'package:opennutritracker/features/profile/presentation/widgets/set_weight_dialog.dart';
@@ -94,6 +95,8 @@ void main() {
       final result = await open(tester, dialog);
       expect(canSave(tester), isFalse);
       expect(find.text(error), findsNothing);
+      expect(find.byType(HorizontalPicker), findsNothing);
+      expect(find.byType(TextField), findsNWidgets(good.length));
 
       await typeAll(tester, bad);
       expect(canSave(tester), isFalse);
@@ -117,8 +120,13 @@ void main() {
       ),
     );
     expect(canSave(tester), isFalse);
+    expect(find.byType(HorizontalPicker), findsNothing);
+    expect(find.text(l10nEn.onboardingWrongWeightLabel), findsNothing);
     await typeAll(tester, ['68']);
     expect(canSave(tester), isTrue);
+    await typeAll(tester, ['']);
+    expect(canSave(tester), isFalse);
+    await typeAll(tester, ['68']);
     await tester.tap(find.text(l10nEn.dialogOKLabel));
     await tester.pumpAndSettle();
     expect(result(), isNotNull);

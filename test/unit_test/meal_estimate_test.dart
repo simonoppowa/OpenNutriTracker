@@ -43,6 +43,7 @@ void main() {
             as Map;
     expect((fields['properties'] as Map).keys, {
       'query',
+      'user_query',
       'quantity',
       'unit',
       'portion',

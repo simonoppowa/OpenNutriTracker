@@ -81,4 +81,34 @@ void main() {
       expect(cached.portions, isEmpty);
     });
   });
+
+  test('every copy keeps nameIsForeign, and the MealDBO drops it', () {
+    final meal = MealEntity(
+      code: '123',
+      name: '黑麦面包',
+      url: null,
+      mealQuantity: null,
+      mealUnit: 'g',
+      servingQuantity: 38,
+      servingUnit: 'g',
+      servingSize: '1 slice (38 g)',
+      source: MealSourceEntity.fdc,
+      nutriments: MealNutrimentsEntity.empty(),
+      nameIsForeign: true,
+    );
+
+    expect(_meal().nameIsForeign, isFalse);
+    for (final copy in [
+      meal.withServingLabel('1 Scheibe'),
+      meal.withPortions([_portion]),
+      meal.withPortionsUnavailable(),
+      meal.withName('面包'),
+    ]) {
+      expect(copy.nameIsForeign, isTrue);
+    }
+    expect(
+      MealEntity.fromMealDBO(MealDBO.fromMealEntity(meal)).nameIsForeign,
+      isFalse,
+    );
+  });
 }

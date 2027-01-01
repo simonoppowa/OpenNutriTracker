@@ -4,6 +4,7 @@ import 'package:opennutritracker/core/domain/entity/user_entity.dart';
 import 'package:opennutritracker/core/utils/bounds/ranges_const.dart';
 import 'package:opennutritracker/core/utils/calc/calorie_goal_calc.dart';
 import 'package:opennutritracker/core/utils/calc/unit_calc.dart';
+import 'package:opennutritracker/core/utils/energy_unit.dart';
 import 'package:opennutritracker/core/utils/energy_unit_provider.dart';
 import 'package:opennutritracker/core/utils/locator.dart';
 import 'package:opennutritracker/features/home/presentation/bloc/home_bloc.dart';
@@ -77,12 +78,12 @@ void main() {
 
   Future<void> openDialog(
     WidgetTester tester, {
-    bool usesKilojoules = false,
+    EnergyUnit energyUnit = EnergyUnit.kcal,
     double textScale = 1,
   }) async {
     await tester.pumpWidget(
       ChangeNotifierProvider<EnergyUnitProvider>(
-        create: (_) => EnergyUnitProvider(usesKilojoules: usesKilojoules),
+        create: (_) => EnergyUnitProvider(energyUnit: energyUnit),
         child: MaterialApp(
           localizationsDelegates: const [S.delegate],
           supportedLocales: S.supportedLocales,
@@ -253,7 +254,11 @@ void main() {
 
   // PR #1553 review: dropping the point turned 1660.5 into 16605, which was
   // saved as the 10000 kcal maximum.
-  for (final (usesKj, unit) in [(false, 'kcal'), (true, 'kJ')]) {
+  for (final (energyUnit, unit) in [
+    (EnergyUnit.kcal, 'kcal'),
+    (EnergyUnit.kJ, 'kJ'),
+    (EnergyUnit.wh, 'Wh'),
+  ]) {
     for (final (typed, whole) in [
       ('6660.5', 6661),
       ('6660,5', 6661),
@@ -274,7 +279,7 @@ void main() {
           tester,
         ) async {
           settingsBloc.storedFixedGoal = 1800;
-          await openDialog(tester, usesKilojoules: usesKj);
+          await openDialog(tester, energyUnit: energyUnit);
 
           await enter(tester);
           FocusManager.instance.primaryFocus?.unfocus();
@@ -284,7 +289,7 @@ void main() {
           await tapOk(tester);
           expect(
             settingsBloc.savedFixedGoals.single,
-            closeTo(usesKj ? whole / 4.184 : whole, 1e-9),
+            closeTo(energyUnit.toKcal(whole.toDouble()), 1e-9),
           );
         });
       }
@@ -298,14 +303,18 @@ void main() {
       '-',
       '1.2.3',
       '1,660.5',
-      usesKj ? '8364' : '1999',
+      switch (energyUnit) {
+        EnergyUnit.kcal => '1999',
+        EnergyUnit.kJ => '8364',
+        EnergyUnit.wh => '2323',
+      },
     ]) {
       for (final keyByKey in [false, true]) {
         testWidgets('"$text" ${keyByKey ? 'typed key by key' : 'pasted'} in '
             '$unit keeps the stored goal exactly', (tester) async {
           // 1999 kcal shows as 8364 kJ, which converts back to 1999.04 kcal.
           settingsBloc.storedFixedGoal = 1999;
-          await openDialog(tester, usesKilojoules: usesKj);
+          await openDialog(tester, energyUnit: energyUnit);
 
           if (keyByKey) {
             await typeKeys(tester, text);
@@ -322,8 +331,8 @@ void main() {
 
   // PR #1553 review: stripping the characters between two numbers joined
   // them, so "1600-1800 kcal" was saved as the 10000 kcal maximum.
-  for (final (usesKj, text) in [
-    for (final usesKj in [false, true])
+  for (final (energyUnit, text) in [
+    for (final energyUnit in EnergyUnit.values)
       for (final text in [
         '1600-1800',
         '1600-1800 kcal',
@@ -338,16 +347,18 @@ void main() {
         'about 1660',
         'kcal',
       ])
-        (usesKj, text),
+        (energyUnit, text),
     // The right number in the wrong unit.
-    (false, '8368 kJ'),
-    (true, '2000 kcal'),
+    (EnergyUnit.kcal, '8368 kJ'),
+    (EnergyUnit.kJ, '2000 kcal'),
+    (EnergyUnit.wh, '2000 kcal'),
+    (EnergyUnit.kcal, '2324 Wh'),
   ]) {
-    testWidgets('"$text" pasted in ${usesKj ? 'kJ' : 'kcal'} is refused', (
+    testWidgets('"$text" pasted in ${energyUnit.name} is refused', (
       tester,
     ) async {
       settingsBloc.storedFixedGoal = 1999;
-      await openDialog(tester, usesKilojoules: usesKj);
+      await openDialog(tester, energyUnit: energyUnit);
       final before = fieldText(tester);
 
       await tester.enterText(find.byType(TextField), text);
@@ -381,7 +392,7 @@ void main() {
   group('in kJ', () {
     testWidgets('shows a stored fixed goal converted to kJ', (tester) async {
       settingsBloc.storedFixedGoal = 2000;
-      await openDialog(tester, usesKilojoules: true);
+      await openDialog(tester, energyUnit: EnergyUnit.kJ);
 
       // 2000 kcal × 4.184 = 8368 kJ.
       expect(fieldText(tester), '8368');
@@ -393,7 +404,7 @@ void main() {
       tester,
     ) async {
       settingsBloc.storedFixedGoal = 2000;
-      await openDialog(tester, usesKilojoules: true);
+      await openDialog(tester, energyUnit: EnergyUnit.kJ);
 
       await tester.enterText(find.byType(TextField), '7000');
       await tapOk(tester);
@@ -406,7 +417,7 @@ void main() {
     for (final kj in [6500, 7001, 8500, 9999]) {
       testWidgets('$kj kJ still reads $kj after saving', (tester) async {
         settingsBloc.storedFixedGoal = 2000;
-        await openDialog(tester, usesKilojoules: true);
+        await openDialog(tester, energyUnit: EnergyUnit.kJ);
         await tester.enterText(find.byType(TextField), '$kj');
         await tapOk(tester);
 
@@ -430,7 +441,7 @@ void main() {
     ) async {
       // 1999 kcal shows as 8364 kJ, which converts back to 1999.04 kcal.
       settingsBloc.storedFixedGoal = 1999;
-      await openDialog(tester, usesKilojoules: true);
+      await openDialog(tester, energyUnit: EnergyUnit.kJ);
 
       await tapOk(tester);
 
@@ -448,7 +459,7 @@ void main() {
           kcalUserAdjustment: adjustment,
         );
         final onHome = UnitCalc.kcalToKj(goal).round();
-        await openDialog(tester, usesKilojoules: true);
+        await openDialog(tester, energyUnit: EnergyUnit.kJ);
 
         await chooseFixed(tester);
         expect(fieldText(tester), '$onHome');
@@ -461,7 +472,7 @@ void main() {
 
     testWidgets('an offset typed in kJ gives the same goal fixed as '
         'calculated', (tester) async {
-      await openDialog(tester, usesKilojoules: true);
+      await openDialog(tester, energyUnit: EnergyUnit.kJ);
       // 502 kJ is 119.98 kcal, 500 kJ is 119.5; offsets are kept in whole
       // kcal.
       await tester.enterText(find.byType(TextField), '500');
@@ -477,7 +488,7 @@ void main() {
 
     testWidgets('clamps to the range in kJ', (tester) async {
       settingsBloc.storedFixedGoal = 2000;
-      await openDialog(tester, usesKilojoules: true);
+      await openDialog(tester, energyUnit: EnergyUnit.kJ);
 
       await tester.enterText(find.byType(TextField), '100');
       await tapOk(tester);
@@ -544,6 +555,52 @@ void main() {
       expect(hint, findsNothing);
       await tapOk(tester);
       expect(settingsBloc.savedFixedGoals, [null]);
+    });
+  });
+
+  group('in Wh', () {
+    testWidgets('shows a stored fixed goal converted to Wh', (tester) async {
+      settingsBloc.storedFixedGoal = 2000;
+      await openDialog(tester, energyUnit: EnergyUnit.wh);
+
+      // 2000 kcal × 4.184 / 3.6 = 2324.4 Wh.
+      expect(fieldText(tester), '2324');
+      expect(find.text(l10nEn.whLabel), findsOneWidget);
+      expect(find.text(l10nEn.settingsWhGoalLabel), findsOneWidget);
+    });
+
+    for (final wh in [1400, 2001, 2500, 9999]) {
+      testWidgets('$wh Wh is stored in kcal and still reads $wh', (
+        tester,
+      ) async {
+        settingsBloc.storedFixedGoal = 2000;
+        await openDialog(tester, energyUnit: EnergyUnit.wh);
+        await tester.enterText(find.byType(TextField), '$wh');
+        await tapOk(tester);
+
+        final saved = settingsBloc.savedFixedGoals.single!;
+        expect(saved, closeTo(wh * 3.6 / 4.184, 1e-9));
+
+        settingsBloc.storedFixedGoal = saved;
+        await tester.tap(find.text('Open'));
+        await tester.pumpAndSettle();
+        expect(fieldText(tester), '$wh');
+
+        // An untouched field saves exactly what was stored.
+        await tapOk(tester);
+        expect(settingsBloc.savedFixedGoals.last, saved);
+      });
+    }
+
+    testWidgets('clamps to the range in kcal', (tester) async {
+      settingsBloc.storedFixedGoal = 2000;
+      await openDialog(tester, energyUnit: EnergyUnit.wh);
+
+      // More than 500, but only 430 kcal.
+      await tester.enterText(find.byType(TextField), '500');
+      await tapOk(tester);
+
+      expect(settingsBloc.savedFixedGoals, [Ranges.minFixedDailyKcalGoal]);
     });
   });
 }

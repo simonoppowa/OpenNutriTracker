@@ -35,6 +35,8 @@ import 'package:opennutritracker/core/utils/sentry_config.dart';
 import 'package:opennutritracker/core/utils/startup_failure.dart';
 import 'package:opennutritracker/core/utils/navigation_options.dart';
 import 'package:opennutritracker/core/utils/compact_layout_provider.dart';
+import 'package:opennutritracker/core/utils/energy_macros_visibility.dart';
+import 'package:opennutritracker/core/utils/energy_unit.dart';
 import 'package:opennutritracker/core/utils/energy_unit_provider.dart';
 import 'package:opennutritracker/core/utils/locale_provider.dart';
 import 'package:opennutritracker/core/utils/theme_mode_provider.dart';
@@ -65,10 +67,12 @@ import 'package:opennutritracker/features/scanner/scanner_screen.dart';
 import 'package:opennutritracker/features/kept_barcodes/presentation/kept_barcodes_screen.dart';
 import 'package:opennutritracker/features/meal_detail/meal_detail_screen.dart';
 import 'package:opennutritracker/features/settings/domain/auto_export_service.dart';
+import 'package:opennutritracker/features/settings/domain/daily_totals_service.dart';
 import 'package:opennutritracker/features/settings/presentation/bloc/settings_bloc.dart';
 import 'package:opennutritracker/features/settings/presentation/bloc/tip_jar_cubit.dart';
 import 'package:opennutritracker/features/settings/presentation/widgets/accent_colour_screen.dart';
 import 'package:opennutritracker/features/settings/presentation/widgets/auto_export_screen.dart';
+import 'package:opennutritracker/features/settings/presentation/widgets/daily_totals_screen.dart';
 import 'package:opennutritracker/features/settings/presentation/widgets/health_sync_screen.dart';
 import 'package:opennutritracker/features/settings/settings_screen.dart';
 import 'package:opennutritracker/generated/l10n.dart';
@@ -192,6 +196,9 @@ Future<void> _startApp() async {
 
   // Resumes an automatic export the last run did not get to (#1356).
   if (AutoExportService.isSupported) locator<AutoExportService>().start();
+  // Sends daily totals the last run did not get to, if the user set an
+  // address for them (#1674).
+  locator<DailyTotalsService>().start();
 
   // Drop cached remote-search results that haven't been touched in 90
   // days. Done once per app start; no need to schedule a recurring task.
@@ -244,9 +251,10 @@ Future<void> _startApp() async {
   final hasAcceptedAnonymousData = await configRepo
       .getConfigHasAcceptedAnonymousData();
   final savedAppTheme = await configRepo.getConfigAppTheme();
-  final savedUsesKilojoules = config.usesKilojoules;
+  final savedEnergyUnit = config.energyUnit;
   final savedUseMaterialYou = config.useMaterialYou;
   final savedAccentColor = config.accentColor;
+  final savedShowEnergyAndMacros = config.showEnergyAndMacros;
   final savedCompactLayout = config.compactLayout;
 
   // If the user has accepted anonymous data collection, run the app with
@@ -257,9 +265,10 @@ Future<void> _startApp() async {
       isUserInitialized,
       savedAppTheme,
       savedLocale,
-      savedUsesKilojoules,
+      savedEnergyUnit,
       savedUseMaterialYou,
       savedAccentColor,
+      showEnergyAndMacros: savedShowEnergyAndMacros,
       compactLayout: savedCompactLayout,
     );
   } else {
@@ -268,9 +277,10 @@ Future<void> _startApp() async {
       isUserInitialized,
       savedAppTheme,
       savedLocale,
-      savedUsesKilojoules,
+      savedEnergyUnit,
       savedUseMaterialYou,
       savedAccentColor,
+      showEnergyAndMacros: savedShowEnergyAndMacros,
       compactLayout: savedCompactLayout,
     );
   }
@@ -280,9 +290,10 @@ Future<void> _runAppWithSentryReporting(
   bool isUserInitialized,
   AppThemeEntity savedAppTheme,
   Locale? savedLocale,
-  bool savedUsesKilojoules,
+  EnergyUnit savedEnergyUnit,
   bool savedUseMaterialYou,
   int? savedAccentColor, {
+  required bool showEnergyAndMacros,
   required bool compactLayout,
 }) async {
   await SentryFlutter.init(
@@ -291,9 +302,10 @@ Future<void> _runAppWithSentryReporting(
       isUserInitialized,
       savedAppTheme,
       savedLocale,
-      savedUsesKilojoules,
+      savedEnergyUnit,
       savedUseMaterialYou,
       savedAccentColor,
+      showEnergyAndMacros: showEnergyAndMacros,
       compactLayout: compactLayout,
     ),
   );
@@ -303,9 +315,11 @@ void runAppWithChangeNotifiers(
   bool userInitialized,
   AppThemeEntity savedAppTheme,
   Locale? savedLocale,
-  bool savedUsesKilojoules,
+  EnergyUnit savedEnergyUnit,
   bool savedUseMaterialYou,
   int? savedAccentColor, {
+  // Required, so no caller can start the app with hidden figures showing.
+  required bool showEnergyAndMacros,
   required bool compactLayout,
 }) => runApp(
   MultiProvider(
@@ -326,7 +340,11 @@ void runAppWithChangeNotifiers(
         ),
       ),
       ChangeNotifierProvider(
-        create: (_) => EnergyUnitProvider(usesKilojoules: savedUsesKilojoules),
+        create: (_) => EnergyUnitProvider(energyUnit: savedEnergyUnit),
+      ),
+      ChangeNotifierProvider(
+        create: (_) =>
+            EnergyMacrosVisibilityProvider(shown: showEnergyAndMacros),
       ),
       ChangeNotifierProvider(
         create: (_) => CompactLayoutProvider(isCompact: compactLayout),
@@ -507,6 +525,8 @@ class _OpenNutriTrackerAppState extends State<OpenNutriTrackerApp>
         NavigationOptions.healthSyncRoute: (context) => const HealthSyncScreen(),
         NavigationOptions.autoExportRoute: (context) =>
             AutoExportScreen(service: locator<AutoExportService>()),
+        NavigationOptions.dailyTotalsRoute: (context) =>
+            DailyTotalsScreen(service: locator<DailyTotalsService>()),
         NavigationOptions.addMealRoute: (context) => const AddMealScreen(),
         NavigationOptions.bulkAddRoute: (context) => const BulkAddScreen(),
         NavigationOptions.scannerRoute: (context) => const ScannerScreen(),

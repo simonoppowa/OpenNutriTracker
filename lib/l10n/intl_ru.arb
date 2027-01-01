@@ -14,8 +14,6 @@
       }
     }
   },
-  "foodSourcesAlwaysEnabledLabel": "Всегда включено",
-  "foodSourcesHelpText": "Результаты поиска приходят из этих баз продуктов. Open Food Facts обеспечивает поиск товаров и по штрихкоду и всегда включён.",
   "machineTranslatedNameHint": "Название переведено автоматически",
   "measureUnitBar": "{count, plural, one{батончик} few{батончика} many{батончиков} other{батончика}}",
   "@measureUnitBar": {
@@ -1314,17 +1312,6 @@
       },
       "total": {
         "type": "int"
-      }
-    }
-  },
-  "onboardingGoalSuggestionBmi": "Ваш ИМТ {bmi} — ВОЗ: {status}.",
-  "@onboardingGoalSuggestionBmi": {
-    "placeholders": {
-      "bmi": {
-        "type": "String"
-      },
-      "status": {
-        "type": "String"
       }
     }
   },

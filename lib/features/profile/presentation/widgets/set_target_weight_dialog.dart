@@ -24,9 +24,7 @@ class TargetWeightDialogResult {
   final bool clear;
 
   const TargetWeightDialogResult.value(this.value) : clear = false;
-  const TargetWeightDialogResult.cleared()
-      : value = null,
-        clear = true;
+  const TargetWeightDialogResult.cleared() : value = null, clear = true;
 }
 
 class SetTargetWeightDialog extends StatefulWidget {
@@ -57,10 +55,19 @@ class _SetTargetWeightDialogState extends State<SetTargetWeightDialog> {
   // Picker display value for kg / lb paths.
   late double _pickerDisplayWeight;
 
-  // Typed path: kg from BodyWeightInput, null if invalid/empty.
+  // Typed path: kg from BodyWeightInput, null if invalid/empty. Always used
+  // when [_isTyped]; beside a ruler only when [_typedLast] is set.
   double? _typedKg;
+
+  // For kg / lb a typed field sits under the ruler, as a target far off takes
+  // many flings. It follows the ruler; whichever was moved last is the value
+  // saved.
+  bool _typedLast = false;
+
+  // An empty field that was never typed into is no error.
   bool _hasTyped = false;
 
+  /// Stones have no ruler, and neither has a first weight.
   bool get _isTyped =>
       widget.unit == BodyWeightUnit.st || widget.initialKg == null;
 
@@ -96,7 +103,7 @@ class _SetTargetWeightDialogState extends State<SetTargetWeightDialog> {
 
   void _submitValue() {
     final double kg;
-    if (_isTyped) {
+    if (_isTyped || _typedLast) {
       final valid = _typedKg;
       if (valid == null) {
         Navigator.of(context).pop();
@@ -120,6 +127,11 @@ class _SetTargetWeightDialogState extends State<SetTargetWeightDialog> {
     final minWeight = minSelectableWeight(_pickerDisplayWeight, isImperial);
     final maxWeight = maxSelectableWeight(_pickerDisplayWeight, isImperial);
 
+    final invalid = (_isTyped || _typedLast) && _typedKg == null;
+    final error = invalid && (widget.initialKg != null || _hasTyped)
+        ? S.of(context).onboardingWrongWeightLabel
+        : null;
+
     return AlertDialog(
       title: Text(S.of(context).profileTargetWeightLabel),
       content: Wrap(
@@ -132,35 +144,52 @@ class _SetTargetWeightDialogState extends State<SetTargetWeightDialog> {
                   unit: widget.unit,
                   identifierPrefix: 'set-target-weight-dialog',
                   autofocus: true,
-                  errorText:
-                      widget.initialKg == null && _hasTyped && _typedKg == null
-                      ? S.of(context).onboardingWrongWeightLabel
-                      : null,
+                  errorText: error,
                   onInputPresenceChanged: (hasText) => _hasTyped = hasText,
                   onChangedKg: (kg) => setState(() => _typedKg = kg),
                 )
               else
-                Semantics(
-                  identifier: 'set-target-weight-dialog-picker',
-                  child: HorizontalPicker(
-                    label: S.of(context).profileTargetWeightLabel,
-                    value: _pickerDisplayWeight,
-                    height: 100,
-                    minValue: minWeight,
-                    maxValue: maxWeight,
-                    divisions: weightDivisions(
-                      _pickerDisplayWeight,
-                      isImperial,
+                // Dimmed while the typed weight below is the one saved.
+                Opacity(
+                  opacity: _typedLast ? 0.38 : 1,
+                  child: Semantics(
+                    identifier: 'set-target-weight-dialog-picker',
+                    child: HorizontalPicker(
+                      label: S.of(context).profileTargetWeightLabel,
+                      value: _pickerDisplayWeight,
+                      height: 100,
+                      minValue: minWeight,
+                      maxValue: maxWeight,
+                      divisions: weightDivisions(
+                        _pickerDisplayWeight,
+                        isImperial,
+                      ),
+                      suffix: isImperial
+                          ? S.of(context).lbsLabel
+                          : S.of(context).kgLabel,
+                      onChanged: (value) {
+                        setState(() {
+                          _pickerDisplayWeight = value;
+                          _typedLast = false;
+                        });
+                      },
                     ),
-                    suffix: isImperial
-                        ? S.of(context).lbsLabel
-                        : S.of(context).kgLabel,
-                    onChanged: (value) {
-                      setState(() {
-                        _pickerDisplayWeight = value;
-                      });
-                    },
                   ),
+                ),
+              if (!_isTyped)
+                BodyWeightInput(
+                  // Reseeded each time the ruler moves.
+                  key: ValueKey(_pickerDisplayWeight.toStringAsFixed(1)),
+                  initialKg: _pickerWeightToKg(
+                    double.parse(_pickerDisplayWeight.toStringAsFixed(1)),
+                  ),
+                  unit: widget.unit,
+                  identifierPrefix: 'set-target-weight-dialog',
+                  errorText: error,
+                  onChangedKg: (kg) => setState(() {
+                    _typedKg = kg;
+                    _typedLast = true;
+                  }),
                 ),
             ],
           ),
@@ -169,9 +198,9 @@ class _SetTargetWeightDialogState extends State<SetTargetWeightDialog> {
       actions: <Widget>[
         if (widget.hasExistingTarget)
           TextButton(
-            onPressed: () => Navigator.of(context).pop(
-              const TargetWeightDialogResult.cleared(),
-            ),
+            onPressed: () => Navigator.of(
+              context,
+            ).pop(const TargetWeightDialogResult.cleared()),
             child: Text(S.of(context).profileTargetWeightClearAction),
           ),
         TextButton(
@@ -179,9 +208,7 @@ class _SetTargetWeightDialogState extends State<SetTargetWeightDialog> {
           child: Text(S.of(context).dialogCancelLabel),
         ),
         TextButton(
-          onPressed: widget.initialKg == null && _typedKg == null
-              ? null
-              : _submitValue,
+          onPressed: invalid ? null : _submitValue,
           child: Text(S.of(context).dialogOKLabel),
         ),
       ],

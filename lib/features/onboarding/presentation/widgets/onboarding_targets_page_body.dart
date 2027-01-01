@@ -3,7 +3,7 @@ import 'package:opennutritracker/core/presentation/widgets/low_kcal_warning_card
 import 'package:opennutritracker/core/utils/bounds/ranges_const.dart';
 import 'package:opennutritracker/core/utils/calc/calorie_goal_calc.dart';
 import 'package:opennutritracker/core/utils/calc/macro_calc.dart';
-import 'package:opennutritracker/core/utils/calc/unit_calc.dart';
+import 'package:opennutritracker/core/utils/energy_unit.dart';
 import 'package:opennutritracker/core/utils/energy_unit_provider.dart';
 import 'package:opennutritracker/core/utils/goal_input_parser.dart';
 import 'package:opennutritracker/core/utils/number_with_unit_formatter.dart';
@@ -60,10 +60,10 @@ class _OnboardingTargetsPageBodyState extends State<OnboardingTargetsPageBody> {
   final _macrosFocusNode = FocusNode(skipTraversal: true);
 
   /// The goal in kcal, null while the field holds none in range. Kept apart
-  /// from the text, which is rounded in kilojoules.
+  /// from the text, which is rounded in kJ and Wh.
   double? _kcal;
   bool _showErrors = false;
-  late bool _usesKj;
+  late final EnergyUnit _energyUnit;
 
   List<TextEditingController> get _macroControllers => [
     _carbsController,
@@ -74,7 +74,7 @@ class _OnboardingTargetsPageBodyState extends State<OnboardingTargetsPageBody> {
   @override
   void initState() {
     super.initState();
-    _usesKj = context.read<EnergyUnitProvider>().usesKilojoules;
+    _energyUnit = context.read<EnergyUnitProvider>().energyUnit;
     final targets = widget.initialTargets;
     if (targets != null) {
       _kcal = targets.kcal;
@@ -125,7 +125,7 @@ class _OnboardingTargetsPageBodyState extends State<OnboardingTargetsPageBody> {
   void _revealErrors() => setState(() => _showErrors = true);
 
   String _shownEnergy(double kcal) =>
-      (_usesKj ? UnitCalc.kcalToKj(kcal) : kcal).round().toString();
+      _energyUnit.fromKcal(kcal).round().toString();
 
   bool get _macrosEmpty =>
       _macroControllers.every((controller) => controller.text.isEmpty);
@@ -141,9 +141,14 @@ class _OnboardingTargetsPageBodyState extends State<OnboardingTargetsPageBody> {
   double? _parseKcal(String text) {
     final parsed = parseEnergyGoalInput(text);
     if (parsed == null) return null;
-    return CalorieGoalCalc.validFixedKcalGoal(
-      _usesKj ? UnitCalc.kjToKcal(parsed) : parsed,
-    );
+    // The error names the limits rounded, and 581 Wh is just under 500 kcal.
+    for (final limit in [
+      Ranges.minFixedDailyKcalGoal,
+      Ranges.maxFixedDailyKcalGoal,
+    ]) {
+      if (parsed == _energyUnit.fromKcal(limit).round()) return limit;
+    }
+    return CalorieGoalCalc.validFixedKcalGoal(_energyUnit.toKcal(parsed));
   }
 
   void _onKcalChanged(String text) {
@@ -185,7 +190,7 @@ class _OnboardingTargetsPageBodyState extends State<OnboardingTargetsPageBody> {
   Widget build(BuildContext context) {
     final s = S.of(context);
     final theme = Theme.of(context);
-    final energyUnit = _usesKj ? s.kjLabel : s.kcalLabel;
+    final energyUnit = _energyUnit.label(s);
     final kcal = _kcal;
     final macros = _macros;
     final macrosError = _macrosError(s);
@@ -213,14 +218,15 @@ class _OnboardingTargetsPageBodyState extends State<OnboardingTargetsPageBody> {
               focusNode: _kcalFocusNode,
               keyboardType: TextInputType.number,
               inputFormatters: [
-                NumberWithUnitFormatter([
-                  energyUnit,
-                  if (_usesKj) 'kJ' else 'kcal',
-                ]),
+                NumberWithUnitFormatter([energyUnit, _energyUnit.name]),
               ],
               decoration:
                   _decoration(
-                    label: s.settingsKcalGoalLabel,
+                    label: switch (_energyUnit) {
+                      EnergyUnit.kcal => s.settingsKcalGoalLabel,
+                      EnergyUnit.kJ => s.settingsKjGoalLabel,
+                      EnergyUnit.wh => s.settingsWhGoalLabel,
+                    },
                     unit: energyUnit,
                   ).copyWith(
                     errorText: showKcalError

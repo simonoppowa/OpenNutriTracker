@@ -28,7 +28,7 @@ class AppLocale {
   /// The language tag food names are requested in: the language chosen in
   /// the app, or — for "System default" — the one `MaterialApp` resolves
   /// from the device's preference list against the shipped locales. The
-  /// two must agree: a device preferring unshipped French, then German,
+  /// two must agree: a device preferring unshipped Dutch, then German,
   /// reads the UI in German and should get German food names, which the
   /// device's first locale alone would not say.
   static String get localeName => _selected ?? _systemLocaleName;

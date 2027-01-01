@@ -16,8 +16,8 @@ import 'package:opennutritracker/core/presentation/widgets/empty_hint.dart';
 import 'package:opennutritracker/core/presentation/widgets/delete_dialog.dart';
 import 'package:opennutritracker/core/styles/day_spacing.dart';
 import 'package:opennutritracker/core/styles/dimens.dart';
-import 'package:opennutritracker/core/utils/calc/unit_calc.dart';
 import 'package:opennutritracker/core/utils/custom_icons.dart';
+import 'package:opennutritracker/core/utils/energy_macros_visibility.dart';
 import 'package:opennutritracker/core/utils/energy_unit_provider.dart';
 import 'package:opennutritracker/core/utils/locator.dart';
 import 'package:opennutritracker/core/utils/tracked_day_lock.dart';
@@ -170,15 +170,22 @@ class _DayInfoWidgetState extends State<DayInfoWidget> {
   // meal type the user has not yet customised. We keep a local widget-state
   // copy so the picker updates optimistically without waiting for the next
   // calendar-day reload.
-  late Map<String, DiarySortType> _sortByMeal;
+  late Map<String, DiarySortType> _storedSortByMeal;
 
-  DiarySortType _sortFor(IntakeTypeEntity mealType) =>
-      _sortByMeal[mealType.key] ?? DiarySortType.timeAdded;
+  /// The order as applied: while calories, carbs and fat are hidden, an order
+  /// by one of them reads as "time added" (#1312). The stored choice stays,
+  /// so it is back once they are shown again.
+  DiarySortType _sortFor(IntakeTypeEntity mealType) {
+    final stored = _storedSortByMeal[mealType.key] ?? DiarySortType.timeAdded;
+    return stored.ranksEnergyOrMacros && !showsEnergyAndMacros(context)
+        ? DiarySortType.timeAdded
+        : stored;
+  }
 
   @override
   void initState() {
     super.initState();
-    _sortByMeal = _seedFromPreferences(widget.diarySortPreferences);
+    _storedSortByMeal = _seedFromPreferences(widget.diarySortPreferences);
   }
 
   @override
@@ -188,7 +195,7 @@ class _DayInfoWidgetState extends State<DayInfoWidget> {
     // user switched days and the freshly loaded config has a different
     // breakfast sort), reseed so the picker reflects what's persisted.
     if (oldWidget.diarySortPreferences != widget.diarySortPreferences) {
-      _sortByMeal = _seedFromPreferences(widget.diarySortPreferences);
+      _storedSortByMeal = _seedFromPreferences(widget.diarySortPreferences);
     }
   }
 
@@ -205,7 +212,7 @@ class _DayInfoWidgetState extends State<DayInfoWidget> {
 
   void _setSortFor(IntakeTypeEntity mealType, DiarySortType sortType) {
     setState(() {
-      _sortByMeal[mealType.key] = sortType;
+      _storedSortByMeal[mealType.key] = sortType;
     });
     // Persist asynchronously — we don't block the UI on the write. The
     // optimistic widget-state update above means the picker reflects the
@@ -257,52 +264,54 @@ class _DayInfoWidgetState extends State<DayInfoWidget> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Row(
-                            children: [
-                              Flexible(
-                                child: Container(
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: Dimens.spacing16,
-                                    vertical: Dimens.spacing12,
-                                  ),
-                                  decoration: BoxDecoration(
-                                    color: widget.trackedDayEntity
-                                        ?.getRatingDayTextBackgroundColor(context),
-                                    borderRadius: Dimens.borderRadiusM,
-                                  ),
-                                  child: AutoSizeText(
-                                    _getCaloriesTrackedDisplayString(
-                                        context, trackedDay),
-                                    maxLines: 1,
-                                    minFontSize: 12,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: textTheme.titleLarge?.copyWith(
+                          if (showsEnergyAndMacros(context)) ...[
+                            Row(
+                              children: [
+                                Flexible(
+                                  child: Container(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: Dimens.spacing16,
+                                      vertical: Dimens.spacing12,
+                                    ),
+                                    decoration: BoxDecoration(
                                       color: widget.trackedDayEntity
-                                          ?.getRatingDayTextColor(context),
-                                      fontWeight: FontWeight.w800,
+                                          ?.getRatingDayTextBackgroundColor(context),
+                                      borderRadius: Dimens.borderRadiusM,
+                                    ),
+                                    child: AutoSizeText(
+                                      _getCaloriesTrackedDisplayString(
+                                          context, trackedDay),
+                                      maxLines: 1,
+                                      minFontSize: 12,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: textTheme.titleLarge?.copyWith(
+                                        color: widget.trackedDayEntity
+                                            ?.getRatingDayTextColor(context),
+                                        fontWeight: FontWeight.w800,
+                                      ),
                                     ),
                                   ),
                                 ),
-                              ),
-                              DayRatingInfoButton(
-                                identifier: 'diary-day-rating-info',
-                                trackedDay: trackedDay,
-                                date: widget.selectedDay,
-                                today: widget.currentDay,
-                              ),
-                            ],
-                          ),
-                          if (!trackedDay.hasGoal)
-                            Padding(
-                              padding: const EdgeInsets.only(
-                                top: Dimens.spacing8,
-                              ),
-                              child: Text(
-                                S.of(context).diaryNoGoalForDayLabel,
-                                style: textTheme.bodySmall,
-                              ),
+                                DayRatingInfoButton(
+                                  identifier: 'diary-day-rating-info',
+                                  trackedDay: trackedDay,
+                                  date: widget.selectedDay,
+                                  today: widget.currentDay,
+                                ),
+                              ],
                             ),
-                          SizedBox(height: spacing.cardGap),
+                            if (!trackedDay.hasGoal)
+                              Padding(
+                                padding: const EdgeInsets.only(
+                                  top: Dimens.spacing8,
+                                ),
+                                child: Text(
+                                  S.of(context).diaryNoGoalForDayLabel,
+                                  style: textTheme.bodySmall,
+                                ),
+                              ),
+                            SizedBox(height: spacing.cardGap),
+                          ],
                           MacroNutrientsView(
                             totalCarbsIntake: _allIntakes
                                 .fold(0.0, (sum, i) => sum + i.totalCarbsGram),
@@ -520,17 +529,12 @@ class _DayInfoWidgetState extends State<DayInfoWidget> {
   String _getCaloriesTrackedDisplayString(
       BuildContext context, TrackedDayEntity trackedDay) {
     final actualKcal = _allIntakes.fold(0.0, (sum, i) => sum + i.totalKcal);
-    final usesKilojoules =
-        context.watch<EnergyUnitProvider>().usesKilojoules;
+    final energyUnit = context.watch<EnergyUnitProvider>().energyUnit;
     final clampedKcal = actualKcal < 0 ? 0.0 : actualKcal;
-    final displayActual = usesKilojoules
-        ? UnitCalc.kcalToKj(clampedKcal).round()
-        : clampedKcal.round();
-    final unit = usesKilojoules ? S.of(context).kjLabel : S.of(context).kcalLabel;
+    final displayActual = energyUnit.fromKcal(clampedKcal).round();
+    final unit = energyUnit.label(S.of(context));
     if (!trackedDay.hasGoal) return '$displayActual $unit';
-    final displayGoal = usesKilojoules
-        ? UnitCalc.kcalToKj(trackedDay.calorieGoal).round()
-        : trackedDay.calorieGoal.round();
+    final displayGoal = energyUnit.fromKcal(trackedDay.calorieGoal).round();
     return '$displayActual/$displayGoal $unit';
   }
 
