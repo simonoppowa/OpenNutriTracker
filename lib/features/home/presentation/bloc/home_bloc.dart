@@ -18,6 +18,7 @@ import 'package:opennutritracker/core/domain/entity/water_intake_entity.dart';
 import 'package:opennutritracker/core/domain/usecase/add_config_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/add_tracked_day_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/add_water_intake_usecase.dart';
+import 'package:opennutritracker/core/domain/usecase/book_queued_water_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/delete_water_intake_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_water_intake_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/move_intake_totals_usecase.dart';
@@ -80,6 +81,9 @@ class HomeBloc extends Bloc<HomeEvent, HomeState> {
   /// Left out where a test only edits amounts.
   final MoveIntakeTotalsUsecase? _moveIntakeTotals;
 
+  /// Left out where a test has no water widget.
+  final BookQueuedWaterUsecase? _bookQueuedWater;
+
   DateTime currentDay = DateTime.now();
 
   /// The logical day whose stored goals are the live ones, null before the
@@ -118,16 +122,19 @@ class HomeBloc extends Bloc<HomeEvent, HomeState> {
     GetTrackedDayUsecase? getTrackedDayUsecase,
     DeleteIntakesUsecase? deleteIntakes,
     MoveIntakeTotalsUsecase? moveIntakeTotals,
+    BookQueuedWaterUsecase? bookQueuedWater,
   }) : _calorieWidgetStore = calorieWidgetStore ?? HomeWidgetCalorieStore(),
        _getTrackedDayUsecase = getTrackedDayUsecase,
        _deleteIntakesUsecase = deleteIntakes,
        _moveIntakeTotals = moveIntakeTotals,
+       _bookQueuedWater = bookQueuedWater,
        super(HomeInitial()) {
     Future<void> loadItems(int load, Emitter<HomeState> emit) async {
       final loadedOn = ProfileStamp.now();
       // A profile switch or delete-all may clear the widget while this
       // load is still reading; the store then drops what it read.
       final widgetGeneration = _calorieWidgetStore.generation;
+      final profileId = _bookQueuedWater?.profileId;
 
       final configData = await _getConfigUsecase.getConfig();
       final dayStartOffsetHours = configData.dayStartOffsetHours;
@@ -342,6 +349,7 @@ class HomeBloc extends Bloc<HomeEvent, HomeState> {
           offsetMinutes: configData.dayStartOffsetTotalMinutes,
           logicalDay: loadDay,
           usesFluidOunces: usesImperialUnits,
+          profileId: profileId,
         ),
         generation: widgetGeneration,
       );
@@ -383,6 +391,9 @@ class HomeBloc extends Bloc<HomeEvent, HomeState> {
     on<LoadItemsEvent>((event, emit) async {
       final load = ++_latestLoad;
       emit(HomeLoadingState());
+      // Home loads when the app starts, comes back or changes the profile.
+      // Not awaited: the lock it needs may be held.
+      unawaited(_addWaterFromWidget());
       try {
         await loadItems(load, emit);
       } catch (error, stackTrace) {
@@ -802,6 +813,22 @@ class HomeBloc extends Bloc<HomeEvent, HomeState> {
     if (stored != true) return;
     add(const LoadItemsEvent());
     reloadDiaryAndTrends();
+  }
+
+  /// Stores the water logged on the home-screen widget since the last load
+  /// and shows it. The load this starts finds nothing more to store.
+  Future<void> _addWaterFromWidget() async {
+    try {
+      if (await _bookQueuedWater?.book() != true || isClosed) return;
+      add(const LoadItemsEvent());
+      reloadDiaryAndTrends();
+    } catch (error, stackTrace) {
+      // What was not stored is still queued, and the next load tries again.
+      Logger(
+        'HomeBloc',
+      ).severe('Adding the widget\'s water failed', error, stackTrace);
+      Sentry.captureException(error, stackTrace: stackTrace);
+    }
   }
 
   /// Rolls back the most recent water entry for the configured logical

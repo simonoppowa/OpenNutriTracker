@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:opennutritracker/core/utils/calc/unit_calc.dart';
 import 'package:opennutritracker/core/utils/widget/calorie_widget_snapshot.dart';
+import 'package:opennutritracker/features/home/presentation/widgets/log_water_dialog.dart';
 import 'package:opennutritracker/generated/l10n.dart';
 
 /// Today's water for the Android water widget (#532).
@@ -10,9 +11,10 @@ import 'package:opennutritracker/generated/l10n.dart';
 /// calorie goal, and water must not disappear with the calories.
 ///
 /// The provider (`WaterWidgetProvider.kt`) cannot read the generated
-/// strings or the unit setting, so every text it shows is written here,
-/// including the one for the next day. All water is logged in the app, and
-/// opening the app rewrites this, so a later day than [dayId] starts at 0.
+/// strings or the unit setting, so the texts are written here. The total is
+/// its own sum of [intakeMl] and what was tapped since (`WaterWidgetQueue`).
+/// Everything else is logged in the app, and opening the app rewrites this,
+/// so a later day than [dayId] starts at 0.
 class WaterWidgetSnapshot {
   static const storageKey = 'ont_water_snapshot';
 
@@ -33,12 +35,16 @@ class WaterWidgetSnapshot {
   final int goalMl;
   final bool usesFluidOunces;
 
+  /// Whom the widget logs for. Null leaves out its add button.
+  final String? profileId;
+
   const WaterWidgetSnapshot({
     required this.dayId,
     required this.offsetMinutes,
     required this.intakeMl,
     required this.goalMl,
     required this.usesFluidOunces,
+    this.profileId,
   });
 
   /// [logicalDay] is the day the water was read for, not the one the load
@@ -49,13 +55,21 @@ class WaterWidgetSnapshot {
     required int offsetMinutes,
     required DateTime logicalDay,
     required bool usesFluidOunces,
+    String? profileId,
   }) => WaterWidgetSnapshot(
     dayId: CalorieWidgetSnapshot.formatDayId(logicalDay),
     offsetMinutes: CalorieWidgetSnapshot.sanitiseOffsetMinutes(offsetMinutes),
     intakeMl: intakeMl < 0 ? 0 : intakeMl,
     goalMl: goalMl < 0 ? 0 : goalMl,
     usesFluidOunces: usesFluidOunces,
+    profileId: profileId,
   );
+
+  /// What one tap on the widget's button logs: the amount "Log water intake"
+  /// starts on, 250 ml or a cup.
+  int get addMl => usesFluidOunces
+      ? UnitCalc.flOzToMl(LogWaterDialog.sliderDefaultFlOz.toDouble()).round()
+      : LogWaterDialog.sliderDefaultMl;
 
   /// Reads what [encode] wrote. Null for anything else.
   static WaterWidgetSnapshot? decode(String? value) {
@@ -79,39 +93,50 @@ class WaterWidgetSnapshot {
         intakeMl: ml,
         goalMl: goalMl,
         usesFluidOunces: flOz,
+        profileId: switch (json['profile']) {
+          final String id => id,
+          _ => null,
+        },
       );
     }
     return null;
   }
 
+  /// Stands for the total in the spoken text, which the provider fills in.
+  static const amountPlaceholder = '{amount}';
+
   /// The value under [storageKey]. One value is one platform write, so the
   /// provider never reads figures beside another figure's texts.
-  String encode(S s) => jsonEncode({
-    'day': dayId,
-    'offsetMinutes': offsetMinutes,
-    'ml': intakeMl,
-    'goalMl': goalMl,
-    'flOz': usesFluidOunces,
-    'texts': _texts(s, intakeMl),
-    'nextDayTexts': _texts(s, 0),
-  });
+  String encode(S s) {
+    final goal = goalMl > 0 ? _volume(s, goalMl) : null;
+    return jsonEncode({
+      'day': dayId,
+      'offsetMinutes': offsetMinutes,
+      'ml': intakeMl,
+      'goalMl': goalMl,
+      'flOz': usesFluidOunces,
+      'mlPerUnit': usesFluidOunces ? UnitCalc.flOzToMl(1) : 1,
+      if (profileId != null) ...{'profile': profileId, 'addMl': addMl},
+      'texts': {
+        'unit': usesFluidOunces ? s.flOzUnit : s.mlLabel,
+        'goal': goal == null ? '' : s.calorieWidgetGoalLabel(goal),
+        'accessibility': goal == null
+            ? s.waterWidgetAccessibilityNoGoalLabel(amountPlaceholder)
+            : s.waterWidgetAccessibilityLabel(amountPlaceholder, goal),
+        if (profileId != null) ...{
+          'add': '+${_volume(s, addMl)}',
+          'addAccessibility': usesFluidOunces
+              ? s.logWaterAmountLabelFlOz(LogWaterDialog.sliderDefaultFlOz)
+              : s.logWaterAmountLabel(addMl),
+        },
+      },
+    });
+  }
 
   static String encodeLabels(S s) => jsonEncode({
     'title': s.trendsWaterLabel,
     'openApp': s.calorieWidgetOpenAppHint,
   });
-
-  Map<String, String> _texts(S s, int ml) {
-    final amount = _volume(s, ml);
-    final goal = goalMl > 0 ? _volume(s, goalMl) : null;
-    return {
-      'amount': amount,
-      'goal': goal == null ? '' : s.calorieWidgetGoalLabel(goal),
-      'accessibility': goal == null
-          ? s.waterWidgetAccessibilityNoGoalLabel(amount)
-          : s.waterWidgetAccessibilityLabel(amount, goal),
-    };
-  }
 
   /// Rounded as the water chip on Home rounds it.
   String _volume(S s, int ml) => usesFluidOunces

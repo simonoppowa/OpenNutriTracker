@@ -15,6 +15,7 @@ import 'package:opennutritracker/core/domain/entity/water_intake_entity.dart';
 import 'package:opennutritracker/core/domain/usecase/add_config_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/add_tracked_day_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/add_water_intake_usecase.dart';
+import 'package:opennutritracker/core/domain/usecase/book_queued_water_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/delete_intake_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/delete_user_activity_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/delete_water_intake_usecase.dart';
@@ -104,19 +105,47 @@ class _NoActivities extends Fake implements GetUserActivityUsecase {
 class _Water extends Fake implements GetWaterIntakeUsecase {
   final List<int> amountsMl;
 
+  /// What the widget's button added, once it is in the diary.
+  List<int> added = [];
+
   _Water(this.amountsMl);
 
   @override
   Future<List<WaterIntakeEntity>> getTodayEntries({
     required int dayStartOffsetTotalMinutes,
   }) async => [
-    for (final (i, ml) in amountsMl.indexed)
+    for (final (i, ml) in [...amountsMl, ...added].indexed)
       WaterIntakeEntity(
         id: '$i',
         dateTime: DateTime(2026, 10, 5, 12),
         amountMl: ml,
       ),
   ];
+}
+
+/// Books [queued] into [water], like the use case once per entry.
+class _Booking extends Fake implements BookQueuedWaterUsecase {
+  final List<int> queued;
+  final _Water water;
+  final Completer<void>? lock;
+  final bool fails;
+  int runs = 0;
+
+  _Booking(this.queued, this.water, {this.lock, this.fails = false});
+
+  @override
+  String profileId = 'me';
+
+  @override
+  Future<bool> book() async {
+    runs++;
+    await lock?.future;
+    if (fails) throw StateError('no channel');
+    if (queued.isEmpty) return false;
+    water.added = [...water.added, ...queued];
+    queued.clear();
+    return true;
+  }
 }
 
 /// The day's own goals, as the nutrient panel reads them.
@@ -289,6 +318,8 @@ void main() {
     bool showEnergyAndMacros = true,
     GetTrackedDayUsecase? trackedDays,
     List<int> waterMl = const [],
+    _Water? water,
+    BookQueuedWaterUsecase? bookQueuedWater,
     _KcalGoal? kcalGoal,
     int? waterGoalMl,
     bool showMealKcalTargets = true,
@@ -337,11 +368,12 @@ void main() {
       macroGoals ?? _MacroGoal(),
       _UnusedUpdateUserActivityUsecase(),
       _User(),
-      _Water(waterMl),
+      water ?? _Water(waterMl),
       _UnusedAddWaterIntakeUsecase(),
       _UnusedDeleteWaterIntakeUsecase(),
       calorieWidgetStore: store,
       getTrackedDayUsecase: trackedDays,
+      bookQueuedWater: bookQueuedWater,
     );
     addTearDown(bloc.close);
     return bloc;
@@ -692,6 +724,63 @@ void main() {
 
       expect(store.water, isEmpty);
       expect(store.written, hasLength(1));
+    });
+
+    test('water tapped on it is booked by a load and then shown', () async {
+      final store = _RecordingStore();
+      final water = _Water([500]);
+      final booking = _Booking([250, 250], water);
+      final bloc = await home(store, water: water, bookQueuedWater: booking);
+
+      await load(bloc);
+      await pumpEventQueue();
+
+      expect(store.water.last.intakeMl, 1000);
+      expect(store.water.last.profileId, 'me');
+      expect(booking.runs, 2, reason: 'the load it starts finds nothing more');
+    });
+
+    test('Home loads while the booking waits for the lock', () async {
+      final store = _RecordingStore();
+      final water = _Water([500]);
+      final lock = Completer<void>();
+      final booking = _Booking([250], water, lock: lock);
+      final bloc = await home(store, water: water, bookQueuedWater: booking);
+
+      await load(bloc);
+      expect(store.water.single.intakeMl, 500);
+
+      lock.complete();
+      await pumpEventQueue();
+      expect(store.water.last.intakeMl, 750);
+    });
+
+    test('a booking that fails does not keep Home from loading', () async {
+      final store = _RecordingStore();
+      final water = _Water([500]);
+      final booking = _Booking([250], water, fails: true);
+
+      await load(await home(store, water: water, bookQueuedWater: booking));
+      await pumpEventQueue();
+
+      expect(store.water.single.intakeMl, 500);
+      expect(booking.runs, 1);
+    });
+
+    test('a booking that ends after Home was closed adds nothing', () async {
+      final water = _Water([]);
+      final lock = Completer<void>();
+      final booking = _Booking([250], water, lock: lock);
+      final bloc = await home(
+        _RecordingStore(),
+        water: water,
+        bookQueuedWater: booking,
+      );
+      await load(bloc);
+      await bloc.close();
+      lock.complete();
+      await pumpEventQueue();
+      expect(booking.runs, 1);
     });
   });
 

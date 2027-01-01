@@ -75,4 +75,8 @@
         android:max="2000"
         android:progress="1250"
         android:progressDrawable="@drawable/water_widget_bar" />
+
+    <Button
+        style="@style/WaterWidgetAdd"
+        android:text="@string/water_widget_preview_add" />
 </LinearLayout>

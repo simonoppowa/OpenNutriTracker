@@ -26,9 +26,17 @@ internal class WidgetDay private constructor(
     /** How today relates to the snapshot's day: 0 on that day, 1 on the
      * next, negative when the clock or the time zone moved back past it. */
     fun daysSince(): Long {
-        val today = LocalDateTime.now().minusMinutes(offsetMinutes).toLocalDate()
-        return today.toEpochDay() - date.toEpochDay()
+        return today().toEpochDay() - date.toEpochDay()
     }
+
+    /** Whether something logged when the clock read [clock] counts for the
+     * day it is now. */
+    fun isToday(clock: LocalDateTime): Boolean = dayOf(clock) == today()
+
+    private fun today(): LocalDate = dayOf(LocalDateTime.now())
+
+    private fun dayOf(clock: LocalDateTime): LocalDate =
+        clock.minusMinutes(offsetMinutes).toLocalDate()
 
     /** Asks [provider] for one update when the day [daysAhead] after this
      * one starts, instead of at the next 30-minute poll. Not an exact

@@ -52,6 +52,10 @@ class DeleteAllUserDataUsecase {
   /// neither a health store nor an export.
   final Future<bool> Function(String profileId)? _clearHealthExport;
 
+  /// Drops what was logged for the profile of this id on the water widget and
+  /// is not in its diary yet (#532).
+  final Future<void> Function(String profileId)? _clearQueuedWater;
+
   DeleteAllUserDataUsecase(
     this._hiveDBProvider,
     this._reminders,
@@ -61,12 +65,14 @@ class DeleteAllUserDataUsecase {
     Future<void> Function()? stopAutoExport,
     Future<void> Function()? forgetDailyTotals,
     Future<bool> Function(String profileId)? clearHealthExport,
+    Future<void> Function(String profileId)? clearQueuedWater,
   }) : _calorieWidgetStore =
            calorieWidgetStore ?? HomeWidgetCalorieStore(),
        _forgetTipRecord = forgetTipRecord,
        _stopAutoExport = stopAutoExport,
        _forgetDailyTotals = forgetDailyTotals,
-       _clearHealthExport = clearHealthExport;
+       _clearHealthExport = clearHealthExport,
+       _clearQueuedWater = clearQueuedWater;
 
   /// Returns false when meals and water this profile exported may still be in
   /// the health store, which the user then has to remove there. That never
@@ -137,6 +143,9 @@ class DeleteAllUserDataUsecase {
     // Every switch takes the same lock, so which profile is active cannot
     // change between the check and the clear.
     final stillActive = await withTrackedDayLock(() async {
+      // Under the lock the booking takes as well, so that it cannot put the
+      // queued water into the emptied diary.
+      await _dropQueuedWater(profileId);
       if (_hiveDBProvider.activeProfileId != profileId) {
         // Its boxes are closed. Without them it is as a new profile is,
         // which records its boundary when it is next switched to.
@@ -181,6 +190,9 @@ class DeleteAllUserDataUsecase {
       );
     }
 
+    // Until the widget was cleared, its button could still be tapped.
+    await _dropQueuedWater(profileId);
+
     // Nothing to do unless the call above failed. Not caught here: a reset
     // may not report success while the address and the secret are still
     // stored. The AI credentials next go all the same. After a switch the
@@ -196,6 +208,20 @@ class DeleteAllUserDataUsecase {
       if (!keepShared) await _clearShared();
     }
     return exportCleared;
+  }
+
+  /// Best effort, like the widget: a queue that cannot be reached must not
+  /// keep the data.
+  Future<void> _dropQueuedWater(String profileId) async {
+    try {
+      await _clearQueuedWater?.call(profileId);
+    } catch (error, stackTrace) {
+      _log.severe(
+        'Could not clear the water queued on the widget',
+        error,
+        stackTrace,
+      );
+    }
   }
 
   Future<void> _clearShared() async {

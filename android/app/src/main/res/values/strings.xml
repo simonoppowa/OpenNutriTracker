@@ -20,4 +20,5 @@
     <!-- Sample figures for the widget picker only. -->
     <string name="water_widget_preview_amount" translatable="false">1250 ml</string>
     <string name="water_widget_preview_goal" translatable="false">of 2000 ml</string>
+    <string name="water_widget_preview_add" translatable="false">+250 ml</string>
 </resources>

@@ -202,6 +202,9 @@ class MainActivity : FlutterFragmentActivity() {
                 }
             }
 
+        // Water logged on the widget, until Dart has stored it (#532).
+        WaterWidgetQueue.register(applicationContext, flutterEngine.dartExecutor.binaryMessenger)
+
         // Keeps the app's own language picker and Android's per-app language
         // picker (Settings -> Apps -> OpenNutriTracker -> Language) telling
         // the same story. Without this the OS picker is visible but inert for

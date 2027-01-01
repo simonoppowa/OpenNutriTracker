@@ -344,6 +344,39 @@ void main() {
     });
   });
 
+  group('the water still queued on the widget (#532)', () {
+    DeleteAllUserDataUsecase usecase(Future<void> Function(String) clear) =>
+        DeleteAllUserDataUsecase(
+          provider,
+          DailyReminderScheduler(
+            ConfigRepository(ConfigDataSource(provider)),
+            _SilentNotificationService(),
+          ),
+          credentials,
+          calorieWidgetStore: widgetStore,
+          clearQueuedWater: clear,
+        );
+
+    test('goes before the diary, and again once the button is gone', () async {
+      await provider.trackedDay.put('2026-12-24', _row(DateTime(2026, 12, 24)));
+      final seen = <(String, bool, int)>[];
+      await usecase(
+        (id) async =>
+            seen.add((id, provider.trackedDay.isEmpty, widgetStore.clears)),
+      ).deleteAll();
+      expect(seen, [
+        (provider.activeProfileId, false, 0),
+        (provider.activeProfileId, true, 1),
+      ]);
+    });
+
+    test('that cannot be cleared does not keep the data', () async {
+      await provider.trackedDay.put('2026-12-24', _row(DateTime(2026, 12, 24)));
+      await usecase((_) async => throw Exception('no channel')).deleteAll();
+      expect(provider.trackedDay.isEmpty, isTrue);
+    });
+  });
+
   test('takes the AI credentials with it', () async {
     // #892. Every one of these survived the wipe, so a reset landed on
     // onboarding with the provider still selected, still enabled, and a
