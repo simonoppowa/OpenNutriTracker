@@ -94,7 +94,7 @@ void main() {
       l10nEn.weightHistoryWeightLabel,
       l10nEn.trendsWaterLabel,
       l10nEn.trendsCaloriesLabel,
-      l10nEn.trendsDailyAverageLabel,
+      l10nEn.trendsMacrosLabel,
     ]);
   });
 
@@ -197,7 +197,7 @@ void main() {
 
     final name = tester.renderObject<RenderParagraph>(
       find.descendant(
-        of: find.text(l10nEn.trendsDailyAverageLabel),
+        of: find.text(l10nEn.trendsMacrosLabel),
         matching: find.byType(RichText),
       ),
     );

@@ -10,6 +10,7 @@ import 'package:opennutritracker/core/domain/entity/app_theme_entity.dart';
 import 'package:opennutritracker/core/domain/entity/config_entity.dart';
 import 'package:opennutritracker/core/domain/entity/intake_type_entity.dart';
 import 'package:opennutritracker/core/domain/usecase/get_config_usecase.dart';
+import 'package:opennutritracker/core/utils/energy_unit.dart';
 import 'package:opennutritracker/core/utils/energy_unit_provider.dart';
 import 'package:opennutritracker/features/add_meal/domain/entity/meal_entity.dart';
 import 'package:opennutritracker/features/add_meal/domain/entity/meal_nutriments_entity.dart';
@@ -99,9 +100,12 @@ void main() {
     CustomMealFormMode mode = CustomMealFormMode.advanced,
     bool imperial = false,
     bool kJ = false,
+    EnergyUnit? unit,
   }) async {
     configRepository.mode = mode;
-    final energyUnit = EnergyUnitProvider(usesKilojoules: kJ);
+    final energyUnit = EnergyUnitProvider(
+      energyUnit: unit ?? (kJ ? EnergyUnit.kJ : EnergyUnit.kcal),
+    );
     // Tall enough that every field of the Advanced form is built.
     tester.view.physicalSize = const Size(1080, 9000);
     tester.view.devicePixelRatio = 1.0;
@@ -236,12 +240,48 @@ void main() {
       expect(nutrimentsOf(saved), thirds);
     });
 
+    for (final mode in CustomMealFormMode.values) {
+      testWidgets('Wh, ${mode.name}', (tester) async {
+        await pumpEditor(
+          tester,
+          simpleMeal(),
+          mode: mode,
+          unit: EnergyUnit.wh,
+        );
+
+        final saved = await save(tester);
+
+        expect(nutrimentsOf(saved), thirds);
+      });
+    }
+
+    testWidgets('switching from kJ to Wh and on to kcal keeps an untouched '
+        'energy', (tester) async {
+      final energyUnit = await pumpEditor(tester, customMeal(), kJ: true);
+      expect(find.text('97.6'), findsOneWidget);
+
+      energyUnit.updateEnergyUnit(EnergyUnit.wh);
+      await tester.pumpAndSettle();
+      expect(find.text('27.1'), findsOneWidget);
+      expect(
+        field('${l10nEn.mealEnergyLabel} (${l10nEn.whLabel})'),
+        findsOneWidget,
+      );
+      energyUnit.updateEnergyUnit(EnergyUnit.kcal);
+      await tester.pumpAndSettle();
+      expect(find.text('23.3'), findsOneWidget);
+
+      final saved = await save(tester);
+
+      expect(saved.nutriments.energyKcal100, 7 / 30 * 100);
+    });
+
     testWidgets(
       'switching kcal to kJ while editing keeps an untouched energy',
       (tester) async {
         final energyUnit = await pumpEditor(tester, customMeal());
 
-        energyUnit.updateUsesKilojoules(true);
+        energyUnit.updateEnergyUnit(EnergyUnit.kJ);
         await tester.pumpAndSettle();
         expect(find.text('97.6'), findsOneWidget);
 
@@ -507,7 +547,7 @@ void main() {
         );
 
         await tester.enterText(energyField(), '23.9');
-        energyUnit.updateUsesKilojoules(true);
+        energyUnit.updateEnergyUnit(EnergyUnit.kJ);
         await tester.pumpAndSettle();
         final energy = tester.widget<TextFormField>(energyField(kJ: true));
         expect(energy.controller!.text, '100.0');
@@ -516,6 +556,46 @@ void main() {
         expect(saved.nutriments.energyKcal100, 23.9);
       });
     }
+
+    for (final mode in CustomMealFormMode.values) {
+      testWidgets('energy in Wh is stored in kcal, ${mode.name}', (
+        tester,
+      ) async {
+        await pumpEditor(
+          tester,
+          simpleMeal(nutriments: hundredKcal),
+          mode: mode,
+          unit: EnergyUnit.wh,
+        );
+        expect(find.text('116.2'), findsOneWidget);
+
+        await tester.enterText(
+          field('${l10nEn.mealEnergyLabel} (${l10nEn.whLabel})'),
+          '500',
+        );
+        final saved = await save(tester);
+
+        // 500 Wh / 1.16222 = 430.21 kcal, kept to one decimal.
+        expect(saved.nutriments.energyKcal100, closeTo(430.2, 1e-9));
+      });
+    }
+
+    testWidgets('energy typed in kJ, then switching to Wh', (tester) async {
+      final energyUnit = await pumpEditor(
+        tester,
+        customMeal(nutriments: hundredKcal),
+        kJ: true,
+      );
+
+      // 836.8 kJ is 200 kcal.
+      await tester.enterText(energyField(kJ: true), '836.8');
+      energyUnit.updateEnergyUnit(EnergyUnit.wh);
+      await tester.pumpAndSettle();
+      expect(find.text('232.4'), findsOneWidget);
+      final saved = await save(tester);
+
+      expect(saved.nutriments.energyKcal100, 200);
+    });
 
     testWidgets('energy, then switching kJ to kcal', (tester) async {
       final energyUnit = await pumpEditor(
@@ -526,7 +606,7 @@ void main() {
       expect(find.text('418.4'), findsOneWidget);
 
       await tester.enterText(energyField(kJ: true), '1750.6');
-      energyUnit.updateUsesKilojoules(false);
+      energyUnit.updateEnergyUnit(EnergyUnit.kcal);
       await tester.pumpAndSettle();
       expect(find.text('418.4'), findsOneWidget);
       final saved = await save(tester);
@@ -543,7 +623,7 @@ void main() {
       );
 
       await tester.enterText(energyField(), '');
-      energyUnit.updateUsesKilojoules(true);
+      energyUnit.updateEnergyUnit(EnergyUnit.kJ);
       await tester.pumpAndSettle();
       await tester.enterText(energyField(kJ: true), '100.0');
       final saved = await save(tester);

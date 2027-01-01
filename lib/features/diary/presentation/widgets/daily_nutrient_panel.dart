@@ -81,18 +81,19 @@ class DailyNutrientPanel extends StatefulWidget {
   static const double defaultMagnesiumRefMg = 355.0; // non-binary midpoint
   // #1624: used only without a profile; with one, the IOM row applies.
   // Where the female and male RDAs differ these are the adult midpoints.
+  // At most one decimal: the home screen widget rounds its goals to that.
   static const double defaultZincRefMg = 9.5;
   static const double defaultPhosphorusRefMg = 700.0;
   static const double defaultVitaminARefUg = 800.0;
   static const double defaultVitaminCRefMg = 82.5;
   static const double defaultVitaminB6RefMg = 1.3;
   static const double defaultNiacinRefMg = 15.0;
-  static const double defaultThiaminRefMg = 1.15;
+  static const double defaultThiaminRefMg = 1.2;
   static const double defaultRiboflavinRefMg = 1.2;
   static const double defaultPantothenicAcidRefMg = 5.0;
   static const double defaultVitaminERefMg = 15.0;
   static const double defaultCopperRefMg = 0.9;
-  static const double defaultManganeseRefMg = 2.05;
+  static const double defaultManganeseRefMg = 2.1;
   static const double defaultSeleniumRefUg = 55.0;
 
   /// Pure helpers that prefer the user's [TrackedDayEntity] per-nutrient
@@ -149,6 +150,76 @@ class DailyNutrientPanel extends StatefulWidget {
 
   static double resolveMagnesiumReference(TrackedDayEntity? trackedDay) =>
       trackedDay?.magnesiumGoal ?? defaultMagnesiumRefMg;
+
+  /// The reference the panel shows for [nutrientKey]: the day's own goal,
+  /// else the IOM row for [user], else the published default. Null for a
+  /// key that is not one of [NutrientPanelKeys.all]. The home screen
+  /// widget reads its goals here, so it cannot disagree with the panel.
+  static double? referenceFor(
+    String nutrientKey,
+    UserEntity? user,
+    TrackedDayEntity? trackedDay,
+  ) {
+    double pick(double? own, double fallback) =>
+        own ?? defaultReferenceFor(nutrientKey, user, fallback);
+    final td = trackedDay;
+    switch (nutrientKey) {
+      case NutrientPanelKeys.fiber:
+        return pick(td?.fibreGoal, defaultFibreRefG);
+      case NutrientPanelKeys.sodium:
+        return pick(td?.sodiumGoal, defaultSodiumRefMg);
+      case NutrientPanelKeys.saturatedFat:
+        return resolveSatFatReference(td);
+      case NutrientPanelKeys.sugar:
+        return resolveSugarsReference(td);
+      case NutrientPanelKeys.calcium:
+        return pick(td?.calciumGoal, defaultCalciumRefMg);
+      case NutrientPanelKeys.iron:
+        return pick(
+          td?.ironGoal,
+          _DailyNutrientPanelState._ironRefForUser(user),
+        );
+      case NutrientPanelKeys.potassium:
+        return pick(td?.potassiumGoal, defaultPotassiumRefMg);
+      case NutrientPanelKeys.vitaminD:
+        return pick(td?.vitaminDGoal, defaultVitaminDRefUg);
+      case NutrientPanelKeys.vitaminB12:
+        return pick(td?.vitaminB12Goal, defaultVitaminB12RefUg);
+      case NutrientPanelKeys.magnesium:
+        return pick(
+          td?.magnesiumGoal,
+          _DailyNutrientPanelState._magnesiumRefForUser(user),
+        );
+      // #1624: no per-day goal fields yet, as in the panel below.
+      case NutrientPanelKeys.zinc:
+        return pick(null, defaultZincRefMg);
+      case NutrientPanelKeys.phosphorus:
+        return pick(null, defaultPhosphorusRefMg);
+      case NutrientPanelKeys.vitaminA:
+        return pick(null, defaultVitaminARefUg);
+      case NutrientPanelKeys.vitaminC:
+        return pick(null, defaultVitaminCRefMg);
+      case NutrientPanelKeys.vitaminB6:
+        return pick(null, defaultVitaminB6RefMg);
+      case NutrientPanelKeys.niacin:
+        return pick(null, defaultNiacinRefMg);
+      case NutrientPanelKeys.thiamin:
+        return pick(null, defaultThiaminRefMg);
+      case NutrientPanelKeys.riboflavin:
+        return pick(null, defaultRiboflavinRefMg);
+      case NutrientPanelKeys.pantothenicAcid:
+        return pick(null, defaultPantothenicAcidRefMg);
+      case NutrientPanelKeys.vitaminE:
+        return pick(null, defaultVitaminERefMg);
+      case NutrientPanelKeys.copper:
+        return pick(null, defaultCopperRefMg);
+      case NutrientPanelKeys.manganese:
+        return pick(null, defaultManganeseRefMg);
+      case NutrientPanelKeys.selenium:
+        return pick(null, defaultSeleniumRefUg);
+    }
+    return null;
+  }
 
   @override
   State<DailyNutrientPanel> createState() => _DailyNutrientPanelState();

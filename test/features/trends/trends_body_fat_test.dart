@@ -26,6 +26,8 @@ import 'package:opennutritracker/generated/l10n.dart';
 import 'package:provider/provider.dart';
 
 import '../../fixture/user_entity_fixtures.dart';
+import '../../helpers/test_l10n.dart';
+import '../../helpers/trends_tiles.dart';
 
 class _NoTrackedDays extends Fake implements GetTrackedDayUsecase {
   @override
@@ -127,16 +129,22 @@ void main() {
   }
 
   testWidgets('without a reading Trends shows nothing about body fat, and '
-      'the first one brings the card', (tester) async {
+      'the first one brings its tile and card', (tester) async {
     final bloc = buildBloc();
     locator.registerSingleton<TrendsBloc>(bloc);
     await pump(tester);
-    expect(find.byType(LineChart), findsWidgets);
-    expect(find.byType(BodyFatCard), findsNothing);
+    expect(find.text(l10nEn.trendsCaloriesLabel), findsOneWidget);
+    expect(trendsTile('body-fat'), findsNothing);
+    expect(find.text(l10nEn.bodyFatLabel), findsNothing);
 
     bodyFat.entries = [_reading(0, 22), _reading(3, 23)];
     bloc.add(const RefreshTrendsEvent());
     await tester.pumpAndSettle();
+    expect(
+      find.descendant(of: trendsTile('body-fat'), matching: find.text('22%')),
+      findsOneWidget,
+    );
+    await openTrendsTile(tester, 'body-fat');
 
     final chart = tester.widget<LineChart>(
       find.descendant(
@@ -168,6 +176,7 @@ void main() {
     await pump(tester);
     bloc.add(const LoadTrendsEvent(rangeDays: 0));
     await tester.pumpAndSettle();
+    await openTrendsTile(tester, 'body-fat');
 
     final chart = tester.widget<LineChart>(
       find.descendant(

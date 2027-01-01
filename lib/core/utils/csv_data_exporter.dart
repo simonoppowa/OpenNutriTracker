@@ -91,6 +91,10 @@ class CsvDataExporter {
     // entry is in (#1562); `type` is then `snack`, which is where a build
     // without this column lists it.
     'extra_meal',
+    // Appended after them, so older files read the same. Mirrors
+    // `MealDBO.fixedTotals` (#705): `true` on a Quick Add saved without a
+    // weight, empty everywhere else.
+    'meal_fixed_totals',
     // Appended last for the same reason (#1624).
     'thiamin_per_100g',
     'riboflavin_per_100g',
@@ -199,6 +203,7 @@ class CsvDataExporter {
         _cell(meal.backendSource),
         _flag(meal.machineTranslatedName),
         _cell(ExtraMealName.clean(intake.extraMeal)),
+        _cell(meal.fixedTotals == true ? 'true' : null),
         _num(n.thiamin100),
         _num(n.riboflavin100),
         _num(n.pantothenicAcid100),
@@ -331,6 +336,7 @@ class CsvDataExporter {
         machineTranslatedName: _parseFlag(row['meal_machine_translated_name']),
         nutriments: nutriments,
         dataVersion: _double(row['meal_data_version'])?.toInt(),
+        fixedTotals: row['meal_fixed_totals']?.trim() == 'true' ? true : null,
       );
       _checkDate(row, 'date_time');
       final loggedAt = _loggedAt(row, 'date_time');

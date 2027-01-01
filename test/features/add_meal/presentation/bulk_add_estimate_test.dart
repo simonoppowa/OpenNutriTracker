@@ -5,6 +5,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:get_it/get_it.dart';
 import 'package:opennutritracker/core/domain/entity/intake_type_entity.dart';
 import 'package:opennutritracker/core/utils/ai_credential_storage.dart';
+import 'package:opennutritracker/core/utils/energy_macros_visibility.dart';
+import 'package:opennutritracker/core/utils/energy_unit.dart';
 import 'package:opennutritracker/core/utils/energy_unit_provider.dart';
 import 'package:opennutritracker/core/utils/navigation_options.dart';
 import 'package:opennutritracker/features/add_meal/domain/entity/meal_entity.dart';
@@ -167,7 +169,8 @@ Future<LogTray> _open(
   ),
   Map<int, MealEstimate> answer = const {0: _estimate},
   bool withToast = false,
-  bool kilojoules = false,
+  EnergyUnit energyUnit = EnergyUnit.kcal,
+  bool showEnergyAndMacros = true,
   Locale? locale,
   double textScale = 1,
 }) async {
@@ -185,8 +188,16 @@ Future<LogTray> _open(
   );
   final tray = LogTray();
   await tester.pumpWidget(
-    ChangeNotifierProvider(
-      create: (_) => EnergyUnitProvider(usesKilojoules: kilojoules),
+    MultiProvider(
+      providers: [
+        ChangeNotifierProvider(
+          create: (_) => EnergyUnitProvider(energyUnit: energyUnit),
+        ),
+        ChangeNotifierProvider(
+          create: (_) =>
+              EnergyMacrosVisibilityProvider(shown: showEnergyAndMacros),
+        ),
+      ],
       child: MaterialApp(
         locale: locale,
         localizationsDelegates: const [
@@ -275,6 +286,38 @@ void main() {
     expect(logged.meal.source, MealSourceEntity.aiEstimate);
     expect(logged.unit, 'serving');
     expect(logged.kcal, closeTo(520, .01));
+  });
+
+  testWidgets('with calories and macros hidden it names only the amount and '
+      'the protein, and can still be accepted (#1312)', (tester) async {
+    final tray = await _open(tester, showEnergyAndMacros: false);
+    void expectHidden() {
+      expect(find.textContaining('520'), findsNothing);
+      expect(find.textContaining(l10nEn.kcalLabel), findsNothing);
+      expect(
+        find.textContaining('${l10nEn.carbsLabelShort.toUpperCase()} 60'),
+        findsNothing,
+      );
+      expect(
+        find.textContaining('${l10nEn.fatLabelShort.toUpperCase()} 20'),
+        findsNothing,
+      );
+    }
+
+    expect(find.text(l10nEn.aiEstimateLabel), findsOneWidget);
+    expect(find.text('2 servings'), findsOneWidget);
+    expect(
+      find.text('${l10nEn.proteinLabelShort.toUpperCase()} 25'),
+      findsOneWidget,
+    );
+    expectHidden();
+
+    await tester.tap(_rowButton(l10nEn.aiEstimateUseLabel));
+    await tester.pumpAndSettle();
+    expectHidden();
+    await tester.tap(_submit());
+    await tester.pumpAndSettle();
+    expect(tray.items.single.kcal, closeTo(520, .01));
   });
 
   testWidgets('a row without an estimate offers none', (tester) async {
@@ -417,7 +460,7 @@ void main() {
   });
 
   testWidgets('in kJ, energy left alone does not drift', (tester) async {
-    final tray = await _open(tester, kilojoules: true);
+    final tray = await _open(tester, energyUnit: EnergyUnit.kJ);
     await tester.tap(_rowButton(l10nEn.aiEstimateEditLabel));
     await tester.pumpAndSettle();
     expect(find.text(l10nEn.quickAddEnergyLabelKj), findsOneWidget);
@@ -428,10 +471,37 @@ void main() {
     expect(tray.items.single.kcal, closeTo(520, 1e-9));
   });
 
+  testWidgets('in Wh, energy left alone does not drift', (tester) async {
+    final tray = await _open(tester, energyUnit: EnergyUnit.wh);
+    await tester.tap(_rowButton(l10nEn.aiEstimateEditLabel));
+    await tester.pumpAndSettle();
+    expect(find.text(l10nEn.quickAddEnergyLabelWh), findsOneWidget);
+    // 520 kcal is 604.4 Wh.
+    expect(find.text('604'), findsOneWidget);
+    await tester.tap(_button('edit-estimate-use'));
+    await tester.pumpAndSettle();
+    await tester.tap(_submit());
+    await tester.pumpAndSettle();
+    expect(tray.items.single.kcal, closeTo(520, 1e-9));
+  });
+
+  testWidgets('in Wh, typed energy is stored in kcal', (tester) async {
+    final tray = await _open(tester, energyUnit: EnergyUnit.wh);
+    await tester.tap(_rowButton(l10nEn.aiEstimateEditLabel));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.widgetWithText(TextField, '604'), '500');
+    await tester.pumpAndSettle();
+    await tester.tap(_button('edit-estimate-use'));
+    await tester.pumpAndSettle();
+    await tester.tap(_submit());
+    await tester.pumpAndSettle();
+    expect(tray.items.single.kcal, closeTo(1800 / 4.184, 1e-9));
+  });
+
   testWidgets('in kJ, the largest estimate can be used', (tester) async {
     final tray = await _open(
       tester,
-      kilojoules: true,
+      energyUnit: EnergyUnit.kJ,
       answer: const {
         0: MealEstimate(kcal: 5000, carbs: 500, fat: 200, protein: 300),
       },

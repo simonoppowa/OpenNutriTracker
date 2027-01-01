@@ -8,8 +8,6 @@
   "additionalInfoLabelCustom": "自定义餐食项目",
   "additionalInfoLabelFDC": "更多信息请查看\nFoodData Central",
   "additionalInfoLabelSource": "更多信息请查看\n{sourceName}",
-  "foodSourcesAlwaysEnabledLabel": "始终启用",
-  "foodSourcesHelpText": "搜索结果来自这些食品数据库。Open Food Facts 提供产品和条形码搜索，始终处于启用状态。",
   "machineTranslatedNameHint": "名称为自动翻译",
   "measureUnitBar": "{count, plural, other{条}}",
   "@measureUnitBar": {
@@ -536,7 +534,6 @@
   "onboardingGoalQuestionSubtitle": "您当前的体重目标是什么？",
   "onboardingFoodSourcesEnabledCount": "已启用 {total} 个中的 {enabled} 个",
   "onboardingGoalSuggestedBadge": "建议",
-  "onboardingGoalSuggestionBmi": "您的 BMI 为 {bmi}——世界卫生组织：{status}。",
   "onboardingGoalSuggestionTarget": "根据您填写的目标体重。",
   "onboardingHeightExampleHintCm": "例如：170",
   "onboardingHeightExampleHintFt": "例如：5.8",

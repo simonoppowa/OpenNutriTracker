@@ -19,11 +19,13 @@ import 'package:opennutritracker/core/domain/usecase/get_tracked_day_usecase.dar
 import 'package:opennutritracker/core/domain/usecase/set_day_boundary_usecase.dart';
 import 'package:opennutritracker/core/styles/accent_colors.dart';
 import 'package:opennutritracker/core/utils/ai_credential_storage.dart';
+import 'package:opennutritracker/core/utils/energy_unit.dart';
 import 'package:opennutritracker/core/utils/energy_unit_provider.dart';
 import 'package:opennutritracker/core/utils/locator.dart';
 import 'package:opennutritracker/core/utils/theme_mode_provider.dart';
 import 'package:opennutritracker/features/add_meal/domain/usecase/run_ai_endpoint_probe_usecase.dart';
 import 'package:opennutritracker/features/profile/presentation/bloc/profile_bloc.dart';
+import 'package:opennutritracker/features/settings/domain/daily_totals_service.dart';
 import 'package:opennutritracker/features/settings/presentation/bloc/settings_bloc.dart';
 import 'package:opennutritracker/features/settings/presentation/widgets/accent_colour_screen.dart';
 import 'package:opennutritracker/features/settings/settings_screen.dart';
@@ -32,6 +34,7 @@ import 'package:opennutritracker/generated/l10n.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:provider/provider.dart';
 
+import '../../helpers/fake_daily_totals_service.dart';
 import '../../helpers/fake_hive_db_provider.dart';
 import '../../helpers/fake_reload_blocs.dart';
 import '../../helpers/test_l10n.dart';
@@ -207,6 +210,7 @@ void main() {
       ..registerSingleton<TrendsBloc>(_TrendsBloc(otherReloads))
       ..registerSingleton<ProfileBloc>(_ProfileBloc(otherReloads))
       ..registerSingleton<SettingsBloc>(settingsBloc)
+      ..registerSingleton<DailyTotalsService>(FakeDailyTotalsService())
       ..registerSingleton<AiCredentialStorage>(
         AiCredentialStorage(_EmptyStorage()),
       )
@@ -333,7 +337,19 @@ void main() {
       l10nEn.settingsEnergyUnitLabel,
       from: l10nEn.energyUnitKcalLabel,
       to: l10nEn.energyUnitKjLabel,
-      expectApplied: (changed) => expect(energyUnit.usesKilojoules, changed),
+      expectApplied: (changed) => expect(
+        energyUnit.energyUnit,
+        changed ? EnergyUnit.kJ : EnergyUnit.kcal,
+      ),
+    ),
+    'energy unit, Wh': choice(
+      l10nEn.settingsEnergyUnitLabel,
+      from: l10nEn.energyUnitKcalLabel,
+      to: l10nEn.energyUnitWhLabel,
+      expectApplied: (changed) => expect(
+        energyUnit.energyUnit,
+        changed ? EnergyUnit.wh : EnergyUnit.kcal,
+      ),
     ),
     // The row does not say which theme is set.
     'theme': (
@@ -481,7 +497,7 @@ void main() {
       if (name == 'theme') {
         expect(theme.appTheme, AppThemeEntity.dark);
       } else {
-        expect(energyUnit.usesKilojoules, isTrue);
+        expect(energyUnit.energyUnit, EnergyUnit.kJ);
       }
     });
   }

@@ -122,6 +122,7 @@ List<ParsedMealItem> _heldToLine(List<ParsedMealItem> candidates, String line) {
       else
         ParsedMealItem(
           query: item.query,
+          userQuery: item.userQuery,
           quantity: item.quantity,
           portion: item.portion,
           unitUnconfirmed: isUnconfirmed(item),

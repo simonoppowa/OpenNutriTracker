@@ -10,6 +10,7 @@ import 'package:opennutritracker/core/domain/usecase/update_logged_meal_usecase.
 import 'package:opennutritracker/core/utils/barcode_validator.dart';
 import 'package:opennutritracker/core/utils/extensions.dart';
 import 'package:opennutritracker/core/utils/id_generator.dart';
+import 'package:opennutritracker/core/utils/off_const.dart';
 import 'package:opennutritracker/core/utils/tracked_day_lock.dart';
 import 'package:opennutritracker/features/add_meal/domain/entity/meal_entity.dart';
 import 'package:opennutritracker/features/add_meal/domain/entity/meal_nutriments_entity.dart';
@@ -149,7 +150,18 @@ class EditMealBloc extends Bloc<EditMealEvent, EditMealState> {
     // The values are the totals of one serving nobody weighed (#1751): the
     // sizes and the unit are then not used.
     bool countedInServings = false,
+    // Saved to the user's own foods. A database food becomes a custom one, so
+    // the correction is what a scan and Recent offer from then on (#506). A
+    // one-off edit stays a food of its database, and an AI estimate always
+    // stays marked as one (#1640).
+    bool asOwnFood = false,
   }) {
+    final source =
+        asOwnFood &&
+            oldMealEntity.source != MealSourceEntity.recipe &&
+            !oldMealEntity.isAiEstimate
+        ? MealSourceEntity.custom
+        : oldMealEntity.source;
     final double factorTo100g = countedInServings
         ? 100 / MealEntity.countedServing
         : factorTo100gFromBase(baseQuantity);
@@ -215,7 +227,12 @@ class EditMealBloc extends Bloc<EditMealEvent, EditMealState> {
       ),
       name: nameText.toStringOrNull(),
       brands: brandsText.toStringOrNull(),
-      url: oldMealEntity.url,
+      // A custom food only shows where it came from by this link, see
+      // MealEntity.creditedSource.
+      url: oldMealEntity.url ??
+          (asOwnFood && oldMealEntity.hasOffBarcode
+              ? OFFConst.productPageUrl(oldMealEntity.code!)
+              : null),
       thumbnailImageUrl: oldMealEntity.thumbnailImageUrl,
       mainImageUrl: oldMealEntity.mainImageUrl,
       mealQuantity: mealQuantityText.toStringOrNull(),
@@ -233,7 +250,7 @@ class EditMealBloc extends Bloc<EditMealEvent, EditMealState> {
           ? oldMealEntity.servingSize
           : null,
       nutriments: newMealNutriments,
-      source: oldMealEntity.source,
+      source: source,
       // An edited copy still comes from that database, whose licence asks
       // for the credit; without it the page names FoodData Central.
       backendSource: oldMealEntity.backendSource,
@@ -243,7 +260,7 @@ class EditMealBloc extends Bloc<EditMealEvent, EditMealState> {
           nameText.trim() == oldMealEntity.name?.trim(),
       // What the user typed replaces the OFF record, so meal detail must not
       // hydrate over it (#1597).
-      detailed: oldMealEntity.source == MealSourceEntity.off,
+      detailed: source == MealSourceEntity.off,
       // #64 follow-up: a freshly-picked local photo wins over what was
       // on the old entity; a clear flag means the user removed the
       // photo and the slug should be wiped from the saved meal.

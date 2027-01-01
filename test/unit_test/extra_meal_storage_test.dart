@@ -445,9 +445,11 @@ void main() {
       final lines = CsvDataExporter.intakesToCsv([
         _dbo('a', type: IntakeTypeDBO.lunch),
       ]).trim().split('\n');
-      final column = lines.first.split(',').indexOf('extra_meal');
+      // A file from before #1562 had neither this column nor any appended
+      // after it (#705). No cell of this row has a comma in it.
+      final cut = lines.first.split(',').indexOf('extra_meal');
       final old = lines
-          .map((line) => line.split(',').take(column).join(','))
+          .map((line) => line.split(',').take(cut).join(','))
           .join('\n');
       expect(old, isNot(contains('extra_meal')));
 

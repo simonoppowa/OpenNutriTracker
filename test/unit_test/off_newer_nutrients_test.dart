@@ -457,7 +457,7 @@ void main() {
         ]).trim().split('\n'))
           line.split(',')..length -= _values.length,
       ];
-      expect(rows.first.last, 'extra_meal');
+      expect(rows.first.last, 'meal_fixed_totals');
 
       final n = read(
         CsvDataExporter.parseIntakesFromCsv(
@@ -466,6 +466,24 @@ void main() {
       );
       expect(_newerOf(n), _allUnknown);
       expect(n.niacin100, 4);
+    });
+
+    test('CSV keeps them apart from the mark of a weightless Quick Add', () {
+      final meal = _intake(_dbo()).meal;
+      for (final fixed in [true, null]) {
+        final back = CsvDataExporter.parseIntakesFromCsv(
+          CsvDataExporter.intakesToCsv([
+            _intake(_dbo())
+              ..meal = MealDBO.fromJson(
+                meal.toJson()
+                  ..['nutriments'] = meal.nutriments.toJson()
+                  ..['fixedTotals'] = fixed,
+              ),
+          ]),
+        ).single;
+        expect(back.meal.fixedTotals, fixed);
+        expect(_newerOf(read(back)), _values);
+      }
     });
 
     test('2.7.0 reads a CSV of this version and ignores the columns', () {
