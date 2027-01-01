@@ -1,6 +1,10 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:get_it/get_it.dart';
+import 'package:opennutritracker/core/data/data_source/custom_meal_data_source.dart';
+import 'package:opennutritracker/core/data/dbo/meal_dbo.dart';
 import 'package:opennutritracker/core/domain/entity/intake_entity.dart';
 import 'package:opennutritracker/core/domain/entity/intake_type_entity.dart';
 import 'package:opennutritracker/core/presentation/widgets/intake_card.dart';
@@ -75,7 +79,16 @@ Widget wrap(
   ),
 );
 
+class _EmptyLibrary extends Fake implements CustomMealDataSource {
+  @override
+  List<MealDBO> getAllCustomMeals() => [];
+  @override
+  Stream<void> watch() => const Stream.empty();
+}
+
 void main() {
+  setUp(() => GetIt.I.registerSingleton<CustomMealDataSource>(_EmptyLibrary()));
+  tearDown(() => GetIt.I.reset());
   for (final (sort, label) in [
     (DiarySortType.protein, '7.5 g protein'),
     (DiarySortType.carbs, '30.0 g carbs'),
@@ -131,6 +144,19 @@ void main() {
     final context = tester.element(find.byType(IntakeCard));
     final s = S.of(context);
     expect(find.text('30,0 ${s.gramUnit} ${s.carbsLabel}'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('at twice the font size a long name wraps onto a second line', (
+    tester,
+  ) async {
+    await tester.pumpWidget(wrap(null, scale: 2));
+    await tester.pump();
+    final name = tester.renderObject<RenderParagraph>(
+      find.text(intake().meal.name!),
+    );
+    final oneLine = name.getFullHeightForCaret(const TextPosition(offset: 0));
+    expect(name.size.height, greaterThan(oneLine * 1.5));
     expect(tester.takeException(), isNull);
   });
 }

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:opennutritracker/core/domain/entity/user_entity.dart';
+import 'package:opennutritracker/core/utils/energy_unit.dart';
 import 'package:opennutritracker/core/utils/energy_unit_provider.dart';
 import 'package:opennutritracker/features/home/presentation/bloc/home_bloc.dart';
 import 'package:opennutritracker/features/profile/presentation/bloc/profile_bloc.dart';
@@ -15,6 +16,9 @@ import '../../../../helpers/test_l10n.dart';
 class _FakeSettingsBloc extends Fake implements SettingsBloc {
   @override
   Future<double> getKcalAdjustment() async => 300;
+
+  @override
+  Future<double?> getFixedKcalGoal() async => null;
 }
 
 class _FakeProfileBloc extends Fake implements ProfileBloc {
@@ -25,10 +29,10 @@ class _FakeProfileBloc extends Fake implements ProfileBloc {
 
 class _FakeHomeBloc extends Fake implements HomeBloc {}
 
-Future<void> _pumpDialog(WidgetTester tester, {required bool usesKj}) async {
+Future<void> _pumpDialog(WidgetTester tester, EnergyUnit energyUnit) async {
   await tester.pumpWidget(
     ChangeNotifierProvider(
-      create: (_) => EnergyUnitProvider(usesKilojoules: usesKj),
+      create: (_) => EnergyUnitProvider(energyUnit: energyUnit),
       child: MaterialApp(
         localizationsDelegates: const [S.delegate],
         supportedLocales: S.supportedLocales,
@@ -49,16 +53,25 @@ void main() {
   testWidgets('the title names kJ when energy is shown in kJ (#1368)', (
     tester,
   ) async {
-    await _pumpDialog(tester, usesKj: true);
+    await _pumpDialog(tester, EnergyUnit.kJ);
 
-    expect(find.text(l10nEn.settingsKjAdjustmentLabel), findsOneWidget);
-    expect(find.text(l10nEn.settingsKcalAdjustmentLabel), findsNothing);
+    expect(find.text(l10nEn.settingsKjGoalLabel), findsOneWidget);
+    expect(find.text(l10nEn.settingsKcalGoalLabel), findsNothing);
+  });
+
+  testWidgets('the title names Wh when energy is shown in Wh (#1716)', (
+    tester,
+  ) async {
+    await _pumpDialog(tester, EnergyUnit.wh);
+
+    expect(find.text(l10nEn.settingsWhGoalLabel), findsOneWidget);
+    expect(find.text(l10nEn.settingsKcalGoalLabel), findsNothing);
   });
 
   testWidgets('the title names kcal otherwise', (tester) async {
-    await _pumpDialog(tester, usesKj: false);
+    await _pumpDialog(tester, EnergyUnit.kcal);
 
-    expect(find.text(l10nEn.settingsKcalAdjustmentLabel), findsOneWidget);
-    expect(find.text(l10nEn.settingsKjAdjustmentLabel), findsNothing);
+    expect(find.text(l10nEn.settingsKcalGoalLabel), findsOneWidget);
+    expect(find.text(l10nEn.settingsKjGoalLabel), findsNothing);
   });
 }

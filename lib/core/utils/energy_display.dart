@@ -1,83 +1,62 @@
 import 'package:flutter/widgets.dart';
-import 'package:opennutritracker/core/utils/calc/unit_calc.dart';
-import 'package:opennutritracker/core/utils/energy_unit.dart';
 import 'package:opennutritracker/core/utils/energy_unit_provider.dart';
 import 'package:opennutritracker/generated/l10n.dart';
 import 'package:provider/provider.dart';
 
-/// Display-layer helpers for rendering energy values in kcal, kJ or Wh.
-///
-/// Internal storage stays in kcal everywhere. These helpers convert values
-/// only when they are displayed.
+/// Display-layer helpers for rendering energy values in kcal, kJ or
+/// Wh, depending on the user's setting (#177, #1716). Internal storage
+/// stays in kcal everywhere — these helpers only translate at the point
+/// values are shown.
 class EnergyDisplay {
-  /// Returns the localized energy unit suffix.
+  /// Returns the localised energy unit suffix ("kcal", "kJ" or "Wh").
   static String unitLabel(BuildContext context) {
     final energyUnit = context.watch<EnergyUnitProvider>().energyUnit;
-    return _unitLabel(context, energyUnit);
+    return energyUnit.label(S.of(context));
   }
 
-  /// Same as [unitLabel], but reads the provider without subscribing.
+  /// Same as [unitLabel] but reads the provider without subscribing —
+  /// safe to call from event handlers that don't need to rebuild on
+  /// change.
   static String unitLabelStatic(BuildContext context) {
-    final energyUnit = Provider.of<EnergyUnitProvider>(
-      context,
-      listen: false,
-    ).energyUnit;
-    return _unitLabel(context, energyUnit);
+    final energyUnit =
+        Provider.of<EnergyUnitProvider>(context, listen: false).energyUnit;
+    return energyUnit.label(S.of(context));
   }
 
-  /// Returns the localized label for the selected energy unit.
-  static String _unitLabel(BuildContext context, EnergyUnit energyUnit) {
-    switch (energyUnit) {
-      case EnergyUnit.kcal:
-        return S.of(context).kcalLabel;
-      case EnergyUnit.kJ:
-        return S.of(context).kjLabel;
-      case EnergyUnit.wh:
-        return S.of(context).whLabel;
-    }
-  }
-
-  /// Converts a stored kcal value into the currently selected display unit.
+  /// Convert a stored kcal value into the display value for the
+  /// currently-selected unit.
   static double convert(BuildContext context, double kcal) {
-    final energyUnit = context.watch<EnergyUnitProvider>().energyUnit;
-
-    switch (energyUnit) {
-      case EnergyUnit.kcal:
-        return kcal;
-      case EnergyUnit.kJ:
-        return UnitCalc.kcalToKj(kcal);
-      case EnergyUnit.wh:
-        return UnitCalc.kcalToWh(kcal);
-    }
+    return context.watch<EnergyUnitProvider>().energyUnit.fromKcal(kcal);
   }
 
-  /// Returns the rounded display value.
+  /// The whole number a stored kcal value shows as in the
+  /// currently-selected unit. Rounded to nearest, not truncated, so the
+  /// same value reads the same on every screen (#1469).
   static int displayValue(BuildContext context, double kcal) {
     return convert(context, kcal).round();
   }
 
-  /// Formats a stored kcal value without its unit suffix.
+  /// Format a stored kcal value as an integer string in the
+  /// currently-selected unit (without the unit suffix).
   static String formatValue(BuildContext context, double kcal) {
     return displayValue(context, kcal).toString();
   }
 
-  /// Formats a stored kcal value as `"<value> <unit>"`.
+  /// Convenience: format a stored kcal value as `"<value> <unit>"`.
   static String formatWithUnit(BuildContext context, double kcal) {
     return '${formatValue(context, kcal)} ${unitLabel(context)}';
   }
 
-  /// Sums the rounded display values of individual rows.
-  ///
-  /// This keeps the total consistent with the values shown in the list.
+  /// The total under a list of rows that each show [kcals] through
+  /// [formatWithUnit]: the sum of the rounded rows, so the figures on
+  /// screen add up. Rounding the exact sum instead can drift from the
+  /// rows by up to half a unit per row: 80.4 + 14.4 shows as "80" and
+  /// "14", which this totals as "94" where the exact sum reads "95".
   static String formatSumWithUnit(
     BuildContext context,
     Iterable<double> kcals,
   ) {
-    final sum = kcals.fold<int>(
-      0,
-      (sum, kcal) => sum + displayValue(context, kcal),
-    );
-
+    final sum = kcals.fold(0, (sum, kcal) => sum + displayValue(context, kcal));
     return '$sum ${unitLabel(context)}';
   }
 }

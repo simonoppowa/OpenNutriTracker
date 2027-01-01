@@ -2,6 +2,7 @@ import 'package:opennutritracker/core/utils/calc/unit_calc.dart';
 import 'package:opennutritracker/features/add_meal/util/portion_unit.dart';
 import 'package:opennutritracker/features/add_meal/domain/entity/meal_entity.dart';
 import 'package:opennutritracker/features/meal_detail/presentation/bloc/meal_detail_bloc.dart';
+import 'package:opennutritracker/features/meal_detail/util/package_portion.dart';
 
 /// Converts a user-entered amount into the base unit the nutriment values
 /// are expressed in (grams or millilitres).
@@ -21,6 +22,10 @@ double convertQuantityToBaseUnit(
   String unit,
   MealEntity meal,
 ) {
+  // Whole packages. A food that offers none leaves the amount alone, as one
+  // without a serving does below.
+  if (isPackageUnit(unit)) return quantity * (packageAmountOf(meal) ?? 1);
+
   // A named portion scales by its own weight. Falls through to the old
   // serving path when the food has no portion list — every meal that is not
   // a fresh backend search result — so nothing that worked before changes.

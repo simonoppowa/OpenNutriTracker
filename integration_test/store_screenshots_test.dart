@@ -97,7 +97,8 @@ const int _brandAccentIndex = 7;
 /// the *index* yields `Color(0x00000007)` — transparent near-black, not the
 /// brand green, and every screenshot would have shipped with a broken accent.
 /// Read from the app's own list so the constant and the palette cannot drift.
-final int _brandAccentArgb = accentPresetColors[_brandAccentIndex].toARGB32();
+final int _brandAccentArgb =
+    accentPresetColors[_brandAccentIndex].toARGB32();
 
 /// Written into the app's own documents directory rather than handed back
 /// over a `flutter drive` channel. The host pulls them out of the simulator
@@ -182,9 +183,11 @@ void main() {
         true,
         AppThemeEntity.light,
         const Locale('en'),
-        EnergyUnit.kcal, // kcal
+        EnergyUnit.kcal,
         false, // Material You off — see _brandAccentIndex
         _brandAccentArgb,
+        showEnergyAndMacros: true,
+        compactLayout: false,
       );
       // "Give boot up to 30 seconds, then settle" belongs in pumpAndSettle's
       // *third* argument. The first is the interval between pumps, and under
@@ -211,16 +214,14 @@ void main() {
       expect(
         find.byType(MainScreen),
         findsOneWidget,
-        reason:
-            'the seeded profile should skip onboarding and land on '
+        reason: 'the seeded profile should skip onboarding and land on '
             'MainScreen; a fresh-install onboarding screen here means the '
             'seed did not take',
       );
       expect(
         find.byType(DemoModeBanner),
         findsNothing,
-        reason:
-            'setConfigIsDemoData(false) did not take — every capture '
+        reason: 'setConfigIsDemoData(false) did not take — every capture '
             'would carry the demo banner (#1075)',
       );
 
@@ -353,7 +354,10 @@ Future<void> _tapNav(WidgetTester tester, String identifier) async {
 /// order because the calendar is one of its children.
 Future<void> _scrollDiaryTo(WidgetTester tester, Finder target) async {
   final scrollable = find
-      .descendant(of: find.byType(DiaryPage), matching: find.byType(Scrollable))
+      .descendant(
+        of: find.byType(DiaryPage),
+        matching: find.byType(Scrollable),
+      )
       .first;
 
   // Back to the top before searching. `scrollUntilVisible` only ever scrolls

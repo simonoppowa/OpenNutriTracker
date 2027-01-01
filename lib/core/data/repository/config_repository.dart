@@ -1,10 +1,12 @@
 import 'package:opennutritracker/core/data/data_source/config_data_source.dart';
 import 'package:opennutritracker/core/data/dbo/app_theme_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/config_dbo.dart';
-import 'package:opennutritracker/core/utils/energy_unit.dart';
 import 'package:opennutritracker/core/domain/entity/app_theme_entity.dart';
 import 'package:opennutritracker/core/domain/entity/body_weight_unit_entity.dart';
 import 'package:opennutritracker/core/domain/entity/config_entity.dart';
+import 'package:opennutritracker/core/domain/entity/energy_equation_entity.dart';
+import 'package:opennutritracker/core/domain/entity/trends_chart.dart';
+import 'package:opennutritracker/core/utils/energy_unit.dart';
 
 class ConfigRepository {
   final ConfigDataSource _configDataSource;
@@ -85,12 +87,36 @@ class ConfigRepository {
     await _configDataSource.setConfigKcalAdjustment(kcalAdjustment);
   }
 
+  Future<void> setConfigFixedKcalGoal(double? kcal) async {
+    await _configDataSource.setConfigFixedKcalGoal(kcal);
+  }
+
+  Future<void> setConfigEnergyEquation(EnergyEquationEntity equation) async {
+    await _configDataSource.setConfigEnergyEquation(equation.key);
+  }
+
   Future<void> setConfigShowActivityTracking(bool show) async {
     await _configDataSource.setConfigShowActivityTracking(show);
   }
 
+  Future<void> setConfigShareRecentFoods(bool value) async {
+    await _configDataSource.setConfigShareRecentFoods(value);
+  }
+
   Future<void> setConfigShowMealMacros(bool show) async {
     await _configDataSource.setConfigShowMealMacros(show);
+  }
+
+  Future<void> setConfigShowBmiCard(bool show) async {
+    await _configDataSource.setConfigShowBmiCard(show);
+  }
+
+  Future<void> setConfigShowEnergyAndMacros(bool show) async {
+    await _configDataSource.setConfigShowEnergyAndMacros(show);
+  }
+
+  Future<void> setConfigShowMealKcalTargets(bool show) async {
+    await _configDataSource.setConfigShowMealKcalTargets(show);
   }
 
   Future<void> setUserMacroPct(double carbs, double protein, double fat) async {
@@ -99,22 +125,54 @@ class ConfigRepository {
     await _configDataSource.setConfigFatGoalPct(fat);
   }
 
+  Future<void> setUserMacroGrams(
+    double carbs,
+    double protein,
+    double fat,
+  ) async {
+    await _configDataSource.setConfigMacroGoalGrams(carbs, protein, fat);
+  }
+
+  Future<void> setUserMacroGoalsInGrams(bool inGrams) async {
+    await _configDataSource.setConfigMacroGoalsInGrams(inGrams);
+  }
+
   Future<void> setConfigGoalSettings({
     required double? kcalAdjustment,
+    required double? fixedKcalGoal,
+    required EnergyEquationEntity? energyEquation,
     required double? carbGoalPct,
     required double? proteinGoalPct,
     required double? fatGoalPct,
     required Map<String, int>? mealKcalSharesPct,
     required int? dailyWaterGoalMl,
+    required bool? macroGoalsInGrams,
+    required double? carbGoalGrams,
+    required double? proteinGoalGrams,
+    required double? fatGoalGrams,
+    required Map<String, double>? nutrientGoals,
+    required Map<int, int>? weekdayKcalTargets,
   }) async {
     await _configDataSource.setConfigGoalSettings(
       kcalAdjustment: kcalAdjustment,
+      fixedKcalGoal: fixedKcalGoal,
+      energyEquation: energyEquation?.key,
       carbGoalPct: carbGoalPct,
       proteinGoalPct: proteinGoalPct,
       fatGoalPct: fatGoalPct,
       mealKcalSharesPct: mealKcalSharesPct,
       dailyWaterGoalMl: dailyWaterGoalMl,
+      macroGoalsInGrams: macroGoalsInGrams,
+      carbGoalGrams: carbGoalGrams,
+      proteinGoalGrams: proteinGoalGrams,
+      fatGoalGrams: fatGoalGrams,
+      nutrientGoals: nutrientGoals,
+      weekdayKcalTargets: weekdayKcalTargets,
     );
+  }
+
+  Future<void> setConfigWeekdayKcalTargets(Map<int, int> targets) async {
+    await _configDataSource.setConfigWeekdayKcalTargets(targets);
   }
 
   Future<void> setNotificationsEnabled(bool enabled) async {
@@ -123,6 +181,10 @@ class ConfigRepository {
 
   Future<void> setNotificationTime(int hour, int minute) async {
     await _configDataSource.setNotificationTime(hour, minute);
+  }
+
+  Future<void> setReminderSkipsLoggedDays(bool skips) async {
+    await _configDataSource.setReminderSkipsLoggedDays(skips);
   }
 
   Future<String?> getSelectedLocale() async {
@@ -153,10 +215,6 @@ class ConfigRepository {
     await _configDataSource.setConfigShowMicronutrients(show);
   }
 
-  Future<void> setConfigUsesKilojoules(bool usesKilojoules) async {
-    await _configDataSource.setConfigUsesKilojoules(usesKilojoules);
-  }
-
   Future<void> setConfigEnergyUnit(EnergyUnit energyUnit) async {
     await _configDataSource.setConfigEnergyUnit(energyUnit);
   }
@@ -165,9 +223,19 @@ class ConfigRepository {
     await _configDataSource.setConfigDefaultToRawFoodUnits(value);
   }
 
+  Future<void> setConfigCompactLayout(bool value) async {
+    await _configDataSource.setConfigCompactLayout(value);
+  }
+
   Future<void> setConfigMealKcalSharesPct(Map<String, int> shares) async {
     await _configDataSource.setConfigMealKcalSharesPct(shares);
   }
+
+  Future<void> setConfigExtraMeals(List<String> names) =>
+      _configDataSource.setConfigExtraMeals(names);
+
+  Future<void> addConfigExtraMeals(List<String> names) =>
+      _configDataSource.addConfigExtraMeals(names);
 
   Future<String?> getCustomMealFormMode() async {
     return await _configDataSource.getCustomMealFormMode();
@@ -191,8 +259,18 @@ class ConfigRepository {
     await _configDataSource.setConfigNutrientPanelVisibility(visibility);
   }
 
+  Future<void> setConfigTrendsChartOrder(List<TrendsChart> order) async {
+    await _configDataSource.setConfigTrendsChartOrder([
+      for (final chart in order) chart.name,
+    ]);
+  }
+
   Future<void> setConfigDailyWaterGoalMl(int goalMl) async {
     await _configDataSource.setConfigDailyWaterGoalMl(goalMl);
+  }
+
+  Future<void> setConfigUserNutrientGoals(Map<String, double> goals) async {
+    await _configDataSource.setConfigUserNutrientGoals(goals);
   }
 
   Future<void> setFastingWarningAcknowledged(bool acknowledged) async {
@@ -219,6 +297,10 @@ class ConfigRepository {
     await _configDataSource.setConfigFoodSourceToggles(toggles);
   }
 
+  Future<void> setConfigCustomTrackersEnabled(bool enabled) async {
+    await _configDataSource.setConfigCustomTrackersEnabled(enabled);
+  }
+
   Future<void> setConfigHealthImportEnabled(bool enabled) async {
     await _configDataSource.setConfigHealthImportEnabled(enabled);
   }
@@ -231,6 +313,27 @@ class ConfigRepository {
     await _configDataSource.setConfigHealthLastImportAt(importedAt);
   }
 
+  Future<void> setConfigHealthExportEnabled(bool enabled) async {
+    await _configDataSource.setConfigHealthExportEnabled(enabled);
+  }
+
+  Future<void> setConfigHealthLastExportAt(DateTime? exportedAt) async {
+    await _configDataSource.setConfigHealthLastExportAt(exportedAt);
+  }
+
+  Future<void> setConfigHealthExportedDay(
+    String day,
+    String? fingerprint,
+  ) async {
+    await _configDataSource.setConfigHealthExportedDay(day, fingerprint);
+  }
+
+  Future<void> setConfigHealthExportedDays(
+    Map<String, String> fingerprints,
+  ) async {
+    await _configDataSource.setConfigHealthExportedDays(fingerprints);
+  }
+
   Future<void> addConfigHealthDeletedWorkout(
     String externalId,
     DateTime startedAt,
@@ -239,6 +342,12 @@ class ConfigRepository {
       externalId,
       startedAt,
     );
+  }
+
+  Future<void> mergeConfigHealthDeletedWorkouts(
+    Map<String, DateTime> restored,
+  ) async {
+    await _configDataSource.mergeConfigHealthDeletedWorkouts(restored);
   }
 
   Future<void> pruneConfigHealthDeletedWorkouts(DateTime cutoff) async {

@@ -21,6 +21,9 @@ class RecipeBuilderState extends Equatable {
   final bool isExistingRecipe;
   final bool isSaving;
   final bool didSave;
+
+  /// Why the last Save failed, only in the one state that reports it: any
+  /// [copyWith] drops it, so later edits don't report it again.
   final SaveError? saveError;
   final String? errorMessage;
 
@@ -60,6 +63,11 @@ class RecipeBuilderState extends Equatable {
         errorMessage: null,
       );
 
+  /// See [RecipeEntity.isWeightUnknown], for the recipe being built.
+  bool get isWeightUnknown =>
+      !totalWeightOverridden &&
+      ingredients.any((i) => i.snapshotMeal.isCountedInServings);
+
   RecipeBuilderState copyWith({
     String? id,
     String? name,
@@ -77,7 +85,6 @@ class RecipeBuilderState extends Equatable {
     SaveError? saveError,
     String? errorMessage,
     bool clearServingsCount = false,
-    bool clearSaveError = false,
     bool clearImagePath = false,
   }) {
     return RecipeBuilderState(
@@ -97,7 +104,7 @@ class RecipeBuilderState extends Equatable {
       isExistingRecipe: isExistingRecipe ?? this.isExistingRecipe,
       isSaving: isSaving ?? this.isSaving,
       didSave: didSave ?? this.didSave,
-      saveError: clearSaveError ? null : (saveError ?? this.saveError),
+      saveError: saveError,
       errorMessage: errorMessage ?? this.errorMessage,
     );
   }
@@ -111,6 +118,9 @@ class RecipeBuilderState extends Equatable {
         (description?.trim().isEmpty ?? true) ? null : description!.trim(),
         servingsCount,
         ingredients,
+        // Meals compare equal by code and name alone, but Save writes these
+        // too: a food swapped for its corrected copy is a change.
+        for (final i in ingredients) i.snapshotMeal.nutriments,
         totalWeightG,
         totalWeightOverridden,
         tags,

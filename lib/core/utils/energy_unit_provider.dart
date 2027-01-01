@@ -1,29 +1,31 @@
 import 'package:flutter/foundation.dart';
-import 'energy_unit.dart';
+import 'package:opennutritracker/core/utils/energy_unit.dart';
 
-/// Tracks the user's preferred energy display unit.
-/// Stored energy values remain in kcal; this preference only affects rendering.
+/// Tracks the unit the user wants energy values shown in: kilocalories,
+/// kilojoules or watt-hours. Storage is always in kcal — this preference
+/// only affects rendering.
+///
+/// Mirrors [LocaleProvider] / [ThemeModeProvider]: seeded from the
+/// persisted config at app start and updated from Settings when the
+/// user picks a different unit, so widgets that listen to it rebuild
+/// without having to thread the unit through every Bloc state.
 class EnergyUnitProvider extends ChangeNotifier {
   EnergyUnit energyUnit;
 
+  /// [usesKilojoules] is a shorthand for kJ, or kcal when false. There is no
+  /// getter for it: code that asked only "kJ or not" would read Wh as kcal.
   EnergyUnitProvider({
     EnergyUnit energyUnit = EnergyUnit.kcal,
     bool? usesKilojoules,
-  }) : energyUnit = usesKilojoules == null
-           ? energyUnit
-           : (usesKilojoules ? EnergyUnit.kJ : EnergyUnit.kcal);
+  }) : energyUnit = switch (usesKilojoules) {
+         null => energyUnit,
+         true => EnergyUnit.kJ,
+         false => EnergyUnit.kcal,
+       };
 
   void updateEnergyUnit(EnergyUnit energyUnit) {
     if (this.energyUnit == energyUnit) return;
-
     this.energyUnit = energyUnit;
     notifyListeners();
-  }
-
-  // Legacy compatibility while existing consumers are migrated.
-  bool get usesKilojoules => energyUnit == EnergyUnit.kJ;
-
-  void updateUsesKilojoules(bool usesKilojoules) {
-    updateEnergyUnit(usesKilojoules ? EnergyUnit.kJ : EnergyUnit.kcal);
   }
 }

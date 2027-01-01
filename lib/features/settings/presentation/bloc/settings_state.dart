@@ -14,6 +14,12 @@ class SettingsLoadingState extends SettingsState {
   List<Object?> get props => [];
 }
 
+/// The settings could not be read. Nothing from an earlier load is kept.
+class SettingsFailedState extends SettingsState {
+  @override
+  List<Object?> get props => [];
+}
+
 class SettingsLoadedState extends SettingsState {
   final String versionNumber;
   final bool sendAnonymousData;
@@ -24,15 +30,18 @@ class SettingsLoadedState extends SettingsState {
   final BodyWeightUnit bodyWeightUnit;
   final bool showActivityTracking;
   final bool showMealMacros;
+  final bool showBmiCard;
+  final bool showEnergyAndMacros; // #1312
+  final bool showMealKcalTargets; // #1642
   final bool notificationsEnabled;
   final int notificationHour;
   final int notificationMinute;
+  final bool reminderSkipsLoggedDays; // #538
   final String? selectedLocale;
   final int offCacheCount;
   final int offCacheSizeBytes;
   final bool showMicronutrients; // #237
-  final bool usesKilojoules; // #177
-  final EnergyUnit energyUnit; //#1716
+  final EnergyUnit energyUnit; // #177, #1716
   final int dayStartOffsetHours; // #139
   final int dayStartOffsetMinutes; // #139 follow-up
   final bool useMaterialYou; // #415
@@ -52,6 +61,12 @@ class SettingsLoadedState extends SettingsState {
   /// behaviour.
   final bool defaultToRawFoodUnits;
 
+  /// #1304: whether the active profile's custom trackers are shown.
+  final bool customTrackersEnabled;
+
+  /// #1311: the equation the calorie goal is calculated with.
+  final EnergyEquationEntity energyEquation;
+
   const SettingsLoadedState(
     this.versionNumber,
     this.sendAnonymousData,
@@ -62,14 +77,17 @@ class SettingsLoadedState extends SettingsState {
     this.bodyWeightUnit = BodyWeightUnit.kg,
     this.showActivityTracking = true,
     this.showMealMacros = true,
+    this.showBmiCard = true,
+    this.showEnergyAndMacros = true,
+    this.showMealKcalTargets = true,
     this.notificationsEnabled = false,
     this.notificationHour = 8,
     this.notificationMinute = 0,
+    this.reminderSkipsLoggedDays = false,
     this.selectedLocale,
     this.offCacheCount = 0,
     this.offCacheSizeBytes = 0,
     this.showMicronutrients = false,
-    this.usesKilojoules = false,
     this.energyUnit = EnergyUnit.kcal,
     this.dayStartOffsetHours = 0,
     this.dayStartOffsetMinutes = 0,
@@ -79,35 +97,42 @@ class SettingsLoadedState extends SettingsState {
     this.healthImportEnabled = false,
     this.healthWorkoutKcalMultiplier,
     this.defaultToRawFoodUnits = false,
+    this.customTrackersEnabled = false,
+    this.energyEquation = EnergyEquationEntity.defaultEquation,
   });
 
   @override
   List<Object?> get props => [
-    versionNumber,
-    sendAnonymousData,
-    appTheme,
-    usesImperialUnits,
-    usesImperialFoodUnits,
-    usesImperialHeightUnits,
-    bodyWeightUnit,
-    showActivityTracking,
-    showMealMacros,
-    notificationsEnabled,
-    notificationHour,
-    notificationMinute,
-    selectedLocale,
-    offCacheCount,
-    offCacheSizeBytes,
-    showMicronutrients,
-    usesKilojoules,
-    energyUnit,
-    dayStartOffsetHours,
-    dayStartOffsetMinutes,
-    useMaterialYou,
-    accentColor,
-    isDemoData,
-    healthImportEnabled,
-    healthWorkoutKcalMultiplier,
-    defaultToRawFoodUnits,
-  ];
+        versionNumber,
+        sendAnonymousData,
+        appTheme,
+        usesImperialUnits,
+        usesImperialFoodUnits,
+        usesImperialHeightUnits,
+        bodyWeightUnit,
+        showActivityTracking,
+        showMealMacros,
+        showBmiCard,
+        showEnergyAndMacros,
+        showMealKcalTargets,
+        notificationsEnabled,
+        notificationHour,
+        notificationMinute,
+        reminderSkipsLoggedDays,
+        selectedLocale,
+        offCacheCount,
+        offCacheSizeBytes,
+        showMicronutrients,
+        energyUnit,
+        dayStartOffsetHours,
+        dayStartOffsetMinutes,
+        useMaterialYou,
+        accentColor,
+        isDemoData,
+        healthImportEnabled,
+        healthWorkoutKcalMultiplier,
+        defaultToRawFoodUnits,
+        customTrackersEnabled,
+        energyEquation,
+      ];
 }

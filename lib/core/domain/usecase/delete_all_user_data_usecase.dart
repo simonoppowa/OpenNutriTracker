@@ -23,6 +23,9 @@ import 'package:sentry_flutter/sentry_flutter.dart';
 /// deliberate exception rather than an oversight — see [deleteAll] — and the
 /// confirmation dialog says so. The Support page's "you left a tip" line is
 /// the other device-wide flag it clears (#1536).
+///
+/// The demo wipes its profile through this class too, and next to other
+/// profiles it leaves the device-wide part out: see [clearActiveProfile].
 class DeleteAllUserDataUsecase {
   final _log = Logger('DeleteAllUserDataUsecase');
   final HiveDBProvider _hiveDBProvider;
@@ -36,28 +39,90 @@ class DeleteAllUserDataUsecase {
   /// depend on.
   final void Function()? _forgetTipRecord;
 
+  /// Switches off the profile's automatic export and gives up its folder,
+  /// leaving the exported file alone (#1356). Must not throw.
+  final Future<void> Function()? _stopAutoExport;
+  /// Stops sending the profile's daily totals and removes the address and
+  /// the secret from the platform keystore (#1674). Safe to call twice.
+  final Future<void> Function()? _forgetDailyTotals;
+
+  /// Removes what the profile of this id exported to the health store and
+  /// says whether all of it is gone. A callback, like the tip record: the
+  /// export reads the diary this class wipes, and most of its tests have
+  /// neither a health store nor an export.
+  final Future<bool> Function(String profileId)? _clearHealthExport;
+
   DeleteAllUserDataUsecase(
     this._hiveDBProvider,
     this._reminders,
     this._aiCredentials, {
     CalorieWidgetStore? calorieWidgetStore,
     void Function()? forgetTipRecord,
+    Future<void> Function()? stopAutoExport,
+    Future<void> Function()? forgetDailyTotals,
+    Future<bool> Function(String profileId)? clearHealthExport,
   }) : _calorieWidgetStore =
            calorieWidgetStore ?? HomeWidgetCalorieStore(),
-       _forgetTipRecord = forgetTipRecord;
+       _forgetTipRecord = forgetTipRecord,
+       _stopAutoExport = stopAutoExport,
+       _forgetDailyTotals = forgetDailyTotals,
+       _clearHealthExport = clearHealthExport;
 
-  Future<void> deleteAll() async {
+  /// Returns false when meals and water this profile exported may still be in
+  /// the health store, which the user then has to remove there. That never
+  /// stops the wipe.
+  Future<bool> deleteAll() => _wipe(keepShared: false);
+
+  /// Clears what belongs to the active profile alone, and leaves the AI
+  /// credentials, the daily reminder and the "you left a tip" line to the
+  /// other profiles. Returns what [deleteAll] does.
+  ///
+  /// Only for a profile that has others beside it. The credentials are then in
+  /// use, and whoever is added to such a device shares them anyway, so none is
+  /// inherited that would not have been. With no other profile, #892 holds:
+  /// use [deleteAll].
+  Future<bool> clearActiveProfile() => _wipe(keepShared: true);
+
+  /// The profile wiped is the one active when this is called. Clearing the
+  /// health store can take seconds, and boxes are resolved through the
+  /// active profile, so a switch meanwhile would otherwise turn the wipe on
+  /// a profile nobody asked to wipe.
+  Future<bool> _wipe({required bool keepShared}) async {
+    final profileId = _hiveDBProvider.activeProfileId;
+    final boxSuffix = _hiveDBProvider.activeBoxSuffix;
     _log.info('Clearing the active profile\'s Hive boxes on user request');
 
     // Before the boxes, not after, and in two halves — either alone leaves
     // the reminder alive. #764 watched an 08:00 ping survive a delete-all,
     // where only uninstalling the app removed it.
-    await _stopScheduledNotifications();
+    if (!keepShared) await _stopScheduledNotifications();
+
+    // Before the boxes too, or the emptied diary would replace the last
+    // export, which may be the only copy left.
+    await _stopAutoExport?.call();
+
+    // Before the boxes as well, or the emptied days would still be sent. A
+    // failure may not keep the data; it is reported at the end.
+    (Object, StackTrace)? stillSending;
+    try {
+      await _forgetDailyTotals?.call();
+    } catch (error, stackTrace) {
+      stillSending = (error, stackTrace);
+      _log.severe(
+        'Could not fully stop sending daily totals (${error.runtimeType})',
+        null,
+        stackTrace,
+      );
+    }
 
     // Closing Sentry before the clear stops any in-flight queue from
     // referencing boxes mid-clear. The user can re-enable crash reporting later from
     // Settings; nothing here re-opens the SDK on its own.
     await Sentry.close();
+
+    // While the record of which days were exported can still be told apart
+    // by profile, and before the opt-in goes with the config box.
+    final exportCleared = await _clearHealthExport?.call(profileId) ?? true;
 
     // Only the active profile's own data is cleared. The shared content
     // libraries (custom meals, recipes, activity templates) and the shared
@@ -68,7 +133,16 @@ class DeleteAllUserDataUsecase {
     // profile records it straight away, in the same locked step as the
     // clear: rows it writes from here on are keyed by it, not by the
     // midnight an unrecorded history is assumed to use (#1317).
-    await withTrackedDayLock(() async {
+    //
+    // Every switch takes the same lock, so which profile is active cannot
+    // change between the check and the clear.
+    final stillActive = await withTrackedDayLock(() async {
+      if (_hiveDBProvider.activeProfileId != profileId) {
+        // Its boxes are closed. Without them it is as a new profile is,
+        // which records its boundary when it is next switched to.
+        await _hiveDBProvider.deleteProfileBoxes(boxSuffix);
+        return false;
+      }
       await Future.wait([
         _hiveDBProvider.configBox.clear(),
         _hiveDBProvider.intakeBox.clear(),
@@ -76,19 +150,28 @@ class DeleteAllUserDataUsecase {
         _hiveDBProvider.userBox.clear(),
         _hiveDBProvider.trackedDayBox.clear(),
         _hiveDBProvider.weightLogBox.clear(),
+        _hiveDBProvider.waistLogBox.clear(),
+        _hiveDBProvider.bodyFatLogBox.clear(),
         _hiveDBProvider.waterIntakeBox.clear(),
         _hiveDBProvider.fastingBox.clear(),
         _hiveDBProvider.favouriteMealBox.clear(),
+        _hiveDBProvider.hiddenRecentBox.clear(),
+        _hiveDBProvider.preparedFoodBox.clear(),
+        _hiveDBProvider.keptBarcodeBox.clear(),
+        _hiveDBProvider.customTrackerBox.clear(),
+        _hiveDBProvider.customTrackerEventBox.clear(),
       ]);
       await recordTrackedDayBoundary(ConfigDataSource(_hiveDBProvider));
+      return true;
     });
 
     // The iOS widget reads its own copy of today's figures from the App
     // Group, not from Hive, so it would keep showing the deleted profile
     // until the next day boundary. Best effort for the same reason as the
-    // reminder: a widget plugin failing must not keep the data.
+    // reminder: a widget plugin failing must not keep the data. After a
+    // switch it shows the profile switched to, which clears it itself.
     try {
-      await _calorieWidgetStore.clear();
+      if (stillActive) await _calorieWidgetStore.clear();
     } catch (error, stackTrace) {
       _log.severe(
         'Could not clear the home-screen widget; it may show the deleted '
@@ -98,6 +181,24 @@ class DeleteAllUserDataUsecase {
       );
     }
 
+    // Nothing to do unless the call above failed. Not caught here: a reset
+    // may not report success while the address and the secret are still
+    // stored. The AI credentials next go all the same. After a switch the
+    // call would stop the totals of the profile switched to, so the first
+    // failure is reported instead.
+    try {
+      if (stillActive) {
+        await _forgetDailyTotals?.call();
+      } else if (stillSending case (final error, final stackTrace)) {
+        Error.throwWithStackTrace(error, stackTrace);
+      }
+    } finally {
+      if (!keepShared) await _clearShared();
+    }
+    return exportCleared;
+  }
+
+  Future<void> _clearShared() async {
     // The device-wide exception. This store is keyed by provider, not by
     // profile, so clearing it takes a credential the other profiles share —
     // which is why the confirmation dialog names it.

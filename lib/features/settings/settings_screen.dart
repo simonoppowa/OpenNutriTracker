@@ -4,22 +4,30 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:opennutritracker/core/domain/entity/app_theme_entity.dart';
 import 'package:opennutritracker/core/domain/entity/body_weight_unit_entity.dart';
+import 'package:opennutritracker/core/domain/entity/energy_equation_entity.dart';
 import 'package:opennutritracker/core/l10n/shipped_locales.dart';
 import 'package:opennutritracker/core/presentation/sources_screen.dart';
+import 'package:opennutritracker/core/presentation/widgets/accent_preset_tooltip.dart';
 import 'package:opennutritracker/core/presentation/widgets/app_banner_version.dart';
 import 'package:opennutritracker/core/presentation/ai_assist_summary.dart';
+import 'package:opennutritracker/core/styles/accent_colors.dart';
 import 'package:opennutritracker/core/styles/app_palette.dart';
 import 'package:opennutritracker/core/styles/dimens.dart';
+import 'package:opennutritracker/core/presentation/widgets/blocking_progress.dart';
 import 'package:opennutritracker/core/presentation/widgets/disclaimer_dialog.dart';
+import 'package:opennutritracker/core/presentation/widgets/error_dialog.dart';
 import 'package:opennutritracker/core/domain/usecase/delete_all_user_data_usecase.dart';
 import 'package:opennutritracker/core/utils/app_const.dart';
 import 'package:opennutritracker/core/utils/app_locale_service.dart';
 import 'package:opennutritracker/core/data/repository/config_repository.dart';
 import 'package:opennutritracker/core/utils/app_locale_sync.dart';
 import 'package:opennutritracker/core/utils/navigation_options.dart';
-import 'package:opennutritracker/core/utils/energy_unit_provider.dart';
-import 'package:opennutritracker/core/utils/locator.dart';
+import 'package:opennutritracker/core/utils/compact_layout_provider.dart';
+import 'package:opennutritracker/core/utils/energy_macros_visibility.dart';
 import 'package:opennutritracker/core/utils/energy_unit.dart';
+import 'package:opennutritracker/core/utils/energy_unit_provider.dart';
+import 'package:opennutritracker/core/utils/hive_db_provider.dart';
+import 'package:opennutritracker/core/utils/locator.dart';
 import 'package:opennutritracker/core/utils/daily_reminder_scheduler.dart';
 import 'package:opennutritracker/core/utils/notification_service.dart';
 import 'package:opennutritracker/core/utils/locale_provider.dart';
@@ -28,10 +36,15 @@ import 'package:opennutritracker/core/utils/theme_mode_provider.dart';
 import 'package:opennutritracker/core/utils/url_const.dart';
 import 'package:opennutritracker/features/diary/presentation/bloc/calendar_day_bloc.dart';
 import 'package:opennutritracker/features/diary/presentation/bloc/diary_bloc.dart';
+import 'package:opennutritracker/features/diary_import/presentation/diary_import_screen.dart';
 import 'package:opennutritracker/features/home/presentation/bloc/home_bloc.dart';
 import 'package:opennutritracker/features/profile/presentation/bloc/profile_bloc.dart';
 import 'package:opennutritracker/features/settings/presentation/bloc/settings_bloc.dart';
 import 'package:opennutritracker/features/trends/presentation/bloc/trends_bloc.dart';
+import 'package:opennutritracker/features/settings/domain/auto_export_service.dart';
+import 'package:opennutritracker/features/settings/presentation/widgets/auto_export_screen.dart';
+import 'package:opennutritracker/features/settings/domain/daily_totals_service.dart';
+import 'package:opennutritracker/features/settings/presentation/widgets/daily_totals_screen.dart';
 import 'package:opennutritracker/features/settings/presentation/widgets/export_import_dialog.dart';
 import 'package:opennutritracker/features/settings/presentation/widgets/import_custom_food_data_dialog.dart';
 import 'package:opennutritracker/features/settings/presentation/widgets/food_sources_screen.dart';
@@ -47,12 +60,17 @@ import 'package:sentry_flutter/sentry_flutter.dart';
 import 'package:opennutritracker/core/utils/safe_url_launcher.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:opennutritracker/features/settings/presentation/widgets/diary_day_boundary_dialog.dart';
+import 'package:opennutritracker/features/settings/presentation/widgets/energy_equation_dialog.dart';
 import 'package:opennutritracker/features/settings/presentation/widgets/kcal_adjustment_dialog.dart';
 import 'package:opennutritracker/features/settings/presentation/widgets/kcal_goal_info_screen.dart';
+import 'package:opennutritracker/features/settings/presentation/widgets/weekday_kcal_targets_screen.dart';
 import 'package:opennutritracker/features/settings/presentation/widgets/macro_split_dialog.dart';
+import 'package:opennutritracker/features/settings/presentation/widgets/notifications_blocked_builder.dart';
 import 'package:opennutritracker/features/settings/presentation/widgets/nutrient_goals_screen.dart';
+import 'package:opennutritracker/features/settings/presentation/widgets/extra_meals_dialog.dart';
 import 'package:opennutritracker/features/settings/presentation/widgets/per_meal_kcal_share_dialog.dart';
 import 'package:opennutritracker/features/settings/presentation/widgets/settings_rows.dart';
+import 'package:opennutritracker/features/settings/presentation/widgets/trends_chart_order_screen.dart';
 import 'package:opennutritracker/features/settings/presentation/support/support_screen.dart';
 
 /// What the settings route was opened *for*.
@@ -101,7 +119,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
   bool? _aiConfigured;
   String? _aiEndpoint;
   bool _aiEnabled = false;
-
   /// Null when the stored name is unrecognised — see #753.
   AiProvider? _aiProvider;
 
@@ -209,10 +226,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
       buildWhen: (previous, current) =>
           !(previous is SettingsLoadedState && current is SettingsLoadingState),
       builder: (context, state) {
-        if (state is SettingsInitial) {
-          _settingsBloc.add(LoadSettingsEvent());
-        } else if (state is SettingsLoadingState) {
+        // Initial: initState has asked for the first load already.
+        if (state is SettingsInitial || state is SettingsLoadingState) {
           return const Center(child: CircularProgressIndicator());
+        } else if (state is SettingsFailedState) {
+          return _getFailedContent(context);
         } else if (state is SettingsLoadedState) {
           final isDark = Theme.of(context).brightness == Brightness.dark;
           final palette = isDark ? AppPalette.dark : AppPalette.light;
@@ -236,460 +254,630 @@ class _SettingsScreenState extends State<SettingsScreen> {
           // shrink-wrapped, unscrollable list of fixed children *is* a
           // Column, with a viewport in the way.
           final children = <Widget>[
-            SettingsCategoryHeader(
-              palette: palette,
-              label: S.of(context).settingsCategoryUnits,
-            ),
-            SettingsGroup(
-              palette: palette,
-              tiles: [
-                SettingsTile(
-                  identifier: 'settings-food-units',
-                  palette: palette,
-                  icon: Icons.kitchen_rounded,
-                  title: S.of(context).settingsFoodUnitsLabel,
-                  subtitle: state.usesImperialFoodUnits
-                      ? S.of(context).settingsFoodUnitsImperial
-                      : S.of(context).settingsFoodUnitsMetric,
-                  onTap: () => _showFoodUnitsDialog(
-                    context,
-                    state.usesImperialFoodUnits,
-                  ),
-                ),
-                SettingsTile(
-                  identifier: 'settings-height-units',
-                  palette: palette,
-                  icon: Icons.height_rounded,
-                  title: S.of(context).settingsHeightUnitsLabel,
-                  subtitle: state.usesImperialHeightUnits
-                      ? S.of(context).settingsHeightUnitsImperial
-                      : S.of(context).settingsHeightUnitsMetric,
-                  onTap: () => _showHeightUnitsDialog(
-                    context,
-                    state.usesImperialHeightUnits,
-                  ),
-                ),
-                SettingsTile(
-                  identifier: 'settings-body-weight-unit',
-                  palette: palette,
-                  icon: Icons.monitor_weight_rounded,
-                  title: S.of(context).settingsBodyWeightUnitLabel,
-                  subtitle: state.bodyWeightUnit.getLabel(context),
-                  onTap: () =>
-                      _showBodyWeightUnitDialog(context, state.bodyWeightUnit),
-                ),
-
-                SettingsTile(
-                  identifier: 'settings-energy-unit',
-                  palette: palette,
-                  icon: Icons.local_fire_department_rounded,
-                  title: S.of(context).settingsEnergyUnitLabel,
-                  subtitle: switch (state.energyUnit) {
-                    EnergyUnit.kcal => S.of(context).energyUnitKcalLabel,
-                    EnergyUnit.kJ => S.of(context).energyUnitKjLabel,
-                    EnergyUnit.wh => S.of(context).whLabel,
-                  },
-                  onTap: () => _showEnergyUnitDialog(context, state.energyUnit),
-                ),
-
-                // #1126: opt out of the serving-first default so the
-                // meal-detail dropdown lands on the food unit (g, oz,
-                // ml, fl oz) straight away. Sits after Energy unit in
-                // the Units & Energy group since it steers the same
-                // meal-detail dropdown. Off preserves the pre-existing
-                // behaviour — serving wins whenever the food has one.
-                _SettingsSwitchTile(
-                  identifier: 'settings-default-raw-food-units',
-                  palette: palette,
-                  icon: Icons.straighten_rounded,
-                  title: S.of(context).settingsDefaultToRawFoodUnitsLabel,
-                  subtitle: S.of(context).settingsDefaultToRawFoodUnitsSubtitle,
-                  value: state.defaultToRawFoodUnits,
-                  onChanged: (bool value) {
-                    _settingsBloc.setDefaultToRawFoodUnits(value);
-                    _settingsBloc.add(LoadSettingsEvent());
-                  },
-                ),
-              ],
-            ),
-            const SizedBox(height: Dimens.spacing20),
-            SettingsCategoryHeader(
-              palette: palette,
-              label: S.of(context).settingsCategoryGoals,
-            ),
-            SettingsGroup(
-              palette: palette,
-              tiles: [
-                // The old Calculations dialog had grown into a wall of
-                // sliders covering daily kcal, macros, per-meal split,
-                // ten nutrient goals, and the diary day boundary. Each
-                // is now its own focused entry so people can find the
-                // setting they want and only see the controls for it.
-                SettingsTile(
-                  identifier: 'settings-kcal-goal-info',
-                  palette: palette,
-                  icon: Icons.functions_rounded,
-                  title: S.of(context).settingsKcalGoalInfoLabel,
-                  showChevron: true,
-                  onTap: () => Navigator.of(context).push(
-                    MaterialPageRoute<void>(
-                      builder: (_) => const KcalGoalInfoScreen(),
+              SettingsCategoryHeader(
+                palette: palette,
+                label: S.of(context).settingsCategoryUnits,
+              ),
+              SettingsGroup(
+                palette: palette,
+                tiles: [
+                  SettingsTile(
+                    identifier: 'settings-food-units',
+                    palette: palette,
+                    icon: Icons.kitchen_rounded,
+                    title: S.of(context).settingsFoodUnitsLabel,
+                    subtitle: state.usesImperialFoodUnits
+                        ? S.of(context).settingsFoodUnitsImperial
+                        : S.of(context).settingsFoodUnitsMetric,
+                    onTap: () => _showFoodUnitsDialog(
+                      context,
+                      state.usesImperialFoodUnits,
                     ),
                   ),
-                ),
-                SettingsTile(
-                  identifier: 'settings-kcal-adjustment',
-                  palette: palette,
-                  icon: Icons.calculate_rounded,
-                  title: switch (state.energyUnit) {
-                    EnergyUnit.kcal =>
-                      S.of(context).settingsKcalAdjustmentLabel,
-                    EnergyUnit.kJ => S.of(context).settingsKjAdjustmentLabel,
-                    EnergyUnit.wh => S.of(context).dailyWhAdjustmentLabel,
-                  },
-                  onTap: () => _showKcalAdjustmentDialog(context),
-                ),
-                SettingsTile(
-                  identifier: 'settings-macro-split',
-                  palette: palette,
-                  icon: Icons.pie_chart_rounded,
-                  title: S.of(context).settingsMacroSplitLabel,
-                  onTap: () => _showMacroSplitDialog(context),
-                ),
-                SettingsTile(
-                  identifier: 'settings-per-meal-share',
-                  palette: palette,
-                  icon: Icons.restaurant_menu_rounded,
-                  title: S.of(context).settingsPerMealKcalShareLabel,
-                  onTap: () => _showPerMealKcalShareDialog(context),
-                ),
-                SettingsTile(
-                  identifier: 'settings-nutrient-goals',
-                  palette: palette,
-                  icon: Icons.spa_rounded,
-                  title: S.of(context).settingsNutrientGoalsLabel,
-                  showChevron: true,
-                  onTap: () => _openNutrientGoalsScreen(context),
-                ),
-                SettingsTile(
-                  identifier: 'settings-day-boundary',
-                  palette: palette,
-                  icon: Icons.schedule_rounded,
-                  title: S.of(context).settingsDayStartLabel,
-                  onTap: () => _showDayBoundaryDialog(context),
-                ),
-              ],
-            ),
-            const SizedBox(height: Dimens.spacing20),
-            SettingsCategoryHeader(
-              palette: palette,
-              label: S.of(context).settingsCategoryDisplay,
-            ),
-            SettingsGroup(
-              palette: palette,
-              tiles: [
-                _SettingsSwitchTile(
-                  palette: palette,
-                  icon: Icons.directions_run_rounded,
-                  title: S.of(context).settingsShowActivityTracking,
-                  value: state.showActivityTracking,
-                  onChanged: (bool value) {
-                    _settingsBloc.setShowActivityTracking(value);
-                    _settingsBloc.add(LoadSettingsEvent());
-                    _homeBloc.add(LoadItemsEvent());
-                    // DiaryBloc is a lazy singleton so its loaded state
-                    // survives navigation. Without an explicit reload here
-                    // the diary keeps the stale flag and the per-day
-                    // Activity section stays visible after toggling off.
-                    _diaryBloc.add(const LoadDiaryYearEvent());
-                  },
-                ),
-                _SettingsSwitchTile(
-                  palette: palette,
-                  icon: Icons.bar_chart_rounded,
-                  title: S.of(context).settingsShowMealMacros,
-                  value: state.showMealMacros,
-                  onChanged: (bool value) async {
-                    // Every reload below reads the flag back, so it must
-                    // be stored first.
-                    await _settingsBloc.setShowMealMacros(value);
-                    _settingsBloc.add(LoadSettingsEvent());
-                    _homeBloc.add(LoadItemsEvent());
-                    // The Diary's meal headers read the flag from
-                    // DiaryBloc, which keeps it until reloaded.
-                    reloadDiaryAndTrends();
-                  },
-                ),
-                _SettingsSwitchTile(
-                  palette: palette,
-                  icon: Icons.science_rounded,
-                  title: S.of(context).settingsShowMicronutrientsLabel,
-                  value: state.showMicronutrients,
-                  onChanged: (bool value) {
-                    _settingsBloc.setShowMicronutrients(value);
-                    _settingsBloc.add(LoadSettingsEvent());
-                  },
-                ),
-                // #1518: one switch for every AI surface — the Snap meal tile,
-                // the AI badges, the set-up offer and the AI meal
-                // assistance row — and, while off, nothing is sent to a
-                // model. Device-wide, like the keys it sits beside.
-                _SettingsSwitchTile(
-                  identifier: 'settings-show-ai',
-                  palette: palette,
-                  icon: Icons.auto_awesome_rounded,
-                  title: S.of(context).settingsShowAiFeaturesLabel,
-                  subtitle: S.of(context).settingsShowAiFeaturesSubtitle,
-                  value: !_aiHidden,
-                  onChanged: (bool value) async {
-                    setState(() => _aiHidden = !value);
-                    await _aiCredentials.setHidden(!value);
-                    await _refreshAiAssistState();
-                  },
-                ),
-                // #160 follow-up: lets the user pick which nutrients show
-                // on the diary's daily nutrient panel. Lives next to the
-                // meal-detail micronutrient toggle above; both shape what
-                // the user sees from the same underlying nutrient data.
-                SettingsTile(
-                  identifier: 'settings-nutrient-visibility',
-                  palette: palette,
-                  icon: Icons.tune_rounded,
-                  title: S.of(context).settingsNutrientsLabel,
-                  subtitle: S.of(context).settingsNutrientsSubtitle,
-                  onTap: () => _openNutrientVisibilityScreen(context),
-                ),
-              ],
-            ),
-            const SizedBox(height: Dimens.spacing20),
-            SettingsCategoryHeader(
-              palette: palette,
-              label: S.of(context).settingsCategoryAppearance,
-            ),
-            SettingsGroup(
-              palette: palette,
-              tiles: [
-                SettingsTile(
-                  palette: palette,
-                  icon: Icons.brightness_medium_rounded,
-                  title: S.of(context).settingsThemeLabel,
-                  onTap: () => _showThemeDialog(context, state.appTheme),
-                ),
-                SettingsTile(
-                  identifier: 'settings-accent-colour',
-                  palette: palette,
-                  icon: Icons.palette_rounded,
-                  title: S.of(context).settingsAccentColourTitle,
-                  subtitle: _accentSubtitle(
-                    context,
-                    useMaterialYou: state.useMaterialYou,
-                    accentColor: state.accentColor,
-                  ),
-                  trailing: _AccentTrailingSwatch(
-                    useMaterialYou: state.useMaterialYou,
-                    accentColor: state.accentColor,
-                  ),
-                  onTap: () => Navigator.of(
-                    context,
-                  ).pushNamed(NavigationOptions.accentColourRoute),
-                ),
-                SettingsTile(
-                  palette: palette,
-                  icon: Icons.language_rounded,
-                  title: S.of(context).settingsLanguageLabel,
-                  subtitle:
-                      _localeDisplayName(state.selectedLocale) ??
-                      S.of(context).settingsThemeSystemDefaultLabel,
-                  onTap: () =>
-                      _showLanguageDialog(context, state.selectedLocale),
-                ),
-              ],
-            ),
-            const SizedBox(height: Dimens.spacing20),
-            SettingsCategoryHeader(
-              palette: palette,
-              label: S.of(context).settingsNotificationsLabel,
-            ),
-            SettingsGroup(
-              palette: palette,
-              tiles: [
-                _SettingsSwitchTile(
-                  palette: palette,
-                  icon: Icons.notifications_rounded,
-                  title: S.of(context).settingsNotificationsLabel,
-                  subtitle: state.notificationsEnabled
-                      ? S
-                            .of(context)
-                            .settingsNotificationsTimeLabel(
-                              _formatNotificationTime(
-                                state.notificationHour,
-                                state.notificationMinute,
-                              ),
-                            )
-                      : null,
-                  value: state.notificationsEnabled,
-                  onChanged: (bool value) =>
-                      _onNotificationToggled(context, value, state),
-                ),
-                if (state.notificationsEnabled)
                   SettingsTile(
+                    identifier: 'settings-height-units',
                     palette: palette,
-                    icon: Icons.access_time_rounded,
-                    title: S
-                        .of(context)
-                        .settingsNotificationsTimeLabel(
-                          _formatNotificationTime(
-                            state.notificationHour,
-                            state.notificationMinute,
-                          ),
-                        ),
-                    onTap: () => _pickNotificationTime(
+                    icon: Icons.height_rounded,
+                    title: S.of(context).settingsHeightUnitsLabel,
+                    subtitle: state.usesImperialHeightUnits
+                        ? S.of(context).settingsHeightUnitsImperial
+                        : S.of(context).settingsHeightUnitsMetric,
+                    onTap: () => _showHeightUnitsDialog(
                       context,
-                      TimeOfDay(
-                        hour: state.notificationHour,
-                        minute: state.notificationMinute,
+                      state.usesImperialHeightUnits,
+                    ),
+                  ),
+                  SettingsTile(
+                    identifier: 'settings-body-weight-unit',
+                    palette: palette,
+                    icon: Icons.monitor_weight_rounded,
+                    title: S.of(context).settingsBodyWeightUnitLabel,
+                    subtitle: state.bodyWeightUnit.getLabel(context),
+                    onTap: () => _showBodyWeightUnitDialog(
+                      context,
+                      state.bodyWeightUnit,
+                    ),
+                  ),
+                  SettingsTile(
+                    identifier: 'settings-energy-unit',
+                    palette: palette,
+                    icon: Icons.local_fire_department_rounded,
+                    title: S.of(context).settingsEnergyUnitLabel,
+                    subtitle: switch (state.energyUnit) {
+                      EnergyUnit.kcal => S.of(context).energyUnitKcalLabel,
+                      EnergyUnit.kJ => S.of(context).energyUnitKjLabel,
+                      EnergyUnit.wh => S.of(context).energyUnitWhLabel,
+                    },
+                    onTap: () =>
+                        _showEnergyUnitDialog(context, state.energyUnit),
+                  ),
+                  // #1126: opt out of the serving-first default so the
+                  // meal-detail dropdown lands on the food unit (g, oz,
+                  // ml, fl oz) straight away. Sits after Energy unit in
+                  // the Units & Energy group since it steers the same
+                  // meal-detail dropdown. Off preserves the pre-existing
+                  // behaviour — serving wins whenever the food has one.
+                  _SettingsSwitchTile(
+                    identifier: 'settings-default-raw-food-units',
+                    palette: palette,
+                    icon: Icons.straighten_rounded,
+                    title: S.of(context).settingsDefaultToRawFoodUnitsLabel,
+                    subtitle: S
+                        .of(context)
+                        .settingsDefaultToRawFoodUnitsSubtitle,
+                    value: state.defaultToRawFoodUnits,
+                    onChanged: (bool value) async {
+                      await _settingsBloc.setDefaultToRawFoodUnits(value);
+                      _settingsBloc.add(LoadSettingsEvent());
+                    },
+                  ),
+                ],
+              ),
+              const SizedBox(height: Dimens.spacing20),
+              SettingsCategoryHeader(
+                palette: palette,
+                label: S.of(context).settingsCategoryGoals,
+              ),
+              SettingsGroup(
+                palette: palette,
+                tiles: [
+                  // The old Calculations dialog had grown into a wall of
+                  // sliders covering daily kcal, macros, per-meal split,
+                  // ten nutrient goals, and the diary day boundary. Each
+                  // is now its own focused entry so people can find the
+                  // setting they want and only see the controls for it.
+                  SettingsTile(
+                    identifier: 'settings-kcal-goal-info',
+                    palette: palette,
+                    icon: Icons.functions_rounded,
+                    title: S.of(context).settingsKcalGoalInfoLabel,
+                    showChevron: true,
+                    onTap: () => Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                        builder: (_) => const KcalGoalInfoScreen(),
                       ),
                     ),
                   ),
-              ],
-            ),
-            const SizedBox(height: Dimens.spacing20),
-            SettingsCategoryHeader(
-              palette: palette,
-              label: S.of(context).settingsCategoryData,
-            ),
-            SettingsGroup(
-              palette: palette,
-              tiles: [
-                SettingsTile(
-                  identifier: 'settings-food-sources',
-                  palette: palette,
-                  icon: Icons.travel_explore_rounded,
-                  title: S.of(context).settingsFoodSourcesLabel,
-                  subtitle: S.of(context).settingsFoodSourcesSubtitle,
-                  onTap: () => _openFoodSourcesScreen(context),
-                ),
-                SettingsTile(
-                  identifier: 'settings-health-sync',
-                  palette: palette,
-                  icon: Icons.favorite_rounded,
-                  // The platform's own product name, so the row reads as
-                  // the thing users already know ("Health Connect"), not
-                  // as a generic feature label.
-                  title: healthPlatformName,
-                  subtitle: S.of(context).settingsHealthSyncSubtitle,
-                  showChevron: true,
-                  onTap: () => _openHealthSyncScreen(context),
-                ),
-                // Hidden with the rest of the AI features (#1518); the Show AI
-                // features switch under Display brings it back.
-                if (!_aiHidden)
                   SettingsTile(
-                    identifier: 'settings-ai-assist',
+                    identifier: 'settings-kcal-adjustment',
+                    palette: palette,
+                    icon: Icons.calculate_rounded,
+                    title: switch (state.energyUnit) {
+                      EnergyUnit.kcal => S.of(context).settingsKcalGoalLabel,
+                      EnergyUnit.kJ => S.of(context).settingsKjGoalLabel,
+                      EnergyUnit.wh => S.of(context).settingsWhGoalLabel,
+                    },
+                    onTap: () => _showKcalAdjustmentDialog(
+                      context,
+                      state.energyEquation,
+                    ),
+                  ),
+                  SettingsTile(
+                    identifier: 'settings-energy-equation',
+                    palette: palette,
+                    icon: Icons.science_rounded,
+                    title: S.of(context).calculationsTDEELabel,
+                    subtitle: state.energyEquation.getName(context),
+                    onTap: () =>
+                        _showEnergyEquationDialog(context, state.energyEquation),
+                  ),
+                  SettingsTile(
+                    identifier: 'settings-weekday-kcal-targets',
+                    palette: palette,
+                    icon: Icons.calendar_view_week_rounded,
+                    title: S.of(context).settingsWeekdayKcalTargetsLabel,
+                    showChevron: true,
+                    onTap: () => _openWeekdayKcalTargetsScreen(context),
+                  ),
+                  SettingsTile(
+                    identifier: 'settings-macro-split',
+                    palette: palette,
+                    icon: Icons.pie_chart_rounded,
+                    title: S.of(context).settingsMacroSplitLabel,
+                    onTap: () => _showMacroSplitDialog(context),
+                  ),
+                  SettingsTile(
+                    identifier: 'settings-per-meal-share',
+                    palette: palette,
+                    icon: Icons.restaurant_menu_rounded,
+                    title: S.of(context).settingsPerMealKcalShareLabel,
+                    onTap: () => _showPerMealKcalShareDialog(context),
+                  ),
+                  SettingsTile(
+                    identifier: 'settings-extra-meals',
+                    palette: palette,
+                    icon: Icons.playlist_add_rounded,
+                    title: S.of(context).settingsExtraMealsLabel,
+                    onTap: () => _showExtraMealsDialog(context),
+                  ),
+                  SettingsTile(
+                    identifier: 'settings-nutrient-goals',
+                    palette: palette,
+                    icon: Icons.spa_rounded,
+                    title: S.of(context).settingsNutrientGoalsLabel,
+                    showChevron: true,
+                    onTap: () => _openNutrientGoalsScreen(context),
+                  ),
+                  SettingsTile(
+                    identifier: 'settings-day-boundary',
+                    palette: palette,
+                    icon: Icons.schedule_rounded,
+                    title: S.of(context).settingsDayStartLabel,
+                    onTap: () => _showDayBoundaryDialog(context),
+                  ),
+                ],
+              ),
+              const SizedBox(height: Dimens.spacing20),
+              SettingsCategoryHeader(
+                palette: palette,
+                label: S.of(context).settingsCategoryDisplay,
+              ),
+              SettingsGroup(
+                palette: palette,
+                tiles: [
+                  _SettingsSwitchTile(
+                    identifier: 'settings-show-energy-and-macros',
+                    palette: palette,
+                    icon: Icons.visibility_rounded,
+                    title: S.of(context).settingsShowEnergyAndMacrosLabel,
+                    subtitle: S.of(context).settingsShowEnergyAndMacrosSubtitle,
+                    value: state.showEnergyAndMacros,
+                    onChanged: (bool value) async {
+                      final visibility =
+                          context.read<EnergyMacrosVisibilityProvider>();
+                      // Stored first: Home reads it back for the widget.
+                      await _settingsBloc.setShowEnergyAndMacros(value);
+                      visibility.update(value);
+                      _settingsBloc.add(LoadSettingsEvent());
+                      _homeBloc.add(LoadItemsEvent());
+                    },
+                  ),
+                  _SettingsSwitchTile(
+                    palette: palette,
+                    icon: Icons.directions_run_rounded,
+                    title: S.of(context).settingsShowActivityTracking,
+                    value: state.showActivityTracking,
+                    onChanged: (bool value) async {
+                      await _settingsBloc.setShowActivityTracking(value);
+                      _settingsBloc.add(LoadSettingsEvent());
+                      _homeBloc.add(LoadItemsEvent());
+                      // DiaryBloc is a lazy singleton so its loaded state
+                      // survives navigation. Without an explicit reload here
+                      // the diary keeps the stale flag and the per-day
+                      // Activity section stays visible after toggling off.
+                      _diaryBloc.add(const LoadDiaryYearEvent());
+                    },
+                  ),
+                  // #1304: off by default. Off again hides the trackers and
+                  // keeps what was logged on them.
+                  _SettingsSwitchTile(
+                    identifier: 'settings-custom-trackers',
+                    palette: palette,
+                    icon: Icons.add_task_rounded,
+                    title: S.of(context).customTrackersLabel,
+                    subtitle: S.of(context).settingsCustomTrackersSubtitle,
+                    value: state.customTrackersEnabled,
+                    onChanged: (bool value) async {
+                      // Both reloads below read the flag back.
+                      await _settingsBloc.setCustomTrackersEnabled(value);
+                      _settingsBloc.add(LoadSettingsEvent());
+                      _diaryBloc.add(const LoadDiaryYearEvent());
+                    },
+                  ),
+                  if (state.customTrackersEnabled)
+                    SettingsTile(
+                      identifier: 'settings-manage-custom-trackers',
+                      palette: palette,
+                      icon: Icons.checklist_rounded,
+                      title: S.of(context).manageCustomTrackersLabel,
+                      showChevron: true,
+                      onTap: () async {
+                        await Navigator.of(context).pushNamed(
+                          NavigationOptions.manageCustomTrackersRoute,
+                        );
+                        _calendarDayBloc.add(const RefreshCalendarDayEvent());
+                      },
+                    ),
+                  _SettingsSwitchTile(
+                    palette: palette,
+                    icon: Icons.bar_chart_rounded,
+                    title: S.of(context).settingsShowMealMacros,
+                    value: state.showMealMacros,
+                    onChanged: (bool value) async {
+                      // Every reload below reads the flag back, so it must
+                      // be stored first.
+                      await _settingsBloc.setShowMealMacros(value);
+                      _settingsBloc.add(LoadSettingsEvent());
+                      _homeBloc.add(LoadItemsEvent());
+                      // The Diary's meal headers read the flag from
+                      // DiaryBloc, which keeps it until reloaded.
+                      reloadDiaryAndTrends();
+                    },
+                  ),
+                  // #1642: off, the meal headers show only what was eaten.
+                  // The shares under Goals stay as they are.
+                  _SettingsSwitchTile(
+                    identifier: 'settings-show-meal-kcal-targets',
+                    palette: palette,
+                    icon: Icons.track_changes_rounded,
+                    title: S.of(context).settingsShowMealKcalTargetsLabel,
+                    value: state.showMealKcalTargets,
+                    onChanged: (bool value) async {
+                      // Stored first: Home and the open Diary day read it
+                      // back when they reload.
+                      await _settingsBloc.setShowMealKcalTargets(value);
+                      _settingsBloc.add(LoadSettingsEvent());
+                      _homeBloc.add(LoadItemsEvent());
+                      reloadDiaryAndTrends();
+                    },
+                  ),
+                  // #1758: Home and the Diary follow the provider, so they
+                  // change without a reload.
+                  _SettingsSwitchTile(
+                    identifier: 'settings-compact-layout',
+                    palette: palette,
+                    icon: Icons.density_small_rounded,
+                    title: S.of(context).settingsCompactLayoutLabel,
+                    subtitle: S.of(context).settingsCompactLayoutSubtitle,
+                    value: isCompactLayout(context),
+                    onChanged: (bool value) async {
+                      final layout = context.read<CompactLayoutProvider>();
+                      await _settingsBloc.setCompactLayout(value);
+                      layout.updateIsCompact(value);
+                    },
+                  ),
+                  _SettingsSwitchTile(
+                    palette: palette,
+                    icon: Icons.science_rounded,
+                    title: S.of(context).settingsShowMicronutrientsLabel,
+                    value: state.showMicronutrients,
+                    onChanged: (bool value) async {
+                      await _settingsBloc.setShowMicronutrients(value);
+                      _settingsBloc.add(LoadSettingsEvent());
+                      // The Trends nutrient chart offers more with it (#1507).
+                      _trendsBloc.add(const RefreshTrendsEvent());
+                    },
+                  ),
+                  _SettingsSwitchTile(
+                    identifier: 'settings-show-bmi-card',
+                    palette: palette,
+                    icon: Icons.speed_rounded,
+                    title: S.of(context).settingsShowBmiCardLabel,
+                    subtitle: S.of(context).settingsShowBmiCardSubtitle,
+                    value: state.showBmiCard,
+                    onChanged: (bool value) async {
+                      // Both reloads read the flag back, so it must be
+                      // stored first.
+                      await _settingsBloc.setShowBmiCard(value);
+                      _settingsBloc.add(LoadSettingsEvent());
+                      _profileBloc.add(LoadProfileEvent());
+                    },
+                  ),
+                  // #1518: one switch for every AI surface — the Snap meal tile,
+                  // the AI badges, the set-up offer and the AI meal
+                  // assistance row — and, while off, nothing is sent to a
+                  // model. Device-wide, like the keys it sits beside.
+                  _SettingsSwitchTile(
+                    identifier: 'settings-show-ai',
                     palette: palette,
                     icon: Icons.auto_awesome_rounded,
-                    title: S.of(context).settingsAiAssistLabel,
-                    subtitle: _aiAssistSubtitle(context),
-                    badge: S.of(context).aiAssistExperimentalLabel,
-                    onTap: () => _openAiAssistDialog(context),
+                    title: S.of(context).settingsShowAiFeaturesLabel,
+                    subtitle: S.of(context).settingsShowAiFeaturesSubtitle,
+                    value: !_aiHidden,
+                    onChanged: (bool value) async {
+                      setState(() => _aiHidden = !value);
+                      await _aiCredentials.setHidden(!value);
+                      await _refreshAiAssistState();
+                    },
                   ),
-                SettingsTile(
-                  identifier: 'settings-import-custom-food',
-                  palette: palette,
-                  icon: Icons.restaurant_menu_rounded,
-                  title: S.of(context).importCustomFoodDataLabel,
-                  onTap: () => _showImportCustomFoodDataDialog(context),
-                ),
-                SettingsTile(
-                  palette: palette,
-                  icon: Icons.import_export_rounded,
-                  title: S.of(context).exportImportAppDataLabel,
-                  onTap: () => _showExportImportDialog(context),
-                ),
-                SettingsTile(
-                  palette: palette,
-                  icon: Icons.cached_rounded,
-                  title: S.of(context).clearOffCacheLabel,
-                  subtitle: S
-                      .of(context)
-                      .clearOffCacheSubtitle(
-                        state.offCacheCount,
-                        _formatBytes(state.offCacheSizeBytes),
+                  // #160 follow-up: lets the user pick which nutrients show
+                  // on the diary's daily nutrient panel. Lives next to the
+                  // meal-detail micronutrient toggle above; both shape what
+                  // the user sees from the same underlying nutrient data.
+                  SettingsTile(
+                    identifier: 'settings-nutrient-visibility',
+                    palette: palette,
+                    icon: Icons.tune_rounded,
+                    title: S.of(context).settingsNutrientsLabel,
+                    subtitle: S.of(context).settingsNutrientsSubtitle,
+                    onTap: () => _openNutrientVisibilityScreen(context),
+                  ),
+                  SettingsTile(
+                    identifier: 'settings-trends-chart-order',
+                    palette: palette,
+                    icon: Icons.swap_vert_rounded,
+                    title: S.of(context).settingsTrendsChartOrderLabel,
+                    subtitle: S.of(context).settingsTrendsChartOrderSubtitle,
+                    onTap: () => _openTrendsChartOrderScreen(context),
+                  ),
+                ],
+              ),
+              const SizedBox(height: Dimens.spacing20),
+              SettingsCategoryHeader(
+                palette: palette,
+                label: S.of(context).settingsCategoryAppearance,
+              ),
+              SettingsGroup(
+                palette: palette,
+                tiles: [
+                  SettingsTile(
+                    palette: palette,
+                    icon: Icons.brightness_medium_rounded,
+                    title: S.of(context).settingsThemeLabel,
+                    onTap: () => _showThemeDialog(context, state.appTheme),
+                  ),
+                  SettingsTile(
+                    identifier: 'settings-accent-colour',
+                    palette: palette,
+                    icon: Icons.palette_rounded,
+                    title: S.of(context).settingsAccentColourTitle,
+                    subtitle: _accentSubtitle(
+                      context,
+                      useMaterialYou: state.useMaterialYou,
+                      accentColor: state.accentColor,
+                    ),
+                    trailing: _AccentTrailingSwatch(
+                      useMaterialYou: state.useMaterialYou,
+                      accentColor: state.accentColor,
+                    ),
+                    onTap: () => Navigator.of(
+                      context,
+                    ).pushNamed(NavigationOptions.accentColourRoute),
+                  ),
+                  SettingsTile(
+                    palette: palette,
+                    icon: Icons.language_rounded,
+                    title: S.of(context).settingsLanguageLabel,
+                    subtitle:
+                        _localeDisplayName(state.selectedLocale) ??
+                        S.of(context).settingsThemeSystemDefaultLabel,
+                    onTap: () =>
+                        _showLanguageDialog(context, state.selectedLocale),
+                  ),
+                ],
+              ),
+              const SizedBox(height: Dimens.spacing20),
+              SettingsCategoryHeader(
+                palette: palette,
+                label: S.of(context).settingsNotificationsLabel,
+              ),
+              SettingsGroup(
+                palette: palette,
+                tiles: [
+                  // The saved setting stays on while the phone blocks the
+                  // reminder; the row below still shows its time.
+                  NotificationsBlockedBuilder(
+                    enabled: state.notificationsEnabled,
+                    builder: (context, blocked) => _SettingsSwitchTile(
+                      palette: palette,
+                      icon: Icons.notifications_rounded,
+                      title: S.of(context).settingsNotificationsLabel,
+                      subtitle: blocked
+                          ? S.of(context).notificationsPermissionDeniedSnack
+                          : state.notificationsEnabled
+                          ? S
+                                .of(context)
+                                .settingsNotificationsTimeLabel(
+                                  _formatNotificationTime(
+                                    state.notificationHour,
+                                    state.notificationMinute,
+                                  ),
+                                )
+                          : null,
+                      value: state.notificationsEnabled,
+                      onChanged: (bool value) =>
+                          _onNotificationToggled(context, value, state),
+                    ),
+                  ),
+                  if (state.notificationsEnabled)
+                    SettingsTile(
+                      palette: palette,
+                      icon: Icons.access_time_rounded,
+                      title: S
+                          .of(context)
+                          .settingsNotificationsTimeLabel(
+                            _formatNotificationTime(
+                              state.notificationHour,
+                              state.notificationMinute,
+                            ),
+                          ),
+                      onTap: () => _pickNotificationTime(
+                        context,
+                        TimeOfDay(
+                          hour: state.notificationHour,
+                          minute: state.notificationMinute,
+                        ),
                       ),
-                  enabled: state.offCacheCount > 0,
-                  onTap: () => _confirmClearOffCache(context),
-                ),
-                SettingsTile(
-                  identifier: 'settings-delete-all-data',
-                  palette: palette,
-                  icon: Icons.delete_forever_rounded,
-                  iconColor: error,
-                  titleColor: error,
-                  title: S.of(context).settingsDeleteAllDataLabel,
-                  subtitle: S.of(context).settingsDeleteAllDataSubtitle,
-                  onTap: () => _confirmDeleteAllData(context),
-                ),
-              ],
-            ),
-            const SizedBox(height: Dimens.spacing20),
-            SettingsCategoryHeader(
-              palette: palette,
-              label: S.of(context).settingsCategoryAbout,
-            ),
-            SettingsGroup(
-              palette: palette,
-              tiles: [
-                SettingsTile(
-                  identifier: 'settings-support',
-                  palette: palette,
-                  icon: Icons.favorite_rounded,
-                  title: S.of(context).settingsSupportLabel,
-                  subtitle: S.of(context).settingsSupportSubtitle,
-                  showChevron: true,
-                  onTap: () => Navigator.of(context).push(
-                    MaterialPageRoute(builder: (_) => const SupportScreen()),
+                    ),
+                  if (state.notificationsEnabled)
+                    _SettingsSwitchTile(
+                      identifier: 'settings-reminder-skip-logged',
+                      palette: palette,
+                      icon: Icons.notifications_paused_rounded,
+                      title: S.of(context).settingsReminderSkipsLoggedDaysLabel,
+                      subtitle: S
+                          .of(context)
+                          .settingsReminderSkipsLoggedDaysSubtitle,
+                      value: state.reminderSkipsLoggedDays,
+                      onChanged: (value) =>
+                          _onReminderSkipToggled(context, value),
+                    ),
+                ],
+              ),
+              const SizedBox(height: Dimens.spacing20),
+              SettingsCategoryHeader(
+                palette: palette,
+                label: S.of(context).settingsCategoryData,
+              ),
+              SettingsGroup(
+                palette: palette,
+                tiles: [
+                  SettingsTile(
+                    identifier: 'settings-food-sources',
+                    palette: palette,
+                    icon: Icons.travel_explore_rounded,
+                    title: S.of(context).settingsFoodSourcesLabel,
+                    subtitle: S.of(context).settingsFoodSourcesSubtitle,
+                    onTap: () => _openFoodSourcesScreen(context),
                   ),
-                ),
-                SettingsTile(
-                  palette: palette,
-                  icon: Icons.policy_rounded,
-                  title: S.of(context).settingsPrivacySettings,
-                  onTap: () => _showPrivacyDialog(
-                    context,
-                    state.sendAnonymousData,
-                    isDemoData: state.isDemoData,
+                  SettingsTile(
+                    identifier: 'settings-health-sync',
+                    palette: palette,
+                    icon: Icons.favorite_rounded,
+                    // The platform's own product name, so the row reads as
+                    // the thing users already know ("Health Connect"), not
+                    // as a generic feature label.
+                    title: healthPlatformName,
+                    subtitle: S.of(context).settingsHealthSyncImportExportSubtitle,
+                    showChevron: true,
+                    onTap: () => _openHealthSyncScreen(context),
                   ),
-                ),
-                SettingsTile(
-                  palette: palette,
-                  icon: Icons.description_rounded,
-                  title: S.of(context).settingsDisclaimerLabel,
-                  onTap: () => _showDisclaimerDialog(context),
-                ),
-                SettingsTile(
-                  palette: palette,
-                  icon: Icons.menu_book_rounded,
-                  title: S.of(context).settingsSourcesLabel,
-                  onTap: () => Navigator.of(context).push(
-                    MaterialPageRoute(builder: (_) => const SourcesScreen()),
+                  // Hidden with the rest of the AI features (#1518); the Show AI
+                  // features switch under Display brings it back.
+                  if (!_aiHidden)
+                    SettingsTile(
+                      identifier: 'settings-ai-assist',
+                      palette: palette,
+                      icon: Icons.auto_awesome_rounded,
+                      title: S.of(context).settingsAiAssistLabel,
+                      subtitle: _aiAssistSubtitle(context),
+                      badge: S.of(context).aiAssistExperimentalLabel,
+                      onTap: () => _openAiAssistDialog(context),
+                    ),
+                  SettingsTile(
+                    identifier: 'settings-import-custom-food',
+                    palette: palette,
+                    icon: Icons.restaurant_menu_rounded,
+                    title: S.of(context).importCustomFoodDataLabel,
+                    onTap: () => _showImportCustomFoodDataDialog(context),
                   ),
-                ),
-                SettingsTile(
-                  palette: palette,
-                  icon: Icons.bug_report_rounded,
-                  title: S.of(context).settingsReportErrorLabel,
-                  onTap: () => _showReportErrorDialog(context),
-                ),
-                SettingsTile(
-                  palette: palette,
-                  icon: Icons.error_outline_rounded,
-                  title: S.of(context).settingAboutLabel,
-                  onTap: () => _showAboutDialog(context),
-                ),
-              ],
-            ),
-            const SizedBox(height: Dimens.spacing24),
-            AppBannerVersion(versionNumber: state.versionNumber),
+                  SettingsTile(
+                    palette: palette,
+                    icon: Icons.import_export_rounded,
+                    title: S.of(context).exportImportAppDataLabel,
+                    onTap: () => _showExportImportDialog(context),
+                  ),
+                  if (AutoExportService.isSupported)
+                    AutoExportTile(
+                      service: locator<AutoExportService>(),
+                      palette: palette,
+                    ),
+                  DailyTotalsTile(
+                    service: locator<DailyTotalsService>(),
+                    palette: palette,
+                  ),
+                  SettingsTile(
+                    identifier: 'settings-diary-import',
+                    palette: palette,
+                    icon: Icons.history_rounded,
+                    title: S.of(context).diaryImportTitle,
+                    showChevron: true,
+                    onTap: () => _openDiaryImportScreen(context),
+                  ),
+                  SettingsTile(
+                    palette: palette,
+                    icon: Icons.cached_rounded,
+                    title: S.of(context).clearOffCacheLabel,
+                    subtitle: S
+                        .of(context)
+                        .clearOffCacheSubtitle(
+                          state.offCacheCount,
+                          _formatBytes(state.offCacheSizeBytes),
+                        ),
+                    enabled: state.offCacheCount > 0,
+                    onTap: () => _confirmClearOffCache(context),
+                  ),
+                  SettingsTile(
+                    identifier: 'settings-delete-all-data',
+                    palette: palette,
+                    icon: Icons.delete_forever_rounded,
+                    iconColor: error,
+                    titleColor: error,
+                    title: S.of(context).settingsDeleteAllDataLabel,
+                    subtitle: S.of(context).settingsDeleteAllDataSubtitle,
+                    onTap: () => _confirmDeleteAllData(context),
+                  ),
+                ],
+              ),
+              const SizedBox(height: Dimens.spacing20),
+              SettingsCategoryHeader(
+                palette: palette,
+                label: S.of(context).settingsCategoryAbout,
+              ),
+              SettingsGroup(
+                palette: palette,
+                tiles: [
+                  SettingsTile(
+                    identifier: 'settings-support',
+                    palette: palette,
+                    icon: Icons.favorite_rounded,
+                    title: S.of(context).settingsSupportLabel,
+                    subtitle: S.of(context).settingsSupportSubtitle,
+                    showChevron: true,
+                    onTap: () => Navigator.of(context).push(
+                      MaterialPageRoute(builder: (_) => const SupportScreen()),
+                    ),
+                  ),
+                  SettingsTile(
+                    palette: palette,
+                    icon: Icons.policy_rounded,
+                    title: S.of(context).settingsPrivacySettings,
+                    onTap: () => _showPrivacyDialog(
+                      context,
+                      state.sendAnonymousData,
+                      isDemoData: state.isDemoData,
+                    ),
+                  ),
+                  SettingsTile(
+                    palette: palette,
+                    icon: Icons.description_rounded,
+                    title: S.of(context).settingsDisclaimerLabel,
+                    onTap: () => _showDisclaimerDialog(context),
+                  ),
+                  SettingsTile(
+                    palette: palette,
+                    icon: Icons.menu_book_rounded,
+                    title: S.of(context).settingsSourcesLabel,
+                    onTap: () => Navigator.of(context).push(
+                      MaterialPageRoute(builder: (_) => const SourcesScreen()),
+                    ),
+                  ),
+                  SettingsTile(
+                    palette: palette,
+                    icon: Icons.bug_report_rounded,
+                    title: S.of(context).settingsReportErrorLabel,
+                    onTap: () => _showReportErrorDialog(context),
+                  ),
+                  SettingsTile(
+                    palette: palette,
+                    icon: Icons.error_outline_rounded,
+                    title: S.of(context).settingAboutLabel,
+                    onTap: () => _showAboutDialog(context),
+                  ),
+                ],
+              ),
+              const SizedBox(height: Dimens.spacing24),
+              AppBannerVersion(versionNumber: state.versionNumber),
           ];
 
           if (widget.embedded) {
@@ -713,6 +901,21 @@ class _SettingsScreenState extends State<SettingsScreen> {
       appBar: AppBar(title: Text(S.of(context).settingsLabel)),
       body: body,
     );
+  }
+
+  Widget _getFailedContent(BuildContext context) {
+    final error = Padding(
+      padding: const EdgeInsets.all(Dimens.spacing16),
+      child: Center(
+        child: ErrorDialog(
+          errorText: S.of(context).errorLoadingData,
+          onRefreshPressed: () => _settingsBloc.add(LoadSettingsEvent()),
+          retryIdentifier: 'settings-retry',
+        ),
+      ),
+    );
+    // The You tab scrolls the embedded form.
+    return widget.embedded ? error : SingleChildScrollView(child: error);
   }
 
   String _formatNotificationTime(int hour, int minute) {
@@ -743,8 +946,23 @@ class _SettingsScreenState extends State<SettingsScreen> {
     }
     // Saves the choice and schedules or cancels in one step, in turn with
     // any language-change refresh still running.
-    await locator<DailyReminderScheduler>().setEnabled(enabled, locale: locale);
+    await locator<DailyReminderScheduler>().setEnabled(
+      enabled,
+      locale: locale,
+    );
     _settingsBloc.add(LoadSettingsEvent());
+  }
+
+  Future<void> _onReminderSkipToggled(BuildContext context, bool skips) async {
+    try {
+      await locator<DailyReminderScheduler>().setSkipsLoggedDays(
+        skips,
+        locale: Localizations.localeOf(context),
+      );
+    } finally {
+      // Also after a failure: the switch shows what is saved.
+      _settingsBloc.add(LoadSettingsEvent());
+    }
   }
 
   Future<void> _pickNotificationTime(
@@ -760,6 +978,19 @@ class _SettingsScreenState extends State<SettingsScreen> {
       locale: locale,
     );
     _settingsBloc.add(LoadSettingsEvent());
+  }
+
+  /// Waits for a choice made in a dialog to be stored, then reloads.
+  ///
+  /// Also when it could not be stored: the closing dialog has already set
+  /// off a reload ([_reloadOnReturn]), which reads the new value while it is
+  /// still being written and would leave it on the screen.
+  Future<void> _storeAndReload(Future<void> write) async {
+    try {
+      await write;
+    } finally {
+      _settingsBloc.add(LoadSettingsEvent());
+    }
   }
 
   void _showFoodUnitsDialog(
@@ -816,8 +1047,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
       },
     );
     if (shouldUpdate == true) {
-      _settingsBloc.setUsesImperialFoodUnits(selectedUsesImperial);
-      _settingsBloc.add(LoadSettingsEvent());
+      await _storeAndReload(
+        _settingsBloc.setUsesImperialFoodUnits(selectedUsesImperial),
+      );
       _homeBloc.add(LoadItemsEvent());
       // Profile's water goal and the Trends water card follow the food
       // unit too, and both keep their loaded state (#1306).
@@ -882,8 +1114,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
       },
     );
     if (shouldUpdate == true) {
-      _settingsBloc.setUsesImperialHeightUnits(selectedUsesImperial);
-      _settingsBloc.add(LoadSettingsEvent());
+      await _storeAndReload(
+        _settingsBloc.setUsesImperialHeightUnits(selectedUsesImperial),
+      );
       _profileBloc.add(LoadProfileEvent());
     }
   }
@@ -946,8 +1179,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
       },
     );
     if (shouldUpdate == true) {
-      _settingsBloc.setBodyWeightUnit(selectedUnit);
-      _settingsBloc.add(LoadSettingsEvent());
+      await _storeAndReload(
+        _settingsBloc.setBodyWeightUnit(selectedUnit),
+      );
       // Body weight shows on the profile card, the home weight chip, and the
       // Trends weight chart, so all three need to re-read the new unit. Keep
       // the Trends range the user had picked rather than snapping back to the
@@ -963,14 +1197,20 @@ class _SettingsScreenState extends State<SettingsScreen> {
     }
   }
 
-  // #1716: Pick between kcal, kJ and Wh.
-  // Internal energy storage remains in kcal.
+  // #177, #1716: Pick between kilocalories (default), kilojoules and
+  // watt-hours for the energy display unit. Internal storage stays in kcal; this only
+  // toggles how energy is rendered everywhere it appears.
   void _showEnergyUnitDialog(
     BuildContext context,
-    EnergyUnit currentUnit,
+    EnergyUnit currentEnergyUnit,
   ) async {
-    EnergyUnit selectedUnit = currentUnit;
-
+    // Looked up now: Settings may be gone once the choice is stored, and the
+    // rest of the app still has to follow it.
+    final energyUnitProvider = Provider.of<EnergyUnitProvider>(
+      context,
+      listen: false,
+    );
+    EnergyUnit selectedEnergyUnit = currentEnergyUnit;
     final shouldUpdate = await showDialog<bool?>(
       context: context,
       builder: (context) {
@@ -984,10 +1224,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   void Function(void Function()) setState,
                 ) {
                   return RadioGroup<EnergyUnit>(
-                    groupValue: selectedUnit,
+                    groupValue: selectedEnergyUnit,
                     onChanged: (value) {
                       setState(() {
-                        selectedUnit = value ?? EnergyUnit.kcal;
+                        selectedEnergyUnit = value ?? EnergyUnit.kcal;
                       });
                     },
                     child: Column(
@@ -1002,7 +1242,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                           value: EnergyUnit.kJ,
                         ),
                         RadioListTile<EnergyUnit>(
-                          title: Text(S.of(context).whLabel),
+                          title: Text(S.of(context).energyUnitWhLabel),
                           value: EnergyUnit.wh,
                         ),
                       ],
@@ -1023,27 +1263,50 @@ class _SettingsScreenState extends State<SettingsScreen> {
         );
       },
     );
-
     if (shouldUpdate == true) {
-      _settingsBloc.setEnergyUnit(selectedUnit);
-      _settingsBloc.add(LoadSettingsEvent());
-
-      if (context.mounted) {
-        Provider.of<EnergyUnitProvider>(
-          context,
-          listen: false,
-        ).updateEnergyUnit(selectedUnit);
-      }
+      await _storeAndReload(_settingsBloc.setEnergyUnit(selectedEnergyUnit));
+      energyUnitProvider.updateEnergyUnit(selectedEnergyUnit);
     }
   }
 
-  void _showKcalAdjustmentDialog(BuildContext context) {
+  void _showEnergyEquationDialog(
+    BuildContext context,
+    EnergyEquationEntity equation,
+  ) {
+    showDialog(
+      context: context,
+      builder: (context) => EnergyEquationDialog(
+        initialEquation: equation,
+        settingsBloc: _settingsBloc,
+        profileBloc: _profileBloc,
+        homeBloc: _homeBloc,
+      ),
+    );
+  }
+
+  void _showKcalAdjustmentDialog(
+    BuildContext context,
+    EnergyEquationEntity equation,
+  ) {
     showDialog(
       context: context,
       builder: (context) => KcalAdjustmentDialog(
         settingsBloc: _settingsBloc,
         profileBloc: _profileBloc,
         homeBloc: _homeBloc,
+        energyEquation: equation,
+      ),
+    );
+  }
+
+  void _openWeekdayKcalTargetsScreen(BuildContext context) {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => WeekdayKcalTargetsScreen(
+          settingsBloc: _settingsBloc,
+          profileBloc: _profileBloc,
+          homeBloc: _homeBloc,
+        ),
       ),
     );
   }
@@ -1060,6 +1323,17 @@ class _SettingsScreenState extends State<SettingsScreen> {
     showDialog(
       context: context,
       builder: (context) => PerMealKcalShareDialog(
+        settingsBloc: _settingsBloc,
+        homeBloc: _homeBloc,
+        calendarDayBloc: _calendarDayBloc,
+      ),
+    );
+  }
+
+  void _showExtraMealsDialog(BuildContext context) {
+    showDialog(
+      context: context,
+      builder: (context) => ExtraMealsDialog(
         settingsBloc: _settingsBloc,
         homeBloc: _homeBloc,
         calendarDayBloc: _calendarDayBloc,
@@ -1110,6 +1384,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
     );
   }
 
+  void _openTrendsChartOrderScreen(BuildContext context) {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(builder: (_) => const TrendsChartOrderScreen()),
+    );
+  }
+
   Future<void> _refreshAiAssistState() async {
     final summary = await _aiCredentials.readSummary();
     final hidden = await _aiCredentials.isHidden();
@@ -1155,6 +1435,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
     ).push(MaterialPageRoute<void>(builder: (_) => const FoodSourcesScreen()));
   }
 
+  void _openDiaryImportScreen(BuildContext context) {
+    Navigator.of(
+      context,
+    ).push(MaterialPageRoute<void>(builder: (_) => const DiaryImportScreen()));
+  }
+
   void _openHealthSyncScreen(BuildContext context) {
     // The named route rather than a direct push: Health Connect can ask for
     // this same screen from outside the app (#927), and one registration is
@@ -1188,6 +1474,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
   Future<void> _confirmDeleteAllData(BuildContext context) async {
     final l10n = S.of(context);
     final navigator = Navigator.of(context);
+    final messenger = ScaffoldMessenger.of(context);
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
@@ -1209,12 +1496,21 @@ class _SettingsScreenState extends State<SettingsScreen> {
       ),
     );
     if (confirmed != true) return;
-    await locator<DeleteAllUserDataUsecase>().deleteAll();
-    if (!mounted) return;
-    navigator.pushNamedAndRemoveUntil(
-      NavigationOptions.onboardingRoute,
-      (_) => false,
+    final provider = locator<HiveDBProvider>();
+    final wiped = provider.activeProfileId;
+    final exportCleared = await runBehindProgress(
+      navigator,
+      locator<DeleteAllUserDataUsecase>().deleteAll,
     );
+    // Not "if mounted": the wiped profile must not stay on screen, whether
+    // or not Settings still is. A profile switched to meanwhile has its data.
+    if (navigator.mounted && provider.activeProfileId == wiped) {
+      navigator.pushNamedAndRemoveUntil(
+        NavigationOptions.onboardingRoute,
+        (_) => false,
+      );
+    }
+    if (!exportCleared) showHealthEntriesRemain(messenger, l10n);
   }
 
   /// Format a byte count for display in the cache-clear tile subtitle.
@@ -1277,16 +1573,13 @@ class _SettingsScreenState extends State<SettingsScreen> {
             ),
             TextButton(
               onPressed: () async {
-                _settingsBloc.setAppTheme(selectedTheme);
-                _settingsBloc.add(LoadSettingsEvent());
-                setState(() {
-                  // Update Theme
-                  Provider.of<ThemeModeProvider>(
-                    context,
-                    listen: false,
-                  ).updateTheme(selectedTheme);
-                });
+                final themeModeProvider = Provider.of<ThemeModeProvider>(
+                  context,
+                  listen: false,
+                );
                 Navigator.of(context).pop();
+                await _storeAndReload(_settingsBloc.setAppTheme(selectedTheme));
+                themeModeProvider.updateTheme(selectedTheme);
               },
               child: Text(S.of(context).dialogOKLabel),
             ),
@@ -1446,10 +1739,15 @@ class _SettingsScreenState extends State<SettingsScreen> {
     bool hasAcceptedAnonymousData, {
     required bool isDemoData,
   }) async {
-    // Crash reporting is not meaningful on synthetic demo data and would
-    // still attach release diagnostics to a session that holds no real
-    // user profile — keep the control off and locked while isDemoData.
-    bool switchActive = isDemoData ? false : hasAcceptedAnonymousData;
+    // Crash reporting is not meaningful on synthetic demo data, so a demo
+    // profile can't turn it on. The choice is shared by every profile,
+    // though, and another one may have turned it on: show it as it is, and
+    // lock the control only while it is off, so it can still be turned off.
+    final locked = isDemoData && !hasAcceptedAnonymousData;
+    bool switchActive = hasAcceptedAnonymousData;
+    // Set while a save runs, so a second tap on OK does nothing. A save that
+    // fails lets the user try again.
+    bool saving = false;
     showDialog(
       context: context,
       builder: (context) {
@@ -1469,7 +1767,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         contentPadding: EdgeInsets.zero,
                         title: Text(S.of(context).sendCrashReports),
                         value: switchActive,
-                        onChanged: isDemoData
+                        onChanged: locked
                             ? null
                             : (bool value) {
                                 setState(() {
@@ -1477,8 +1775,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
                                 });
                               },
                       ),
-                      if (isDemoData) ...[
-                        const SizedBox(height: 8),
+                      if (locked) ...[
+                        const SizedBox(height: Dimens.spacing8),
                         Text(
                           S.of(context).settingsDemoPrivacyNote,
                           style: Theme.of(context).textTheme.bodySmall,
@@ -1497,11 +1795,22 @@ class _SettingsScreenState extends State<SettingsScreen> {
             ),
             TextButton(
               onPressed: () async {
-                final accepted = isDemoData ? false : switchActive;
-                await _settingsBloc.setHasAcceptedAnonymousData(accepted);
-                if (!accepted) Sentry.close();
+                if (saving) return;
+                saving = true;
+                try {
+                  await _settingsBloc.setHasAcceptedAnonymousData(switchActive);
+                } finally {
+                  saving = false;
+                }
+                if (!switchActive) Sentry.close();
                 _settingsBloc.add(LoadSettingsEvent());
-                if (!context.mounted) return;
+                // Back, Cancel or a tap outside during the save has closed
+                // the dialog already, and it stays mounted while it fades
+                // out: another pop would close Settings below it.
+                if (!context.mounted ||
+                    ModalRoute.of(context)?.isCurrent == false) {
+                  return;
+                }
                 Navigator.of(context).pop();
               },
               child: Text(S.of(context).dialogOKLabel),
@@ -1536,7 +1845,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
             child: Row(
               children: [
                 const Icon(Icons.code_outlined),
-                const SizedBox(width: 8.0),
+                const SizedBox(width: Dimens.spacing8),
                 Text(S.of(context).settingsSourceCodeLabel),
               ],
             ),
@@ -1548,7 +1857,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
             child: Row(
               children: [
                 const Icon(Icons.policy_outlined),
-                const SizedBox(width: 8.0),
+                const SizedBox(width: Dimens.spacing8),
                 Text(S.of(context).privacyPolicyLabel),
               ],
             ),
@@ -1580,7 +1889,8 @@ String _accentSubtitle(
     return S.of(context).settingsAccentSubtitleMaterialYou;
   }
   if (accentColor != null) {
-    return S.of(context).settingsAccentSubtitleCustom;
+    return accentName(context, accentColor) ??
+        S.of(context).settingsAccentSubtitleCustom;
   }
   return S.of(context).settingsAccentSubtitleDefault;
 }
@@ -1617,7 +1927,7 @@ class _AccentTrailingSwatch extends StatelessWidget {
       );
     }
     final color = accentColor != null
-        ? Color(accentColor!)
+        ? resolveAccentColor(accentColor!, Theme.of(context).brightness)
         : const Color(0xFF43A047); // default green disc preview
     return Container(
       width: 24,
