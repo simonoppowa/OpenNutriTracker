@@ -4,6 +4,7 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:opennutritracker/features/add_meal/presentation/log_time.dart';
 import 'package:opennutritracker/features/add_meal/presentation/voice/voice_input_button.dart';
 import 'dart:async';
 import 'package:opennutritracker/features/add_meal/domain/usecase/probe_ai_endpoint_usecase.dart';
@@ -29,6 +30,7 @@ import 'package:opennutritracker/features/add_meal/domain/usecase/resolve_parsed
 import 'package:opennutritracker/features/add_meal/domain/usecase/search_products_usecase.dart';
 import 'package:opennutritracker/features/add_meal/presentation/bloc/bulk_add_bloc.dart';
 import 'package:opennutritracker/features/add_meal/presentation/log_tray.dart';
+import 'package:opennutritracker/features/add_meal/presentation/widgets/quick_add_bottom_sheet.dart';
 import 'package:opennutritracker/features/add_meal/util/meal_text_parser.dart';
 import 'package:opennutritracker/features/add_meal/presentation/screens/bulk_add_screen.dart';
 import 'package:opennutritracker/features/add_meal/presentation/widgets/own_server_wait_indicator.dart';
@@ -68,6 +70,7 @@ class _Write {
 
 class _FakeMealDetailBloc extends Fake implements MealDetailBloc {
   final writes = <_Write>[];
+  final days = <DateTime>[];
   bool failOnSecondWrite;
 
   /// Set to make every write wait for it.
@@ -90,6 +93,7 @@ class _FakeMealDetailBloc extends Fake implements MealDetailBloc {
     // Under the lock, as the real bloc writes: a profile switch can drop it.
     final written = await withTrackedDayLockOnProfile(() async {
       writes.add(_Write(unit, amountText, meal.name));
+      days.add(day);
       await gate?.future;
       return true;
     });
@@ -552,6 +556,7 @@ Widget _app({
   String? initialText,
   bool startWithPhoto = false,
   LogTray? logTray,
+  LogTime? logTime,
   bool realSettings = false,
   bool kilojoules = false,
   bool showEnergyAndMacros = true,
@@ -612,6 +617,7 @@ Widget _app({
             initialText: initialText,
             startWithPhoto: startWithPhoto,
             logTray: logTray,
+            logTime: logTime,
           ),
         ),
         builder: (_) => const BulkAddScreen(),
@@ -2819,6 +2825,26 @@ void main() {
       expect(find.text(l10nEn.bulkAddSubmitLabel(1)), findsOneWidget);
     });
 
+    testWidgets('is opened for the day picked before', (tester) async {
+      final logTime = LogTime(DateTime(2026, 8, 10));
+      addTearDown(logTime.dispose);
+      final pushed = <RouteSettings>[];
+      await _register({
+        'stew': [_meal('Stew', nutriments: noEnergyNoFat)],
+      });
+      await tester.pumpWidget(_app(pushed: pushed, logTime: logTime));
+      await _parse(tester, '200g stew');
+      logTime.value = DateTime(2026, 8, 8, 20);
+      await tester.ensureVisible(openFood);
+      await tester.pumpAndSettle();
+      await tester.tap(openFood);
+      await tester.pumpAndSettle();
+
+      final arguments = pushed.last.arguments! as MealDetailScreenArguments;
+      expect(arguments.day, DateTime(2026, 8, 8, 20));
+      expect(arguments.logTime, same(logTime));
+    });
+
     testWidgets('is logged once another match is chosen', (tester) async {
       await _register({
         'stew': [
@@ -3613,6 +3639,40 @@ void main() {
     });
   });
   group('opened from the add-food screen', () {
+    testWidgets('the rows are logged on the day picked there', (tester) async {
+      final logTime = LogTime(DateTime(2026, 8, 8, 20));
+      addTearDown(logTime.dispose);
+      await _register({
+        'toast': [_meal('Toast')],
+      });
+      await tester.pumpWidget(_app(logTime: logTime));
+      await _parse(tester, '100g toast');
+      await tester.tap(_submitButton());
+      await tester.pumpAndSettle();
+
+      expect(_mealDetailBloc.days, [DateTime(2026, 8, 8, 20)]);
+    });
+
+    testWidgets('Quick add shows and changes the day picked there', (
+      tester,
+    ) async {
+      final logTime = LogTime(DateTime(2026, 8, 8, 20));
+      addTearDown(logTime.dispose);
+      await _register({});
+      await tester.pumpWidget(_app(logTime: logTime));
+      await _parse(tester, '1 mystery stew');
+      await tester.tap(
+        find.widgetWithText(TextButton, l10nEn.quickAddCardLabel),
+      );
+      await tester.pumpAndSettle();
+
+      final sheet = tester.widget<QuickAddBottomSheet>(
+        find.byType(QuickAddBottomSheet),
+      );
+      expect(sheet.day, DateTime(2026, 8, 8, 20));
+      expect(sheet.logTime, same(logTime));
+    });
+
     testWidgets('a description is matched on arrival and reviewed', (
       tester,
     ) async {

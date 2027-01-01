@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:opennutritracker/core/presentation/widgets/logged_food_nutrients_sheet.dart';
 import 'package:opennutritracker/core/domain/entity/intake_entity.dart';
+import 'package:opennutritracker/core/presentation/widgets/intake_date_time_field.dart';
 import 'package:opennutritracker/core/styles/app_palette.dart';
 import 'package:opennutritracker/core/styles/dimens.dart';
 import 'package:opennutritracker/core/utils/custom_text_input_formatter.dart';
@@ -12,24 +13,29 @@ import 'package:opennutritracker/features/meal_detail/util/logged_amount_unit.da
 import 'package:opennutritracker/generated/l10n.dart';
 
 /// What [EditDialog] hands back when it is confirmed: the entry's amount as it
-/// is stored, see [storedAmount], and the unit to store with it.
+/// is stored, see [storedAmount], the unit to store with it, and when it was
+/// eaten.
 class IntakeEdit {
   final double amount;
   final String unit;
 
-  const IntakeEdit({required this.amount, required this.unit});
+  /// Null in [EditDialog.deleteResult] only.
+  final DateTime? dateTime;
+
+  const IntakeEdit({required this.amount, required this.unit, this.dateTime});
 
   /// The edit as the `fields` map the blocs' `updateIntakeItem` takes. The
-  /// unit is left out when it is still [intake]'s.
+  /// unit and the date are left out when they are still [intake]'s.
   Map<String, dynamic> fieldsFor(IntakeEntity intake) => {
     'amount': amount,
     if (unit != intake.unit) 'unit': unit,
+    if (dateTime != null && dateTime != intake.dateTime) 'dateTime': dateTime,
   };
 }
 
 /// Changes how much of a logged food was eaten, in the unit it was logged in
-/// (#1637). Pops with an [IntakeEdit], which is [deleteResult] for Delete, or
-/// with nothing when cancelled.
+/// (#1637), and when. Pops with an [IntakeEdit], which is [deleteResult] for
+/// Delete, or with nothing when cancelled.
 class EditDialog extends StatefulWidget {
   /// The amount field, for tests.
   static const amountFieldKey = Key('edit-dialog-amount');
@@ -86,6 +92,8 @@ class _EditDialogState extends State<EditDialog> {
   /// and this is not, so an amount nobody retyped is saved as it was however
   /// often the unit changes.
   late double _amount = widget.intakeEntity.amount;
+
+  late DateTime _dateTime = widget.intakeEntity.dateTime;
 
   /// What the dialog itself wrote in the field, or null when the field holds
   /// only the user's text.
@@ -184,9 +192,13 @@ class _EditDialogState extends State<EditDialog> {
       setState(() => _showsError = true);
       return;
     }
-    Navigator.of(
-      context,
-    ).pop(IntakeEdit(amount: amount, unit: _unitToStore(amount)));
+    Navigator.of(context).pop(
+      IntakeEdit(
+        amount: amount,
+        unit: _unitToStore(amount),
+        dateTime: _dateTime,
+      ),
+    );
   }
 
   /// The entry's own unit unless the user picked another. An entry in grams
@@ -305,6 +317,15 @@ class _EditDialogState extends State<EditDialog> {
           ValueListenableBuilder<TextEditingValue>(
             valueListenable: amountEditingController,
             builder: (context, _, _) => _buildNutrition(context),
+          ),
+          const SizedBox(height: Dimens.spacing16),
+          Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: IntakeDateTimeField(
+              value: _dateTime,
+              onChanged: (value) => setState(() => _dateTime = value),
+              identifierPrefix: 'edit-intake',
+            ),
           ),
         ],
       ),
@@ -434,4 +455,18 @@ class _EditDialogState extends State<EditDialog> {
       ],
     );
   }
+}
+
+/// What to tell the user after an edit: "Item updated", or the day the
+/// entry went to when the edit changed its date — it has just left the list
+/// they were looking at. [movedTo] is what `updateIntakeItem` returned.
+String intakeEditedMessage(BuildContext context, DateTime? movedTo) {
+  final s = S.of(context);
+  if (movedTo == null) return s.itemUpdatedSnackbar;
+  // "Sat, Dec 12" within the year, "Dec 12, 2025" outside it.
+  final material = MaterialLocalizations.of(context);
+  final date = movedTo.year == DateTime.now().year
+      ? material.formatMediumDate(movedTo)
+      : material.formatShortDate(movedTo);
+  return s.intakeMovedSnackbar(date);
 }

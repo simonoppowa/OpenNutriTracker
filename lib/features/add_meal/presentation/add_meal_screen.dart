@@ -15,6 +15,7 @@ import 'package:opennutritracker/core/utils/calc/day_boundary_calc.dart';
 import 'package:opennutritracker/features/add_meal/presentation/widgets/yesterday_foods_dialog.dart';
 import 'package:opennutritracker/core/presentation/widgets/empty_hint.dart';
 import 'package:opennutritracker/core/presentation/widgets/error_dialog.dart';
+import 'package:opennutritracker/core/presentation/widgets/intake_date_time_field.dart';
 import 'package:opennutritracker/core/styles/app_palette.dart';
 import 'package:opennutritracker/core/styles/dimens.dart';
 import 'package:opennutritracker/core/data/data_source/remote_search_cache_data_source.dart';
@@ -33,6 +34,7 @@ import 'package:opennutritracker/features/add_meal/presentation/bloc/food_bloc.d
 import 'package:opennutritracker/features/add_meal/presentation/bloc/recent_meal_bloc.dart';
 import 'package:opennutritracker/features/add_meal/presentation/bloc/recipe_meal_bloc.dart';
 import 'package:opennutritracker/features/add_meal/presentation/bloc/search_debounce.dart';
+import 'package:opennutritracker/features/add_meal/presentation/log_time.dart';
 import 'package:opennutritracker/features/add_meal/presentation/log_tray.dart';
 import 'package:opennutritracker/features/add_meal/presentation/widgets/log_tray_widgets.dart';
 import 'package:opennutritracker/features/add_meal/presentation/widgets/add_food_methods.dart';
@@ -71,7 +73,14 @@ class _AddMealScreenState extends State<AddMealScreen> {
   final ValueNotifier<String> _searchStringListener = ValueNotifier('');
 
   late AddMealType _mealType;
-  late DateTime _day;
+
+  /// When the food added from this screen was eaten: the day the screen was
+  /// opened for, until the date or time chip changes it. Handed to every
+  /// screen this one opens, which show and change the same value.
+  LogTime? _logTime;
+
+  /// What every write on this screen is dated with.
+  DateTime get _day => _logTime!.value;
 
   late ProductsBloc _productsBloc;
   late FoodBloc _foodBloc;
@@ -141,7 +150,9 @@ class _AddMealScreenState extends State<AddMealScreen> {
     final args =
         ModalRoute.of(context)?.settings.arguments as AddMealScreenArguments;
     _mealType = args.mealType;
-    _day = args.day;
+    // Once: this runs again whenever a route is pushed over the screen,
+    // and re-reading the day would undo a date the user picked.
+    _logTime = args.logTime;
     final isCurrent = ModalRoute.isCurrentOf(context);
     // Save can replace Detail repeatedly; refresh when the picker returns.
     if (_wasCurrentRoute == false &&
@@ -165,6 +176,7 @@ class _AddMealScreenState extends State<AddMealScreen> {
     _recipeMealBlocOrNull?.close();
     _addMealBloc.close();
     _logTray.dispose();
+    _logTime?.dispose();
     super.dispose();
   }
 
@@ -173,7 +185,8 @@ class _AddMealScreenState extends State<AddMealScreen> {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final palette = isDark ? AppPalette.dark : AppPalette.light;
     return ListenableBuilder(
-      listenable: _logTray,
+      // The day too: what only today offers comes and goes with it.
+      listenable: Listenable.merge([_logTray, _logTime]),
       builder: (context, _) => PopScope(
         // Leaving with items on the list would drop them without a word.
         canPop: _logTray.isEmpty && !_logging,
@@ -201,7 +214,7 @@ class _AddMealScreenState extends State<AddMealScreen> {
       // search bar + tab bar, which otherwise overflows (issue #165 testing).
       resizeToAvoidBottomInset: false,
       appBar: AppBar(
-        title: Text(_mealType.getTypeName(context)),
+        title: LayoutBuilder(builder: _buildTitle),
         actions: [
           QuickAddAction(
             identifier: 'add-meal-quick-add',
@@ -330,6 +343,41 @@ class _AddMealScreenState extends State<AddMealScreen> {
       ),
     );
   }
+
+  /// The meal, and under it when the food was eaten. In the title rather
+  /// than on a row of its own: the body's height is rationed (#165).
+  ///
+  /// The date line shrinks to the width the bar leaves; the meal's name is cut
+  /// there as before. At a large font both shrink together, where the two
+  /// lines outgrow the toolbar.
+  Widget _buildTitle(BuildContext context, BoxConstraints constraints) =>
+      FittedBox(
+        fit: BoxFit.scaleDown,
+        alignment: AlignmentDirectional.centerStart,
+        child: ConstrainedBox(
+          constraints: BoxConstraints(maxWidth: constraints.maxWidth),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                _mealType.getTypeName(context),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                child: IntakeDateTimeField(
+                  value: _day,
+                  onChanged: (value) => _logTime!.value = value,
+                  identifierPrefix: 'add-meal',
+                  compact: true,
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
 
   /// The button that writes the list, padded the way it sits under the
   /// results.
@@ -478,6 +526,7 @@ class _AddMealScreenState extends State<AddMealScreen> {
           _mealType.getIntakeType(),
           initialBarcode: trimmed,
           logTray: _logTray,
+          logTime: _logTime,
         ),
       );
       return;
@@ -1130,6 +1179,7 @@ class _AddMealScreenState extends State<AddMealScreen> {
         _day,
         _mealType.getIntakeType(),
         logTray: _logTray,
+        logTime: _logTime,
       ),
     );
   }
@@ -1148,6 +1198,7 @@ class _AddMealScreenState extends State<AddMealScreen> {
     logTray: _logTray,
     onQuickAdd: () => _onQuickAddToTray(meal, usesImperialUnits),
     onLongPress: onLongPress,
+    logTime: _logTime,
   );
 
   /// #1198: a long press on a Recently row offers to take the food off the
@@ -1216,6 +1267,7 @@ class _AddMealScreenState extends State<AddMealScreen> {
           _day,
           usesImperialUnits,
           logTray: _logTray,
+          logTime: _logTime,
         ),
       );
       return;
@@ -1239,6 +1291,7 @@ class _AddMealScreenState extends State<AddMealScreen> {
         usesImperialUnits,
         logTray: _logTray,
         editingTrayItem: item,
+        logTime: _logTime,
       ),
     );
   }
@@ -1376,6 +1429,7 @@ class _AddMealScreenState extends State<AddMealScreen> {
         initialText: initialText,
         startWithPhoto: startWithPhoto,
         logTray: _logTray,
+        logTime: _logTime,
       ),
     );
     // The review screen can open the AI settings, where the features can be
@@ -1532,6 +1586,7 @@ class _AddMealScreenState extends State<AddMealScreen> {
         _mealType.getIntakeType(),
         usesImperialUnits,
         logTray: _logTray,
+        logTime: _logTime,
       ),
     );
   }
@@ -1540,6 +1595,11 @@ class _AddMealScreenState extends State<AddMealScreen> {
 class AddMealScreenArguments {
   final AddMealType mealType;
   final DateTime day;
+
+  /// The moment the screen logs with: [day], until another is picked. Kept
+  /// here so that others can see which day a screen left open is for; the
+  /// screen disposes it.
+  late final logTime = LogTime(day);
 
   AddMealScreenArguments(this.mealType, this.day);
 }

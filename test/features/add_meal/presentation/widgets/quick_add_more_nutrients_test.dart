@@ -585,6 +585,9 @@ void main() {
         expectAboveKeyboard(field);
         await tester.enterText(field, '1');
       }
+      // The last field scrolls to its cursor first. With the date between
+      // them, it and Add do not both fit.
+      await tester.pumpAndSettle();
       await tester.ensureVisible(_submitButton);
       await tester.pumpAndSettle();
       expectAboveKeyboard(_submitButton);

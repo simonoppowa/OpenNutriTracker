@@ -20,6 +20,7 @@ import 'package:opennutritracker/core/domain/usecase/add_tracked_day_usecase.dar
 import 'package:opennutritracker/core/domain/usecase/add_water_intake_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/delete_water_intake_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_water_intake_usecase.dart';
+import 'package:opennutritracker/core/domain/usecase/move_intake_totals_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/delete_intake_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/delete_intakes_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/delete_user_activity_usecase.dart';
@@ -75,6 +76,10 @@ class HomeBloc extends Bloc<HomeEvent, HomeState> {
   /// Left out where a test deletes no section.
   final DeleteIntakesUsecase? _deleteIntakesUsecase;
 
+  /// Moves an entry's totals to another day when an edit changes its date.
+  /// Left out where a test only edits amounts.
+  final MoveIntakeTotalsUsecase? _moveIntakeTotals;
+
   DateTime currentDay = DateTime.now();
 
   /// The logical day whose stored goals are the live ones, null before the
@@ -112,9 +117,11 @@ class HomeBloc extends Bloc<HomeEvent, HomeState> {
     CalorieWidgetStore? calorieWidgetStore,
     GetTrackedDayUsecase? getTrackedDayUsecase,
     DeleteIntakesUsecase? deleteIntakes,
+    MoveIntakeTotalsUsecase? moveIntakeTotals,
   }) : _calorieWidgetStore = calorieWidgetStore ?? HomeWidgetCalorieStore(),
        _getTrackedDayUsecase = getTrackedDayUsecase,
        _deleteIntakesUsecase = deleteIntakes,
+       _moveIntakeTotals = moveIntakeTotals,
        super(HomeInitial()) {
     Future<void> loadItems(int load, Emitter<HomeState> emit) async {
       final loadedOn = ProfileStamp.now();
@@ -558,14 +565,21 @@ class HomeBloc extends Bloc<HomeEvent, HomeState> {
   // caller does not report them as done: a profile switch overtook them, or
   // the entry to edit is gone.
 
-  Future<bool> updateIntakeItem(
+  /// Applies [fields] — `amount`, `unit`, `dateTime` — to the entry and keeps
+  /// the day totals in step. `movedTo` is the day the edit moved the entry
+  /// to, or null when it stayed on its day.
+  Future<({bool stored, DateTime? movedTo})> updateIntakeItem(
     String intakeId,
     Map<String, dynamic> fields,
   ) async {
-    if (!showsActiveProfile) return false;
+    assert(
+      _moveIntakeTotals != null || !fields.containsKey('dateTime'),
+      'Without it, the totals stay on the day the entry left',
+    );
+    if (!showsActiveProfile) return (stored: false, movedTo: null);
     // The day, the entry and its row under one lock, so no boundary move
     // or reconciliation lands between them (#1317).
-    final dateTime = await _changeEntry(
+    final updated = await _changeEntry(
       intakeId: intakeId,
       () async {
         final stored = await _getIntakeUsecase.getIntakeById(intakeId);
@@ -580,13 +594,27 @@ class HomeBloc extends Bloc<HomeEvent, HomeState> {
           fields,
         );
         if (newIntakeObject == null) return null;
-        await _updateIntakeTotals(dateTime, oldIntakeObject, newIntakeObject);
-        return dateTime;
+        final movedTo = await _moveIntakeTotals?.dayMovedTo(
+          oldIntakeObject,
+          newIntakeObject,
+        );
+        if (movedTo != null) {
+          // A new date or time lists the entry under another day: its
+          // totals leave this day's row for that day's.
+          await _moveIntakeTotals!.move(
+            fromDay: dateTime,
+            before: oldIntakeObject,
+            after: newIntakeObject,
+          );
+        } else {
+          await _updateIntakeTotals(dateTime, oldIntakeObject, newIntakeObject);
+        }
+        return (day: dateTime, movedTo: movedTo);
       },
     );
-    if (dateTime == null) return false;
-    _updateDiaryPage(dateTime);
-    return true;
+    if (updated == null) return (stored: false, movedTo: null);
+    _updateDiaryPage(updated.day);
+    return (stored: true, movedTo: updated.movedTo);
   }
 
   Future<void> _updateIntakeTotals(

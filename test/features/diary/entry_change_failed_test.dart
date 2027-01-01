@@ -42,11 +42,13 @@ import 'package:opennutritracker/core/domain/usecase/get_user_activity_usecase.d
 import 'package:opennutritracker/core/domain/usecase/get_user_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_water_intake_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/import_workouts_usecase.dart';
+import 'package:opennutritracker/core/domain/usecase/move_intake_totals_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/update_intake_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/update_user_activity_usecase.dart';
 import 'package:opennutritracker/core/presentation/widgets/activity_card.dart';
 import 'package:opennutritracker/core/presentation/widgets/edit_activity_dialog.dart';
 import 'package:opennutritracker/core/presentation/widgets/edit_dialog.dart';
+import 'package:opennutritracker/core/presentation/widgets/intake_date_time_field.dart';
 import 'package:opennutritracker/core/utils/energy_unit_provider.dart';
 import 'package:opennutritracker/core/utils/extensions.dart';
 import 'package:opennutritracker/core/utils/locator.dart';
@@ -415,6 +417,12 @@ void main() {
     final updateIntake = UpdateIntakeUsecase(intakes);
     final updateActivity = UpdateUserActivityUsecase(activities, _User());
     final addTrackedDay = AddTrackedDayUsecase(days);
+    final moveTotals = MoveIntakeTotalsUsecase(
+      addTrackedDay,
+      getConfig,
+      _KcalGoal(),
+      _MacroGoal(),
+    );
     locator
       ..registerSingleton<HomeBloc>(
         HomeBloc(
@@ -434,6 +442,7 @@ void main() {
           _AddWater(),
           _DeleteWater(),
           calorieWidgetStore: _NoWidget(),
+          moveIntakeTotals: moveTotals,
         ),
       )
       ..registerSingleton<DiaryBloc>(
@@ -451,6 +460,7 @@ void main() {
           updateActivity,
           getConfig,
           AddConfigUsecase(config),
+          moveIntakeTotals: moveTotals,
         ),
       )
       ..registerSingleton<ImportWorkoutsUsecase>(_NoWorkouts())
@@ -564,6 +574,47 @@ void main() {
   for (final home in [true, false]) {
     final where = home ? 'Home' : 'the Diary';
     Widget page() => home ? const HomePage() : const DiaryPage();
+
+    testWidgets('moving a food to yesterday on $where fails, then says where '
+        'it went', (tester) async {
+      final shown = page();
+      await open(tester, shown);
+      final yesterday = DateTime(today.year, today.month, today.day - 1);
+      Future<void> moveToYesterday() async {
+        await tester.tap(find.text('Toast'));
+        await settle(tester);
+        tester
+            .widget<IntakeDateTimeField>(find.byType(IntakeDateTimeField))
+            .onChanged(yesterday.add(const Duration(hours: 20)));
+        await settle(tester);
+        await confirm(tester);
+      }
+
+      faults.now = _Fails.day;
+      await moveToYesterday();
+      expect(tester.takeException(), isNull);
+      expectNothingChanged();
+      expect(failed, findsOneWidget);
+      expect(find.text('Toast'), findsOneWidget);
+      // The row made for the other day counts nothing.
+      expect(db.trackedDayBox.get(yesterday.toParsedDay())!.caloriesTracked, 0);
+
+      faults.now = _Fails.nothing;
+      await moveToYesterday();
+      expect(
+        find.text(
+          intakeEditedMessage(tester.element(find.byWidget(shown)), yesterday),
+        ),
+        findsOneWidget,
+      );
+      expect(find.text('Toast'), findsNothing);
+      expect(dayOf(db.trackedDayBox), [2150, 0, 270, 0, 75, 0, 105, 0]);
+      final moved = db.trackedDayBox.get(yesterday.toParsedDay())!;
+      expect(moved.caloriesTracked, 200);
+      expect(moved.carbsTracked, 40);
+      expect(moved.fatTracked, 2);
+      expect(moved.proteinTracked, 6);
+    });
 
     for (final (what, prepare, done, expectStored) in [
       (

@@ -148,6 +148,11 @@ class IntakeDataSource {
 
   /// Applies [fields] to every stored copy of [intakeId], so an install
   /// the old import doubled (#1357) ends up with copies that agree.
+  ///
+  /// `amount`, `unit` and `dateTime` are the fields an edit can change. A new
+  /// `dateTime` is picked on this phone's clock, so the zone the entry was
+  /// logged in goes with the old one (#1309). It can list the entry under
+  /// another day; the caller moves its totals to that day's row.
   Future<IntakeDBO?> updateIntake(
     String intakeId,
     Map<String, dynamic> fields,
@@ -164,9 +169,15 @@ class IntakeDataSource {
       log.fine('Cannot update intake $intakeId as it is non existent');
       return null;
     }
+    final DateTime? dateTime = fields['dateTime'];
     for (final copy in copies) {
       copy.value.amount = fields['amount'] ?? copy.value.amount;
       copy.value.unit = fields['unit'] ?? copy.value.unit;
+      if (dateTime != null) {
+        copy.value
+          ..dateTime = dateTime
+          ..loggedUtcOffsetMinutes = LoggedTime.offsetOf(dateTime);
+      }
     }
     await _intakeBox.putAll({for (final copy in copies) copy.key: copy.value});
     return _intakeBox.get(copies.first.key);
@@ -181,11 +192,17 @@ class IntakeDataSource {
     change,
     where: (dbo) => dbo.id == intakeId,
     remember: (dbo) {
-      final IntakeDBO(:unit, :amount, :dateTime) = dbo;
+      final IntakeDBO(
+        :unit,
+        :amount,
+        :dateTime,
+        :loggedUtcOffsetMinutes,
+      ) = dbo;
       return () => dbo
         ..unit = unit
         ..amount = amount
-        ..dateTime = dateTime;
+        ..dateTime = dateTime
+        ..loggedUtcOffsetMinutes = loggedUtcOffsetMinutes;
     },
   );
 

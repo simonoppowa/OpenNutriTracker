@@ -866,6 +866,28 @@ void main() {
       });
     }
 
+    testWidgets('it follows the day picked on the screen', (tester) async {
+      DayBoundaryCalc.clock = () => DateTime(2026, 10, 18, 12);
+      await _register();
+      await tester.pumpWidget(_app([], day: DateTime(2026, 10, 18, 12)));
+      await tester.pumpAndSettle();
+      expect(button(), findsOneWidget);
+
+      Future<void> pick(String day) async {
+        await tester.tap(find.bySemanticsIdentifier('add-meal-date'));
+        await tester.pumpAndSettle();
+        final picker = find.byType(DatePickerDialog);
+        await tester.tap(find.descendant(of: picker, matching: find.text(day)));
+        await tester.tap(find.descendant(of: picker, matching: find.text('OK')));
+        await tester.pumpAndSettle();
+      }
+
+      await pick('17');
+      expect(button(), findsNothing);
+      await pick('18');
+      expect(button(), findsOneWidget);
+    });
+
     testWidgets('it goes when the day has passed since', (tester) async {
       await _register(yesterday: [_yesterdayFood('Dinner food')]);
       await tester.pumpWidget(_app([]));

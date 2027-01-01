@@ -100,6 +100,7 @@ import 'package:opennutritracker/core/domain/usecase/get_water_intake_usecase.da
 import 'package:opennutritracker/core/domain/usecase/get_weight_log_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/import_workouts_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/log_user_activity_usecase.dart';
+import 'package:opennutritracker/core/domain/usecase/move_intake_totals_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/refresh_today_goals_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/save_recipe_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/save_custom_tracker_usecase.dart';
@@ -333,6 +334,7 @@ Future<void> initLocator({
       calorieWidgetStore: locator<CalorieWidgetStore>(),
       getTrackedDayUsecase: locator<GetTrackedDayUsecase>(),
       deleteIntakes: locator(),
+      moveIntakeTotals: locator<MoveIntakeTotalsUsecase>(),
     ),
   );
   locator.registerLazySingleton(
@@ -351,6 +353,7 @@ Future<void> initLocator({
       locator(),
       locator(),
       deleteIntakes: locator(),
+      moveIntakeTotals: locator<MoveIntakeTotalsUsecase>(),
     ),
   );
   locator.registerLazySingleton<ProfileBloc>(
@@ -705,6 +708,9 @@ Future<void> initLocator({
   );
   locator.registerLazySingleton<StepIntakeServingUsecase>(
     () => StepIntakeServingUsecase(locator(), locator()),
+  );
+  locator.registerLazySingleton<MoveIntakeTotalsUsecase>(
+    () => MoveIntakeTotalsUsecase(locator(), locator(), locator(), locator()),
   );
   locator.registerLazySingleton<GetUserActivityUsecase>(
     () => GetUserActivityUsecase(locator()),

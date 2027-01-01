@@ -32,6 +32,7 @@ import 'package:opennutritracker/core/utils/locator.dart';
 import 'package:opennutritracker/core/utils/navigation_options.dart';
 import 'package:opennutritracker/core/utils/navigation_predicates.dart';
 import 'package:opennutritracker/core/utils/reload_diary_and_trends.dart';
+import 'package:opennutritracker/features/add_meal/presentation/log_time.dart';
 import 'package:opennutritracker/features/add_meal/presentation/log_tray.dart';
 import 'package:opennutritracker/features/add_meal/domain/entity/meal_entity.dart';
 import 'package:opennutritracker/features/add_meal/domain/entity/meal_nutriments_entity.dart';
@@ -64,6 +65,7 @@ class _EditMealScreenState extends State<EditMealScreen> {
   final log = Logger('EditMealScreen');
   late MealEntity _mealEntity;
   late DateTime _day;
+  LogTime? _logTime;
   late IntakeTypeEntity _intakeTypeEntity;
   late bool _usesImperialUnits;
   LogTray? _logTray;
@@ -176,6 +178,7 @@ class _EditMealScreenState extends State<EditMealScreen> {
         ModalRoute.of(context)?.settings.arguments as EditMealScreenArguments;
     _mealEntity = args.mealEntity;
     _day = args.day;
+    _logTime = args.logTime;
     _intakeTypeEntity = args.intakeTypeEntity;
     _usesImperialUnits = args.usesImperialUnits;
     _editOnly = args.editOnly;
@@ -1478,11 +1481,12 @@ class _EditMealScreenState extends State<EditMealScreen> {
           arguments: MealDetailScreenArguments(
             newMealEntity,
             _intakeTypeEntity,
-            _day,
+            _logTime?.value ?? _day,
             usesImperialUnits,
             logTray: _logTray,
             editingTrayItem: _editingTrayItem,
             keptBarcode: _keptBarcode,
+            logTime: _logTime,
           ),
         );
       }
@@ -1730,6 +1734,10 @@ class EditMealScreenArguments {
   /// to the detail screen the save opens.
   final KeptBarcodeEntity? keptBarcode;
 
+  /// The add-food screen's date and time, handed on to the detail screen
+  /// the save opens, where it takes the place of [day].
+  final LogTime? logTime;
+
   EditMealScreenArguments(
     this.day,
     this.mealEntity,
@@ -1739,6 +1747,7 @@ class EditMealScreenArguments {
     this.logTray,
     this.editingTrayItem,
     this.keptBarcode,
+    this.logTime,
   });
 }
 

@@ -12,6 +12,7 @@ import 'package:opennutritracker/core/domain/usecase/add_tracked_day_usecase.dar
 import 'package:opennutritracker/core/domain/usecase/get_kcal_goal_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_macro_goal_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_tracked_day_usecase.dart';
+import 'package:opennutritracker/core/presentation/widgets/intake_date_time_field.dart';
 import 'package:opennutritracker/core/utils/energy_unit.dart';
 import 'package:opennutritracker/core/utils/energy_unit_provider.dart';
 import 'package:opennutritracker/core/utils/id_generator.dart';
@@ -22,6 +23,7 @@ import 'package:opennutritracker/core/utils/reload_diary_and_trends.dart';
 import 'package:opennutritracker/core/utils/sheet_bottom_inset.dart';
 import 'package:opennutritracker/core/utils/tracked_day_lock.dart';
 import 'package:opennutritracker/features/add_meal/presentation/add_meal_type.dart';
+import 'package:opennutritracker/features/add_meal/presentation/log_time.dart';
 import 'package:opennutritracker/features/add_meal/presentation/log_tray.dart';
 import 'package:opennutritracker/features/add_meal/domain/entity/meal_entity.dart';
 import 'package:opennutritracker/features/add_meal/domain/entity/meal_nutriments_entity.dart';
@@ -36,6 +38,7 @@ Future<void> showQuickAddBottomSheet(
   BuildContext context, {
   required IntakeTypeEntity intakeType,
   required DateTime day,
+  LogTime? logTime,
   LogTray? logTray,
   bool addsToListOnly = false,
   bool returnsToCaller = false,
@@ -49,6 +52,7 @@ Future<void> showQuickAddBottomSheet(
   builder: (_) => QuickAddBottomSheet(
     intakeType: intakeType,
     day: day,
+    logTime: logTime,
     logTray: logTray,
     addsToListOnly: addsToListOnly,
     returnsToCaller: returnsToCaller,
@@ -58,7 +62,14 @@ Future<void> showQuickAddBottomSheet(
 
 class QuickAddBottomSheet extends StatefulWidget {
   final IntakeTypeEntity intakeType;
+
+  /// The day the entry is logged to, until the date or time chip changes
+  /// it. Not read when a [logTime] is given.
   final DateTime day;
+
+  /// When the food was eaten, shared with the add-food screen. Without one
+  /// the sheet keeps its own, starting from [day].
+  final LogTime? logTime;
 
   /// The add-food screen's "To log" list. Once it has items, the entry goes
   /// on the list and the sheet closes, instead of logging and leaving for
@@ -85,6 +96,7 @@ class QuickAddBottomSheet extends StatefulWidget {
     super.key,
     required this.intakeType,
     required this.day,
+    this.logTime,
     this.logTray,
     this.addsToListOnly = false,
     this.returnsToCaller = false,
@@ -147,6 +159,8 @@ class _QuickAddBottomSheetState extends State<QuickAddBottomSheet> {
   /// How far the finger has moved down in the current drag.
   double _dragged = 0;
 
+  late final LogTime _logTime = widget.logTime ?? LogTime(widget.day);
+
   @override
   void initState() {
     super.initState();
@@ -166,6 +180,8 @@ class _QuickAddBottomSheetState extends State<QuickAddBottomSheet> {
     for (final controller in _controllers) {
       controller.dispose();
     }
+    // Its own only; one it was handed belongs to the screen that made it.
+    if (widget.logTime == null) _logTime.dispose();
     super.dispose();
   }
 
@@ -435,7 +451,7 @@ class _QuickAddBottomSheetState extends State<QuickAddBottomSheet> {
       amount: basis,
       type: widget.intakeType,
       meal: meal,
-      dateTime: widget.day,
+      dateTime: _logTime.value,
     );
   }
 
@@ -445,26 +461,28 @@ class _QuickAddBottomSheetState extends State<QuickAddBottomSheet> {
       : grams.toString();
 
   Future<void> _updateTrackedDay(IntakeEntity intake) async {
+    // The entry's own day, which the date chip may have changed.
+    final day = intake.dateTime;
     final addTrackedDay = locator<AddTrackedDayUsecase>();
-    final hasTrackedDay = await addTrackedDay.hasTrackedDay(widget.day);
+    final hasTrackedDay = await addTrackedDay.hasTrackedDay(day);
     if (!hasTrackedDay) {
       // A day with no row has no activity: logging one creates the row.
       final kcalGoal = await locator<GetKcalGoalUsecase>().getKcalGoal(
         totalKcalActivitiesParam: 0,
-        day: widget.day,
+        day: day,
       );
       final macroGoal = locator<GetMacroGoalUsecase>();
       await addTrackedDay.addNewTrackedDayIfAbsent(
-        widget.day,
+        day,
         kcalGoal,
         await macroGoal.getCarbsGoal(kcalGoal),
         await macroGoal.getFatsGoal(kcalGoal),
         await macroGoal.getProteinsGoal(kcalGoal),
       );
     }
-    await addTrackedDay.addDayCaloriesTracked(widget.day, intake.totalKcal);
+    await addTrackedDay.addDayCaloriesTracked(day, intake.totalKcal);
     await addTrackedDay.addDayMacrosTracked(
-      widget.day,
+      day,
       carbsTracked: intake.totalCarbsGram,
       fatTracked: intake.totalFatsGram,
       proteinTracked: intake.totalProteinsGram,
@@ -475,26 +493,25 @@ class _QuickAddBottomSheetState extends State<QuickAddBottomSheet> {
   /// food is not stored and the totals are back where they were, so a retry
   /// does not count it twice.
   Future<void> _storeIntake(IntakeEntity intake) async {
+    final day = intake.dateTime;
     // Null for a day without a row, which starts from zero.
-    final before = await locator<GetTrackedDayUsecase>().getTrackedDay(
-      widget.day,
-    );
+    final before = await locator<GetTrackedDayUsecase>().getTrackedDay(day);
     try {
       await _updateTrackedDay(intake);
       // Last, so that a failure never leaves a food to take back out.
       await locator<AddIntakeUsecase>().addIntake(intake);
     } catch (_) {
-      await _restoreTotals(before);
+      await _restoreTotals(day, before);
       rethrow;
     }
   }
 
   /// Written back whole, not subtracted: a write that failed can still have
   /// changed the row in memory.
-  Future<void> _restoreTotals(TrackedDayEntity? before) async {
+  Future<void> _restoreTotals(DateTime day, TrackedDayEntity? before) async {
     try {
       await locator<AddTrackedDayUsecase>().reconcileDayTracked(
-        widget.day,
+        day,
         before?.caloriesTracked ?? 0,
         before?.carbsTracked ?? 0,
         before?.fatTracked ?? 0,
@@ -644,6 +661,21 @@ class _QuickAddBottomSheetState extends State<QuickAddBottomSheet> {
               errorText: _weightInvalid ? s.quickAddWeightInvalid : null,
             ),
             ..._moreNutrients(context, s),
+            const SizedBox(height: 16),
+            // When it was eaten: now, unless it is being logged after the
+            // fact.
+            Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: ValueListenableBuilder<DateTime>(
+                valueListenable: _logTime,
+                builder: (context, eatenAt, _) => IntakeDateTimeField(
+                  value: eatenAt,
+                  onChanged: (value) => _logTime.value = value,
+                  identifierPrefix: 'quick-add',
+                  enabled: !_saving,
+                ),
+              ),
+            ),
             const SizedBox(height: 16),
             if (notAddedMessage != null)
               Padding(
