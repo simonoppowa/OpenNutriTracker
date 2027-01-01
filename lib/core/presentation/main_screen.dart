@@ -9,9 +9,12 @@ import 'package:opennutritracker/core/presentation/app_shortcut_opener.dart';
 import 'package:opennutritracker/core/presentation/quick_action_opener.dart';
 import 'package:opennutritracker/core/presentation/widgets/add_item_bottom_sheet.dart';
 import 'package:opennutritracker/core/presentation/widgets/demo_mode_banner.dart';
+import 'package:opennutritracker/core/presentation/widgets/glass_bottom_bar.dart';
+import 'package:opennutritracker/core/presentation/widgets/main_destination.dart';
 import 'package:opennutritracker/core/styles/app_palette.dart';
 import 'package:opennutritracker/core/utils/app_shortcut/app_shortcut_channel.dart';
 import 'package:opennutritracker/core/utils/health_rationale_service.dart';
+import 'package:opennutritracker/core/utils/liquid_glass_support.dart';
 import 'package:opennutritracker/core/utils/locator.dart';
 import 'package:opennutritracker/core/utils/meal_type_suggester.dart';
 import 'package:opennutritracker/core/utils/navigation_options.dart';
@@ -179,8 +182,12 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final palette = isDark ? AppPalette.dark : AppPalette.light;
+    final usesGlass = LiquidGlassSupport.isEnabledOf(context);
     return Scaffold(
       appBar: _appbarPages[_selectedPageIndex],
+      // The glass bar floats over the pages, which read its height from
+      // MediaQuery.padding. Under the Material bar that padding is zero.
+      extendBody: usesGlass,
       body: Column(
         children: [
           if (_isDemoData) const DemoModeBanner(),
@@ -192,74 +199,81 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
           ),
         ],
       ),
-      floatingActionButton: QuickSnackLongPress(
-        pickedDay: () => _pickedDayInView,
-        child: Semantics(
-          identifier: 'fab-add-item',
-          child: FloatingActionButton(
-            onPressed: () => _onFabPressed(context),
-            tooltip: S.of(context).addLabel,
-            child: const Icon(Icons.add, size: 30),
-          ),
-        ),
-      ),
+      floatingActionButton: usesGlass
+          ? null
+          : QuickSnackLongPress(
+              pickedDay: () => _pickedDayInView,
+              child: Semantics(
+                identifier: 'fab-add-item',
+                child: FloatingActionButton(
+                  onPressed: () => _onFabPressed(context),
+                  tooltip: S.of(context).addLabel,
+                  child: const Icon(Icons.add, size: 30),
+                ),
+              ),
+            ),
       floatingActionButtonLocation: FloatingActionButtonLocation.centerDocked,
-      bottomNavigationBar: BottomAppBar(
-        color: palette.surface,
-        surfaceTintColor: Colors.transparent,
-        elevation: 0,
-        height: 78,
-        padding: EdgeInsets.zero,
-        shape: const CircularNotchedRectangle(),
-        notchMargin: 8,
-        child: Row(
-          children: [
-            _NavItem(
-              id: 'nav-home',
-              icon: Icons.home_outlined,
-              selectedIcon: Icons.home_rounded,
-              label: S.of(context).homeLabel,
-              index: 0,
+      bottomNavigationBar: usesGlass
+          ? GlassBottomBar(
+              destinations: _destinations,
               selectedIndex: _selectedPageIndex,
-              palette: palette,
-              onTap: _setPage,
+              onDestinationSelected: _setPage,
+              onAddPressed: () => _onFabPressed(context),
+              pickedDay: () => _pickedDayInView,
+            )
+          : BottomAppBar(
+              color: palette.surface,
+              surfaceTintColor: Colors.transparent,
+              elevation: 0,
+              height: 78,
+              padding: EdgeInsets.zero,
+              shape: const CircularNotchedRectangle(),
+              notchMargin: 8,
+              child: Row(
+                children: [
+                  for (final (index, destination) in _destinations.indexed) ...[
+                    // Notch gap for the centre Add FAB.
+                    if (index == 2) const SizedBox(width: 64),
+                    _NavItem(
+                      destination: destination,
+                      index: index,
+                      selectedIndex: _selectedPageIndex,
+                      palette: palette,
+                      onTap: _setPage,
+                    ),
+                  ],
+                ],
+              ),
             ),
-            _NavItem(
-              id: 'nav-diary',
-              icon: Icons.book_outlined,
-              selectedIcon: Icons.book_rounded,
-              label: S.of(context).diaryLabel,
-              index: 1,
-              selectedIndex: _selectedPageIndex,
-              palette: palette,
-              onTap: _setPage,
-            ),
-            const SizedBox(width: 64), // notch gap for the centre Add FAB
-            _NavItem(
-              id: 'nav-trends',
-              icon: Icons.insights_outlined,
-              selectedIcon: Icons.insights_rounded,
-              label: S.of(context).trendsLabel,
-              index: 2,
-              selectedIndex: _selectedPageIndex,
-              palette: palette,
-              onTap: _setPage,
-            ),
-            _NavItem(
-              id: 'nav-you',
-              icon: Icons.account_circle_outlined,
-              selectedIcon: Icons.account_circle_rounded,
-              label: S.of(context).youLabel,
-              index: 3,
-              selectedIndex: _selectedPageIndex,
-              palette: palette,
-              onTap: _setPage,
-            ),
-          ],
-        ),
-      ),
     );
   }
+
+  List<MainDestination> get _destinations => [
+    MainDestination(
+      id: 'nav-home',
+      icon: Icons.home_outlined,
+      selectedIcon: Icons.home_rounded,
+      label: S.of(context).homeLabel,
+    ),
+    MainDestination(
+      id: 'nav-diary',
+      icon: Icons.book_outlined,
+      selectedIcon: Icons.book_rounded,
+      label: S.of(context).diaryLabel,
+    ),
+    MainDestination(
+      id: 'nav-trends',
+      icon: Icons.insights_outlined,
+      selectedIcon: Icons.insights_rounded,
+      label: S.of(context).trendsLabel,
+    ),
+    MainDestination(
+      id: 'nav-you',
+      icon: Icons.account_circle_outlined,
+      selectedIcon: Icons.account_circle_rounded,
+      label: S.of(context).youLabel,
+    ),
+  ];
 
   void _setPage(int selectedIndex) {
     setState(() {
@@ -312,20 +326,14 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
 final _navLabelSizes = AutoSizeGroup();
 
 class _NavItem extends StatelessWidget {
-  final String id;
-  final IconData icon;
-  final IconData selectedIcon;
-  final String label;
+  final MainDestination destination;
   final int index;
   final int selectedIndex;
   final AppPalette palette;
   final void Function(int) onTap;
 
   const _NavItem({
-    required this.id,
-    required this.icon,
-    required this.selectedIcon,
-    required this.label,
+    required this.destination,
     required this.index,
     required this.selectedIndex,
     required this.palette,
@@ -340,7 +348,7 @@ class _NavItem extends StatelessWidget {
         : palette.textMuted;
     return Expanded(
       child: Semantics(
-        identifier: id,
+        identifier: destination.id,
         child: InkWell(
           borderRadius: BorderRadius.circular(16),
           onTap: () => onTap(index),
@@ -349,11 +357,15 @@ class _NavItem extends StatelessWidget {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Icon(selected ? selectedIcon : icon, color: color, size: 26),
+                Icon(
+                  selected ? destination.selectedIcon : destination.icon,
+                  color: color,
+                  size: 26,
+                ),
                 const SizedBox(height: 3),
                 Flexible(
                   child: AutoSizeText(
-                    label,
+                    destination.label,
                     group: _navLabelSizes,
                     maxLines: 2,
                     minFontSize: 3,

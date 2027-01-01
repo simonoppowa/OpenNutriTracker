@@ -7,6 +7,7 @@ import 'package:opennutritracker/core/data/repository/config_repository.dart';
 import 'package:opennutritracker/core/utils/app_locale_service.dart';
 import 'package:opennutritracker/core/utils/app_locale_sync.dart';
 import 'package:opennutritracker/core/utils/demo/demo_seeder.dart';
+import 'package:opennutritracker/core/utils/liquid_glass_support.dart';
 import 'package:opennutritracker/core/utils/locator.dart';
 import 'package:opennutritracker/core/utils/logger_config.dart';
 import 'package:opennutritracker/features/settings/presentation/bloc/tip_jar_cubit.dart';
@@ -30,6 +31,7 @@ Future<void> main() async {
 
   WidgetsFlutterBinding.ensureInitialized();
   LoggerConfig.intiLogger();
+  await LiquidGlassSupport.initialize();
   await initLocator();
 
   await seedDemoData(DemoSeedOptions.dev);
