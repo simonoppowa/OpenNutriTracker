@@ -1,13 +1,17 @@
+import 'package:animated_flip_counter/animated_flip_counter.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get_it/get_it.dart';
+import 'package:opennutritracker/core/domain/entity/intake_entity.dart';
 import 'package:opennutritracker/core/domain/entity/kcal_goal_breakdown_entity.dart';
 import 'package:opennutritracker/core/domain/usecase/get_kcal_goal_breakdown_usecase.dart';
 import 'package:opennutritracker/core/presentation/widgets/progress_ring.dart';
+import 'package:opennutritracker/core/utils/energy_unit.dart';
 import 'package:opennutritracker/core/utils/energy_unit_provider.dart';
 import 'package:opennutritracker/core/utils/locator.dart';
+import 'package:opennutritracker/features/home/presentation/screens/nutrient_contributions_screen.dart';
 import 'package:opennutritracker/features/home/presentation/widgets/dashboard_widget.dart';
 import 'package:opennutritracker/features/settings/presentation/widgets/kcal_goal_info_screen.dart';
 import 'package:opennutritracker/generated/l10n.dart';
@@ -15,6 +19,7 @@ import 'package:provider/provider.dart';
 
 import '../../../../fixture/user_entity_fixtures.dart';
 import '../../../../helpers/test_l10n.dart';
+import '../../../../fixture/intake_entity_fixtures.dart';
 
 class _FakeBreakdownUsecase extends Fake implements GetKcalGoalBreakdownUsecase {
   final KcalGoalBreakdownEntity breakdown;
@@ -25,9 +30,9 @@ class _FakeBreakdownUsecase extends Fake implements GetKcalGoalBreakdownUsecase 
   Future<KcalGoalBreakdownEntity> getBreakdown() async => breakdown;
 }
 
-Widget _wrap(Widget child) {
+Widget _wrap(Widget child, {EnergyUnit unit = EnergyUnit.kcal}) {
   return ChangeNotifierProvider(
-    create: (_) => EnergyUnitProvider(usesKilojoules: false),
+    create: (_) => EnergyUnitProvider(energyUnit: unit),
     child: MaterialApp(
       localizationsDelegates: const [
         S.delegate,
@@ -60,6 +65,7 @@ void main() {
   DashboardWidget dashboardWidget({
     required double totalKcalLeft,
     int? kcalTargetWeekday,
+    List<IntakeEntity> intakes = const [],
   }) {
     return DashboardWidget(
       totalKcalSupplied: 2800,
@@ -73,8 +79,32 @@ void main() {
       totalFatsGoal: 69,
       totalProteinsGoal: 93,
       kcalTargetWeekday: kcalTargetWeekday,
+      intakes: intakes,
     );
   }
+
+  testWidgets('the figures are in Wh when the app is (#1716)', (tester) async {
+    // 300 kcal = 348.7 Wh, 2800 kcal = 3254.2 Wh, 200 kcal = 232.4 Wh.
+    for (final (left, label) in [
+      (300.0, l10nEn.energyLeftLabel),
+      (-300.0, l10nEn.energyTooMuchLabel),
+    ]) {
+      await tester.pumpWidget(
+        _wrap(dashboardWidget(totalKcalLeft: left), unit: EnergyUnit.wh),
+      );
+      await tester.pumpAndSettle();
+      expect(
+        tester
+            .widget<AnimatedFlipCounter>(find.byType(AnimatedFlipCounter).first)
+            .value,
+        349,
+      );
+      expect(find.text('Wh $label'), findsOneWidget);
+      expect(find.textContaining('3254'), findsOneWidget);
+      expect(find.textContaining('232'), findsOneWidget);
+      expect(find.textContaining('kcal'), findsNothing);
+    }
+  });
 
   testWidgets('names the weekday when the goal is its own target (#749)', (
     tester,
@@ -245,4 +275,39 @@ void main() {
     final oneLine = value.getFullHeightForCaret(const TextPosition(offset: 0));
     expect(value.size.height, lessThan(oneLine * 1.5));
   });
+
+  testWidgets(
+    'tapping a macro tile lists the foods its total came from (#1266)',
+    (tester) async {
+      await tester.binding.setSurfaceSize(const Size(500, 1600));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+
+      await tester.pumpWidget(_wrap(dashboardWidget(
+        totalKcalLeft: 1900,
+        intakes: [
+          intakeOf('Oats', 80, protein100: 13, carbs100: 60),
+          intakeOf('Chicken breast', 150, protein100: 23),
+          intakeOf('Apple', 150, carbs100: 12),
+        ],
+      )));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byWidgetPredicate(
+        (widget) =>
+            widget is Semantics &&
+            widget.properties.identifier == 'home-macro-protein',
+      ));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(NutrientContributionsScreen), findsOneWidget);
+      expect(find.text('60 of 93 g'), findsOneWidget);
+      expect(find.text("Today's protein"), findsOneWidget);
+      expect(find.text('Apple'), findsNothing);
+      expect(
+        tester.getTopLeft(find.text('Chicken breast')).dy,
+        lessThan(tester.getTopLeft(find.text('Oats')).dy),
+      );
+      expect(find.text('35 g'), findsOneWidget);
+    },
+  );
 }

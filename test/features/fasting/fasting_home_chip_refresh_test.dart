@@ -8,6 +8,7 @@ import 'package:opennutritracker/core/domain/entity/app_theme_entity.dart';
 import 'package:opennutritracker/core/domain/entity/body_weight_unit_entity.dart';
 import 'package:opennutritracker/core/domain/entity/config_entity.dart';
 import 'package:opennutritracker/core/domain/entity/user_gender_entity.dart';
+import 'package:opennutritracker/core/domain/usecase/export_diary_to_health_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_config_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/import_workouts_usecase.dart';
 import 'package:opennutritracker/core/utils/energy_unit_provider.dart';
@@ -30,6 +31,7 @@ import 'package:opennutritracker/generated/l10n.dart';
 import 'package:provider/provider.dart';
 
 import '../../helpers/fake_kept_barcodes.dart';
+import '../../helpers/no_health_export.dart';
 import '../../helpers/test_l10n.dart';
 
 class _FakeFastingRepository extends Fake implements FastingRepository {
@@ -184,6 +186,7 @@ void main() {
       ..registerSingleton<HomeBloc>(homeBloc)
       ..registerSingleton<KeptBarcodeRepository>(FakeKeptBarcodeRepository())
       ..registerSingleton<ImportWorkoutsUsecase>(_FakeImportWorkouts())
+      ..registerSingleton<ExportDiaryToHealthUsecase>(NoHealthExport())
       ..registerSingleton<MealDetailBloc>(_FakeMealDetailBloc())
       ..registerSingleton<NotificationService>(_FakeNotificationService())
       ..registerFactory<FastingBloc>(() {

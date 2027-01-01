@@ -662,6 +662,7 @@ class _DiaryPageState extends State<DiaryPage> with WidgetsBindingObserver {
               burnedKcal,
               activity,
               DateTime.now(),
+              sourceReportedKcal: userActivityEntity.sourceReportedKcal,
             );
       }
       if (!written) {
@@ -716,16 +717,18 @@ class _DiaryPageState extends State<DiaryPage> with WidgetsBindingObserver {
     }
     if (!mounted) return;
     if (edit != null) {
-      final stored = await tryEntryChange(
-        this.context,
-        () async =>
-            startedOn.isCurrent &&
-            await _calendarDayBloc.updateIntakeItem(
-              intakeEntity.id,
-              edit.fieldsFor(intakeEntity),
-              day,
-            ),
-      );
+      // A new date can move the entry to another day; the bloc says which.
+      DateTime? movedTo;
+      final stored = await tryEntryChange(this.context, () async {
+        if (!startedOn.isCurrent) return false;
+        final result = await _calendarDayBloc.updateIntakeItem(
+          intakeEntity.id,
+          edit.fieldsFor(intakeEntity),
+          day,
+        );
+        movedTo = result.movedTo;
+        return result.stored;
+      });
       _diaryBloc.add(const LoadDiaryYearEvent());
       _calendarDayBloc.add(LoadCalendarDayEvent(_selectedDate));
       _diaryBloc.updateHomePage();
@@ -735,7 +738,7 @@ class _DiaryPageState extends State<DiaryPage> with WidgetsBindingObserver {
             S.of(context),
             stored: stored,
             startedOn: startedOn,
-            done: S.of(context).itemUpdatedSnackbar,
+            done: intakeEditedMessage(context, movedTo),
           ),
         );
       }

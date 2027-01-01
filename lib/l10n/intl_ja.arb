@@ -23,8 +23,6 @@
       }
     }
   },
-  "foodSourcesAlwaysEnabledLabel": "常に有効",
-  "foodSourcesHelpText": "以下のデータベースから食品を検索します。商品検索とバーコード検索に使うOpen Food Factsは常に有効です。",
   "machineTranslatedNameHint": "自動翻訳された名称です",
   "measureUnitBar": "{count, plural, one{本} other{本}}",
   "@measureUnitBar": {
@@ -671,17 +669,6 @@
     }
   },
   "onboardingGoalSuggestedBadge": "おすすめ",
-  "onboardingGoalSuggestionBmi": "BMIは{bmi}で、WHOの分類では「{status}」に該当します。",
-  "@onboardingGoalSuggestionBmi": {
-    "placeholders": {
-      "bmi": {
-        "type": "String"
-      },
-      "status": {
-        "type": "String"
-      }
-    }
-  },
   "onboardingGoalSuggestionTarget": "入力した目標体重に基づく提案です。",
   "onboardingHeightExampleHintCm": "例：170",
   "onboardingHeightExampleHintFt": "例：5.8",

@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:opennutritracker/core/domain/usecase/compute_recipe_nutrition_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_all_recipes_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/save_recipe_usecase.dart';
+import 'package:opennutritracker/core/utils/energy_macros_visibility.dart';
 import 'package:opennutritracker/core/utils/energy_unit_provider.dart';
 import 'package:opennutritracker/core/utils/locator.dart';
 import 'package:opennutritracker/core/utils/navigation_options.dart';
@@ -77,6 +78,7 @@ void main() {
     WidgetTester tester,
     String json, {
     double textScale = 1,
+    bool showsEnergy = true,
   }) async {
     tester.view.physicalSize = const Size(360, 740);
     tester.view.devicePixelRatio = 1;
@@ -85,8 +87,13 @@ void main() {
       _ImportBloc(SchemaOrgRecipeParser.parse(json)!),
     );
     await tester.pumpWidget(
-      ChangeNotifierProvider<EnergyUnitProvider>(
-        create: (_) => EnergyUnitProvider(),
+      MultiProvider(
+        providers: [
+          ChangeNotifierProvider(create: (_) => EnergyUnitProvider()),
+          ChangeNotifierProvider(
+            create: (_) => EnergyMacrosVisibilityProvider(shown: showsEnergy),
+          ),
+        ],
         child: MaterialApp(
           localizationsDelegates: const [
             S.delegate,
@@ -196,6 +203,22 @@ void main() {
       await tester.pumpAndSettle();
     }
     expect(repository.recipes, hasLength(2));
+  });
+
+  testWidgets('names no energy while calories are hidden (#1312)', (
+    tester,
+  ) async {
+    await pumpDialog(
+      tester,
+      '{"@type": "Recipe", "name": "Bread", "recipeYield": 4, '
+      '"recipeIngredient": ["200 g flour"], '
+      '"nutrition": {"calories": "320 kcal"}}',
+      showsEnergy: false,
+    );
+    await openRecipe(tester, 'Bread');
+    expect(find.text('200 g'), findsOneWidget);
+    expect(find.text(l10nEn.recipeFileImportUseFile), findsOneWidget);
+    expect(find.textContaining('kcal'), findsNothing);
   });
 
   testWidgets("the file's own figures ask for the serving weight", (

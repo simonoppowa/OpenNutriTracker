@@ -3,6 +3,8 @@ import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_cache_manager/flutter_cache_manager.dart';
 import 'package:intl/intl.dart';
+import 'package:opennutritracker/core/data/data_source/custom_meal_data_source.dart';
+import 'package:opennutritracker/core/data/data_source/recipe_data_source.dart';
 import 'package:opennutritracker/core/domain/entity/intake_entity.dart';
 import 'package:opennutritracker/core/presentation/widgets/ai_estimate_label.dart';
 import 'package:opennutritracker/core/presentation/widgets/app_card.dart';
@@ -15,6 +17,7 @@ import 'package:opennutritracker/core/styles/dimens.dart';
 import 'package:opennutritracker/core/utils/calc/day_boundary_calc.dart';
 import 'package:opennutritracker/core/utils/calc/serving_step_calc.dart';
 import 'package:opennutritracker/core/utils/energy_display.dart';
+import 'package:opennutritracker/core/utils/energy_macros_visibility.dart';
 import 'package:opennutritracker/core/utils/locator.dart';
 import 'package:opennutritracker/features/add_meal/domain/entity/meal_entity.dart';
 import 'package:opennutritracker/features/add_meal/util/food_emoji_resolver.dart';
@@ -40,6 +43,7 @@ class IntakeCard extends StatelessWidget {
   final IntakeEntity intake;
   final Function(BuildContext, IntakeEntity)? onItemLongPressed;
   final Function(BuildContext, IntakeEntity, bool)? onItemTapped;
+  final VoidCallback? onDelete;
   final VoidCallback? onShare;
 
   /// Adds one serving, or takes one off. The buttons show only when this is
@@ -58,6 +62,7 @@ class IntakeCard extends StatelessWidget {
     required this.intake,
     this.onItemLongPressed,
     this.onItemTapped,
+    this.onDelete,
     this.onShare,
     this.onServingStep,
     this.onSplitRecipe,
@@ -99,7 +104,9 @@ class IntakeCard extends StatelessWidget {
     final radius = BorderRadius.circular(Dimens.radiusM);
     final spacing = DaySpacing.of(context);
     final s = S.of(context);
+    final showEnergyAndMacros = showsEnergyAndMacros(context);
     final macro = switch (sortType) {
+      final sort? when sort.ranksEnergyOrMacros && !showEnergyAndMacros => null,
       DiarySortType.protein => (intake.totalProteinsGram, s.proteinLabel),
       DiarySortType.carbs => (intake.totalCarbsGram, s.carbsLabel),
       DiarySortType.fat => (intake.totalFatsGram, s.fatLabel),
@@ -155,11 +162,24 @@ class IntakeCard extends StatelessWidget {
                         overflow: TextOverflow.ellipsis,
                       ),
                       const SizedBox(height: 2),
-                      _Amount(
-                        intake: intake,
-                        usesImperialUnits: usesImperialUnits,
-                        editable: onItemTapped != null,
-                      ),
+                      // A Quick Add without a weight has no amount to show,
+                      // only the made-up 100 g/ml it is stored at (#705), and
+                      // no amount to change, so no pencil either.
+                      if (intake.hasFixedTotals)
+                        Text(
+                          s.quickAddCardLabel,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: textTheme.bodySmall?.copyWith(
+                            color: palette.textMuted,
+                          ),
+                        )
+                      else
+                        _Amount(
+                          intake: intake,
+                          usesImperialUnits: usesImperialUnits,
+                          editable: onItemTapped != null,
+                        ),
                       if (intake.meal.isAiEstimate)
                         const AiEstimateLabel(),
                     ],
@@ -184,19 +204,23 @@ class IntakeCard extends StatelessWidget {
                             fontWeight: FontWeight.w700,
                           ),
                         ),
-                      Text(
-                        EnergyDisplay.formatWithUnit(context, intake.totalKcal),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: macro == null
-                            ? textTheme.labelMedium?.copyWith(
-                                color: palette.textStrong,
-                                fontWeight: FontWeight.w700,
-                              )
-                            : textTheme.bodySmall?.copyWith(
-                                color: palette.textMuted,
-                              ),
-                      ),
+                      if (showEnergyAndMacros)
+                        Text(
+                          EnergyDisplay.formatWithUnit(
+                            context,
+                            intake.totalKcal,
+                          ),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: macro == null
+                              ? textTheme.labelMedium?.copyWith(
+                                  color: palette.textStrong,
+                                  fontWeight: FontWeight.w700,
+                                )
+                              : textTheme.bodySmall?.copyWith(
+                                  color: palette.textMuted,
+                                ),
+                        ),
                       if (time != null)
                         ConstrainedBox(
                           constraints: BoxConstraints(
@@ -218,7 +242,7 @@ class IntakeCard extends StatelessWidget {
                     ],
                   ),
                 ),
-                if (onShare != null)
+                if (onDelete != null || onShare != null)
                   Semantics(
                     identifier: 'intake-item-menu',
                     container: true,
@@ -228,7 +252,7 @@ class IntakeCard extends StatelessWidget {
                         color: palette.textMuted,
                       ),
                       shape: Dimens.shapeM,
-                      itemBuilder: (_) {
+                      itemBuilder: (menuContext) {
                         // The row goes away if the list reloads while the
                         // menu is open. The navigator stays.
                         final navigator = Navigator.of(context);
@@ -244,19 +268,32 @@ class IntakeCard extends StatelessWidget {
                               child: Text(s.nutritionInfoLabel),
                             ),
                           ),
-                          PopupMenuItem<void>(
-                            onTap: onShare,
-                            child: Semantics(
-                              identifier: 'intake-share-food',
-                              child: Text(s.shareFoodLabel),
+                          if (onShare != null)
+                            PopupMenuItem<void>(
+                              onTap: onShare,
+                              child: Semantics(
+                                identifier: 'intake-share-food',
+                                child: Text(s.shareFoodLabel),
+                              ),
                             ),
-                          ),
                           if (onSplitRecipe != null)
                             PopupMenuItem<void>(
                               onTap: onSplitRecipe,
                               child: Semantics(
                                 identifier: 'intake-split-recipe',
                                 child: Text(s.splitRecipeLabel),
+                              ),
+                            ),
+                          if (onDelete != null)
+                            PopupMenuItem<void>(
+                              onTap: onDelete,
+                              child: Semantics(
+                                identifier: 'intake-delete-food',
+                                child: Text(
+                                  MaterialLocalizations.of(
+                                    menuContext,
+                                  ).deleteButtonTooltip,
+                                ),
                               ),
                             ),
                         ];
@@ -297,6 +334,14 @@ class IntakeCard extends StatelessWidget {
   }
 
   void onTappedItem(BuildContext context, bool usesImperialUnits) {
+    // Its totals were typed for no particular weight, so there is no
+    // amount to change them by (#705). Say so rather than ignore the tap.
+    if (intake.hasFixedTotals) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(S.of(context).quickAddFixedTotalsSnack)),
+      );
+      return;
+    }
     onItemTapped?.call(context, intake, usesImperialUnits);
   }
 }
@@ -447,7 +492,11 @@ class _Amount extends StatelessWidget {
 /// The leading thumbnail: a user photo, the remote OFF/FDC image, or a soft
 /// fallback chip — the food's emoji for an FDC base food, as in search
 /// (#1288), else a food icon — clipped to a rounded square.
-class _Thumbnail extends StatelessWidget {
+///
+/// The photo is the one the custom meal or recipe has now, also when it was
+/// added, replaced or removed after logging. The portion and the nutrition
+/// stay as logged.
+class _Thumbnail extends StatefulWidget {
   final IntakeEntity intake;
   final AppPalette palette;
   final double size;
@@ -459,20 +508,90 @@ class _Thumbnail extends StatelessWidget {
   });
 
   @override
-  Widget build(BuildContext context) {
+  State<_Thumbnail> createState() => _ThumbnailState();
+}
+
+class _ThumbnailState extends State<_Thumbnail> {
+  late Stream<void> _libraryChanges;
+
+  MealEntity get _meal => widget.intake.meal;
+
+  // The card is also shown where no library is set up, such as in tests.
+  CustomMealDataSource? get _customMeals =>
+      locator.isRegistered<CustomMealDataSource>()
+      ? locator<CustomMealDataSource>()
+      : null;
+
+  RecipeDataSource? get _recipes => locator.isRegistered<RecipeDataSource>()
+      ? locator<RecipeDataSource>()
+      : null;
+
+  @override
+  void initState() {
+    super.initState();
+    _watchLibrary();
+  }
+
+  @override
+  void didUpdateWidget(_Thumbnail oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.intake.meal.source != _meal.source) _watchLibrary();
+  }
+
+  void _watchLibrary() => _libraryChanges =
+      switch (_meal.source) {
+        MealSourceEntity.recipe => _recipes?.watch(),
+        MealSourceEntity.custom => _customMeals?.watch(),
+        _ => null,
+      } ??
+      const Stream.empty();
+
+  /// The photo in the library, or the logged one once the meal is deleted.
+  ({String? local, String? remote}) _photo() {
+    final logged = (local: _meal.localImagePath, remote: _meal.mainImageUrl);
+    switch (_meal.source) {
+      case MealSourceEntity.recipe:
+        final recipe = _meal.code == null
+            ? null
+            : _recipes?.getRecipeById(_meal.code!);
+        return recipe == null
+            ? logged
+            : (local: recipe.imagePath, remote: null);
+      case MealSourceEntity.custom:
+        final key = _meal.code ?? _meal.name;
+        if (key == null) return logged;
+        for (final saved in _customMeals?.getAllCustomMeals() ?? const []) {
+          if ((saved.code ?? saved.name) == key) {
+            return (local: saved.localImagePath, remote: saved.mainImageUrl);
+          }
+        }
+        return logged;
+      default:
+        return logged;
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => StreamBuilder<void>(
+    stream: _libraryChanges,
+    builder: (_, _) => _buildPhoto(),
+  );
+
+  Widget _buildPhoto() {
+    final photo = _photo();
     Widget content;
-    if (intake.meal.localImagePath != null) {
+    if (photo.local != null) {
       // A deleted photo shows the same placeholder as no photo, rather
       // than an empty square (#675).
       content = UserImage(
-        storedPath: intake.meal.localImagePath!,
+        storedPath: photo.local!,
         thumbnail: true,
         fallback: _fallback(),
       );
-    } else if (intake.meal.mainImageUrl != null) {
+    } else if (photo.remote != null) {
       content = CachedNetworkImage(
         cacheManager: locator<CacheManager>(),
-        imageUrl: intake.meal.mainImageUrl ?? "",
+        imageUrl: photo.remote!,
         fit: BoxFit.cover,
         errorWidget: (context, url, error) => _fallback(),
         placeholder: (context, url) => _fallback(),
@@ -483,8 +602,8 @@ class _Thumbnail extends StatelessWidget {
     return ClipRRect(
       borderRadius: BorderRadius.circular(Dimens.radiusS),
       child: SizedBox(
-        width: size,
-        height: size,
+        width: widget.size,
+        height: widget.size,
         child: content,
       ),
     );
@@ -493,11 +612,11 @@ class _Thumbnail extends StatelessWidget {
   Widget _fallback() {
     // Same rule as MealItemCard: only FDC base foods, whose head noun names
     // the food, get an emoji; branded OFF products keep the icon.
-    final emoji = intake.meal.source == MealSourceEntity.fdc
-        ? resolveFoodEmoji(intake.meal.name)
+    final emoji = _meal.source == MealSourceEntity.fdc
+        ? resolveFoodEmoji(_meal.name)
         : null;
     return Container(
-      color: palette.surfaceMuted,
+      color: widget.palette.surfaceMuted,
       alignment: Alignment.center,
       child: emoji != null
           ? ExcludeSemantics(
@@ -509,7 +628,11 @@ class _Thumbnail extends StatelessWidget {
                 textScaler: TextScaler.noScaling,
               ),
             )
-          : Icon(Icons.restaurant_rounded, color: palette.textMuted, size: 24),
+          : Icon(
+              Icons.restaurant_rounded,
+              color: widget.palette.textMuted,
+              size: 24,
+            ),
     );
   }
 }

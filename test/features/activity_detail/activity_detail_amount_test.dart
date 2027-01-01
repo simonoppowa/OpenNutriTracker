@@ -17,7 +17,7 @@ import 'package:opennutritracker/core/domain/usecase/get_macro_goal_usecase.dart
 import 'package:opennutritracker/core/domain/usecase/get_tracked_day_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_user_usecase.dart';
 import 'package:opennutritracker/core/utils/calc/met_calc.dart';
-import 'package:opennutritracker/core/utils/calc/unit_calc.dart';
+import 'package:opennutritracker/core/utils/energy_unit.dart';
 import 'package:opennutritracker/core/utils/energy_unit_provider.dart';
 import 'package:opennutritracker/core/utils/locator.dart';
 import 'package:opennutritracker/core/utils/tracked_day_lock.dart';
@@ -57,7 +57,7 @@ void main() {
         _KcalGoal(),
         _MacroGoal(),
         templates,
-        _SavedTemplates(),
+        _SavedTemplates(templates),
         getTrackedDay: _TrackedDay(),
         deleteUserActivity: _Delete(activities),
       ),
@@ -72,14 +72,14 @@ void main() {
   Future<void> open(
     WidgetTester tester,
     PhysicalActivityEntity activity, {
-    bool kj = false,
+    EnergyUnit unit = EnergyUnit.kcal,
   }) async {
     _ignoreListTileInkAssertion();
     tester.view.physicalSize = const Size(2400, 2700);
     addTearDown(tester.view.reset);
     await tester.pumpWidget(
       ChangeNotifierProvider<EnergyUnitProvider>(
-        create: (_) => EnergyUnitProvider(usesKilojoules: kj),
+        create: (_) => EnergyUnitProvider(energyUnit: unit),
         child: MaterialApp(
           localizationsDelegates: S.localizationsDelegates,
           supportedLocales: S.supportedLocales,
@@ -149,11 +149,11 @@ void main() {
   }
 
   for (final activity in [custom, bicycling]) {
-    for (final kj in [false, true]) {
-      group('${activity.code}, ${kj ? 'kJ' : 'kcal'}:', () {
+    for (final unit in EnergyUnit.values) {
+      group('${activity.code}, ${unit.name}:', () {
         testWidgets('Add with the untouched 0 is refused, and works once an '
             'amount is typed', (tester) async {
-          await open(tester, activity, kj: kj);
+          await open(tester, activity, unit: unit);
           await tapAdd(tester);
           expectRefused();
 
@@ -175,7 +175,7 @@ void main() {
           ('too long to be finite', '9' * 400),
         ]) {
           testWidgets('an amount that is $name is refused', (tester) async {
-            await open(tester, activity, kj: kj);
+            await open(tester, activity, unit: unit);
             // An earlier amount must not be stored in its place.
             await type(tester, '30');
             tester
@@ -192,14 +192,14 @@ void main() {
         }
 
         testWidgets('a decimal comma is stored as typed', (tester) async {
-          await open(tester, activity, kj: kj);
+          await open(tester, activity, unit: unit);
           await type(tester, '12,5');
           await tapAdd(tester);
 
           expectAdded();
           final stored = activities.stored.single;
           if (activity.isCustom) {
-            final kcal = kj ? UnitCalc.kjToKcal(12.5) : 12.5;
+            final kcal = unit.toKcal(12.5);
             expect(stored.userKcal, closeTo(kcal, 1e-9));
             expect(stored.burnedKcal, closeTo(kcal, 1e-9));
           } else {
@@ -212,7 +212,7 @@ void main() {
         });
 
         testWidgets('a double tap stores one entry', (tester) async {
-          await open(tester, activity, kj: kj);
+          await open(tester, activity, unit: unit);
           await type(tester, '30');
           await tester.tap(addButton());
           await tester.tap(addButton(), warnIfMissed: false);
@@ -224,7 +224,7 @@ void main() {
         testWidgets('a double tap without an amount stores none', (
           tester,
         ) async {
-          await open(tester, activity, kj: kj);
+          await open(tester, activity, unit: unit);
           await tester.tap(addButton());
           await tester.tap(addButton(), warnIfMissed: false);
           await settleSave(tester);
@@ -259,11 +259,11 @@ void main() {
   });
 
   group('Save as template:', () {
-    for (final kj in [false, true]) {
+    for (final unit in EnergyUnit.values) {
       testWidgets('a refused activity leaves the template of the same name '
-          'alone (${kj ? 'kJ' : 'kcal'})', (tester) async {
+          'alone (${unit.name})', (tester) async {
         templates.saved['Boxing'] = 300;
-        await open(tester, custom, kj: kj);
+        await open(tester, custom, unit: unit);
         await asTemplate(tester, 'Boxing');
         await tapAdd(tester);
         expectRefused();
@@ -279,19 +279,64 @@ void main() {
       });
 
       testWidgets('it is stored with the amount of the activity '
-          '(${kj ? 'kJ' : 'kcal'})', (tester) async {
+          '(${unit.name})', (tester) async {
         templates.saved['Boxing'] = 300;
-        await open(tester, custom, kj: kj);
+        await open(tester, custom, unit: unit);
         await type(tester, '400');
         await asTemplate(tester, 'Boxing');
         await tapAdd(tester);
 
         expectAdded();
         final kcal = activities.stored.single.burnedKcal;
-        expect(kcal, closeTo(kj ? UnitCalc.kjToKcal(400) : 400, 1e-9));
+        expect(kcal, closeTo(unit.toKcal(400), 1e-9));
         expect(templates.saved, {'Boxing': kcal});
       });
     }
+
+    // 300 kcal fills the field with 349 Wh, which is 300.3 kcal.
+    for (final (stored, unit, shown) in [
+      (300.0, EnergyUnit.wh, '349'),
+      (300.4, EnergyUnit.kJ, '1257'),
+    ]) {
+      testWidgets('$stored kcal picked as $shown ${unit.name} is logged '
+          'exactly', (tester) async {
+        templates.saved['Boxing'] = stored;
+        await open(tester, custom, unit: unit);
+        await tester.tap(find.byIcon(Icons.bookmark_rounded));
+        await settleSave(tester);
+        await tester.tap(find.text('Boxing'));
+        await settleSave(tester);
+        expect(
+          tester
+              .widget<EditableText>(_field('activity-detail-quantity-input'))
+              .controller
+              .text,
+          shown,
+        );
+        await tapAdd(tester);
+
+        expectAdded();
+        expect(activities.stored.single.burnedKcal, stored);
+      });
+    }
+
+    testWidgets('an amount typed after picking a template is the one logged', (
+      tester,
+    ) async {
+      templates.saved['Boxing'] = 300;
+      await open(tester, custom, unit: EnergyUnit.wh);
+      await tester.tap(find.byIcon(Icons.bookmark_rounded));
+      await settleSave(tester);
+      await tester.tap(find.text('Boxing'));
+      await settleSave(tester);
+      await type(tester, '350');
+      await tapAdd(tester);
+
+      expect(
+        activities.stored.single.burnedKcal,
+        closeTo(1260 / 4.184, 1e-9),
+      );
+    });
 
     testWidgets('a failed activity stores none; the retry stores both', (
       tester,
@@ -463,7 +508,17 @@ class _Templates extends Fake implements AddCustomActivityTemplateUsecase {
 }
 
 class _SavedTemplates extends Fake
-    implements GetCustomActivityTemplatesUsecase {}
+    implements GetCustomActivityTemplatesUsecase {
+  _SavedTemplates(this.templates);
+
+  final _Templates templates;
+
+  @override
+  Future<List<CustomActivityTemplateEntity>> getAllTemplates() async => [
+    for (final MapEntry(key: name, value: kcal) in templates.saved.entries)
+      CustomActivityTemplateEntity(name: name, typicalKcal: kcal),
+  ];
+}
 
 /// Only the calorie goal matters here; any other write does nothing.
 class _TrackedDays implements AddTrackedDayUsecase {

@@ -6,6 +6,7 @@ import 'package:opennutritracker/core/domain/usecase/delete_profile_usecase.dart
 import 'package:opennutritracker/core/domain/usecase/get_config_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_profiles_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/mix_in_shared_recent_foods_usecase.dart';
+import 'package:opennutritracker/core/presentation/widgets/blocking_progress.dart';
 import 'package:opennutritracker/core/utils/locator.dart';
 import 'package:opennutritracker/core/utils/tracked_day_lock.dart';
 import 'package:opennutritracker/features/profile/presentation/screens/profile_editor_screen.dart';
@@ -13,6 +14,7 @@ import 'package:opennutritracker/features/profile/presentation/utils/profile_dis
 import 'package:opennutritracker/features/profile/presentation/utils/profile_switch_coordinator.dart';
 import 'package:opennutritracker/features/profile/presentation/widgets/profile_avatar.dart';
 import 'package:opennutritracker/features/profile/presentation/widgets/profile_switcher_sheet.dart';
+import 'package:opennutritracker/features/settings/presentation/widgets/health_sync_screen.dart';
 import 'package:opennutritracker/generated/l10n.dart';
 
 class ManageProfilesScreen extends StatefulWidget {
@@ -217,13 +219,19 @@ class _ManageProfilesScreenState extends State<ManageProfilesScreen> {
   }
 
   Future<void> _delete(ProfileEntity profile) async {
+    final s = S.of(context);
     final navigator = Navigator.of(context);
+    final messenger = ScaffoldMessenger.of(context);
     // Deleting the active profile switches to another first. The coordinator
     // moves the tabs onto it, also when the deletion fails after that or this
     // screen is gone: they would go on showing the deleted profile.
     final wasActive = profile.id == _activeId;
     try {
-      await locator<DeleteProfileUsecase>().deleteProfile(profile);
+      final exportCleared = await runBehindProgress(
+        navigator,
+        () => locator<DeleteProfileUsecase>().deleteProfile(profile),
+      );
+      if (!exportCleared) showHealthEntriesRemain(messenger, s);
     } finally {
       final active = locator<GetProfilesUsecase>().getActiveProfile();
       if (wasActive &&

@@ -7,6 +7,7 @@ import 'package:opennutritracker/core/styles/app_palette.dart';
 import 'package:opennutritracker/core/styles/dimens.dart';
 import 'package:opennutritracker/core/utils/day_range.dart';
 import 'package:opennutritracker/core/utils/energy_display.dart';
+import 'package:opennutritracker/core/utils/energy_macros_visibility.dart';
 import 'package:opennutritracker/core/utils/locator.dart';
 import 'package:opennutritracker/features/diary/domain/entity/period_summary_entity.dart';
 import 'package:opennutritracker/features/diary/presentation/bloc/period_summary_bloc.dart';
@@ -218,8 +219,13 @@ String _macrosText(
 }) {
   final l10n = S.of(context);
   final unit = l10n.gramUnit;
-  return '$carbs $unit ${l10n.carbsLabel} · $fat $unit ${l10n.fatLabel} · '
-      '$protein $unit ${l10n.proteinLabel}';
+  return [
+    if (showsEnergyAndMacros(context)) ...[
+      '$carbs $unit ${l10n.carbsLabel}',
+      '$fat $unit ${l10n.fatLabel}',
+    ],
+    '$protein $unit ${l10n.proteinLabel}',
+  ].join(' · ');
 }
 
 String _figuresMacrosText(BuildContext context, PeriodFiguresEntity figures) =>
@@ -430,7 +436,8 @@ class _DayRow extends StatelessWidget {
 }
 
 /// A title with its energy beside it, and the macros below. Without
-/// [energy] it says that nothing is logged.
+/// [energy] it says that nothing is logged. While calories are hidden
+/// (#1312), the energy is left out.
 class _Figures extends StatelessWidget {
   final String title;
   final String? energy;
@@ -461,7 +468,9 @@ class _Figures extends StatelessWidget {
                       S.of(context).periodSummaryNotLoggedLabel,
                       style: _mutedStyle(context),
                     )
-                  : Text(energy!, style: titleStyle),
+                  : showsEnergyAndMacros(context)
+                  ? Text(energy!, style: titleStyle)
+                  : const SizedBox.shrink(),
             ],
           ),
           if (macros != null) Text(macros!, style: _mutedStyle(context)),

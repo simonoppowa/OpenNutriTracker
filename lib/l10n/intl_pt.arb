@@ -23,8 +23,6 @@
       }
     }
   },
-  "foodSourcesAlwaysEnabledLabel": "Sempre ativado",
-  "foodSourcesHelpText": "Os resultados de busca vêm dessas bases de alimentos. O Open Food Facts alimenta a busca por produtos e código de barras e está sempre ativado.",
   "machineTranslatedNameHint": "Nome traduzido automaticamente",
   "measureUnitBar": "{count, plural, one{barra} other{barras}}",
   "@measureUnitBar": {
@@ -291,9 +289,9 @@
   "dataCollectionLabel": "Enviar relatórios de falhas para ajudar a corrigir bugs. Nenhum dado de registro de alimentos ou peso é incluído.",
   "deleteAllLabel": "Excluir tudo",
   "settingsDeleteAllDataLabel": "Redefinir dados do perfil",
-  "settingsDeleteAllDataSubtitle": "Perfil, refeições, atividades, histórico de peso e sessões de jejum",
+  "settingsDeleteAllDataSubtitle": "Perfil, refeições, atividades, peso, gordura corporal e histórico de peso, sessões de jejum e rastreadores personalizados",
   "settingsDeleteAllDataConfirmTitle": "Redefinir dados do perfil?",
-  "settingsDeleteAllDataConfirmContent": "Isso remove seu perfil, refeições, atividades, histórico de peso e sessões de jejum apenas para o perfil atual. Também remove qualquer chave de provedor de IA e endereço de servidor, que são compartilhados por todos os perfis neste dispositivo. Conteúdo compartilhado (refeições personalizadas, receitas, modelos de atividade) e os catálogos do Open Food Facts e do USDA Food Data Central não são afetados. Isso não pode ser desfeito.",
+  "settingsDeleteAllDataConfirmContent": "Isso remove seu perfil, refeições, atividades, histórico de peso, gordura corporal e sessões de jejum e rastreadores personalizados apenas para o perfil atual. Também remove qualquer chave de provedor de IA e endereço de servidor, que são compartilhados por todos os perfis neste dispositivo. Conteúdo compartilhado (refeições personalizadas, receitas, modelos de atividade) e os catálogos do Open Food Facts e do USDA Food Data Central não são afetados. Isso não pode ser desfeito.",
   "policyChangeNoticeTitle": "Atualizamos a política de privacidade",
   "policyChangeNoticeBody": "Nada que o aplicativo faz mudou. O que mudou é o quanto disso informamos a você.\n\nServiços que sempre receberam suas buscas agora são nomeados. Há uma nova seção sobre dados de saúde, para a importação de treinos que você pode ativar. E agora divulgamos a localização aproximada que nosso backend de busca de alimentos registra junto com uma solicitação e mantém por 24 horas.\n\nSeu diário permanece no seu dispositivo, como sempre.",
   "policyChangeNoticeReadAction": "Ler a política",
@@ -377,7 +375,7 @@
   "errorProductNotFound": "Produto não encontrado",
   "exportAction": "Exportar",
   "exportImportAppDataLabel": "Exportar / Importar Dados",
-  "exportImportCsvRecipesNote": "O CSV mantém sua atividade, registro de refeições e dias rastreados. Receitas, favoritos e fotos anexadas são exclusivos do JSON — mude para JSON se quiser incluí-los no backup.",
+  "exportImportCsvRecipesNote": "O CSV mantém sua atividade, registro de refeições e dias rastreados. Receitas, refeições personalizadas, favoritos e fotos anexadas são exclusivos do JSON — mude para JSON se quiser incluí-los no backup.",
   "exportImportDescription": "Você pode exportar os dados do aplicativo para um arquivo zip e importá-los depois. Isso é útil se quiser fazer backup dos seus dados ou transferi-los para outro dispositivo.\n\nO aplicativo não usa nenhum serviço em nuvem para armazenar seus dados.",
   "exportImportErrorLabel": "Erro de Exportar / Importar",
   "exportImportErrorUnreadableLabel": "O arquivo selecionado não pôde ser lido. Escolha o backup .zip que o OpenNutriTracker exportou.",
@@ -424,7 +422,7 @@
   "trendsWaterLabel": "Água",
   "importAction": "Importar",
   "importActivityConfirmContent": "Essas atividades serão adicionadas a hoje.",
-  "importActivityConfirmTitle": "Importar {count} atividade(s)?",
+  "importActivityConfirmTitle": "{count, plural, one{Importar {count} atividade?} other{Importar {count} atividades?}}",
   "@importActivityConfirmTitle": {
     "placeholders": {
       "count": {
@@ -435,7 +433,7 @@
   "importActivityLabel": "Importar treino compartilhado",
   "importActivitySuccessLabel": "Treino importado",
   "importCustomFoodDataDescription": "Importe suas próprias refeições de um arquivo CSV ou colando JSON. Baixe um exemplo para ver o formato esperado e os campos obrigatórios.",
-  "importCustomFoodDataLabel": "Importar Dados de Alimentos Personalizados",
+  "importCustomFoodDataLabel": "Importar Dados de refeições Personalizadas",
   "importMealConfirmContent": "Esses itens serão adicionados ao(à) seu(sua) {mealType}.",
   "@importMealConfirmContent": {
     "placeholders": {
@@ -444,7 +442,7 @@
       }
     }
   },
-  "importMealConfirmTitle": "Importar {count} item(ns)?",
+  "importMealConfirmTitle": "{count, plural, one{Importar{count} item?} other{Importar{count} items?}}",
   "@importMealConfirmTitle": {
     "placeholders": {
       "count": {
@@ -484,7 +482,7 @@
   "importRecipeSuccessLabel": "Receita importada",
   "importRecipesCsvAction": "Importar receitas (csv)",
   "importRecipesJsonAction": "Importar receitas (json)",
-  "inconsistentNutritionWarningBody": "Esses valores não batem muito bem — as calorias que você inseriu não correspondem à energia dos carboidratos, gordura e proteína abaixo. Salvar assim mesmo ou dar outra olhada?",
+  "inconsistentNutritionWarningBody": "Você digitou {entered}{unit} – Essas calorias ultrapassam em{calculated}{unit} os carboidratos, gordura e proteína abaixo. Salvar, ou dar uma segunda olhada?",
   "inconsistentNutritionWarningEdit": "Ver novamente",
   "inconsistentNutritionWarningSaveAnyway": "Salvar assim mesmo",
   "inconsistentNutritionWarningTitle": "Os números não batem muito bem",
@@ -604,14 +602,14 @@
     }
   },
   "monounsaturatedFatLabel": "gordura monoinsaturada",
-  "newCustomMealLabel": "Novo Alimento Personalizado",
+  "newCustomMealLabel": "Nova Refeição Personalizada",
   "niacinLabel": "niacina (B3)",
   "noActivityRecentlyAddedLabel": "Nenhuma atividade adicionada recentemente",
   "noMealsRecentlyAddedLabel": "Nenhuma refeição adicionada recentemente",
   "noResultsFound": "Nenhum resultado encontrado",
   "noResultsSubtitle": "Nenhum alimento correspondeu a essa busca. Tente um nome diferente, escaneie o código de barras ou crie o seu próprio.",
   "noResultsScanBarcode": "Escanear código de barras",
-  "noResultsCreateCustomFood": "Criar alimento personalizado",
+  "noResultsCreateCustomFood": "Criar refeição personalizada",
   "noResultsSearchAll": "Buscar tudo",
   "partialResultsNotice": "Uma fonte de alimentos não respondeu. Alguns resultados podem estar faltando.",
   "partialResultsAllSourcesDownNotice": "Nenhuma fonte de alimentos online respondeu. Exibindo apenas seus alimentos salvos.",
@@ -671,17 +669,6 @@
     }
   },
   "onboardingGoalSuggestedBadge": "Sugerido",
-  "onboardingGoalSuggestionBmi": "Seu IMC é {bmi} — OMS: {status}.",
-  "@onboardingGoalSuggestionBmi": {
-    "placeholders": {
-      "bmi": {
-        "type": "String"
-      },
-      "status": {
-        "type": "String"
-      }
-    }
-  },
   "onboardingGoalSuggestionTarget": "Com base no peso alvo que você inseriu.",
   "onboardingHeightExampleHintCm": "ex.: 170",
   "onboardingHeightExampleHintFt": "ex.: 5.8",
@@ -1086,7 +1073,7 @@
   "recipeSaveForLaterDescription": "Ative isso para manter esta refeição na sua lista salva para a próxima vez. Deixe desativado para uma refeição única que você não comerá de novo.",
   "recipeSaveForLaterLabel": "Salvar para a próxima vez",
   "recipeSaveLabel": "Salvar Receita",
-  "recipeServingsCountHelper": "Permite registrar esta receita por porção em vez de gramas.",
+  "recipeServingsCountHelper": "Quantas porções a receita possui. Permite registrar o consumo por porção, em vez de em gramas.",
   "recipeServingsCountLabel": "Porções (opcional)",
   "recipeTagsHelper": "Separadas por vírgula, ex.: \"café da manhã, vegano\"",
   "recipeTagsLabel": "Etiquetas",
@@ -1132,7 +1119,7 @@
   "servingSizeLabelMetric": "Uma porção",
   "settingAboutLabel": "Sobre",
   "settingFeedbackLabel": "Feedback",
-  "settingsCalciumGoalDescription": "Meta diária de cálcio em miligramas. Referência padrão é 1000mg.",
+  "settingsCalciumGoalDescription": "Meta diária de cálcio em miligramas. Padrão varia entre idade e gênero é (1000mg a 1200mg).",
   "settingsCalciumGoalLabel": "Meta de cálcio",
   "settingsCaloriesTaperDescription": "Reduz gradualmente o déficit diário para que os últimos quilos não pareçam uma barreira.",
   "settingsCaloriesTaperLabel": "Ajustar meta calórica conforme se aproxima da meta",
@@ -1169,7 +1156,7 @@
   "settingsKcalAdjustmentLabel": "Ajuste diário de kcal",
   "settingsKjAdjustmentLabel": "Ajuste diário de kJ",
   "settingsKcalGoalInfoLabel": "Como sua meta é calculada",
-  "settingsIronGoalDescription": "Meta diária de ferro em miligramas. O padrão varia por gênero (8mg masculino, 18mg feminino, 14mg outros).",
+  "settingsIronGoalDescription": "Meta diária de ferro em miligramas. O padrão varia por idade e gênero (8mg a 18mg).",
   "settingsIronGoalLabel": "Meta de ferro",
   "settingsCategoryAbout": "Sobre",
   "settingsCategoryAppearance": "Aparência",
@@ -1195,7 +1182,7 @@
   "settingsAccentHueReset": "Redefinir",
   "settingsMacroSplitLabel": "Divisão de macros",
   "settingsLicensesLabel": "Licenças",
-  "settingsMagnesiumGoalDescription": "Meta diária de magnésio em miligramas. O padrão varia por gênero (400mg masculino, 310mg feminino, 355mg outros).",
+  "settingsMagnesiumGoalDescription": "Meta diária de magnésio em miligramas. O padrão varia por idade e gênero ( 310mg a 420mg).",
   "settingsMagnesiumGoalLabel": "Meta de magnésio",
   "settingsMassLabel": "Massa",
   "settingsMetricLabel": "Métrico (kg, cm, ml)",
@@ -1219,7 +1206,7 @@
   "settingsPerMealKcalShareLabel": "Parcela de kcal por refeição",
   "settingsPerMealKcalShareLunch": "Almoço",
   "settingsPerMealKcalShareSnack": "Lanche",
-  "settingsPotassiumGoalDescription": "Meta diária de potássio em miligramas. Referência padrão é 3500mg.",
+  "settingsPotassiumGoalDescription": "Meta diária de potássio em miligramas. Padrão varia por gênero (2600mg a 3400mg).",
   "settingsPotassiumGoalLabel": "Meta de potássio",
   "settingsPrivacySettings": "Configurações de Privacidade",
   "settingsDemoPrivacyNote": "Relatórios de falhas não estão disponíveis enquanto você visualiza dados de exemplo. Configure seu próprio perfil primeiro.",
@@ -1257,7 +1244,7 @@
   "settingsHeightUnitsImperial": "Imperial (ft, pol)",
   "settingsVitaminB12GoalDescription": "Meta diária de vitamina B12 em microgramas. Referência padrão é 2,4µg.",
   "settingsVitaminB12GoalLabel": "Meta de vitamina B12",
-  "settingsVitaminDGoalDescription": "Meta diária de vitamina D em microgramas. Referência padrão é 15µg.",
+  "settingsVitaminDGoalDescription": "Meta diária de vitamina D em microgramas. Padrão varia por idade(15µg to 20µg).",
   "settingsVitaminDGoalLabel": "Meta de vitamina D",
   "settingsVolumeLabel": "Volume",
   "shareActivityLabel": "Compartilhar treino",
@@ -1272,10 +1259,10 @@
   "snackLabel": "Lanche",
   "sodiumLabel": "sódio",
   "sourcesActivityDescription": "As calorias queimadas durante uma atividade são estimadas como MET × peso corporal (kg) × duração (horas), usando valores do Compêndio de Atividades Físicas para Adultos.",
-  "sourcesActivityTitle": "Calorias de atividade (valores MET)",
+  "sourcesActivityTitle": "Calorias da atividade (valores MET)",
   "sourcesBmiDescription": "O IMC é calculado como peso (kg) dividido pela altura ao quadrado (m²). As categorias de saúde (abaixo do peso, normal, pré-obesidade, obesidade classe I–III) seguem a classificação de IMC adulto da Organização Mundial da Saúde.",
   "sourcesBmiTitle": "Índice de Massa Corporal (IMC)",
-  "sourcesEnergyDescription": "As metas calóricas diárias, a taxa metabólica basal e os coeficientes de atividade física usam as equações do Instituto de Medicina. Fonte: Instituto de Medicina (2005). Ingestões Dietéticas de Referência para Energia, Carboidrato, Fibra, Gordura, Ácidos Graxos, Colesterol, Proteína e Aminoácidos, Capítulo 5 e Tabela 5-5.",
+  "sourcesEnergyDescription": "As metas calóricas diárias, a taxa metabólica basal e os coeficientes de atividade física usam as equações do Instituto de Medicina por padrão. Fonte: Instituto de Medicina (2005). Ingestões Dietéticas de Referência para Energia, Carboidrato, Fibra, Gordura, Ácidos Graxos, Colesterol, Proteína e Aminoácidos, Capítulo 5 e Tabela 5-5.",
   "sourcesEnergyTitle": "Necessidades de energia (TDEE, TMB e nível de atividade)",
   "sourcesIconTooltip": "Ver fontes",
   "sourcesMacrosDescription": "A divisão padrão de 60% carboidratos, 25% gordura e 15% proteína está dentro das faixas de ingestão de nutrientes populacionais publicadas pela OMS. Você pode ajustar isso em Configurações → Cálculos. Fonte: OMS Série de Relatórios Técnicos 916 (2003), Dieta, Nutrição e a Prevenção de Doenças Crônicas.",
@@ -1322,7 +1309,7 @@
   "weightHistoryNoteLabel": "Nota (opcional)",
   "weightHistoryWeightLabel": "Peso",
   "weightLabel": "Peso",
-  "yearsLabel": "{age} anos",
+  "yearsLabel": "{age, plural, one{{age} ano} other{{age} anos}}",
   "@yearsLabel": {
     "placeholders": {
       "age": {
@@ -1410,11 +1397,11 @@
   "hoursLabel": "horas",
   "dialogCloseLabel": "Fechar",
   "customMealsRowMoreTooltip": "Mais ações",
-  "customMealsMergeAction": "Mesclar com outro alimento personalizado",
-  "customMealsMergePickerTitle": "Escolha o alimento personalizado para mesclar",
+  "customMealsMergeAction": "Mesclar com outra refeição personalizada",
+  "customMealsMergePickerTitle": "Escolha a refeição personalizada para mesclar",
   "customMealsMergeChooseSurvivorTitle": "Qual permanece?",
   "customMealsMergeContinueAction": "Continuar",
-  "customMealsMergeConfirmTitle": "Mesclar alimentos personalizados?",
+  "customMealsMergeConfirmTitle": "Mesclar refeições personalizadas?",
   "customMealsMergeConfirmAction": "Mesclar",
   "customMealsMergeSuccessSnackbarOne": "Mesclado — {winner} agora tem 1 entrada registrada.",
   "@customMealsMergeSuccessSnackbarOne": {
@@ -1585,8 +1572,8 @@
   "aiAssistProbePassedLabel": "Verificado — este servidor respondeu com itens.",
   "aiAssistProbeUnknownLabel": "Ainda não verificado.",
   "aiAssistProbeNoAnswerLabel": "Verificado — nenhuma resposta voltou, portanto, nada foi aprendido sobre este servidor. Tente novamente quando ele estiver ativo e acessível.",
-  "aiAssistProbeTextFailedLabel": "Verificado — este modelo respondeu sem itens. Refeições digitadas ainda são lidas pelo analisador offline, e você ainda pode tentar.",
-  "aiAssistProbePhotoFailedLabel": "Verificado — este modelo respondeu sem itens para uma foto, portanto, a leitura de fotos não é oferecida para este servidor.",
+  "aiAssistProbeTextFailedLabel": "Verificado — a solicitação foi recusada ou respondeu sem itens. Refeições digitadas ainda são lidas pelo analisador offline, e você ainda pode tentar.",
+  "aiAssistProbePhotoFailedLabel": "Verificado —a foto de exemplo foi recusada ou este modelo respondeu sem itens. Alguns modelos fazem apenas leitura. Este não oferece leitura de fotos.",
   "aiAssistLoadModelsLabel": "Carregar modelos",
   "aiAssistPickModelLabel": "Escolher um modelo",
   "aiAssistModelsUnreachableLabel": "Não foi possível alcançar {host}. Pode estar inativo, em outra rede ou atrás de uma VPN — digite o nome do modelo em vez disso.",
@@ -1646,7 +1633,7 @@
   "bulkAddReadByModelLabel": "Lido por IA — verifique cada linha",
   "bulkAddModelKeyRejectedLabel": "IA não executou: sua chave de API foi rejeitada.",
   "bulkAddModelUnsupportedLabel": "IA não executou: o modelo selecionado não pôde ser usado.",
-  "bulkAddModelNoCreditLabel": "IA não executou: sua conta do provedor está sem crédito.",
+  "bulkAddModelNoCreditLabel": "IA não executou: sua conta do provedor está sem crédito ou alcançou o limite.",
   "bulkAddModelInsecureServerLabel": "IA não executou: esse endereço é público e não criptografado.",
   "bulkAddModelTimedOutLabel": "IA não executou: seu servidor não respondeu a tempo.",
   "bulkAddWaitElapsedLabel": "Aguardando seu servidor · {seconds} s",
@@ -1686,7 +1673,7 @@
   "bulkAddPhotoFailedLabel": "Não foi possível ler a foto. Verifique sua conexão e tente novamente.",
   "bulkAddPhotoUnreadableLabel": "Não foi possível usar essa imagem. Tente outra foto.",
   "bulkAddPhotoUnsupportedLabel": "Esse modelo não consegue ler fotos. Escolha um diferente em Configurações ou digite os itens.",
-  "bulkAddPhotoNoCreditLabel": "Esta solicitação não pôde ser paga: sua conta do provedor está sem crédito. Recarregue com seu provedor ou digite os itens.",
+  "bulkAddPhotoNoCreditLabel": "Esta solicitação não pôde ser paga: sua conta do provedor está sem crédito ou alcançou um limite. Verifique com seu provedor ou digite os itens.",
   "bulkAddPhotoNoFoodLabel": "Nenhum alimento encontrado nessa foto. Tente outra foto ou digite os itens.",
   "addMealSnapMealLabel": "Fotografar refeição",
   "addMealDescribeLabel": "Descrever",
@@ -1865,5 +1852,85 @@
   "@removeIngredientLabel": {
     "description": "Tooltip and screen reader label of the delete button on a recipe ingredient row."
   },
-  "logTrayEditAmountLabel": "Alterar valor"
+  "logTrayEditAmountLabel": "Alterar valor",
+  "addFoodLabel": "Adicionar{food}",
+  "@addFoodLabel": {
+    "description": "Screen reader label of the plus on a food search result, e.g. 'Add Banana'.",
+    "placeholders": {
+      "food": {
+        "type": "String"
+      }
+    }
+  },
+  "baseQuantityRescaleHelper": "Os valores abaixo são lidos com base nesta quantidade; portanto, alterá-los resulta no redimensionamento deles.",
+  "energyEquationDialogIntro": "Sua meta calórica começa a partir da estimativa de energia que você usa em um dia. A mudança se aplica a partir de hoje; dias passados mantêm sua meta.",
+  "energyEquationIomDescription": "Estima a sua energia diária diretamente. Destinado a pessoas com 19 anos ou mais.",
+  "energyEquationSaveFailedLabel": "Não foi salvo completamente. Tente novamente atualizar o objetivo de hoje.",
+  "calorieWidgetAddFoodLabel": "Adicionar comida",
+  "@calorieWidgetAddFoodLabel": {
+    "description": "Spoken by TalkBack for a button on the Android home-screen widget that opens the add-food screen."
+  },
+  "streakWidgetAccessibilityLabel": "Sequência de calorias batidas: {count, plural, one{1 day} other{{count} days}}",
+  "@streakWidgetAccessibilityLabel": {
+    "description": "Spoken by TalkBack for the Android streak widget: the number of days in a row on track with the calorie goal.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "customMealServingWeightHelper": "Deixe em branco se não souber. A comida só pode ser registrada em porções.",
+  "customMealServingWeightInvalid": "Digite um peso acima de 0 para uma porção, ou deixe vazio.",
+  "customMealServingWeightLabel": "Peso de uma porção ({unit}, opcional)",
+  "@customMealServingWeightLabel": {
+    "placeholders": {
+      "unit": {
+        "type": "String"
+      }
+    }
+  },
+  "customMealsChangeFailedSnackbar": "Não consegui terminar esta mudança. Alguns dados podem já ter mudado. Por favor, tente novamente.",
+  "customMealsDeleteConfirmEveryProfileContent": "Todas as entradas de diário que usam esta refeição também serão removidas, em cada perfil.",
+  "lowKcalWarningBodyNoFigure": "Seu objetivo calórico diário está abaixo do que a maioria dos adultos precisa. A maioria dos adultos não deve comer este pouco por muito tempo sem orientação médica. Por favor, considere falar com um profissional de saúde antes de manter uma meta tão baixa.",
+  "@lowKcalWarningBodyNoFigure": {
+    "description": "Shown under lowKcalWarningTitle instead of lowKcalWarningBody while calories are hidden, so it names the calorie goal but no figure."
+  },
+  "deleteSelectedCustomMealsConfirmContent": "Eles serão removidos para todos os perfis. As entradas de diário passadas registradas com elas serão mantidas. Isto não pode ser desfeito.",
+  "deleteSelectedCustomMealsConfirmTitle": "{count, plural, one{Excluir essa refeição personalizada?} other{Excluir {count} refeições personalizadas?}}",
+  "@deleteSelectedCustomMealsConfirmTitle": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "diaryImportProblemsMore": "{lines, plural, one{e mais uma linha} other{e mais {lines}linhas}}",
+  "@diaryImportProblemsMore": {
+    "description": "Below the first problem lines.",
+    "placeholders": {
+      "lines": {
+        "type": "int"
+      }
+    }
+  },
+  "foodSourcesIntroText": "Os resultados da pesquisa vêm dessas bases de dados alimentares. O Open Food Facts alimenta a pesquisa de produtos e códigos de barras. Com ele fora, uma varredura de código de barras só encontra seus próprios alimentos.",
+  "foodSourcesOffSubtitle": "Produtos de marca e varreduras de código de barras",
+  "bmiDetailsLabel": "Fórmula de IMC e categoria da OMS",
+  "bmiInfoYourCategory": "Sua categoria: {category}",
+  "@bmiInfoYourCategory": {
+    "placeholders": {
+      "category": {
+        "type": "String"
+      }
+    }
+  },
+  "calculationsTDEEMifflinLabel": "Mifflin-St Jeor Equation (1990)",
+  "@calculationsTDEEMifflinLabel": {
+    "description": "Name of the alternative to calculationsTDEEIOM2006Label in Settings. Mifflin-St Jeor is a proper name."
+  },
+  "energyEquationMifflinDescription": "Estima sua energia em repouso e multiplica-a pelo seu nível de atividade. Derivado de adultos de 19 a 78 anos.",
+  "calorieWidgetHiddenHint": "Escondido em Configurações",
+  "@calorieWidgetHiddenHint": {
+    "description": "Calorie widget text in place of the figures while 'Show calories and macros' is off in Settings."
+  }
 }

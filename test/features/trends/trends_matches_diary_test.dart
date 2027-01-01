@@ -51,6 +51,7 @@ import 'package:opennutritracker/core/domain/usecase/get_user_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_water_intake_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_weight_log_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/log_user_activity_usecase.dart';
+import 'package:opennutritracker/core/domain/usecase/move_intake_totals_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/set_day_boundary_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/update_intake_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/update_user_activity_usecase.dart';
@@ -64,6 +65,7 @@ import 'package:opennutritracker/core/utils/tracked_day_reconciler.dart';
 import 'package:opennutritracker/features/add_meal/data/repository/products_repository.dart';
 import 'package:opennutritracker/features/add_meal/domain/entity/meal_entity.dart';
 import 'package:opennutritracker/features/add_meal/domain/entity/meal_nutriments_entity.dart';
+import 'package:opennutritracker/features/add_meal/presentation/log_time.dart';
 import 'package:opennutritracker/features/add_meal/presentation/widgets/quick_add_bottom_sheet.dart';
 import 'package:opennutritracker/features/diary/presentation/bloc/calendar_day_bloc.dart';
 import 'package:opennutritracker/features/diary/presentation/bloc/diary_bloc.dart';
@@ -73,6 +75,7 @@ import 'package:opennutritracker/features/profile/presentation/widgets/weight_tr
 import 'package:opennutritracker/features/trends/domain/usecase/get_nutrient_days_usecase.dart';
 import 'package:opennutritracker/features/trends/presentation/bloc/trends_bloc.dart';
 import 'package:opennutritracker/features/trends/presentation/trends_page.dart';
+import 'package:opennutritracker/features/trends/presentation/widgets/trends_range_pills.dart';
 import 'package:opennutritracker/generated/l10n.dart';
 import 'package:provider/provider.dart';
 
@@ -81,15 +84,16 @@ import '../../fixture/user_entity_fixtures.dart';
 import '../../helpers/dst.dart';
 import '../../helpers/fake_hive_db_provider.dart';
 import '../../helpers/hive_test_setup.dart';
+import '../../helpers/trends_tiles.dart';
 
 /// #628: food and water logged after midnight, but before "Day starts at",
 /// showed on the next day in Trends while the Diary had them on the day
 /// before.
 ///
 /// These tests log through the app's own writers into real boxes, then compare
-/// the Trends page with what the Diary loads for each day: calories, carbs and
-/// water per day, the mean calorie goal, the average macros, the period's
-/// calories and the current streak. They cover the whole way, from the write to the chart: each
+/// the Trends overview and the page of each metric with what the Diary loads
+/// for each day: calories, carbs and water per day, the daily averages, the
+/// mean calorie goal, the period's calories and the current streak. They cover the whole way, from the write to the chart: each
 /// piece has tests of its own, but #628 was two pieces that disagreed.
 
 class _Goals extends Fake implements GetKcalGoalUsecase {
@@ -262,6 +266,12 @@ void main() {
       _NoUpdateActivity(),
       getConfig,
       AddConfigUsecase(configRepository),
+      moveIntakeTotals: MoveIntakeTotalsUsecase(
+        addTrackedDay,
+        getConfig,
+        _Goals(),
+        _MacroGoals(),
+      ),
     );
     trends = TrendsBloc(
       getTrackedDay,
@@ -283,7 +293,7 @@ void main() {
       ..registerSingleton<GetKcalGoalUsecase>(_Goals())
       ..registerSingleton<GetMacroGoalUsecase>(_MacroGoals());
 
-    // The Trends list is lazy; a tall surface builds every card.
+    // The Trends list is lazy; a tall surface builds every tile.
     tester.view.physicalSize = const Size(1080, 6000);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
@@ -317,12 +327,19 @@ void main() {
       );
 
   /// Logs [kcal] and a tenth as many grams of carbs with the Quick Add sheet.
-  Future<void> quickAdd(WidgetTester tester, DateTime at, int kcal) async {
+  /// [eatenAt] is a time picked on the add-food screen, in place of [at].
+  Future<void> quickAdd(
+    WidgetTester tester,
+    DateTime at,
+    int kcal, {
+    LogTime? eatenAt,
+  }) async {
     unawaited(
       showQuickAddBottomSheet(
         tester.element(find.byType(TrendsPage)),
         intakeType: IntakeTypeEntity.dinner,
         day: at,
+        logTime: eatenAt,
       ),
     );
     await tester.pumpAndSettle();
@@ -361,9 +378,9 @@ void main() {
     ({_Day figures, double fat, double protein, double? goal, bool onTrack})
   >
   diaryDay(WidgetTester tester, DateTime day) async {
+    final loaded = diary.stream.firstWhere((s) => s is CalendarDayLoaded);
     diary.add(LoadCalendarDayEvent(day));
-    await settle(tester);
-    final shown = diary.state as CalendarDayLoaded;
+    final shown = await loaded as CalendarDayLoaded;
     final entries = [
       ...shown.breakfastIntakeList,
       ...shown.lunchIntakeList,
@@ -421,8 +438,19 @@ void main() {
       spot.y.isNaN ? 0 : spot.y,
   ];
 
-  /// Reloads Trends, checks its cards against the Diary, and returns what
-  /// both show for the days with anything on them, by day of the month.
+  /// What the card that says [text] says at [matching].
+  Finder onCardOf(String text, Finder matching) => find.descendant(
+    of: find.ancestor(of: find.text(text), matching: find.byType(AppCard)),
+    matching: matching,
+  );
+
+  Finder onTile(String metric, Pattern text) => find.descendant(
+    of: trendsTile(metric),
+    matching: find.textContaining(text),
+  );
+
+  /// Reloads Trends, checks its tiles and pages against the Diary, and returns
+  /// what both show for the days with anything on them, by day of the month.
   Future<Map<int, _Day>> readTrends(
     WidgetTester tester, {
     int rangeDays = 7,
@@ -436,111 +464,149 @@ void main() {
     );
     final inDiary = [for (final day in window) await diaryDay(tester, day)];
     final s = S.of(tester.element(find.byType(TrendsPage)));
+    double sumOf(Iterable<double> values) => values.fold(0, (a, b) => a + b);
+    double average(Iterable<double> values) => sumOf(values) / window.length;
 
-    final kcal = plotted(tester, s.trendsCaloriesLabel);
-    final water = plotted(tester, s.trendsWaterLabel);
-    final hasFood = inDiary.any((day) => day.figures.kcal > 0);
-    // Without any food the nutrient card has no chart.
-    final carbs = hasFood
-        ? plotted(tester, s.carbsLabel)
-        : List.filled(window.length, 0.0);
-    final inTrends = [
-      for (final i in List.generate(window.length, (i) => i))
-        (kcal: kcal[i], carbs: carbs[i], waterMl: water[i].round()),
+    final kcalSum = sumOf(inDiary.map((day) => day.figures.kcal));
+    final waterSum = inDiary.fold(0, (sum, day) => sum + day.figures.waterMl);
+    final macros = [
+      average(inDiary.map((day) => day.figures.carbs)).round(),
+      average(inDiary.map((day) => day.fat)).round(),
+      average(inDiary.map((day) => day.protein)).round(),
     ];
-    expect(inTrends, [for (final day in inDiary) day.figures]);
-
-    // The calorie chart's dashed line: the mean goal, activities included.
-    final goals = inDiary.map((day) => day.goal).nonNulls.toList();
-    final goalLines = chart(
-      tester,
-      s.trendsCaloriesLabel,
-    ).extraLinesData.horizontalLines;
+    // Activities raise a day's goal; a day without a row has none.
+    final goals = inDiary.map((day) => day.goal).nonNulls;
     final meanGoal = goals.isEmpty
         ? null
-        : goals.reduce((a, b) => a + b) / goals.length;
-    expect(goalLines.map((line) => line.y.round()), [?meanGoal?.round()]);
-
-    // The macro card's daily averages: carbs, fat and protein.
-    final macroCard = find.ancestor(
-      of: find.text(s.trendsDailyAverageLabel),
-      matching: find.byType(AppCard),
-    );
-    final averages = tester.widgetList<Text>(
-      find.descendant(
-        of: macroCard,
-        matching: find.textContaining(RegExp(r'^\d+ / \d+ g$')),
-      ),
-    );
-    String average(Iterable<double> grams) =>
-        '${(grams.reduce((a, b) => a + b) / window.length).round()}';
-    expect(
-      [for (final text in averages) text.data!.split(' / ').first],
-      [
-        average(inDiary.map((day) => day.figures.carbs)),
-        average(inDiary.map((day) => day.fat)),
-        average(inDiary.map((day) => day.protein)),
-      ],
-    );
-
-    // The period's totals (#1507): the days with food only.
+        : (sumOf(goals) / goals.length).round();
     final eaten = inDiary.where((day) => day.figures.kcal > 0);
-    final totalsCard = find.ancestor(
-      of: find.text(s.trendsPeriodBalanceLabel),
-      matching: find.byType(AppCard),
-    );
-    if (eaten.isEmpty) {
-      expect(
-        find.descendant(
-          of: totalsCard,
-          matching: find.text(s.trendsPeriodNothingLogged),
-        ),
-        findsOneWidget,
-      );
-    } else {
-      final sum = eaten.fold(0.0, (sum, day) => sum + day.figures.kcal);
-      final goal = eaten.fold(0.0, (sum, day) => sum + day.goal!);
-      String figure(double value) => value.round().toString().replaceAllMapped(
-        RegExp(r'(?<=\d)(?=(\d{3})+$)'),
-        (_) => ',',
-      );
-      expect(
-        find.descendant(
-          of: totalsCard,
-          matching: find.textContaining(
-            '${figure(sum)} / ${figure(goal)} kcal',
-          ),
-        ),
-        findsOneWidget,
-      );
-      expect(
-        find.descendant(
-          of: totalsCard,
-          matching: find.text(
-            s.trendsPeriodDaysCounted(eaten.length, window.length),
-          ),
-        ),
-        findsOneWidget,
-      );
-    }
 
     // The streak: the Diary's on-track days up to today, which may be open.
     final rated = [for (final day in inDiary) day.onTrack];
     if (!rated.last) rated.removeLast();
     final streak = rated.reversed.takeWhile((onTrack) => onTrack).length;
-    final streakCard = find.ancestor(
-      of: find.text(s.trendsDayStreakLabel),
-      matching: find.byType(AppCard),
-    );
     expect(
       tester
           .widget<Text>(
-            find.descendant(of: streakCard, matching: find.byType(Text)).first,
+            onCardOf(s.trendsDayStreakLabel, find.byType(Text)).first,
           )
           .data,
       '$streak',
     );
 
+    // The tiles' averages over the window.
+    final kcalAverage = (kcalSum / window.length).round();
+    expect(
+      onTile(
+        'calories',
+        RegExp('^$kcalAverage ${meanGoal == null ? '' : '/ $meanGoal '}kcal\$'),
+      ),
+      findsOneWidget,
+    );
+    expect(
+      [
+        for (final text in tester.widgetList<Text>(
+          onTile('macros', RegExp(r'^\d+ g$')),
+        ))
+          text.data,
+      ],
+      [for (final grams in macros) '$grams g'],
+    );
+    expect(
+      onTile(
+        'water',
+        s.waterChipLabel((waterSum / window.length).round(), state.waterGoalMl),
+      ),
+      findsOneWidget,
+    );
+    // This one is over the days with a value, which it counts.
+    expect(
+      onTile(
+        'nutrients',
+        eaten.isEmpty
+            ? s.trendsPeriodNothingLogged
+            : s.trendsPeriodBasedOnDays(eaten.length),
+      ),
+      findsOneWidget,
+    );
+
+    await openTrendsTile(tester, 'calories');
+    final kcal = kcalSum == 0
+        ? List.filled(window.length, 0.0)
+        : plotted(tester, s.trendsCaloriesLabel);
+    if (kcalSum == 0) {
+      expect(find.text(s.trendsNoCaloriesInRange), findsOneWidget);
+    } else {
+      // The dashed line is the mean goal.
+      expect(
+        chart(
+          tester,
+          s.trendsCaloriesLabel,
+        ).extraLinesData.horizontalLines.map((line) => line.y.round()),
+        [meanGoal],
+      );
+    }
+    // The period's totals (#1507): the days with food only.
+    if (eaten.isEmpty) {
+      expect(
+        onCardOf(
+          s.trendsPeriodBalanceLabel,
+          find.text(s.trendsPeriodNothingLogged),
+        ),
+        findsOneWidget,
+      );
+    } else {
+      String figure(double value) => value.round().toString().replaceAllMapped(
+        RegExp(r'(?<=\d)(?=(\d{3})+$)'),
+        (_) => ',',
+      );
+      final goal = sumOf(eaten.map((day) => day.goal!));
+      expect(
+        onCardOf(
+          s.trendsPeriodBalanceLabel,
+          find.textContaining('${figure(kcalSum)} / ${figure(goal)} kcal'),
+        ),
+        findsOneWidget,
+      );
+      expect(
+        onCardOf(
+          s.trendsPeriodBalanceLabel,
+          find.text(s.trendsPeriodDaysCounted(eaten.length, window.length)),
+        ),
+        findsOneWidget,
+      );
+    }
+    await closeTrendsPage(tester);
+
+    await openTrendsTile(tester, 'macros');
+    expect([
+      for (final text in tester.widgetList<Text>(
+        find.textContaining(RegExp(r'^\d+ / \d+ g$')),
+      ))
+        int.parse(text.data!.split(' / ').first),
+    ], macros);
+    await closeTrendsPage(tester);
+
+    await openTrendsTile(tester, 'nutrients');
+    final carbs = eaten.isEmpty
+        ? List.filled(window.length, 0.0)
+        : plotted(tester, s.carbsLabel);
+    await closeTrendsPage(tester);
+
+    await openTrendsTile(tester, 'water');
+    final water = waterSum == 0
+        ? List.filled(window.length, 0.0)
+        : plotted(tester, s.trendsWaterLabel);
+    if (waterSum == 0) {
+      expect(find.text(s.trendsNoWaterInRange), findsOneWidget);
+    }
+    await closeTrendsPage(tester);
+
+    final inTrends = [
+      for (final i in List.generate(window.length, (i) => i))
+        (kcal: kcal[i], carbs: carbs[i], waterMl: water[i].round()),
+    ];
+    expect(inTrends, [for (final day in inDiary) day.figures]);
     return {
       for (final (i, day) in window.indexed)
         if (inTrends[i] != _nothing) day.day: inTrends[i],
@@ -648,6 +714,7 @@ void main() {
 
     // The last day of the window is the 14th, not an empty 15th.
     final s = S.of(tester.element(find.byType(TrendsPage)));
+    await openTrendsTile(tester, 'calories');
     expect(plotted(tester, s.trendsCaloriesLabel).last, 200);
     expect((trends.state as TrendsLoaded).logicalToday, DateTime(2026, 9, 14));
   });
@@ -665,6 +732,98 @@ void main() {
     await logFood(tester, DateTime(2026, 9, 14, 22), 100);
 
     expect((await readTrends(tester)).keys, [8, 13, 14]);
+  });
+
+  // Every range of the pills, each with an entry a second before and one at
+  // the day start: on the first day of its window, on its last, and on both
+  // nights the clocks change in Berlin.
+  for (final dayStart in [0, 4, 8]) {
+    for (final (rangeDays, first) in [
+      (7, DateTime(2026, 9, 8)),
+      (30, DateTime(2026, 8, 16)),
+      (90, DateTime(2026, 6, 17)),
+      (180, DateTime(2026, 3, 19)),
+      (365, DateTime(2025, 9, 15)),
+      // "All" starts a day earlier, with the first entry.
+      (0, DateTime(2025, 8, 2)),
+    ]) {
+      testWidgets('the ${rangeDays == 0 ? 'whole' : '$rangeDays-day'} range '
+          'splits at the day start, 0$dayStart:00', (tester) async {
+        expect(TrendsRangePills.ranges, contains(rangeDays));
+        final now = DateTime(2026, 9, 15, dayStart, 0, -1);
+        setClock(now);
+        await pumpApp(tester, dayStartHours: dayStart);
+        final from = rangeDays == 0
+            ? CalendarDayCalc.addDays(first, -1)
+            : first;
+        final expected = <int, _Day>{};
+        for (final day in [
+          first,
+          DateTime(2025, 10, 26),
+          DateTime(2026, 3, 29),
+          DateTime(2026, 9, 14),
+        ]) {
+          final at = DateTime(day.year, day.month, day.day, dayStart);
+          // Not the clock reading 03:59:59, which Athens skips in March.
+          final before = at.subtract(const Duration(seconds: 1));
+          await logFood(tester, before, 1000);
+          await drink(before, 1000);
+          await logFood(tester, at, 2000);
+          await drink(at, 2000);
+          await burn(at, 50);
+          for (final (on, figures) in [
+            (
+              CalendarDayCalc.addDays(day, -1),
+              (kcal: 1000.0, carbs: 200.0, waterMl: 1000),
+            ),
+            (day, (kcal: 2000.0, carbs: 400.0, waterMl: 2000)),
+          ]) {
+            if (!on.isBefore(from)) expected[on.day] = figures;
+          }
+        }
+
+        expect(await readTrends(tester, rangeDays: rangeDays), expected);
+      });
+    }
+  }
+
+  testWidgets('food logged with a picked time shows on the day it was eaten', (
+    tester,
+  ) async {
+    final now = DateTime(2026, 9, 15, 9);
+    setClock(now);
+    await pumpApp(tester, dayStartHours: 8);
+    // 01:30 on the Diary's 12th, as the date and time chips hand it over.
+    final eatenAt = LogTime(
+      DayBoundaryCalc.momentInLogicalDay(DateTime(2026, 9, 12), 1, 30, 8 * 60),
+    );
+    addTearDown(eatenAt.dispose);
+    await quickAdd(tester, now, 200, eatenAt: eatenAt);
+
+    expect(await readTrends(tester), {
+      12: (kcal: 200.0, carbs: 20.0, waterMl: 0),
+    });
+  });
+
+  testWidgets('food moved over the day start by an edit leaves one day for the '
+      'other', (tester) async {
+    final day = DateTime(2026, 9, 15);
+    setClock(DateTime(2026, 9, 15, 9));
+    await pumpApp(tester, dayStartHours: 8);
+    await logFood(tester, DateTime(2026, 9, 15, 8, 30), 500);
+    const figures = (kcal: 500.0, carbs: 100.0, waterMl: 0);
+    expect(await readTrends(tester), {15: figures});
+    final id = db.intakeBox.values.single.id;
+
+    await diary.updateIntakeItem(id, {
+      'dateTime': DateTime(2026, 9, 15, 7, 59, 59),
+    }, day);
+    expect(await readTrends(tester), {14: figures});
+
+    await diary.updateIntakeItem(id, {
+      'dateTime': DateTime(2026, 9, 15, 8),
+    }, DateTime(2026, 9, 14));
+    expect(await readTrends(tester), {15: figures});
   });
 
   testWidgets('the streak counts food eaten after midnight for the day it '
@@ -775,6 +934,9 @@ void main() {
     for (final hours in [0, 4, 8]) {
       await moveDayStart(hours);
       await readTrends(tester);
+      expect(onTile('weight', '79'), findsOneWidget);
+      expect(onTile('weight', 'Sep 15, 2026'), findsOneWidget);
+      await openTrendsTile(tester, 'weight');
       final weights = tester
           .widget<LineChart>(
             find.descendant(
@@ -791,6 +953,7 @@ void main() {
         [(5, 80), (6, 79)],
         reason: 'day start $hours:00',
       );
+      await closeTrendsPage(tester);
     }
   });
 
