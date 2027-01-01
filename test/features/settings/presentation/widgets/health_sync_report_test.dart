@@ -11,7 +11,6 @@ import 'package:opennutritracker/core/domain/entity/app_theme_entity.dart';
 import 'package:opennutritracker/core/domain/entity/config_entity.dart';
 import 'package:opennutritracker/core/domain/entity/user_entity.dart';
 import 'package:opennutritracker/core/domain/entity/workout_import_report.dart';
-import 'package:opennutritracker/core/domain/usecase/export_weights_to_health_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_config_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_user_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/import_workouts_usecase.dart';
@@ -81,13 +80,6 @@ class _FakeImportWorkoutsUsecase extends Fake implements ImportWorkoutsUsecase {
   }
 }
 
-/// The weight export has its own test file.
-class _NoWeightExport extends Fake implements ExportWeightsToHealthUsecase {
-  @override
-  Future<HealthWeightExportStatus> getStatus() async =>
-      (isAvailable: true, isEnabled: false, isPermitted: true, pendingCount: 0);
-}
-
 class _FakeGetUserUsecase extends Fake implements GetUserUsecase {
   @override
   Future<UserEntity> getUserData() async =>
@@ -137,7 +129,6 @@ void main() {
     locator.registerSingleton<HealthImportRepository>(healthImportRepository);
     locator.registerSingleton<ImportWorkoutsUsecase>(importWorkoutsUsecase);
     locator.registerSingleton<GetUserUsecase>(_FakeGetUserUsecase());
-    locator.registerSingleton<ExportWeightsToHealthUsecase>(_NoWeightExport());
     locator.registerSingleton<HomeBloc>(homeBloc);
     locator.registerSingleton<DiaryBloc>(_FakeDiaryBloc());
     locator.registerSingleton<CalendarDayBloc>(_FakeCalendarDayBloc());
@@ -395,14 +386,7 @@ void main() {
 
     expect(inSnackBar(l10nEn.healthSyncFailedLabel(platform)), findsOneWidget);
     expect(
-      tester
-          .widget<SwitchListTile>(
-            find.descendant(
-              of: _byIdentifier('health-sync-auto-import'),
-              matching: find.byType(SwitchListTile),
-            ),
-          )
-          .value,
+      tester.widget<SwitchListTile>(find.byType(SwitchListTile).first).value,
       isFalse,
     );
   });

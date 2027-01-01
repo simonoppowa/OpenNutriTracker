@@ -11,6 +11,7 @@ import 'package:opennutritracker/core/utils/bounds/ranges_const.dart';
 import 'package:opennutritracker/core/utils/calc/macro_calc.dart';
 import 'package:opennutritracker/core/utils/extra_meal_name.dart';
 import 'package:opennutritracker/core/utils/off_const.dart';
+import 'package:opennutritracker/core/utils/energy_unit.dart';
 
 class ConfigEntity extends Equatable {
   // #150: keys for the per-meal kcal share map. Kept as plain strings rather
@@ -72,7 +73,7 @@ class ConfigEntity extends Equatable {
   final bool reminderSkipsLoggedDays;
   final String? selectedLocale;
   final bool showMicronutrients; // #237
-  final bool usesKilojoules; // #177
+  final EnergyUnit energyUnit; // #177, #1716
   final Map<String, int> mealKcalSharesPct; // #150
   /// The meals the user added next to the four usual ones (#1562), in the
   /// order they are listed. Empty, the default, means none.
@@ -175,6 +176,17 @@ class ConfigEntity extends Equatable {
     ...legacyHealthDeletedExternalIds,
   };
 
+  /// Whether logged meals, water and weights are mirrored into Health Connect /
+  /// Apple Health, when the last run finished, and per diary day the fingerprint
+  /// of what was last written (see `ExportDiaryToHealthUsecase`).
+  final bool healthExportEnabled;
+  final DateTime? healthLastExportAt;
+  final Map<String, String> healthExportedDays;
+
+  /// The weights the export includes: those saved while it was on, by the day
+  /// the weight log files them under, with the time each is written with.
+  final Map<String, DateTime> healthWeightTimes;
+
   /// The earliest instant any future import could ask the platform about, and
   /// therefore the point before which a tombstone is dead weight rather than
   /// protection.
@@ -241,6 +253,9 @@ class ConfigEntity extends Equatable {
   /// How far back an import reaches when there is no watermark, or when the
   /// user asked for it.
   static const int healthImportBackfillDays = 30;
+
+  /// How far back the export looks for days that have never been written.
+  static const int healthExportBackfillDays = 30;
 
   /// Default daily water goal in millilitres for the home chip when the
   /// user has not picked one yet.
@@ -311,7 +326,7 @@ class ConfigEntity extends Equatable {
     this.reminderSkipsLoggedDays = false,
     this.selectedLocale,
     this.showMicronutrients = false,
-    this.usesKilojoules = false,
+    this.energyUnit = EnergyUnit.kcal,
     this.mealKcalSharesPct = defaultMealKcalSharesPct,
     this.diarySortPreferences,
     this.nutrientPanelVisibility = const <String, bool>{},
@@ -332,6 +347,10 @@ class ConfigEntity extends Equatable {
     this.healthLastImportAt,
     this.healthDeletedWorkouts = const <String, DateTime>{},
     this.legacyHealthDeletedExternalIds = const <String>{},
+    this.healthExportEnabled = false,
+    this.healthLastExportAt,
+    this.healthExportedDays = const <String, String>{},
+    this.healthWeightTimes = const <String, DateTime>{},
     this.policyNoticeRevisionSeen = 0,
     this.defaultToRawFoodUnits = false,
     this.extraMeals = const <String>[],
@@ -447,7 +466,10 @@ class ConfigEntity extends Equatable {
     reminderSkipsLoggedDays: dbo.reminderSkipsLoggedDays ?? false,
     selectedLocale: dbo.selectedLocale,
     showMicronutrients: dbo.showMicronutrients ?? false,
-    usesKilojoules: dbo.usesKilojoules ?? false,
+    energyUnit: EnergyUnit.fromStored(
+      dbo.energyUnitIndex,
+      usesKilojoules: dbo.usesKilojoules,
+    ),
     mealKcalSharesPct:
         _sanitiseShares(dbo.mealKcalSharesPct) ?? defaultMealKcalSharesPct,
     diarySortPreferences: dbo.diarySortPreferences,
@@ -481,6 +503,14 @@ class ConfigEntity extends Equatable {
     legacyHealthDeletedExternalIds: dbo.healthDeletedExternalIds != null
         ? Set<String>.from(dbo.healthDeletedExternalIds!)
         : const <String>{},
+    healthExportEnabled: dbo.healthExportEnabled ?? false,
+    healthLastExportAt: dbo.healthLastExportAt,
+    healthExportedDays: dbo.healthExportedDays != null
+        ? Map<String, String>.from(dbo.healthExportedDays!)
+        : const <String, String>{},
+    healthWeightTimes: dbo.healthWeightTimes != null
+        ? Map<String, DateTime>.from(dbo.healthWeightTimes!)
+        : const <String, DateTime>{},
     defaultToRawFoodUnits: dbo.defaultToRawFoodUnits ?? false,
     extraMeals: ExtraMealName.cleanAll(dbo.extraMeals ?? const []),
     shareRecentFoods: dbo.shareRecentFoods ?? false,
@@ -605,7 +635,7 @@ class ConfigEntity extends Equatable {
     reminderSkipsLoggedDays,
     selectedLocale,
     showMicronutrients,
-    usesKilojoules,
+    energyUnit,
     mealKcalSharesPct,
     diarySortPreferences,
     nutrientPanelVisibility,
@@ -626,6 +656,10 @@ class ConfigEntity extends Equatable {
     healthLastImportAt,
     healthDeletedWorkouts,
     legacyHealthDeletedExternalIds,
+    healthExportEnabled,
+    healthLastExportAt,
+    healthExportedDays,
+    healthWeightTimes,
     policyNoticeRevisionSeen,
     defaultToRawFoodUnits,
     extraMeals,

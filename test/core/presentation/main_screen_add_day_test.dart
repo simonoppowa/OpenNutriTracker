@@ -5,7 +5,7 @@ import 'package:opennutritracker/core/domain/entity/app_theme_entity.dart';
 import 'package:opennutritracker/core/domain/entity/config_entity.dart';
 import 'package:opennutritracker/core/domain/entity/intake_entity.dart';
 import 'package:opennutritracker/core/domain/entity/recipe_entity.dart';
-import 'package:opennutritracker/core/domain/usecase/export_weights_to_health_usecase.dart';
+import 'package:opennutritracker/core/domain/usecase/export_diary_to_health_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_config_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/import_workouts_usecase.dart';
 import 'package:opennutritracker/core/presentation/main_screen.dart';
@@ -35,6 +35,7 @@ import 'package:opennutritracker/generated/l10n.dart';
 import 'package:provider/provider.dart';
 
 import '../../helpers/fake_prepared_food_bloc.dart';
+import '../../helpers/no_health_export.dart';
 import '../../helpers/test_l10n.dart';
 
 // The + button logs to the day on screen: the picked day on the Diary tab,
@@ -96,11 +97,6 @@ class _FakeMealDetailBloc extends Fake implements MealDetailBloc {
 }
 
 class _FakeActivityDetailBloc extends Fake implements ActivityDetailBloc {}
-
-class _NoWeightExport extends Fake implements ExportWeightsToHealthUsecase {
-  @override
-  Future<void> writePending() async {}
-}
 
 class _NoWorkouts extends Fake implements ImportWorkoutsUsecase {
   @override
@@ -190,7 +186,7 @@ void main() {
       ..registerSingleton<MealDetailBloc>(mealDetailBloc)
       ..registerSingleton<ActivityDetailBloc>(_FakeActivityDetailBloc())
       ..registerSingleton<ImportWorkoutsUsecase>(_NoWorkouts())
-      ..registerSingleton<ExportWeightsToHealthUsecase>(_NoWeightExport())
+      ..registerSingleton<ExportDiaryToHealthUsecase>(NoHealthExport())
       ..registerSingleton<ProfileBloc>(_IdleProfileBloc())
       ..registerSingleton<TrendsBloc>(_IdleTrendsBloc())
       ..registerSingleton<RecipesBloc>(_LoadedRecipesBloc())

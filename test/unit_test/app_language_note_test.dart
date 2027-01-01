@@ -36,8 +36,8 @@ void main() {
       expect(appLanguageNote('de'), isNot(contains(_englishRule)));
     });
 
-    // The app ships Russian, Portuguese and French, which SupportedLanguage
-    // does not list, so the walk over that enum below never reaches them.
+    // The app ships Portuguese, which SupportedLanguage does not list, so the
+    // walk over that enum below never reaches it.
     test('asks for English names in exactly these app languages', () {
       expect(
         {

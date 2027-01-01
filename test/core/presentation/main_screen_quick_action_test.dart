@@ -6,7 +6,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:opennutritracker/core/domain/entity/app_theme_entity.dart';
 import 'package:opennutritracker/core/domain/entity/config_entity.dart';
-import 'package:opennutritracker/core/domain/usecase/export_weights_to_health_usecase.dart';
+import 'package:opennutritracker/core/domain/usecase/export_diary_to_health_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_config_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/import_workouts_usecase.dart';
 import 'package:opennutritracker/core/presentation/main_screen.dart';
@@ -29,7 +29,7 @@ import 'package:opennutritracker/features/trends/presentation/bloc/trends_bloc.d
 import 'package:opennutritracker/generated/l10n.dart';
 import 'package:provider/provider.dart';
 
-import '../../helpers/no_weight_export.dart';
+import '../../helpers/no_health_export.dart';
 
 /// #832: where a tap on a button of the Android widget is picked up. What it
 /// opens is covered by quick_action_opener_test.dart.
@@ -133,7 +133,7 @@ void main() {
       ..registerSingleton<ActivityDetailBloc>(_FakeActivityDetailBloc())
       ..registerSingleton<RestoreBackupUsecase>(_NoRestore())
       ..registerSingleton<ImportWorkoutsUsecase>(_NoWorkouts())
-      ..registerSingleton<ExportWeightsToHealthUsecase>(NoWeightExport());
+      ..registerSingleton<ExportDiaryToHealthUsecase>(NoHealthExport());
   });
 
   tearDown(() async {

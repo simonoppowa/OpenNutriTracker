@@ -12,10 +12,9 @@
     <!-- #312: Notification reminders -->
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/>
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
-    <!-- Health Connect: the reads are only requested once workout import is
-         enabled in Settings → Health sync, WRITE_WEIGHT once writing weights
-         is (#1639). Each is off by default, and weights are the only thing
-         ever written.
+    <!-- Health Connect: the reads are requested once workout import is
+         enabled in Settings → Health sync, the writes once the export of
+         meals, water and weight is. Each is off by default.
 
          These three reads, and no more. Play's Health Connect permissions policy
          rejected READ_BODY_FAT, READ_DISTANCE and READ_STEPS as excessive for
@@ -42,6 +41,8 @@
     <uses-permission android:name="android.permission.health.READ_EXERCISE"/>
     <uses-permission android:name="android.permission.health.READ_TOTAL_CALORIES_BURNED"/>
     <uses-permission android:name="android.permission.health.READ_ACTIVE_CALORIES_BURNED"/>
+    <uses-permission android:name="android.permission.health.WRITE_NUTRITION"/>
+    <uses-permission android:name="android.permission.health.WRITE_HYDRATION"/>
     <uses-permission android:name="android.permission.health.WRITE_WEIGHT"/>
 
     <!-- Provide required visibility configuration for API level 30 and above -->
@@ -170,6 +171,15 @@
                 <data android:pathPattern=".*\\..*\\..*\\.json" />
                 <data android:pathPattern=".*\\..*\\..*\\..*\\.json" />
                 <data android:pathPattern=".*\\..*\\..*\\..*\\..*\\.json" />
+            </intent-filter>
+            <!-- "Share" with meals in the app's JSON format, as text or as a
+                 file (#587). Text of any kind matches; what is not JSON is
+                 refused in the app. -->
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="text/plain" />
+                <data android:mimeType="application/json" />
             </intent-filter>
         </activity>
         <!-- #312: Notification scheduling receivers -->

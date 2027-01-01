@@ -156,9 +156,6 @@ class MainActivity : FlutterFragmentActivity() {
                             applicationContext,
                         )
                     }
-                    "hasWeightWritePermission" -> answerFromHealthConnect(result) {
-                        HealthConnectWeightPermission.isWriteGranted(applicationContext)
-                    }
                     // Whether the two grants a workout import needs are still
                     // held. Asked here rather than through the health plugin's
                     // `hasPermissions`, which calls `getGrantedPermissions()`
@@ -168,6 +165,12 @@ class MainActivity : FlutterFragmentActivity() {
                     // from Dart.
                     "hasWorkoutReadPermissions" -> answerFromHealthConnect(result) {
                         HealthConnectWorkoutReader.hasWorkoutReadPermissions(
+                            applicationContext,
+                        )
+                    }
+                    // Every write grant of the export, for the same reason.
+                    "hasExportWritePermissions" -> answerFromHealthConnect(result) {
+                        HealthConnectWorkoutReader.hasExportWritePermissions(
                             applicationContext,
                         )
                     }

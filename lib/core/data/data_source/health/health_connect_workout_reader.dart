@@ -55,6 +55,14 @@ class HealthConnectWorkoutReader {
       await _methodChannel.invokeMethod<bool>('hasWorkoutReadPermissions') ??
       false;
 
+  /// Whether every write grant the export needs is held: nutrition for meals,
+  /// hydration for water, and weight. Health Connect lets the user tick one
+  /// and not the others, and answers the request as granted either way. Asked here for the same reason as
+  /// [hasWorkoutReadPermissions].
+  Future<bool> hasExportWritePermissions() async =>
+      await _methodChannel.invokeMethod<bool>('hasExportWritePermissions') ??
+      false;
+
   /// Sessions starting within `[from, to)`.
   ///
   /// Throws [PlatformException] when the platform refuses — code

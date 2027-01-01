@@ -7,8 +7,6 @@
   "additionalInfoLabelCustom": "Benutzerdefinierte Mahlzeit",
   "additionalInfoLabelFDC": "Weitere Informationen unter\nFoodData Central",
   "additionalInfoLabelSource": "Weitere Informationen unter\n{sourceName}",
-  "foodSourcesAlwaysEnabledLabel": "Immer aktiviert",
-  "foodSourcesHelpText": "Suchergebnisse stammen aus diesen Lebensmitteldatenbanken. Open Food Facts liefert die Produkt- und Barcode-Suche und ist immer aktiviert.",
   "machineTranslatedNameHint": "Name automatisch übersetzt",
   "measureUnitBar": "{count, plural, one{Riegel} other{Riegel}}",
   "@measureUnitBar": {
@@ -545,7 +543,6 @@
   "onboardingGoalQuestionSubtitle": "Was ist Ihr aktuelles Gewichtsziel?",
   "onboardingFoodSourcesEnabledCount": "{enabled} von {total} aktiviert",
   "onboardingGoalSuggestedBadge": "Vorschlag",
-  "onboardingGoalSuggestionBmi": "Ihr BMI beträgt {bmi} — WHO: {status}.",
   "onboardingGoalSuggestionTarget": "Basierend auf Ihrem eingegebenen Zielgewicht.",
   "onboardingHeightExampleHintCm": "z. B. 170",
   "onboardingHeightExampleHintFt": "z. B. 5.8",

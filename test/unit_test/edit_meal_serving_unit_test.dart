@@ -7,6 +7,9 @@ import 'package:opennutritracker/core/domain/usecase/get_config_usecase.dart';
 import 'package:opennutritracker/features/add_meal/data/dto/off/off_product_dto.dart';
 import 'package:opennutritracker/features/add_meal/domain/entity/meal_entity.dart';
 import 'package:opennutritracker/features/add_meal/domain/entity/meal_nutriments_entity.dart';
+import 'package:opennutritracker/features/add_meal/domain/meal_estimate.dart';
+import 'package:opennutritracker/features/add_meal/util/estimated_meal.dart';
+import 'package:opennutritracker/features/add_meal/util/meal_text_parser.dart';
 import 'package:opennutritracker/features/edit_meal/presentation/bloc/edit_meal_bloc.dart';
 
 /// Regression test for #495 — custom-food serving size.
@@ -90,6 +93,48 @@ void main() {
       expect(meal.servingUnit, 'ml');
       expect(meal.mealUnit, 'ml');
     });
+
+    test(
+      'omitted canonical micronutrients are not normalized a second time',
+      () {
+        const old = MealEntity(
+          code: 'old-food',
+          name: 'Food',
+          url: null,
+          mealQuantity: '60',
+          mealUnit: 'g',
+          servingQuantity: 60,
+          servingUnit: 'g',
+          servingSize: '60 g',
+          source: MealSourceEntity.custom,
+          nutriments: MealNutrimentsEntity(
+            energyKcal100: 460,
+            carbohydrates100: 60,
+            fat100: 20,
+            proteins100: 10,
+            sugars100: null,
+            saturatedFat100: null,
+            fiber100: 8,
+          ),
+        );
+        final meal = bloc.createNewMealEntity(
+          old,
+          'Food',
+          '',
+          '60',
+          '60',
+          '60',
+          'g',
+          '276',
+          '36',
+          '12',
+          '6',
+        );
+        expect(meal.nutriments.energyKcal100, 460);
+        expect(meal.nutriments.fiber100, 8);
+        expect(meal.nutriments.sugars100, isNull);
+      },
+    );
 
     test('the g/ml default unit is preserved on the serving', () {
       final meal = build(servingQuantity: '100', unit: 'g/ml');
@@ -225,6 +270,32 @@ void main() {
       final edited = edit(scannedProductWithoutNutrition());
 
       expect(edited.detailed, isTrue);
+      expect(edited.nutriments.energyKcal100, 250);
+    });
+
+    // As a custom food it would no longer say what it is (#1640).
+    test('an AI estimate stays one, also when asked to become an own food', () {
+      final estimate = estimatedMeal(
+        const ParsedMealItem(query: 'stew', quantity: 300, unit: 'g'),
+        const MealEstimate(kcal: 360, carbs: 30, fat: 15, protein: 26),
+      );
+
+      final edited = bloc.createNewMealEntity(
+        estimate,
+        'Stew',
+        '',
+        '',
+        '',
+        '100',
+        'g',
+        '250',
+        '30',
+        '10',
+        '5',
+        asOwnFood: true,
+      );
+
+      expect(edited.isAiEstimate, isTrue);
       expect(edited.nutriments.energyKcal100, 250);
     });
 

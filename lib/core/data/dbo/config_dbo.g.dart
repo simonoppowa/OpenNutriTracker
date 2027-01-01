@@ -75,11 +75,14 @@ class ConfigDBOAdapter extends TypeAdapter<ConfigDBO> {
         customTrackersEnabled: fields[76] as bool?,
         autoExportFolder: fields[71] as String?,
         autoExportState: (fields[72] as Map?)?.cast<String, String>(),
-        healthWeightExportEnabled: fields[77] as bool?,
-        healthWeightRecords: (fields[78] as Map?)?.cast<String, String>(),
         showEnergyAndMacros: fields[64] as bool?,
         dailyTotalsEnabled: fields[74] as bool?,
         dailyTotalsState: (fields[75] as Map?)?.cast<String, String>(),
+        healthExportEnabled: fields[52] as bool?,
+        healthLastExportAt: fields[53] as DateTime?,
+        healthExportedDays: (fields[54] as Map?)?.cast<String, String>(),
+        healthWeightTimes: (fields[77] as Map?)?.cast<String, DateTime>(),
+        energyUnitIndex: (fields[79] as num?)?.toInt(),
       )
       ..userCarbGoalPct = (fields[6] as num?)?.toDouble()
       ..userProteinGoalPct = (fields[7] as num?)?.toDouble()
@@ -89,7 +92,7 @@ class ConfigDBOAdapter extends TypeAdapter<ConfigDBO> {
   @override
   void write(BinaryWriter writer, ConfigDBO obj) {
     writer
-      ..writeByte(66)
+      ..writeByte(69)
       ..writeByte(0)
       ..write(obj.hasAcceptedDisclaimer)
       ..writeByte(1)
@@ -188,6 +191,12 @@ class ConfigDBOAdapter extends TypeAdapter<ConfigDBO> {
       ..write(obj.userFatGoalGrams)
       ..writeByte(48)
       ..write(obj.userNutrientGoals)
+      ..writeByte(52)
+      ..write(obj.healthExportEnabled)
+      ..writeByte(53)
+      ..write(obj.healthLastExportAt)
+      ..writeByte(54)
+      ..write(obj.healthExportedDays)
       ..writeByte(55)
       ..write(obj.showMealKcalTargets)
       ..writeByte(56)
@@ -219,9 +228,9 @@ class ConfigDBOAdapter extends TypeAdapter<ConfigDBO> {
       ..writeByte(76)
       ..write(obj.customTrackersEnabled)
       ..writeByte(77)
-      ..write(obj.healthWeightExportEnabled)
-      ..writeByte(78)
-      ..write(obj.healthWeightRecords);
+      ..write(obj.healthWeightTimes)
+      ..writeByte(79)
+      ..write(obj.energyUnitIndex);
   }
 
   @override
@@ -326,15 +335,21 @@ ConfigDBO _$ConfigDBOFromJson(Map<String, dynamic> json) =>
         autoExportFolder: json['autoExportFolder'] as String?,
         autoExportState: (json['autoExportState'] as Map<String, dynamic>?)
             ?.map((k, e) => MapEntry(k, e as String)),
-        healthWeightExportEnabled: json['healthWeightExportEnabled'] as bool?,
-        healthWeightRecords:
-            (json['healthWeightRecords'] as Map<String, dynamic>?)?.map(
-              (k, e) => MapEntry(k, e as String),
-            ),
         showEnergyAndMacros: json['showEnergyAndMacros'] as bool?,
         dailyTotalsEnabled: json['dailyTotalsEnabled'] as bool?,
         dailyTotalsState: (json['dailyTotalsState'] as Map<String, dynamic>?)
             ?.map((k, e) => MapEntry(k, e as String)),
+        healthExportEnabled: json['healthExportEnabled'] as bool?,
+        healthLastExportAt: json['healthLastExportAt'] == null
+            ? null
+            : DateTime.parse(json['healthLastExportAt'] as String),
+        healthExportedDays:
+            (json['healthExportedDays'] as Map<String, dynamic>?)?.map(
+              (k, e) => MapEntry(k, e as String),
+            ),
+        healthWeightTimes: (json['healthWeightTimes'] as Map<String, dynamic>?)
+            ?.map((k, e) => MapEntry(k, DateTime.parse(e as String))),
+        energyUnitIndex: (json['energyUnitIndex'] as num?)?.toInt(),
       )
       ..userCarbGoalPct = (json['userCarbGoalPct'] as num?)?.toDouble()
       ..userProteinGoalPct = (json['userProteinGoalPct'] as num?)?.toDouble()
@@ -409,8 +424,13 @@ Map<String, dynamic> _$ConfigDBOToJson(ConfigDBO instance) => <String, dynamic>{
   'reminderSkipsLoggedDays': instance.reminderSkipsLoggedDays,
   'userNutrientGoals': instance.userNutrientGoals,
   'customTrackersEnabled': instance.customTrackersEnabled,
-  'healthWeightExportEnabled': instance.healthWeightExportEnabled,
-  'healthWeightRecords': instance.healthWeightRecords,
+  'healthExportEnabled': instance.healthExportEnabled,
+  'healthLastExportAt': instance.healthLastExportAt?.toIso8601String(),
+  'healthExportedDays': instance.healthExportedDays,
+  'healthWeightTimes': instance.healthWeightTimes?.map(
+    (k, e) => MapEntry(k, e.toIso8601String()),
+  ),
+  'energyUnitIndex': instance.energyUnitIndex,
 };
 
 const _$AppThemeDBOEnumMap = {

@@ -7,7 +7,6 @@ import 'package:opennutritracker/core/domain/entity/user_entity.dart';
 import 'package:opennutritracker/core/presentation/widgets/app_card.dart';
 import 'package:opennutritracker/core/styles/app_palette.dart';
 import 'package:opennutritracker/core/styles/dimens.dart';
-import 'package:opennutritracker/core/utils/calc/unit_calc.dart';
 import 'package:opennutritracker/core/utils/duration_display.dart';
 import 'package:opennutritracker/core/utils/energy_display.dart';
 import 'package:opennutritracker/core/utils/energy_macros_visibility.dart';
@@ -45,6 +44,10 @@ class _ActivityDetailScreenState extends State<ActivityDetailScreen> {
   late TextEditingController quantityTextController;
 
   late ActivityDetailBloc _activityDetailBloc;
+
+  /// The energy a template filled in, and the text it filled in. The field
+  /// shows it rounded: read back, 300 kcal as 349 Wh would log 300.3 kcal.
+  (String, double)? _templateEnergy;
 
   late double totalQuantity;
   late double totalKcal;
@@ -106,6 +109,7 @@ class _ActivityDetailScreenState extends State<ActivityDetailScreen> {
       quantityTextController: quantityTextController,
       activityEntity: activityEntity,
       activityDetailBloc: _activityDetailBloc,
+      onTemplateEnergy: (text, kcal) => _templateEnergy = (text, kcal),
     );
     // The Scaffold fills the screen so its canvas colour paints behind the
     // status bar and the home indicator. A SafeArea around it left those
@@ -254,15 +258,22 @@ class _ActivityDetailScreenState extends State<ActivityDetailScreen> {
   }
 
   /// For a Custom activity the typed value is read in whichever unit the
-  /// user is currently displaying (kcal or kJ) and converted back to kcal
+  /// user is currently displaying (kcal, kJ or Wh) and converted back to kcal
   /// before it reaches the bloc. Everything stored on UserActivityDBO
   /// stays in kcal regardless of the display setting, so toggling units
   /// later just re-renders the same underlying energy.
   double _convertTypedToKcal(double typed) {
     if (!activityEntity.isCustom) return typed;
-    final usesKj =
-        Provider.of<EnergyUnitProvider>(context, listen: false).usesKilojoules;
-    return usesKj ? UnitCalc.kjToKcal(typed) : typed;
+    if (_templateEnergy case (
+      final text,
+      final kcal,
+    ) when text == quantityTextController.text) {
+      return kcal;
+    }
+    return Provider.of<EnergyUnitProvider>(
+      context,
+      listen: false,
+    ).energyUnit.toKcal(typed);
   }
 
   void _onQuantityChanged() {
@@ -307,7 +318,7 @@ class _ActivityDetailScreenState extends State<ActivityDetailScreen> {
     final typed = quantityTextController.text.toLenientDoubleOrNull();
     // The bloc treats `persistActivity`'s first argument as a kcal value
     // for Custom activities (and as minutes for compendium activities),
-    // so when the user typed in kJ we hand over the converted figure
+    // so when the user typed in kJ or Wh we hand over the converted figure
     // here rather than the raw text. Compendium activities pass through
     // unchanged.
     final quantity = typed == null ? 0.0 : _convertTypedToKcal(typed);

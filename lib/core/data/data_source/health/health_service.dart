@@ -1,4 +1,32 @@
 import 'package:opennutritracker/core/data/data_source/health/external_workout.dart';
+import 'package:opennutritracker/core/data/data_source/health/health_export_records.dart';
+
+/// The health store no longer lets this app write meals, water and weight.
+/// Told apart from every other failure because the user's lever is a different
+/// one.
+class HealthExportPermissionException implements Exception {
+  const HealthExportPermissionException();
+
+  @override
+  String toString() => 'Write access to meals, water and weight is not granted';
+}
+
+/// A write or a delete the health store has left unanswered for so long that
+/// it was given up on. It may still take effect, so what the store holds is
+/// only settled once [outstanding] ends.
+class HealthStoreSilentException implements Exception {
+  /// Ends, without an error, when the call does. Never, if the store is gone
+  /// for good.
+  final Future<void> outstanding;
+
+  /// Whether it may still add entries, rather than only remove some.
+  final bool mayWrite;
+
+  const HealthStoreSilentException(this.outstanding, {required this.mayWrite});
+
+  @override
+  String toString() => 'The health store did not answer';
+}
 
 /// Thrown when the grants a read needs are found missing before it starts.
 ///
@@ -43,4 +71,31 @@ abstract class HealthService {
   /// Null when nothing is recorded or the read was not permitted — the
   /// suggestion calculator treats that as "fall back to BMI".
   Future<double?> readLatestBodyFatPercent();
+
+  /// Asks the user for write access to meals, water and weight. Returns whether
+  /// all of it is held afterwards.
+  Future<bool> requestExportPermissions();
+
+  /// Whether every write grant the export needs is held now, without asking
+  /// the user. Throws [HealthStoreSilentException] when the health store does
+  /// not answer.
+  Future<bool> hasExportPermissions();
+
+  /// Replaces this app's own meal, water and weight records starting in
+  /// `[from, to)` with [meals], [water] and [weights]. Throws if the platform
+  /// refuses any step, and [HealthStoreSilentException], with no further step
+  /// taken, if one is not answered.
+  Future<void> replaceExportedDay({
+    required DateTime from,
+    required DateTime to,
+    required List<ExportedMeal> meals,
+    required List<ExportedWater> water,
+    required List<ExportedWeight> weights,
+  });
+
+  /// Removes this app's own meal, water and weight records starting in
+  /// `[from, to)` for good. A type the platform refuses does not keep the others from
+  /// being removed; throws at the end if any was, and as
+  /// [replaceExportedDay] does if one is not answered.
+  Future<void> clearExported({required DateTime from, required DateTime to});
 }

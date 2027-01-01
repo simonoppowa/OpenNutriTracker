@@ -1,21 +1,21 @@
 import 'package:opennutritracker/core/data/repository/user_repository.dart';
 import 'package:opennutritracker/core/data/repository/weight_log_repository.dart';
 import 'package:opennutritracker/core/domain/entity/weight_log_entity.dart';
-import 'package:opennutritracker/core/domain/usecase/export_weights_to_health_usecase.dart';
+import 'package:opennutritracker/core/domain/usecase/export_diary_to_health_usecase.dart';
 import 'package:opennutritracker/core/utils/extensions.dart';
 import 'package:opennutritracker/core/utils/tracked_day_lock.dart';
 
 class DeleteWeightLogUsecase {
   final WeightLogRepository _weightLogRepository;
   final UserRepository _userRepository;
-  final ExportWeightsToHealthUsecase? _exportToHealth;
+  final ExportDiaryToHealthUsecase? _healthExport;
 
-  /// [exportToHealth] is null only in tests that are not about it.
+  /// [healthExport] is null only in tests that are not about it.
   DeleteWeightLogUsecase(
     this._weightLogRepository,
     this._userRepository, {
-    ExportWeightsToHealthUsecase? exportToHealth,
-  }) : _exportToHealth = exportToHealth;
+    ExportDiaryToHealthUsecase? healthExport,
+  }) : _healthExport = healthExport;
 
   /// Deletes the stored row [entry] was read from: the one filed under
   /// [WeightLogEntity.filedDay]. Its [WeightLogEntity.date] can show a
@@ -53,6 +53,9 @@ class DeleteWeightLogUsecase {
     }
 
     await _weightLogRepository.deleteEntry(entry.filedDay ?? entry.date);
-    await _exportToHealth?.weightDeleted(entry, startedOn: startedOn);
+    await _healthExport?.weightRemoved(
+      entry.filedDay ?? entry.date,
+      startedOn: startedOn,
+    );
   }
 }

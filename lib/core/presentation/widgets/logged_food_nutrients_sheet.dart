@@ -146,10 +146,10 @@ class _LoggedFoodNutrientsSheetState extends State<LoggedFoodNutrientsSheet> {
             const SizedBox(height: Dimens.spacing16),
             MealInfoButton(
               url: meal.url,
-              source: meal.source,
+              source: meal.creditedSource,
               backendSource: meal.backendSource,
             ),
-            if (meal.source == MealSourceEntity.off) ...[
+            if (meal.creditedSource == MealSourceEntity.off) ...[
               const SizedBox(height: Dimens.spacing16),
               const OffDisclaimer(),
             ],

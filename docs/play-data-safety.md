@@ -128,9 +128,10 @@ Before a build that declares `READ_ACTIVE_CALORIES_BURNED` ships, the
 declaration and the published privacy policy both have to name active
 calories.
 
-Writing weights (#1639) adds `WRITE_WEIGHT`, behind its own opt-in. The Health
-apps declaration has to list it, and the privacy policy has to say that weights
-are written, before a build that declares it is submitted.
+The export of meals, water and weight (#103, #1639) adds `WRITE_NUTRITION`,
+`WRITE_HYDRATION` and `WRITE_WEIGHT`, behind one opt-in. The declaration has to
+cover those writes, and the published privacy policy has to stop saying that
+nothing is written back, before the release that carries them ships.
 
 ## "Encrypted in transit": stays Yes, and what that rests on
 

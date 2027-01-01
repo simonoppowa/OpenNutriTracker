@@ -4,7 +4,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:opennutritracker/core/domain/entity/app_theme_entity.dart';
 import 'package:opennutritracker/core/domain/entity/config_entity.dart';
-import 'package:opennutritracker/core/domain/usecase/export_weights_to_health_usecase.dart';
+import 'package:opennutritracker/core/domain/usecase/export_diary_to_health_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_config_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/import_workouts_usecase.dart';
 import 'package:opennutritracker/core/presentation/main_screen.dart';
@@ -20,6 +20,8 @@ import 'package:opennutritracker/features/profile/presentation/bloc/profile_bloc
 import 'package:opennutritracker/features/trends/presentation/bloc/trends_bloc.dart';
 import 'package:opennutritracker/generated/l10n.dart';
 import 'package:provider/provider.dart';
+
+import '../../helpers/no_health_export.dart';
 
 // Health Connect's "privacy policy" link reaches the running app, because
 // MainActivity is singleTask. The user usually comes from the health-sync
@@ -68,11 +70,6 @@ class _FakeMealDetailBloc extends Fake implements MealDetailBloc {}
 
 class _FakeActivityDetailBloc extends Fake implements ActivityDetailBloc {}
 
-class _NoWeightExport extends Fake implements ExportWeightsToHealthUsecase {
-  @override
-  Future<void> writePending() async {}
-}
-
 class _NoWorkouts extends Fake implements ImportWorkoutsUsecase {
   @override
   dynamic noSuchMethod(Invocation invocation) => Future.value(0);
@@ -105,7 +102,7 @@ void main() {
       ..registerSingleton<MealDetailBloc>(_FakeMealDetailBloc())
       ..registerSingleton<ActivityDetailBloc>(_FakeActivityDetailBloc())
       ..registerSingleton<ImportWorkoutsUsecase>(_NoWorkouts())
-      ..registerSingleton<ExportWeightsToHealthUsecase>(_NoWeightExport())
+      ..registerSingleton<ExportDiaryToHealthUsecase>(NoHealthExport())
       ..registerSingleton<ProfileBloc>(_IdleProfileBloc())
       ..registerSingleton<TrendsBloc>(_IdleTrendsBloc());
   });

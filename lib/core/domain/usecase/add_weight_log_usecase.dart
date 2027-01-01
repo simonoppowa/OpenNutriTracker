@@ -2,7 +2,7 @@ import 'package:logging/logging.dart';
 import 'package:opennutritracker/core/data/repository/user_repository.dart';
 import 'package:opennutritracker/core/data/repository/weight_log_repository.dart';
 import 'package:opennutritracker/core/domain/entity/weight_log_entity.dart';
-import 'package:opennutritracker/core/domain/usecase/export_weights_to_health_usecase.dart';
+import 'package:opennutritracker/core/domain/usecase/export_diary_to_health_usecase.dart';
 import 'package:opennutritracker/core/utils/extensions.dart';
 import 'package:opennutritracker/core/utils/tracked_day_lock.dart';
 
@@ -18,14 +18,14 @@ class AddWeightLogUsecase {
 
   final WeightLogRepository _weightLogRepository;
   final UserRepository _userRepository;
-  final ExportWeightsToHealthUsecase? _exportToHealth;
+  final ExportDiaryToHealthUsecase? _healthExport;
 
-  /// [exportToHealth] is null only in tests that are not about it.
+  /// [healthExport] is null only in tests that are not about it.
   AddWeightLogUsecase(
     this._weightLogRepository,
     this._userRepository, {
-    ExportWeightsToHealthUsecase? exportToHealth,
-  }) : _exportToHealth = exportToHealth;
+    ExportDiaryToHealthUsecase? healthExport,
+  }) : _healthExport = healthExport;
 
   /// Changes only the weight of [day]: a note its entry has stays. For the
   /// places that ask for a weight and don't show the note. [addEntry] replaces
@@ -40,7 +40,7 @@ class AddWeightLogUsecase {
   Future<void> addEntry(WeightLogEntity entry) async {
     final startedOn = ProfileStamp.now();
     await _weightLogRepository.addEntry(entry);
-    await _exportToHealth?.weightSaved(entry, startedOn: startedOn);
+    await _healthExport?.weightSaved(entry.date, startedOn: startedOn);
 
     final today = DateTime.now().toParsedDay();
     if (entry.date.toParsedDay() == today) {
@@ -51,9 +51,8 @@ class AddWeightLogUsecase {
   }
 
   /// Runs [save], which adds an entry for [day] and may do more, and rethrows
-  /// if any of it fails, with the log's entry of [day] put back as it was, for
-  /// the health store too. The user's current weight is the caller's to put
-  /// back.
+  /// if any of it fails, with the log's entry of [day] put back as it was.
+  /// The user's current weight is the caller's to put back.
   ///
   /// Putting back can fail too. That is logged, and the caller gets the first
   /// error, which explains this one.
@@ -63,26 +62,28 @@ class AddWeightLogUsecase {
   ) async {
     final startedOn = ProfileStamp.now();
     final before = await _weightLogRepository.getEntry(day);
+    final wasExported = await _healthExport?.exportsWeight(day) ?? false;
     try {
       await save();
     } catch (_) {
       try {
         if (before == null) {
-          final added = await _weightLogRepository.getEntry(day);
           await _weightLogRepository.deleteEntry(day);
-          if (added != null) {
-            await _exportToHealth?.weightDeleted(added, startedOn: startedOn);
-          }
         } else {
-          // Under [day], where it was found: its own date can show another
-          // day after a time-zone change.
-          final restored = WeightLogEntity(
-            date: day,
-            weightKg: before.weightKg,
-            note: before.note,
+          await _weightLogRepository.addEntry(
+            // Under [day], where it was found: its own date can show another
+            // day after a time-zone change.
+            WeightLogEntity(
+              date: day,
+              weightKg: before.weightKg,
+              note: before.note,
+            ),
           );
-          await _weightLogRepository.addEntry(restored);
-          await _exportToHealth?.weightSaved(restored, startedOn: startedOn);
+        }
+        // A weight that was not part of the health export is not to become so
+        // by a change that failed.
+        if (!wasExported) {
+          await _healthExport?.weightRemoved(day, startedOn: startedOn);
         }
       } catch (error, stackTrace) {
         _log.severe('Putting the weight entry back failed', error, stackTrace);

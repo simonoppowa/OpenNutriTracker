@@ -276,6 +276,37 @@ void main() {
     });
   });
 
+  group('the health export', () {
+    // Once written, the entries are the health store's: it may sync them, and
+    // other apps may read them. So no text may say that they stay put (#103).
+    for (final (store, text) in [
+      ('Play', listing),
+      (
+        'App Store',
+        File('fastlane/metadata/ios/en-US/description.txt').readAsStringSync(),
+      ),
+    ]) {
+      test('$store names it, off by default, without a promise about where '
+          'its entries stay', () {
+        final sentences = text
+            .split(RegExp(r'(?<=[.])\s+'))
+            .where((sentence) => sentence.contains(RegExp('Health')))
+            .join(' ');
+        expect(
+          text,
+          contains(RegExp('meals, water and weight (exported )?to it')),
+        );
+        expect(text, contains('Both are off by default'));
+        expect(sentences, isNot(contains('everything stays')));
+      });
+    }
+
+    test('the README makes no such promise either', () {
+      final readme = File('README.md').readAsStringSync();
+      expect(readme, isNot(contains('everything stays on your device')));
+    });
+  });
+
   group('Play listing', () {
     // Play rejects a longer description outright. Nothing in the repo or in
     // CI checks it, and `upload_to_play_store` runs with

@@ -16,6 +16,7 @@ import 'package:opennutritracker/core/utils/locator.dart';
 import 'package:opennutritracker/core/utils/navigation_options.dart';
 import 'package:opennutritracker/core/utils/shared_payload_router.dart';
 import 'package:opennutritracker/features/add_meal/domain/entity/meal_entity.dart';
+import 'package:opennutritracker/features/add_meal/presentation/log_time.dart';
 import 'package:opennutritracker/features/add_meal/presentation/log_tray.dart';
 import 'package:opennutritracker/features/add_meal/presentation/add_meal_type.dart';
 import 'package:opennutritracker/features/add_meal/presentation/widgets/create_custom_food_dialog.dart';
@@ -44,6 +45,7 @@ class _ScannerScreenState extends State<ScannerScreen>
   String? _scannedBarcode;
   IntakeTypeEntity? _intakeTypeEntity;
   LogTray? _logTray;
+  LogTime? _logTime;
   DateTime? _day;
   bool _pickMode = false;
   // BlocBuilder can rebuild for [ScannerLoadedState] more than once before
@@ -108,7 +110,8 @@ class _ScannerScreenState extends State<ScannerScreen>
     final args =
         ModalRoute.of(context)?.settings.arguments as ScannerScreenArguments;
     _intakeTypeEntity = args.intakeTypeEntity;
-    _day = args.day;
+    _logTime = args.logTime;
+    _day = args.logTime?.value ?? args.day;
     _logTray = args.logTray;
     _pickMode = args.pickMode;
     if (args.initialBarcode != null && _scannedBarcode == null) {
@@ -177,6 +180,7 @@ class _ScannerScreenState extends State<ScannerScreen>
                   typedAmount: amount == null
                       ? null
                       : (value: amount, inOunces: state.usesImperialUnits),
+                  logTime: _logTime,
                 ),
               );
             });
@@ -544,6 +548,7 @@ class _ScannerScreenState extends State<ScannerScreen>
         _intakeTypeEntity!,
         usesImperialUnits,
         logTray: _logTray,
+        logTime: _logTime,
       ),
     );
   }
@@ -565,11 +570,16 @@ class ScannerScreenArguments {
   /// scan opens so that it adds there instead of logging.
   final LogTray? logTray;
 
+  /// The add-food screen's date and time, passed on to the detail screen a
+  /// scan opens, where it takes the place of [day].
+  final LogTime? logTime;
+
   ScannerScreenArguments(
     DateTime forDay,
     IntakeTypeEntity forIntakeType, {
     this.initialBarcode,
     this.logTray,
+    this.logTime,
   })  : day = forDay,
         intakeTypeEntity = forIntakeType,
         pickMode = false;
@@ -580,6 +590,7 @@ class ScannerScreenArguments {
   ScannerScreenArguments.pick({this.initialBarcode})
       : day = null,
         logTray = null,
+        logTime = null,
         intakeTypeEntity = null,
         pickMode = true;
 }

@@ -7,8 +7,6 @@
   "additionalInfoLabelCustom": "Özel Yemek Öğesi",
   "additionalInfoLabelFDC": "Daha Fazla Bilgi\nFoodData Central'da",
   "additionalInfoLabelSource": "Daha fazla bilgi:\n{sourceName}",
-  "foodSourcesAlwaysEnabledLabel": "Her zaman etkin",
-  "foodSourcesHelpText": "Arama sonuçları bu gıda veritabanlarından gelir. Open Food Facts, ürün ve barkod aramasını sağlar ve her zaman etkindir.",
   "machineTranslatedNameHint": "Ad otomatik olarak çevrildi",
   "measureUnitBar": "{count, plural, other{bar}}",
   "@measureUnitBar": {
@@ -545,7 +543,6 @@
   "onboardingGoalQuestionSubtitle": "Mevcut kilo hedefiniz nedir?",
   "onboardingFoodSourcesEnabledCount": "{total} kaynaktan {enabled} tanesi etkin",
   "onboardingGoalSuggestedBadge": "Önerilen",
-  "onboardingGoalSuggestionBmi": "BKİ değeriniz {bmi} — DSÖ: {status}.",
   "onboardingGoalSuggestionTarget": "Girdiğiniz hedef kiloya göre.",
   "onboardingHeightExampleHintCm": "ör. 170",
   "onboardingHeightExampleHintFt": "ör. 5.8",

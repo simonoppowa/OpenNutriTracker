@@ -5,9 +5,11 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:opennutritracker/core/utils/ai_credential_storage.dart';
 import 'package:opennutritracker/features/add_meal/domain/meal_estimate.dart';
+import 'package:opennutritracker/features/add_meal/domain/meal_items_api.dart';
 import 'package:opennutritracker/features/add_meal/domain/meal_photo_interpreter.dart';
 import 'package:opennutritracker/features/add_meal/domain/meal_text_interpreter.dart';
 import 'package:opennutritracker/features/add_meal/domain/usecase/estimate_missed_meals_usecase.dart';
+import 'package:opennutritracker/features/add_meal/domain/usecase/pick_resolved_matches_usecase.dart';
 import 'package:opennutritracker/features/add_meal/domain/usecase/read_meal_photo_usecase.dart';
 import 'package:opennutritracker/features/add_meal/domain/usecase/read_meal_text_usecase.dart';
 import 'package:opennutritracker/features/add_meal/domain/entity/meal_entity.dart';
@@ -255,6 +257,42 @@ BulkAddBloc _blocEstimating(
 
 const _toast = ParsedMealItem(query: 'toast', quantity: 1, unit: null);
 const _roti = ParsedMealItem(query: 'kottu roti', quantity: 2, unit: null);
+
+/// Answers the match-picking request with [items] and counts the requests.
+class _PickingApi extends Fake implements MealItemsApi {
+  final List<ParsedMealItem> items;
+  int calls = 0;
+
+  /// Completes with the first request.
+  final asked = Completer<void>();
+
+  /// Holds the answer back until it completes, when set.
+  Completer<void>? gate;
+
+  _PickingApi(this.items);
+
+  @override
+  Future<MealTextParseResult> requestItems({
+    required MealContent content,
+    required String system,
+  }) async {
+    calls++;
+    if (!asked.isCompleted) asked.complete();
+    await gate?.future;
+    return MealTextParseResult(items: items, errors: const []);
+  }
+}
+
+PickResolvedMatchesUseCase _pickerWith(_PickingApi api) =>
+    PickResolvedMatchesUseCase(
+      AiCredentialStorage(
+        _MapStorage({
+          'AiApiKeyTag.anthropic': 'sk-test',
+          'AiAssistEnabledTag': 'true',
+        }),
+      ),
+      (_) => api,
+    );
 
 void main() {
   group('an estimate for a food no database has (#1640)', () {
@@ -3250,6 +3288,95 @@ void main() {
 
       expect(row.quantityError, isNotNull);
       expect(row.willBeLogged, isTrue);
+    });
+  });
+
+  group('match picking', () {
+    final eggs = {
+      'eggs': [meal('Egg yolk, raw'), meal('Egg, whole, raw')],
+    };
+
+    test('a line the model read takes the candidate it picked', () async {
+      final api = _PickingApi(const [ParsedMealItem(query: '1:c1')]);
+      final bloc = BulkAddBloc(
+        ResolveParsedMealsUseCase(_FakeSearch(eggs)),
+        readerReturning(const [ParsedMealItem(query: 'eggs', quantity: 2)]),
+        photoReaderWithoutKey(),
+        matchPicker: _pickerWith(api),
+      );
+
+      final state = await parse(bloc, 'two eggs');
+
+      expect(api.calls, 1);
+      final row = state.rows.single;
+      expect(row.meal, same(row.resolved.candidates[1]));
+      expect(row.amountText, '2');
+    });
+
+    test('a food it finds no match for is flagged, not estimated', () async {
+      final api = _PickingApi(const [ParsedMealItem(query: '1:none')]);
+      final estimates = _FakeEstimates();
+      final bloc = BulkAddBloc(
+        ResolveParsedMealsUseCase(_FakeSearch(eggs)),
+        readerReturning(const [
+          ParsedMealItem(query: 'eggs', quantity: 2),
+          _roti,
+        ]),
+        photoReaderWithoutKey(),
+        estimateMissedMeals: estimates,
+        matchPicker: _pickerWith(api),
+      );
+
+      final state = await parse(bloc, 'two eggs, 2 kottu roti');
+
+      expect(state.rows.first.isLowConfidence, isTrue);
+      expect(state.rows.first.estimatePending, isFalse);
+      expect(estimates.asked, [
+        ['kottu roti'],
+      ]);
+      estimates.gate.complete(const {});
+    });
+
+    test('an answer after the wait was cancelled is dropped', () async {
+      final api = _PickingApi(const [ParsedMealItem(query: '1:c1')])
+        ..gate = Completer<void>();
+      final bloc = BulkAddBloc(
+        ResolveParsedMealsUseCase(_FakeSearch(eggs)),
+        readerReturning(const [ParsedMealItem(query: 'eggs', quantity: 2)]),
+        photoReaderWithoutKey(),
+        matchPicker: _pickerWith(api),
+      );
+      final states = <BulkAddState>[];
+      final sub = bloc.stream.listen(states.add);
+
+      bloc.add(
+        const ParseBulkTextEvent(text: 'two eggs', usesImperialUnits: false),
+      );
+      await api.asked.future;
+      bloc.add(const CancelBulkReadEvent());
+      await pumpEventQueue();
+      api.gate!.complete();
+      await pumpEventQueue();
+
+      expect(states.whereType<BulkAddLoadedState>(), isEmpty);
+      expect(bloc.state, const BulkAddInitial());
+      await sub.cancel();
+      await bloc.close();
+    });
+
+    test('a line the parser read is never sent for picking', () async {
+      final api = _PickingApi(const [ParsedMealItem(query: '1:c1')]);
+      final bloc = BulkAddBloc(
+        ResolveParsedMealsUseCase(_FakeSearch(eggs)),
+        parserOnlyReader(),
+        photoReaderWithoutKey(),
+        matchPicker: _pickerWith(api),
+      );
+
+      final state = await parse(bloc, '2 eggs');
+
+      expect(api.calls, 0);
+      expect(state.rows.single.selectedIndex, 0);
     });
   });
 }

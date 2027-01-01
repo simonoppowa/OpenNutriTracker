@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:opennutritracker/core/domain/entity/intake_entity.dart';
 import 'package:opennutritracker/core/domain/entity/intake_type_entity.dart';
+import 'package:opennutritracker/core/utils/energy_unit.dart';
 import 'package:opennutritracker/core/utils/energy_unit_provider.dart';
 import 'package:opennutritracker/features/add_meal/presentation/log_tray.dart';
 import 'package:opennutritracker/features/add_meal/presentation/widgets/quick_add_bottom_sheet.dart';
@@ -19,12 +20,14 @@ Finder _field(String id) => find.descendant(
   matching: find.byType(TextField),
 );
 
-Future<LogTray> _openSheet(WidgetTester tester, {bool kj = false}) async {
+Future<LogTray> _openSheet(WidgetTester tester, {
+  EnergyUnit energyUnit = EnergyUnit.kcal,
+}) async {
   final tray = LogTray();
   addTearDown(tray.dispose);
   await tester.pumpWidget(
     ChangeNotifierProvider<EnergyUnitProvider>(
-      create: (_) => EnergyUnitProvider(usesKilojoules: kj),
+      create: (_) => EnergyUnitProvider(energyUnit: energyUnit),
       child: MaterialApp(
         localizationsDelegates: const [S.delegate],
         supportedLocales: S.supportedLocales,
@@ -194,12 +197,24 @@ void main() {
     testWidgets('energy typed in kJ is converted before scaling', (
       tester,
     ) async {
-      final tray = await _openSheet(tester, kj: true);
+      final tray = await _openSheet(tester, energyUnit: EnergyUnit.kJ);
       await _fill(tester, energy: '2000', weight: '200');
       await _submit(tester);
       // 2000 kJ is 478.01 kcal, for the whole 200 g.
       expect(_asIntake(tray.items.single).totalKcal, closeTo(478.01, 0.01));
     });
+  });
+
+  testWidgets('energy typed in Wh is stored in kcal', (tester) async {
+    final tray = await _openSheet(tester, energyUnit: EnergyUnit.wh);
+    expect(find.textContaining(l10nEn.quickAddEnergyLabelWh), findsOneWidget);
+    await _fill(tester, energy: '500');
+    await _submit(tester);
+    // 500 Wh is 1800 kJ.
+    expect(
+      _asIntake(tray.items.single).totalKcal,
+      closeTo(1800 / 4.184, 1e-9),
+    );
   });
 
   group('an invalid weight blocks the entry', () {

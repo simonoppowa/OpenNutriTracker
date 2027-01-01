@@ -353,16 +353,31 @@ class ConfigDBO extends HiveObject {
   @HiveField(76)
   bool? customTrackersEnabled;
 
-  // #1639: opt-in for writing the weights this profile logs to Health Connect
-  // / Apple Health. Per profile, like the workout import. Null reads as off.
+  // Opt-in export of logged meals, water and weights to Health Connect / Apple
+  // Health (#103, #1639). Per-profile, like the import: each profile mirrors its own diary.
+  @HiveField(52)
+  bool? healthExportEnabled;
+  @HiveField(53)
+  DateTime? healthLastExportAt;
+  // Diary day (`yyyy-MM-dd`) → fingerprint of what this app last wrote to
+  // the store for it, with the absolute window it was written in; a day
+  // that still hashes the same in the same window is left alone. Device-wide, unlike the two
+  // above: the store is one person's, so the last profile to write a day
+  // owns it (its id is part of the fingerprint).
+  @HiveField(54)
+  Map<String, String>? healthExportedDays;
+  // #1639: the weights that export includes, as the day the weight log files
+  // one under (`yyyy-MM-dd`) → the time it is written with. Only those saved
+  // while the export was on. Per-profile, like the weight log.
   @HiveField(77)
-  bool? healthWeightExportEnabled;
-  // #1639: what this profile has written there or still has to, keyed by the
-  // day of the weight log. The values are `HealthWeightRecord.encode` text.
-  // Kept while the export is off, so that switching it on again finds its own
-  // records instead of writing them twice.
-  @HiveField(78)
-  Map<String, String>? healthWeightRecords;
+  Map<String, DateTime>? healthWeightTimes;
+
+  // #1716: the unit energy is shown in, an `EnergyUnit` index. Device-wide,
+  // like [usesKilojoules], which is written along with it. Null means it was
+  // never chosen since there are three units, so [usesKilojoules] decides.
+  // Field 79 because open changes claimed 77 and 78.
+  @HiveField(79)
+  int? energyUnitIndex;
 
   ConfigDBO(
     this.hasAcceptedDisclaimer,
@@ -423,11 +438,14 @@ class ConfigDBO extends HiveObject {
     this.customTrackersEnabled,
     this.autoExportFolder,
     this.autoExportState,
-    this.healthWeightExportEnabled,
-    this.healthWeightRecords,
     this.showEnergyAndMacros,
     this.dailyTotalsEnabled,
     this.dailyTotalsState,
+    this.healthExportEnabled,
+    this.healthLastExportAt,
+    this.healthExportedDays,
+    this.healthWeightTimes,
+    this.energyUnitIndex,
   });
 
   factory ConfigDBO.empty() =>

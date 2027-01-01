@@ -32,7 +32,7 @@ import 'package:opennutritracker/core/domain/usecase/delete_intake_usecase.dart'
 import 'package:opennutritracker/core/domain/usecase/delete_intakes_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/delete_user_activity_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/delete_water_intake_usecase.dart';
-import 'package:opennutritracker/core/domain/usecase/export_weights_to_health_usecase.dart';
+import 'package:opennutritracker/core/domain/usecase/export_diary_to_health_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_config_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_intake_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_kcal_goal_usecase.dart';
@@ -67,7 +67,7 @@ import '../../fixture/user_entity_fixtures.dart';
 import '../../helpers/fake_hive_db_provider.dart';
 import '../../helpers/fake_kept_barcodes.dart';
 import '../../helpers/hive_test_setup.dart';
-import '../../helpers/no_weight_export.dart';
+import '../../helpers/no_health_export.dart';
 import '../../helpers/test_l10n.dart';
 
 /// Real rows whose next write of a day's totals fails after changing the
@@ -324,7 +324,7 @@ void main() {
         ),
       )
       ..registerSingleton<ImportWorkoutsUsecase>(_FakeImportWorkouts())
-      ..registerSingleton<ExportWeightsToHealthUsecase>(NoWeightExport())
+      ..registerSingleton<ExportDiaryToHealthUsecase>(NoHealthExport())
       ..registerSingleton<KeptBarcodeRepository>(FakeKeptBarcodeRepository())
       ..registerSingleton<MealDetailBloc>(_FakeMealDetailBloc())
       ..registerSingleton<DiaryBloc>(_FakeDiaryBloc())

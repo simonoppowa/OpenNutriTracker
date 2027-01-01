@@ -1,10 +1,15 @@
+import 'dart:async';
+import 'dart:io' show sleep;
+
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:health/health.dart';
 import 'package:opennutritracker/core/data/data_source/health/calorie_record.dart';
 import 'package:opennutritracker/core/data/data_source/health/external_workout.dart';
 import 'package:opennutritracker/core/data/data_source/health/health_connect_workout_reader.dart';
+import 'package:opennutritracker/core/data/data_source/health/health_export_records.dart';
 import 'package:opennutritracker/core/data/data_source/health/health_package_service.dart';
+import 'package:opennutritracker/core/data/data_source/health/health_service.dart';
 
 /// Stands in for the plugin's own entry point so the grant bookkeeping can be
 /// exercised without a platform channel.
@@ -19,6 +24,21 @@ class _FakeHealth extends Fake implements Health {
   /// that the workout read no longer goes through it on Android.
   final queriedTypes = <List<HealthDataType>>[];
   List<HealthDataPoint> dataPoints = const [];
+
+  /// Every write and delete, as the plugin would receive it.
+  final invocations = <Invocation>[];
+  bool writes = true;
+
+  bool unansweredPermissions = false;
+
+  /// Answers a delete or a write in place of [writes], if it answers at all.
+  Future<bool> Function(Invocation call)? respond;
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) {
+    invocations.add(invocation);
+    return respond?.call(invocation) ?? Future<bool>.value(writes);
+  }
 
   @override
   Future<bool> requestAuthorization(
@@ -35,6 +55,7 @@ class _FakeHealth extends Fake implements Health {
     List<HealthDataAccess>? permissions,
   }) async {
     recheckedTypes = types;
+    if (unansweredPermissions) await Completer<void>().future;
     return workoutPermissions;
   }
 
@@ -45,6 +66,7 @@ class _FakeHealth extends Fake implements Health {
     required DateTime endTime,
     Map<HealthDataType, HealthDataUnit>? preferredUnits,
     List<RecordingMethod> recordingMethodsToFilter = const [],
+    int? limit,
   }) async {
     queriedTypes.add(types);
     return dataPoints;
@@ -58,6 +80,15 @@ class _FakeWorkoutReader extends Fake implements HealthConnectWorkoutReader {
   bool permissionsHeld = true;
   Object? permissionsError;
   int permissionChecks = 0;
+
+  bool exportWritesHeld = true;
+  int exportChecks = 0;
+
+  @override
+  Future<bool> hasExportWritePermissions() async {
+    exportChecks++;
+    return exportWritesHeld;
+  }
 
   @override
   Future<bool> hasWorkoutReadPermissions() async {
@@ -1605,6 +1636,439 @@ void main() {
       expect(await service.requestPermissions(), isFalse);
       expect(reader.permissionChecks, 1);
       expect(health.recheckedTypes, isNull);
+    });
+  });
+
+  group('HealthPackageService nutrition export', () {
+    late _FakeHealth health;
+    final from = DateTime(2026, 5, 23);
+    final to = DateTime(2026, 5, 24);
+    final meal = ExportedMeal(
+      slot: ExportedMealSlot.lunch,
+      time: DateTime(2026, 5, 23, 12, 30),
+      name: 'Oats',
+      energyKcal: 380,
+      carbsGram: 60,
+      proteinGram: 13,
+      fatGram: 7,
+      sodiumGram: 0.006,
+    );
+    final water = ExportedWater(
+      time: DateTime(2026, 5, 23, 9),
+      millilitres: 250,
+    );
+    final weight = ExportedWeight(
+      time: DateTime(2026, 5, 23, 7, 15),
+      kilograms: 80.4,
+    );
+
+    HealthPackageService serviceOn(HealthTargetPlatform platform) =>
+        HealthPackageService(
+          health,
+          workoutReader: _FakeWorkoutReader(),
+          platform: platform,
+        );
+
+    List<Map<Symbol, dynamic>> callsTo(Symbol member) => [
+      for (final call in health.invocations)
+        if (call.memberName == member) call.namedArguments,
+    ];
+
+    setUp(() => health = _FakeHealth());
+
+    test('write access is asked for, and re-checked only on iOS', () async {
+      expect(
+        await serviceOn(HealthTargetPlatform.ios).requestExportPermissions(),
+        isTrue,
+      );
+      // Per nutrient on iOS, never the plugin's 39-type nutrition umbrella.
+      expect(health.requestedTypes, isNot(contains(HealthDataType.NUTRITION)));
+      expect(
+        health.requestedTypes,
+        containsAll([
+          HealthDataType.DIETARY_ENERGY_CONSUMED,
+          HealthDataType.DIETARY_SODIUM,
+          HealthDataType.WATER,
+          HealthDataType.WEIGHT,
+        ]),
+      );
+      expect(health.recheckedTypes, health.requestedTypes);
+
+      health.recheckedTypes = null;
+      expect(
+        await serviceOn(
+          HealthTargetPlatform.android,
+        ).requestExportPermissions(),
+        isTrue,
+      );
+      expect(health.requestedTypes, [
+        HealthDataType.NUTRITION,
+        HealthDataType.WATER,
+        HealthDataType.WEIGHT,
+      ]);
+      expect(health.recheckedTypes, isNull);
+    });
+
+    test('on Android a grant missing one of the three is a refusal, '
+        'checked without the plugin', () async {
+      final reader = _FakeWorkoutReader()..exportWritesHeld = false;
+      final service = HealthPackageService(
+        health,
+        workoutReader: reader,
+        platform: HealthTargetPlatform.android,
+      );
+      // Health Connect answers "was anything granted", so one of the three
+      // ticked still reads as granted here.
+      expect(await service.requestExportPermissions(), isFalse);
+      expect(reader.exportChecks, 1);
+      expect(health.recheckedTypes, isNull);
+
+      reader.exportWritesHeld = true;
+      expect(await service.requestExportPermissions(), isTrue);
+    });
+
+    test('the grants can be checked without asking the user', () async {
+      final reader = _FakeWorkoutReader()..exportWritesHeld = false;
+      final android = HealthPackageService(
+        health,
+        workoutReader: reader,
+        platform: HealthTargetPlatform.android,
+      );
+      expect(await android.hasExportPermissions(), isFalse);
+      expect(health.recheckedTypes, isNull);
+
+      health.workoutPermissions = false;
+      final ios = serviceOn(HealthTargetPlatform.ios);
+      expect(await ios.hasExportPermissions(), isFalse);
+      expect(health.recheckedTypes, contains(HealthDataType.WATER));
+      health.workoutPermissions = true;
+      expect(await ios.hasExportPermissions(), isTrue);
+
+      expect(health.requestedTypes, isNull);
+    });
+
+    group('clearing for good', () {
+      Iterable<Object?> deletedTypes() =>
+          callsTo(#delete).map((call) => call[#type]);
+
+      for (final throws in [false, true]) {
+        test('a type that ${throws ? 'throws' : 'is refused'} does not keep '
+            'the others from going', () async {
+          health.respond = (call) async {
+            if (call.namedArguments[#type] == HealthDataType.NUTRITION) {
+              if (throws) throw Exception('no access');
+              return false;
+            }
+            return true;
+          };
+          await expectLater(
+            serviceOn(
+              HealthTargetPlatform.android,
+            ).clearExported(from: from, to: to),
+            throwsStateError,
+          );
+          expect(deletedTypes(), [
+            HealthDataType.NUTRITION,
+            HealthDataType.WATER,
+            HealthDataType.WEIGHT,
+          ]);
+        });
+      }
+
+      test(
+        'every type an export writes goes, and nothing is written',
+        () async {
+          await serviceOn(
+            HealthTargetPlatform.ios,
+          ).clearExported(from: from, to: to);
+          await serviceOn(HealthTargetPlatform.ios).requestExportPermissions();
+          expect(deletedTypes(), containsAll(health.requestedTypes!));
+          expect(deletedTypes(), contains(HealthDataType.NUTRITION));
+          expect(
+            callsTo(#delete).every((call) => call[#startTime] == from),
+            isTrue,
+          );
+          expect(callsTo(#writeMeal), isEmpty);
+        },
+      );
+    });
+
+    group('a store that does not answer', () {
+      setUp(
+        () => HealthPackageService.patience = const Duration(milliseconds: 60),
+      );
+      tearDown(
+        () => HealthPackageService.patience = const Duration(minutes: 2),
+      );
+
+      test('is given up on, with nothing more asked of it', () async {
+        final answer = Completer<bool>();
+        health.respond = (_) => answer.future;
+        final service = serviceOn(HealthTargetPlatform.android);
+
+        for (final call in [
+          () => service.clearExported(from: from, to: to),
+          () => service.replaceExportedDay(
+            from: from,
+            to: to,
+            meals: [meal],
+            water: [water],
+            weights: [weight],
+          ),
+        ]) {
+          health.invocations.clear();
+          await expectLater(call(), throwsA(isA<HealthStoreSilentException>()));
+          expect(health.invocations, hasLength(1));
+        }
+      });
+
+      for (final fails in [false, true]) {
+        test(
+          'says when the call ends after all, ${fails ? 'even in an error' : 'if it does'}',
+          () async {
+            final answer = Completer<bool>();
+            health.respond = (_) => answer.future;
+            final silence =
+                await serviceOn(HealthTargetPlatform.android)
+                        .clearExported(from: from, to: to)
+                        .then<Object?>((_) => null, onError: (Object e) => e)
+                    as HealthStoreSilentException;
+            var ended = false;
+            final outstanding = silence.outstanding.then((_) => ended = true);
+            await pumpEventQueue();
+            expect(ended, isFalse);
+
+            fails ? answer.completeError('late') : answer.complete(true);
+            await outstanding;
+            expect(ended, isTrue);
+          },
+        );
+      }
+
+      test('is not given up on for an answer that comes in time', () async {
+        health.respond = (_) =>
+            Future.delayed(const Duration(milliseconds: 20), () => true);
+        await serviceOn(
+          HealthTargetPlatform.android,
+        ).clearExported(from: from, to: to);
+        expect(callsTo(#delete), hasLength(3));
+      });
+
+      test('says whether it was asked to write', () async {
+        final service = serviceOn(HealthTargetPlatform.android);
+        for (final silentCall in [#delete, #writeMeal, #writeHealthData]) {
+          health.respond = (call) => call.memberName == silentCall
+              ? Completer<bool>().future
+              : Future.value(true);
+          await expectLater(
+            service.replaceExportedDay(
+              from: from,
+              to: to,
+              meals: [meal],
+              water: [water],
+              weights: [weight],
+            ),
+            throwsA(
+              isA<HealthStoreSilentException>().having(
+                (silence) => silence.mayWrite,
+                'mayWrite',
+                silentCall != #delete,
+              ),
+            ),
+          );
+        }
+      });
+
+      test('is not taken for silent because the app was suspended', () async {
+        health.respond = (_) =>
+            Future.delayed(const Duration(milliseconds: 100), () => true);
+        final cleared = serviceOn(
+          HealthTargetPlatform.android,
+        ).clearExported(from: from, to: to);
+        // Nothing runs until both the answer and the patience are overdue.
+        sleep(const Duration(milliseconds: 200));
+        health.respond = null;
+        await cleared;
+      });
+
+      test('is given up on when asked for the grants', () async {
+        health.unansweredPermissions = true;
+        await expectLater(
+          serviceOn(HealthTargetPlatform.ios).hasExportPermissions(),
+          throwsA(isA<HealthStoreSilentException>()),
+        );
+      });
+    });
+
+    test('on iOS a day is cleared per sample type, then rewritten', () async {
+      await serviceOn(
+        HealthTargetPlatform.ios,
+      ).replaceExportedDay(
+        from: from,
+        to: to,
+        meals: [meal],
+        water: [water],
+        weights: [],
+      );
+
+      final deletes = callsTo(#delete);
+      expect(
+        deletes.map((call) => call[#type]),
+        containsAll([
+          HealthDataType.NUTRITION,
+          HealthDataType.WATER,
+          HealthDataType.DIETARY_ENERGY_CONSUMED,
+          HealthDataType.DIETARY_SODIUM,
+        ]),
+      );
+      expect(
+        deletes.every(
+          (call) => call[#startTime] == from && call[#endTime] == to,
+        ),
+        isTrue,
+      );
+      final written = callsTo(#writeMeal).single;
+      expect(written[#mealType], MealType.LUNCH);
+      expect(written[#name], 'Oats');
+      expect(written[#caloriesConsumed], 380);
+      expect(written[#sodium], 0.006);
+      final poured = callsTo(#writeHealthData).single;
+      expect(poured[#type], HealthDataType.WATER);
+      expect(poured[#unit], HealthDataUnit.LITER);
+      expect(poured[#value], 0.25);
+      // Point samples: HealthKit takes an interval that ends when it starts.
+      expect(written[#endTime], written[#startTime]);
+      expect(poured[#endTime], poured[#startTime]);
+    });
+
+    test('on iOS a meal with no known nutrient is left out', () async {
+      // A HealthKit meal is a correlation over its nutrient samples; Health
+      // Connect takes a record with only a name.
+      final unknown = ExportedMeal(
+        slot: ExportedMealSlot.lunch,
+        time: from,
+        name: 'Mystery',
+      );
+      await serviceOn(
+        HealthTargetPlatform.ios,
+      ).replaceExportedDay(
+        from: from,
+        to: to,
+        meals: [unknown],
+        water: [],
+        weights: [],
+      );
+      expect(callsTo(#writeMeal), isEmpty);
+
+      await serviceOn(
+        HealthTargetPlatform.android,
+      ).replaceExportedDay(
+        from: from,
+        to: to,
+        meals: [unknown],
+        water: [],
+        weights: [],
+      );
+      expect(callsTo(#writeMeal).single[#caloriesConsumed], isNull);
+    });
+
+    test('on Android a write spans a second', () async {
+      // Health Connect refuses an interval that ends when it starts.
+      await serviceOn(
+        HealthTargetPlatform.android,
+      ).replaceExportedDay(
+        from: from,
+        to: to,
+        meals: [meal],
+        water: [water],
+        weights: [],
+      );
+
+      for (final call in [
+        ...callsTo(#writeMeal),
+        ...callsTo(#writeHealthData),
+      ]) {
+        expect(
+          call[#endTime],
+          call[#startTime].add(const Duration(seconds: 1)),
+        );
+      }
+    });
+
+    test('on Android only the three record types are cleared', () async {
+      await serviceOn(HealthTargetPlatform.android).replaceExportedDay(
+        from: from,
+        to: to,
+        meals: const [],
+        water: const [],
+        weights: const [],
+      );
+
+      expect(callsTo(#delete).map((call) => call[#type]), [
+        HealthDataType.NUTRITION,
+        HealthDataType.WATER,
+        HealthDataType.WEIGHT,
+      ]);
+    });
+
+    for (final platform in [
+      HealthTargetPlatform.ios,
+      HealthTargetPlatform.android,
+    ]) {
+      test('a weight is written in kilograms at its own time on '
+          '${platform.name}, after the day was cleared', () async {
+        await serviceOn(platform).replaceExportedDay(
+          from: from,
+          to: to,
+          meals: const [],
+          water: const [],
+          weights: [weight],
+        );
+
+        expect(
+          callsTo(#delete).map((call) => call[#type]),
+          contains(HealthDataType.WEIGHT),
+        );
+        final written = callsTo(#writeHealthData).single;
+        expect(written[#type], HealthDataType.WEIGHT);
+        expect(written[#unit], HealthDataUnit.KILOGRAM);
+        expect(written[#value], 80.4);
+        expect(written[#startTime], weight.time);
+        // A moment, not an interval.
+        expect(written[#endTime], isNull);
+        expect(written[#recordingMethod], RecordingMethod.manual);
+        expect(health.invocations.last.memberName, #writeHealthData);
+      });
+    }
+
+    test('a refused weight surfaces as an error', () async {
+      health.writes = false;
+
+      await expectLater(
+        serviceOn(HealthTargetPlatform.android).replaceExportedDay(
+          from: from,
+          to: to,
+          meals: const [],
+          water: const [],
+          weights: [weight],
+        ),
+        throwsStateError,
+      );
+    });
+
+    test('a refused write surfaces as an error', () async {
+      health.writes = false;
+
+      await expectLater(
+        serviceOn(HealthTargetPlatform.android).replaceExportedDay(
+          from: from,
+          to: to,
+          meals: [meal],
+          water: const [],
+          weights: const [],
+        ),
+        throwsStateError,
+      );
     });
   });
 }

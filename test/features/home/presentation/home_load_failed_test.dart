@@ -13,7 +13,7 @@ import 'package:opennutritracker/core/domain/usecase/add_water_intake_usecase.da
 import 'package:opennutritracker/core/domain/usecase/delete_intake_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/delete_user_activity_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/delete_water_intake_usecase.dart';
-import 'package:opennutritracker/core/domain/usecase/export_weights_to_health_usecase.dart';
+import 'package:opennutritracker/core/domain/usecase/export_diary_to_health_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_intake_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_kcal_goal_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_macro_goal_usecase.dart';
@@ -37,7 +37,7 @@ import 'package:opennutritracker/generated/l10n.dart';
 
 import '../../../fixture/user_entity_fixtures.dart';
 import '../../../helpers/fake_kept_barcodes.dart';
-import '../../../helpers/no_weight_export.dart';
+import '../../../helpers/no_health_export.dart';
 import '../../../helpers/page_load_harness.dart';
 
 // When Home could not read its data it kept its progress circle for good. The
@@ -215,7 +215,7 @@ void main() {
         ),
       )
       ..registerSingleton<ImportWorkoutsUsecase>(_NoWorkouts())
-      ..registerSingleton<ExportWeightsToHealthUsecase>(NoWeightExport())
+      ..registerSingleton<ExportDiaryToHealthUsecase>(NoHealthExport())
       ..registerSingleton<KeptBarcodeRepository>(FakeKeptBarcodeRepository())
       ..registerSingleton<MealDetailBloc>(_MealDetail())
       ..registerFactory<FastingBloc>(_IdleFasting.new);

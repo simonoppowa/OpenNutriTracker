@@ -7,8 +7,6 @@
   "additionalInfoLabelCustom": "Niestandardowy posiłek",
   "additionalInfoLabelFDC": "Więcej informacji na\nFoodData Central",
   "additionalInfoLabelSource": "Więcej informacji na\n{sourceName}",
-  "foodSourcesAlwaysEnabledLabel": "Zawsze włączone",
-  "foodSourcesHelpText": "Wyniki wyszukiwania pochodzą z tych baz danych żywności. Open Food Facts obsługuje wyszukiwanie produktów i kodów kreskowych i jest zawsze włączona.",
   "machineTranslatedNameHint": "Nazwa przetłumaczona automatycznie",
   "measureUnitBar": "{count, plural, one{baton} few{batony} many{batonów} other{batona}}",
   "@measureUnitBar": {
@@ -535,7 +533,6 @@
   "onboardingGoalQuestionSubtitle": "Jaki jest Twój obecny cel wagowy?",
   "onboardingFoodSourcesEnabledCount": "Włączone: {enabled} z {total}",
   "onboardingGoalSuggestedBadge": "Sugerowane",
-  "onboardingGoalSuggestionBmi": "Twoje BMI wynosi {bmi} — WHO: {status}.",
   "onboardingGoalSuggestionTarget": "Na podstawie podanej wagi docelowej.",
   "onboardingHeightExampleHintCm": "np. 170",
   "onboardingHeightExampleHintFt": "np. 5.8",

@@ -4,8 +4,11 @@ import androidx.health.connect.client.HealthConnectClient
 import androidx.health.connect.client.permission.HealthPermission
 import androidx.health.connect.client.records.ActiveCaloriesBurnedRecord
 import androidx.health.connect.client.records.ExerciseSessionRecord
+import androidx.health.connect.client.records.HydrationRecord
+import androidx.health.connect.client.records.NutritionRecord
 import androidx.health.connect.client.records.Record
 import androidx.health.connect.client.records.TotalCaloriesBurnedRecord
+import androidx.health.connect.client.records.WeightRecord
 import androidx.health.connect.client.records.metadata.Metadata
 import androidx.health.connect.client.request.ReadRecordsRequest
 import androidx.health.connect.client.time.TimeRangeFilter
@@ -53,6 +56,23 @@ object HealthConnectWorkoutReader {
         val needed = setOf(
             HealthPermission.getReadPermission(ExerciseSessionRecord::class),
             HealthPermission.getReadPermission(TotalCaloriesBurnedRecord::class),
+        )
+        return client.permissionController.getGrantedPermissions().containsAll(needed)
+    }
+
+    /**
+     * Whether every grant the export writes with is held: `WRITE_NUTRITION`
+     * for meals, `WRITE_HYDRATION` for water and `WRITE_WEIGHT` for weights.
+     * The permission screen lets the user tick only some of them, and the
+     * plugin's request still answers granted. Asked here for the same reason as
+     * [hasWorkoutReadPermissions].
+     */
+    suspend fun hasExportWritePermissions(context: Context): Boolean {
+        val client = HealthConnectClient.getOrCreate(context)
+        val needed = setOf(
+            HealthPermission.getWritePermission(NutritionRecord::class),
+            HealthPermission.getWritePermission(HydrationRecord::class),
+            HealthPermission.getWritePermission(WeightRecord::class),
         )
         return client.permissionController.getGrantedPermissions().containsAll(needed)
     }

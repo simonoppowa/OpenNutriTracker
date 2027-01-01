@@ -152,7 +152,7 @@ Not needed as long as nothing calls the reader.
    > goal in place of your activity level.
 
 2. **`NSHealthUpdateUsageDescription`**: needs no change. It speaks only of
-   writing the weight (#1639).
+   the export of meals, water and weight (#103, #1639).
 3. **Privacy policy** (hosted, all languages; copies in `docs/privacy-policy/`):
    add active energy to the Apple Health data that is read, what it is used for,
    and that it stays on the device.

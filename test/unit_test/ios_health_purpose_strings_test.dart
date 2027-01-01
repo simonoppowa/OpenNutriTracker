@@ -10,10 +10,9 @@ import 'package:flutter_test/flutter_test.dart';
 /// rejects the upload — which is how 2.1.0's first release attempt failed,
 /// after every other job had passed.
 ///
-/// **`NSHealthUpdateUsageDescription` is required whether or not the app
-/// writes to Health.** Apple's check is static: the `health` plugin links
-/// HealthKit's write APIs. Since #1639 the app does write one thing, body
-/// weight, and only for a user who switched that on.
+/// `NSHealthUpdateUsageDescription` covers the opt-in export of meals,
+/// water and weight. It was required even before the app wrote anything, because the `health`
+/// plugin links HealthKit's write APIs.
 void main() {
   final infoPlist = File('ios/Runner/Info.plist').readAsStringSync();
 
@@ -29,31 +28,24 @@ void main() {
       expect(share, contains('workouts'));
     });
 
-    // The one that was missing. Apple rejects the upload without it, and the
-    // rejection arrives only after a full build, sign and package cycle.
-    test('the write string is present', () {
+    test('the write string is present and says what is written', () {
+      final update = valueFor('NSHealthUpdateUsageDescription');
       expect(
-        valueFor('NSHealthUpdateUsageDescription'),
+        update,
         isNotNull,
         reason: 'altool rejects the build with error 90683 without this key',
       );
+      expect(update!.toLowerCase(), contains('meals, water and weight'));
     });
 
-    test('the write string names weight, and that it is a choice', () {
-      final update = valueFor('NSHealthUpdateUsageDescription')!;
-      expect(update, contains('weight'));
-      expect(update, contains('only if you turn on'));
-    });
-
-    test('neither string still says that nothing is written', () {
-      for (final key in [
-        'NSHealthShareUsageDescription',
-        'NSHealthUpdateUsageDescription',
-      ]) {
-        final text = valueFor(key)!.toLowerCase();
-        expect(text, isNot(contains('nothing is written')), reason: key);
-        expect(text, isNot(contains('does not write')), reason: key);
-      }
+    // The export is opt-in, and the in-app disclosure says so; neither string
+    // may read as if the app wrote to Health on its own.
+    test('the strings present writing as opt-in', () {
+      expect(valueFor('NSHealthUpdateUsageDescription'), contains('turn on'));
+      expect(
+        valueFor('NSHealthShareUsageDescription'),
+        isNot(contains('written')),
+      );
     });
   });
 }

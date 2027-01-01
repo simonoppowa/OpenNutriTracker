@@ -9,7 +9,7 @@ import 'package:opennutritracker/core/domain/entity/tracked_day_entity.dart';
 import 'package:opennutritracker/core/domain/entity/user_entity.dart';
 import 'package:opennutritracker/core/domain/entity/water_intake_entity.dart';
 import 'package:opennutritracker/core/domain/entity/weight_log_entity.dart';
-import 'package:opennutritracker/core/domain/usecase/export_weights_to_health_usecase.dart';
+import 'package:opennutritracker/core/domain/usecase/export_diary_to_health_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_config_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_tracked_day_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_user_usecase.dart';
@@ -30,6 +30,7 @@ import 'package:opennutritracker/generated/l10n.dart';
 import 'package:provider/provider.dart';
 
 import '../../fixture/user_entity_fixtures.dart';
+import '../../helpers/no_health_export.dart';
 import '../../helpers/test_l10n.dart';
 
 // #1689: food logged while the app is open has to reach the streak without an
@@ -78,11 +79,6 @@ class _FakeCalendarDayBloc extends Fake implements CalendarDayBloc {
 class _FakeMealDetailBloc extends Fake implements MealDetailBloc {}
 
 class _FakeActivityDetailBloc extends Fake implements ActivityDetailBloc {}
-
-class _NoWeightExport extends Fake implements ExportWeightsToHealthUsecase {
-  @override
-  Future<void> writePending() async {}
-}
 
 class _NoWorkouts extends Fake implements ImportWorkoutsUsecase {
   @override
@@ -146,7 +142,7 @@ void main() {
       ..registerSingleton<MealDetailBloc>(_FakeMealDetailBloc())
       ..registerSingleton<ActivityDetailBloc>(_FakeActivityDetailBloc())
       ..registerSingleton<ImportWorkoutsUsecase>(_NoWorkouts())
-      ..registerSingleton<ExportWeightsToHealthUsecase>(_NoWeightExport())
+      ..registerSingleton<ExportDiaryToHealthUsecase>(NoHealthExport())
       ..registerSingleton<ProfileBloc>(_IdleProfileBloc())
       // Lazy, so it is created inside the test's fake clock.
       ..registerLazySingleton<TrendsBloc>(
@@ -225,7 +221,7 @@ void main() {
   testWidgets('a reload keeps the picked range, and shows no spinner over the '
       'page', (tester) async {
     await pumpOnTrends(tester);
-    await tester.tap(find.text('30d'));
+    await tester.tap(find.text('1M'));
     await settle(tester);
 
     setToday(1900);

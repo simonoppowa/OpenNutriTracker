@@ -9,6 +9,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:opennutritracker/core/domain/entity/intake_type_entity.dart';
 import 'package:opennutritracker/core/presentation/widgets/ai_estimate_label.dart';
 import 'package:opennutritracker/core/utils/ai_credential_storage.dart';
+import 'package:opennutritracker/features/add_meal/presentation/log_time.dart';
 import 'package:opennutritracker/features/add_meal/presentation/log_tray.dart';
 import 'package:opennutritracker/core/utils/navigation_predicates.dart';
 import 'package:opennutritracker/features/add_meal/domain/usecase/run_ai_endpoint_probe_usecase.dart';
@@ -69,6 +70,10 @@ class BulkAddScreenArguments {
   /// title names the meal, which no screen before this one has.
   final LogTray? logTray;
 
+  /// The add-food screen's date and time. With one, rows logged from here
+  /// take it in place of [day].
+  final LogTime? logTime;
+
   const BulkAddScreenArguments(
     this.intakeTypeEntity,
     this.day,
@@ -77,7 +82,12 @@ class BulkAddScreenArguments {
     this.searchInitialText = true,
     this.startWithPhoto = false,
     this.logTray,
+    this.logTime,
   });
+
+  /// When the rows were eaten: the add-food screen's date and time as it
+  /// stands now, or [day] when the screen was opened without one.
+  DateTime get eatenAt => logTime?.value ?? day;
 }
 
 /// Type a whole meal, confirm what it matched, log it in one go.
@@ -1983,9 +1993,10 @@ class _BulkAddScreenState extends State<BulkAddScreen> {
       arguments: MealDetailScreenArguments(
         meal,
         _args.intakeTypeEntity,
-        _args.day,
+        _args.eatenAt,
         _args.usesImperialUnits,
         logTray: _args.logTray,
+        logTime: _args.logTime,
       ),
     );
   }
@@ -1994,8 +2005,9 @@ class _BulkAddScreenState extends State<BulkAddScreen> {
     showQuickAddBottomSheet(
       context,
       intakeType: _args.intakeTypeEntity,
-      day: _args.day,
+      day: _args.eatenAt,
       logTray: _args.logTray,
+      logTime: _args.logTime,
       // The reviewed rows join the list only when the batch is confirmed,
       // so logging this entry on its own would leave and lose them.
       addsToListOnly: true,
@@ -2142,7 +2154,7 @@ class _BulkAddScreenState extends State<BulkAddScreen> {
               write.amount.toString(),
               _args.intakeTypeEntity,
               write.row.meal!,
-              _args.day,
+              _args.eatenAt,
             )) {
           notAdded = s.infoIntakeProfileChangedLabel;
           break;

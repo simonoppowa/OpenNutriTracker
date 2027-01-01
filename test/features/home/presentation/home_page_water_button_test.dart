@@ -8,7 +8,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:opennutritracker/core/data/repository/kept_barcode_repository.dart';
 import 'package:opennutritracker/core/domain/entity/body_weight_unit_entity.dart';
 import 'package:opennutritracker/core/domain/entity/user_gender_entity.dart';
-import 'package:opennutritracker/core/domain/usecase/export_weights_to_health_usecase.dart';
+import 'package:opennutritracker/core/domain/usecase/export_diary_to_health_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/import_workouts_usecase.dart';
 import 'package:opennutritracker/core/presentation/widgets/activity_vertial_list.dart';
 import 'package:opennutritracker/core/presentation/widgets/disclaimer_dialog.dart';
@@ -32,7 +32,7 @@ import 'package:opennutritracker/generated/l10n.dart';
 import 'package:provider/provider.dart';
 
 import '../../../helpers/fake_kept_barcodes.dart';
-import '../../../helpers/no_weight_export.dart';
+import '../../../helpers/no_health_export.dart';
 import '../../../helpers/test_l10n.dart';
 
 class _FakeHomeBloc extends Fake implements HomeBloc {
@@ -205,7 +205,7 @@ void main() {
     locator
       ..registerSingleton<HomeBloc>(homeBloc)
       ..registerSingleton<ImportWorkoutsUsecase>(_FakeImportWorkouts())
-      ..registerSingleton<ExportWeightsToHealthUsecase>(NoWeightExport())
+      ..registerSingleton<ExportDiaryToHealthUsecase>(NoHealthExport())
       ..registerSingleton<KeptBarcodeRepository>(FakeKeptBarcodeRepository())
       ..registerSingleton<MealDetailBloc>(_FakeMealDetailBloc())
       ..registerFactory<FastingBloc>(() => _FakeFastingBloc(fasting));

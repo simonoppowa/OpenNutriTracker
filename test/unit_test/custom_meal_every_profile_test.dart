@@ -147,7 +147,11 @@ void main() {
     await Hive.deleteFromDisk();
   });
 
-  MealEntity customMeal(String code, {double kcal = 100}) => MealEntity(
+  MealEntity customMeal(
+    String code, {
+    double kcal = 100,
+    MealSourceEntity source = MealSourceEntity.custom,
+  }) => MealEntity(
     code: code,
     name: 'Oats $code',
     url: null,
@@ -165,7 +169,7 @@ void main() {
       saturatedFat100: null,
       fiber100: null,
     ),
-    source: MealSourceEntity.custom,
+    source: source,
   );
 
   IntakeDBO intakeOf(String id, MealEntity meal) => IntakeDBO(
@@ -296,6 +300,26 @@ void main() {
       );
     }
   }
+
+  test('deleting a food corrected from a database removes the entries logged '
+      'with the correction and keeps those logged before it (#506)', () async {
+    final corrected = customMeal('4006381333931');
+    final original = customMeal('4006381333931', source: MealSourceEntity.off);
+    await customMealBox.add(MealDBO.fromMealEntity(corrected));
+    await log(intakeBox, trackedDayBox, configBox, [
+      intakeOf('before', original),
+      intakeOf('after', corrected),
+    ]);
+    for (final boxes in [partnerBoxes, guestBoxes]) {
+      await log(intakesOf(boxes), trackedDaysOf(boxes), configOf(boxes), []);
+    }
+
+    await run(customMealsBloc(), DeleteCustomMealEvent('4006381333931'));
+
+    expect(customMealBox.isEmpty, isTrue);
+    expect(intakeBox.values.map((intake) => intake.id), ['before']);
+    expect(trackedDayBox.values.single.caloriesTracked, closeTo(100, 1e-9));
+  });
 
   test('deleting a meal removes the entries every profile logged with it, '
       'and takes them off each day', () async {

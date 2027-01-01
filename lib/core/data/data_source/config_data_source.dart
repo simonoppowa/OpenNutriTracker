@@ -3,6 +3,7 @@ import 'package:logging/logging.dart';
 import 'package:opennutritracker/core/data/dbo/app_theme_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/config_dbo.dart';
 import 'package:opennutritracker/core/utils/demo/demo_profile_name.dart';
+import 'package:opennutritracker/core/utils/energy_unit.dart';
 import 'package:opennutritracker/core/utils/extra_meal_name.dart';
 import 'package:opennutritracker/core/utils/hive_db_provider.dart';
 
@@ -77,8 +78,9 @@ class ConfigDataSource {
       merged.healthLastImportAt = profile.healthLastImportAt;
       merged.healthDeletedExternalIds = profile.healthDeletedExternalIds;
       merged.healthDeletedWorkouts = profile.healthDeletedWorkouts;
-      merged.healthWeightExportEnabled = profile.healthWeightExportEnabled;
-      merged.healthWeightRecords = profile.healthWeightRecords;
+      merged.healthExportEnabled = profile.healthExportEnabled;
+      merged.healthLastExportAt = profile.healthLastExportAt;
+      merged.healthWeightTimes = profile.healthWeightTimes;
       merged.trackedDaysOffsetMinutes = profile.trackedDaysOffsetMinutes;
       merged.userMacroGoalsInGrams = profile.userMacroGoalsInGrams;
       merged.userCarbGoalGrams = profile.userCarbGoalGrams;
@@ -112,8 +114,9 @@ class ConfigDataSource {
       merged.healthLastImportAt = null;
       merged.healthDeletedExternalIds = null;
       merged.healthDeletedWorkouts = null;
-      merged.healthWeightExportEnabled = null;
-      merged.healthWeightRecords = null;
+      merged.healthExportEnabled = null;
+      merged.healthLastExportAt = null;
+      merged.healthWeightTimes = null;
       merged.trackedDaysOffsetMinutes = null;
       merged.userMacroGoalsInGrams = null;
       merged.userCarbGoalGrams = null;
@@ -440,8 +443,13 @@ class ConfigDataSource {
     await _update((c) => c.showMicronutrients = show);
   }
 
-  Future<void> setConfigUsesKilojoules(bool usesKilojoules) async {
-    await _update((c) => c.usesKilojoules = usesKilojoules);
+  /// Writes the older kJ switch as well, which is what an app version from
+  /// before the third unit reads. Wh is kcal there.
+  Future<void> setConfigEnergyUnit(EnergyUnit energyUnit) async {
+    await _update((c) {
+      c.energyUnitIndex = energyUnit.index;
+      c.usesKilojoules = energyUnit == EnergyUnit.kJ;
+    });
   }
 
   Future<void> setConfigDefaultToRawFoodUnits(bool value) async {
@@ -679,20 +687,51 @@ class ConfigDataSource {
     await _update((c) => c.healthLastImportAt = importedAt);
   }
 
-  Future<void> setConfigHealthWeightExportEnabled(bool enabled) async {
-    await _update((c) => c.healthWeightExportEnabled = enabled);
+  Future<void> setConfigHealthExportEnabled(bool enabled) async {
+    await _update((c) => c.healthExportEnabled = enabled);
   }
 
-  /// Stores [record] for [day] of the weight log; null forgets the day.
-  Future<void> setConfigHealthWeightRecord(String day, String? record) async {
+  Future<void> setConfigHealthLastExportAt(DateTime? exportedAt) async {
+    await _update((c) => c.healthLastExportAt = exportedAt);
+  }
+
+  /// Records [fingerprint] as what the store now holds for [day]; null
+  /// forgets the day.
+  Future<void> setConfigHealthExportedDay(
+    String day,
+    String? fingerprint,
+  ) async {
     await _update((c) {
-      final records = {...?c.healthWeightRecords};
-      if (record == null) {
-        records.remove(day);
+      final days = {...?c.healthExportedDays};
+      if (fingerprint == null) {
+        days.remove(day);
       } else {
-        records[day] = record;
+        days[day] = fingerprint;
       }
-      c.healthWeightRecords = records;
+      c.healthExportedDays = days;
+    });
+  }
+
+  /// [setConfigHealthExportedDay] for several days in one write.
+  Future<void> setConfigHealthExportedDays(
+    Map<String, String> fingerprints,
+  ) async {
+    await _update(
+      (c) => c.healthExportedDays = {...?c.healthExportedDays, ...fingerprints},
+    );
+  }
+
+  /// Records [time] as when the weight logged for [day] was taken, which also
+  /// marks it for the export; null unmarks it.
+  Future<void> setConfigHealthWeightTime(String day, DateTime? time) async {
+    await _update((c) {
+      final times = {...?c.healthWeightTimes};
+      if (time == null) {
+        times.remove(day);
+      } else {
+        times[day] = time;
+      }
+      c.healthWeightTimes = times;
     });
   }
 

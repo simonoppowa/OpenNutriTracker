@@ -10,7 +10,7 @@ import 'package:opennutritracker/core/domain/entity/intake_type_entity.dart';
 import 'package:opennutritracker/core/domain/entity/tracked_day_entity.dart';
 import 'package:opennutritracker/core/domain/entity/user_activity_entity.dart';
 import 'package:opennutritracker/core/domain/entity/user_gender_entity.dart';
-import 'package:opennutritracker/core/domain/usecase/export_weights_to_health_usecase.dart';
+import 'package:opennutritracker/core/domain/usecase/export_diary_to_health_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/import_workouts_usecase.dart';
 import 'package:opennutritracker/core/styles/app_palette.dart';
 import 'package:opennutritracker/core/styles/app_theme.dart';
@@ -32,7 +32,7 @@ import 'package:provider/provider.dart';
 
 import '../fixture/physical_activity_entity_fixtures.dart';
 import 'fake_kept_barcodes.dart';
-import 'no_weight_export.dart';
+import 'no_health_export.dart';
 
 /// Home and the Diary, each showing the same logged day, for tests about how
 /// the two screens are laid out.
@@ -258,7 +258,7 @@ Future<CompactLayoutProvider> pumpDayScreen(
       ),
     )
     ..registerSingleton<ImportWorkoutsUsecase>(_FakeImportWorkouts())
-    ..registerSingleton<ExportWeightsToHealthUsecase>(NoWeightExport())
+    ..registerSingleton<ExportDiaryToHealthUsecase>(NoHealthExport())
     ..registerSingleton<KeptBarcodeRepository>(FakeKeptBarcodeRepository())
     ..registerFactory<MealDetailBloc>(_FakeMealDetailBloc.new)
     ..registerFactory<ActivityDetailBloc>(_FakeActivityDetailBloc.new)

@@ -1,5 +1,6 @@
 import 'package:opennutritracker/core/utils/search_text.dart';
 import 'package:opennutritracker/features/add_meal/domain/entity/meal_entity.dart';
+import 'package:opennutritracker/features/add_meal/util/name_word_match.dart';
 import 'package:opennutritracker/features/add_meal/util/soft_text_score.dart';
 
 /// Anything that is not part of a word. Combining marks are, so a letter
@@ -52,6 +53,9 @@ bool _hasWordRun(String text, String query) {
 /// of one or two letters has to start a word, or "Milch Ei" would find
 /// "Milchreis". Scripts written without spaces have no word starts to
 /// compare, so there it may stand anywhere.
+///
+/// A word may also differ from one of the name in its ending ([wordsAgree]):
+/// "pancakes" finds "Pancake". That is the weakest fit, listed last.
 bool mealMatchesSearch(MealEntity meal, String query) =>
     mealsMatchingSearch([meal], query).isNotEmpty;
 
@@ -67,17 +71,26 @@ List<MealEntity> mealsMatchingSearch(Iterable<MealEntity> meals, String query) {
     final name = SearchText(meal.name);
     final brand = SearchText(meal.brands);
     final phrase = name.contains(typed).or(brand.contains(typed));
-    if (phrase == SearchFit.exact || oneWord || words.isEmpty) return phrase;
+    if (phrase == SearchFit.exact || words.isEmpty) return phrase;
+    if (oneWord && phrase.found) return phrase;
     final text = name.followedBy(brand);
     var fit = SearchFit.exact;
     for (final word in words) {
       final found = _wordFit(text, word);
-      if (!found.found) return phrase;
-      if (found == SearchFit.folded) fit = found;
+      if (!found.found && !_agreesInAWord(name, word)) return phrase;
+      if (found != SearchFit.exact) fit = SearchFit.folded;
     }
     return fit;
   });
 }
+
+/// Whether [word] is a word of [name] up to its ending. Not for scripts
+/// written without spaces, where a "word" is the whole name.
+bool _agreesInAWord(SearchText name, SearchText word) =>
+    !isUnspaced(word.written) &&
+    name
+        .fit(word, (name, word) => _words(name).any((t) => wordsAgree(word, t)))
+        .found;
 
 /// How [text] holds [word], by the length it was typed in: "öl" is two
 /// letters even where it is compared as "oel".

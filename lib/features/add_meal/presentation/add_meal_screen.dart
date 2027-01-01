@@ -3,9 +3,19 @@ import 'dart:math';
 import 'package:auto_size_text/auto_size_text.dart';
 import 'package:flutter/material.dart';
 import 'package:logging/logging.dart';
+import 'package:opennutritracker/core/data/repository/intake_repository.dart';
+import 'package:opennutritracker/core/domain/entity/config_entity.dart';
+import 'package:opennutritracker/core/domain/entity/extra_meal_section.dart';
+import 'package:opennutritracker/core/domain/entity/intake_entity.dart';
+import 'package:opennutritracker/core/domain/entity/intake_type_entity.dart';
+import 'package:opennutritracker/core/domain/usecase/get_config_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/hide_recent_meal_usecase.dart';
+import 'package:opennutritracker/core/presentation/widgets/copy_dialog.dart';
+import 'package:opennutritracker/core/utils/calc/day_boundary_calc.dart';
+import 'package:opennutritracker/features/add_meal/presentation/widgets/yesterday_foods_dialog.dart';
 import 'package:opennutritracker/core/presentation/widgets/empty_hint.dart';
 import 'package:opennutritracker/core/presentation/widgets/error_dialog.dart';
+import 'package:opennutritracker/core/presentation/widgets/intake_date_time_field.dart';
 import 'package:opennutritracker/core/styles/app_palette.dart';
 import 'package:opennutritracker/core/styles/dimens.dart';
 import 'package:opennutritracker/core/data/data_source/remote_search_cache_data_source.dart';
@@ -24,6 +34,7 @@ import 'package:opennutritracker/features/add_meal/presentation/bloc/food_bloc.d
 import 'package:opennutritracker/features/add_meal/presentation/bloc/recent_meal_bloc.dart';
 import 'package:opennutritracker/features/add_meal/presentation/bloc/recipe_meal_bloc.dart';
 import 'package:opennutritracker/features/add_meal/presentation/bloc/search_debounce.dart';
+import 'package:opennutritracker/features/add_meal/presentation/log_time.dart';
 import 'package:opennutritracker/features/add_meal/presentation/log_tray.dart';
 import 'package:opennutritracker/features/add_meal/presentation/widgets/log_tray_widgets.dart';
 import 'package:opennutritracker/features/add_meal/presentation/widgets/add_food_methods.dart';
@@ -62,7 +73,14 @@ class _AddMealScreenState extends State<AddMealScreen> {
   final ValueNotifier<String> _searchStringListener = ValueNotifier('');
 
   late AddMealType _mealType;
-  late DateTime _day;
+
+  /// When the food added from this screen was eaten: the day the screen was
+  /// opened for, until the date or time chip changes it. Handed to every
+  /// screen this one opens, which show and change the same value.
+  LogTime? _logTime;
+
+  /// What every write on this screen is dated with.
+  DateTime get _day => _logTime!.value;
 
   late ProductsBloc _productsBloc;
   late FoodBloc _foodBloc;
@@ -102,6 +120,7 @@ class _AddMealScreenState extends State<AddMealScreen> {
   // filtering it even while there is nothing to filter, which is the one
   // case where Recent as the opening default gives way to All.
   bool _stickOnRecent = false;
+  bool? _wasCurrentRoute;
 
   @override
   void initState() {
@@ -131,7 +150,20 @@ class _AddMealScreenState extends State<AddMealScreen> {
     final args =
         ModalRoute.of(context)?.settings.arguments as AddMealScreenArguments;
     _mealType = args.mealType;
-    _day = args.day;
+    // Once: this runs again whenever a route is pushed over the screen,
+    // and re-reading the day would undo a date the user picked.
+    _logTime = args.logTime;
+    final isCurrent = ModalRoute.isCurrentOf(context);
+    // Save can replace Detail repeatedly; refresh when the picker returns.
+    if (_wasCurrentRoute == false &&
+        isCurrent == true &&
+        _resolveSource(_searchStringListener.value.trim()) ==
+            _SearchSource.recent) {
+      _recentMealBloc.add(
+        LoadRecentMealEvent(searchString: _searchStringListener.value),
+      );
+    }
+    _wasCurrentRoute = isCurrent;
     super.didChangeDependencies();
   }
 
@@ -144,6 +176,7 @@ class _AddMealScreenState extends State<AddMealScreen> {
     _recipeMealBlocOrNull?.close();
     _addMealBloc.close();
     _logTray.dispose();
+    _logTime?.dispose();
     super.dispose();
   }
 
@@ -152,10 +185,11 @@ class _AddMealScreenState extends State<AddMealScreen> {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final palette = isDark ? AppPalette.dark : AppPalette.light;
     return ListenableBuilder(
-      listenable: _logTray,
+      // The day too: what only today offers comes and goes with it.
+      listenable: Listenable.merge([_logTray, _logTime]),
       builder: (context, _) => PopScope(
         // Leaving with items on the list would drop them without a word.
-        canPop: _logTray.isEmpty,
+        canPop: _logTray.isEmpty && !_logging,
         onPopInvokedWithResult: (didPop, _) {
           if (!didPop && !_logging) _confirmDiscardTray();
         },
@@ -180,7 +214,7 @@ class _AddMealScreenState extends State<AddMealScreen> {
       // search bar + tab bar, which otherwise overflows (issue #165 testing).
       resizeToAvoidBottomInset: false,
       appBar: AppBar(
-        title: Text(_mealType.getTypeName(context)),
+        title: LayoutBuilder(builder: _buildTitle),
         actions: [
           QuickAddAction(
             identifier: 'add-meal-quick-add',
@@ -255,6 +289,25 @@ class _AddMealScreenState extends State<AddMealScreen> {
                           describeOpen: _describeOpen,
                           showAi: !_aiHidden,
                         ),
+                        BlocBuilder<AddMealBloc, AddMealState>(
+                          bloc: _addMealBloc,
+                          builder: (context, state) =>
+                              state is AddMealLoadedState &&
+                                  _isToday(state.dayStartOffsetMinutes)
+                              ? Semantics(
+                                  identifier: 'add-meal-reuse-yesterday',
+                                  child: TextButton.icon(
+                                    onPressed: _logging
+                                        ? null
+                                        : _reuseYesterday,
+                                    icon: const Icon(Icons.history_rounded),
+                                    label: Text(
+                                      S.of(context).reuseYesterdayLabel,
+                                    ),
+                                  ),
+                                )
+                              : const SizedBox.shrink(),
+                        ),
                         if (_describeOpen) ...[
                           const SizedBox(height: Dimens.spacing12),
                           DescribeMealPanel(
@@ -290,6 +343,41 @@ class _AddMealScreenState extends State<AddMealScreen> {
       ),
     );
   }
+
+  /// The meal, and under it when the food was eaten. In the title rather
+  /// than on a row of its own: the body's height is rationed (#165).
+  ///
+  /// The date line shrinks to the width the bar leaves; the meal's name is cut
+  /// there as before. At a large font both shrink together, where the two
+  /// lines outgrow the toolbar.
+  Widget _buildTitle(BuildContext context, BoxConstraints constraints) =>
+      FittedBox(
+        fit: BoxFit.scaleDown,
+        alignment: AlignmentDirectional.centerStart,
+        child: ConstrainedBox(
+          constraints: BoxConstraints(maxWidth: constraints.maxWidth),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                _mealType.getTypeName(context),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                child: IntakeDateTimeField(
+                  value: _day,
+                  onChanged: (value) => _logTime!.value = value,
+                  identifierPrefix: 'add-meal',
+                  compact: true,
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
 
   /// The button that writes the list, padded the way it sits under the
   /// results.
@@ -438,6 +526,7 @@ class _AddMealScreenState extends State<AddMealScreen> {
           _mealType.getIntakeType(),
           initialBarcode: trimmed,
           logTray: _logTray,
+          logTime: _logTime,
         ),
       );
       return;
@@ -1090,6 +1179,7 @@ class _AddMealScreenState extends State<AddMealScreen> {
         _day,
         _mealType.getIntakeType(),
         logTray: _logTray,
+        logTime: _logTime,
       ),
     );
   }
@@ -1108,6 +1198,7 @@ class _AddMealScreenState extends State<AddMealScreen> {
     logTray: _logTray,
     onQuickAdd: () => _onQuickAddToTray(meal, usesImperialUnits),
     onLongPress: onLongPress,
+    logTime: _logTime,
   );
 
   /// #1198: a long press on a Recently row offers to take the food off the
@@ -1176,6 +1267,7 @@ class _AddMealScreenState extends State<AddMealScreen> {
           _day,
           usesImperialUnits,
           logTray: _logTray,
+          logTime: _logTime,
         ),
       );
       return;
@@ -1199,6 +1291,7 @@ class _AddMealScreenState extends State<AddMealScreen> {
         usesImperialUnits,
         logTray: _logTray,
         editingTrayItem: item,
+        logTime: _logTime,
       ),
     );
   }
@@ -1336,6 +1429,7 @@ class _AddMealScreenState extends State<AddMealScreen> {
         initialText: initialText,
         startWithPhoto: startWithPhoto,
         logTray: _logTray,
+        logTime: _logTime,
       ),
     );
     // The review screen can open the AI settings, where the features can be
@@ -1346,6 +1440,125 @@ class _AddMealScreenState extends State<AddMealScreen> {
     if (mounted && _logTray.length > before && _describeOpen) {
       setState(() => _describeOpen = false);
     }
+  }
+
+  /// Whether this screen adds to today, with days that start
+  /// [dayStartOffsetMinutes] after midnight.
+  bool _isToday(int dayStartOffsetMinutes) =>
+      DayBoundaryCalc.isMomentInLogicalDayMinutes(
+        DayBoundaryCalc.currentLogicalDayMinutes(dayStartOffsetMinutes),
+        _day,
+        dayStartOffsetMinutes,
+      );
+
+  /// Copies foods of yesterday into a meal of today: all that were picked, or
+  /// none.
+  Future<void> _reuseYesterday() async {
+    // The profile the foods belong to, before the dialogs give a profile
+    // switch the chance to land.
+    final startedOn = ProfileStamp.now();
+    final messenger = ScaffoldMessenger.of(context);
+    final s = S.of(context);
+    void report(String message) =>
+        messenger.showSnackBar(SnackBar(content: Text(message)));
+    setState(() => _logging = true);
+    try {
+      final config = await locator<GetConfigUsecase>().getConfig();
+      // The day can have passed since the button was drawn; this hides it.
+      if (!mounted || !_isToday(config.dayStartOffsetTotalMinutes)) return;
+      final day = _day;
+      final today = DayBoundaryCalc.currentLogicalDayMinutes(
+        config.dayStartOffsetTotalMinutes,
+      );
+      // Calendar arithmetic, not 24 hours: yesterday can span a DST change.
+      final yesterday = DateTime(today.year, today.month, today.day - 1);
+      final intakes = await _intakesOf(yesterday, config);
+      if (!mounted) return;
+      final selected = await showDialog<List<IntakeEntity>>(
+        context: context,
+        builder: (_) => YesterdayFoodsDialog(
+          day: yesterday,
+          intakes: intakes,
+          usesImperialUnits: config.usesImperialFoodUnits,
+        ),
+      );
+      if (selected == null || selected.isEmpty || !mounted) return;
+      final destination = await showDialog<AddMealType>(
+        context: context,
+        builder: (_) => CopyDialog(
+          initialValue: _mealType,
+          destinationDay: today,
+          extraMealTypes: [
+            for (final name in config.extraMeals)
+              AddMealType(IntakeTypeEntity.extra(name)),
+          ],
+        ),
+      );
+      if (destination == null || !mounted) return;
+      await _copyToToday(selected, destination, day, startedOn, report, s);
+    } catch (error, stackTrace) {
+      _log.warning('Reading the foods of yesterday failed', error, stackTrace);
+      report(s.reuseYesterdayLoadFailedLabel);
+    } finally {
+      if (mounted) setState(() => _logging = false);
+    }
+  }
+
+  /// What was logged on [day] by meal, the extra meals (#1562) after the four
+  /// usual ones.
+  Future<Map<AddMealType, List<IntakeEntity>>> _intakesOf(
+    DateTime day,
+    ConfigEntity config,
+  ) async {
+    final repository = locator<IntakeRepository>();
+    final extraMeals = ExtraMealSection.build(
+      configured: config.extraMeals,
+      dayIntakes: await repository.getExtraMealIntakesByDate(
+        day,
+        dayStartOffsetHours: config.dayStartOffsetHours,
+        dayStartOffsetMinutes: config.dayStartOffsetMinutes,
+      ),
+    );
+    return {
+      for (final type in AddMealType.values)
+        type: await repository.getIntakeByDateAndType(
+          type.getIntakeType(),
+          day,
+          dayStartOffsetHours: config.dayStartOffsetHours,
+          dayStartOffsetMinutes: config.dayStartOffsetMinutes,
+        ),
+      for (final meal in extraMeals) AddMealType(meal.type): meal.intakes,
+    };
+  }
+
+  Future<void> _copyToToday(
+    List<IntakeEntity> intakes,
+    AddMealType destination,
+    DateTime day,
+    ProfileStamp startedOn,
+    void Function(String message) report,
+    S s,
+  ) async {
+    var stored = false;
+    try {
+      stored = await locator<MealDetailBloc>().copyIntakes(
+        intakes,
+        destination.getIntakeType(),
+        day,
+        startedOn: startedOn,
+      );
+      report(
+        stored ? s.infoAddedIntakeLabel : s.infoIntakeProfileChangedLabel,
+      );
+    } catch (error, stackTrace) {
+      _log.severe('Copying the foods of yesterday failed', error, stackTrace);
+      // Some of the copies are still there.
+      stored = error is CopyNotUndoneException;
+      report(
+        stored ? s.copyToProfileFailedSnackbar : s.infoIntakeNotSavedLabel,
+      );
+    }
+    _refreshLoggedDays(stored ? intakes.length : 0);
   }
 
   void _onQuickAddPressed() {
@@ -1373,6 +1586,7 @@ class _AddMealScreenState extends State<AddMealScreen> {
         _mealType.getIntakeType(),
         usesImperialUnits,
         logTray: _logTray,
+        logTime: _logTime,
       ),
     );
   }
@@ -1381,6 +1595,11 @@ class _AddMealScreenState extends State<AddMealScreen> {
 class AddMealScreenArguments {
   final AddMealType mealType;
   final DateTime day;
+
+  /// The moment the screen logs with: [day], until another is picked. Kept
+  /// here so that others can see which day a screen left open is for; the
+  /// screen disposes it.
+  late final logTime = LogTime(day);
 
   AddMealScreenArguments(this.mealType, this.day);
 }
