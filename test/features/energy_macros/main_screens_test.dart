@@ -18,6 +18,7 @@ import 'package:opennutritracker/core/domain/entity/user_entity.dart';
 import 'package:opennutritracker/core/domain/entity/user_gender_entity.dart';
 import 'package:opennutritracker/core/domain/usecase/add_intake_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/add_tracked_day_usecase.dart';
+import 'package:opennutritracker/core/domain/usecase/export_diary_to_health_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_config_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_intake_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_kcal_goal_usecase.dart';
@@ -53,6 +54,7 @@ import '../../fixture/physical_activity_entity_fixtures.dart';
 import '../../fixture/user_entity_fixtures.dart';
 import '../../helpers/fake_favourites.dart';
 import '../../helpers/fake_kept_barcodes.dart';
+import '../../helpers/no_health_export.dart';
 import '../../helpers/shown_text.dart';
 import '../../helpers/test_l10n.dart';
 import '../../helpers/trends_tiles.dart';
@@ -352,6 +354,7 @@ void main() {
       ..registerSingleton<ActivityDetailBloc>(_ActivityDetailBloc())
       ..registerFactory<FastingBloc>(_FastingBloc.new)
       ..registerSingleton<ImportWorkoutsUsecase>(_ImportWorkouts())
+      ..registerSingleton<ExportDiaryToHealthUsecase>(NoHealthExport())
       ..registerSingleton<TrendsBloc>(_TrendsBloc())
       ..registerSingleton<GetConfigUsecase>(_GetConfig())
       ..registerSingleton<GetIntakeUsecase>(_GetIntake())

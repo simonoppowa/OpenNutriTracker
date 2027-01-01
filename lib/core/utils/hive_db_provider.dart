@@ -195,6 +195,9 @@ class HiveDBProvider extends ChangeNotifier {
   /// read from those boxes stays true for as long as this does (#1250).
   int get otherProfilesRevision => _otherProfilesRevision;
 
+  /// Names the active profile's box-set, see [boxNameFor].
+  String get activeBoxSuffix => _activeBoxSuffix;
+
   Box<ConfigDBO> get configBox => _requireBox(_configBox, configBoxName);
   Box<IntakeDBO> get intakeBox => _requireBox(_intakeBox, intakeBoxName);
   Box<UserActivityDBO> get userActivityBox =>

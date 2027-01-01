@@ -31,6 +31,7 @@ import 'package:opennutritracker/core/data/repository/custom_activity_template_r
 import 'package:opennutritracker/core/data/repository/custom_tracker_repository.dart';
 import 'package:opennutritracker/core/data/repository/favourite_meal_repository.dart';
 import 'package:opennutritracker/core/data/repository/kept_barcode_repository.dart';
+import 'package:opennutritracker/core/data/repository/health_export_repository.dart';
 import 'package:opennutritracker/core/data/repository/health_import_repository.dart';
 import 'package:opennutritracker/core/data/repository/intake_repository.dart';
 import 'package:opennutritracker/core/data/repository/physical_activity_repository.dart';
@@ -73,6 +74,7 @@ import 'package:opennutritracker/core/domain/usecase/delete_user_activity_usecas
 import 'package:opennutritracker/core/domain/usecase/delete_waist_log_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/delete_water_intake_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/delete_weight_log_usecase.dart';
+import 'package:opennutritracker/core/domain/usecase/export_diary_to_health_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_all_recipes_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_config_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_custom_activity_templates_usecase.dart';
@@ -260,17 +262,7 @@ Future<void> initLocator({
   locator.registerLazySingleton<TipJarCubit>(
     () => TipJarCubit(locator<TipStore>(), locator<ConfigRepository>()),
   );
-  locator.registerLazySingleton<DeleteAllUserDataUsecase>(
-    () => DeleteAllUserDataUsecase(
-      locator(),
-      locator<DailyReminderScheduler>(),
-      locator<AiCredentialStorage>(),
-      calorieWidgetStore: locator<CalorieWidgetStore>(),
-      forgetTipRecord: () => locator<TipJarCubit>().forgetTip(),
-      stopAutoExport: () => locator<AutoExportService>().forgetActiveProfile(),
-      forgetDailyTotals: () => locator<DailyTotalsService>().turnOff(),
-    ),
-  );
+  registerDeletionUsecases(locator);
 
   // Backend
   await Supabase.initialize(
@@ -634,18 +626,6 @@ Future<void> initLocator({
   locator.registerLazySingleton<UpdateProfileUsecase>(
     () => UpdateProfileUsecase(locator()),
   );
-  locator.registerLazySingleton<DeleteProfileUsecase>(
-    () => DeleteProfileUsecase(
-      locator(),
-      locator(),
-      locator(),
-      calorieWidgetStore: locator<CalorieWidgetStore>(),
-      notificationService: locator(),
-      stopAutoExport: locator<AutoExportService>().forgetProfile,
-      forgetDailyTotals: (profile) =>
-          locator<DailyTotalsService>().forgetProfile(profile),
-    ),
-  );
   locator.registerLazySingleton<SendIntakeToProfilesUsecase>(
     () => SendIntakeToProfilesUsecase(locator()),
   );
@@ -750,6 +730,15 @@ Future<void> initLocator({
   locator.registerLazySingleton<ImportWorkoutsUsecase>(
     () => ImportWorkoutsUsecase(
       locator(),
+      locator(),
+      locator(),
+      locator(),
+      locator(),
+      locator(),
+    ),
+  );
+  locator.registerLazySingleton<ExportDiaryToHealthUsecase>(
+    () => ExportDiaryToHealthUsecase(
       locator(),
       locator(),
       locator(),
@@ -1055,6 +1044,9 @@ Future<void> initLocator({
   locator.registerLazySingleton<HealthImportRepository>(
     () => HealthImportRepository(locator()),
   );
+  locator.registerLazySingleton<HealthExportRepository>(
+    () => HealthExportRepository(locator()),
+  );
 
   // DataSources
   // Per-profile data sources take the provider and resolve the *active*
@@ -1252,5 +1244,40 @@ Future<TrackedDayGoals> _goalsBeforeActivities({
     fat: await macroGoals.getFatsGoal(kcal),
     protein: await macroGoals.getProteinsGoal(kcal),
     weightGoal: locator<UserDataSource>().userDataOrNull?.effectiveGoal,
+  );
+}
+
+/// The two use cases that remove a profile's data, each of which also has to
+/// remove what the profile exported to the health store. Apart from
+/// [initLocator], so that a test can see that both do.
+void registerDeletionUsecases(GetIt locator) {
+  Future<bool> clearHealthExport(String profileId) =>
+      locator<ExportDiaryToHealthUsecase>().clearProfile(profileId);
+
+  locator.registerLazySingleton<DeleteAllUserDataUsecase>(
+    () => DeleteAllUserDataUsecase(
+      locator(),
+      locator<DailyReminderScheduler>(),
+      locator<AiCredentialStorage>(),
+      calorieWidgetStore: locator<CalorieWidgetStore>(),
+      forgetTipRecord: () => locator<TipJarCubit>().forgetTip(),
+      stopAutoExport: () => locator<AutoExportService>().forgetActiveProfile(),
+      forgetDailyTotals: () => locator<DailyTotalsService>().turnOff(),
+      clearHealthExport: clearHealthExport,
+    ),
+  );
+  locator.registerLazySingleton<DeleteProfileUsecase>(
+    () => DeleteProfileUsecase(
+      locator(),
+      locator(),
+      locator(),
+      calorieWidgetStore: locator<CalorieWidgetStore>(),
+      notificationService: locator(),
+      stopAutoExport: (profile) =>
+          locator<AutoExportService>().forgetProfile(profile),
+      forgetDailyTotals: (profile) =>
+          locator<DailyTotalsService>().forgetProfile(profile),
+      clearHealthExport: clearHealthExport,
+    ),
   );
 }

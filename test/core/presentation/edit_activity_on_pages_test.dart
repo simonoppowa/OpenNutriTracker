@@ -4,6 +4,7 @@ import 'package:opennutritracker/core/data/repository/kept_barcode_repository.da
 import 'package:opennutritracker/core/domain/entity/body_weight_unit_entity.dart';
 import 'package:opennutritracker/core/domain/entity/user_activity_entity.dart';
 import 'package:opennutritracker/core/domain/entity/user_gender_entity.dart';
+import 'package:opennutritracker/core/domain/usecase/export_diary_to_health_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/import_workouts_usecase.dart';
 import 'package:opennutritracker/core/presentation/widgets/activity_card.dart';
 import 'package:opennutritracker/core/presentation/widgets/edit_activity_dialog.dart';
@@ -22,6 +23,7 @@ import 'package:provider/provider.dart';
 
 import '../../fixture/physical_activity_entity_fixtures.dart';
 import '../../helpers/fake_kept_barcodes.dart';
+import '../../helpers/no_health_export.dart';
 import '../../helpers/test_l10n.dart';
 
 final _ride = UserActivityEntity(
@@ -176,6 +178,7 @@ void main() {
       ..registerSingleton<DiaryBloc>(_FakeDiaryBloc())
       ..registerSingleton<CalendarDayBloc>(_FakeCalendarDayBloc())
       ..registerSingleton<ImportWorkoutsUsecase>(_FakeImportWorkouts())
+      ..registerSingleton<ExportDiaryToHealthUsecase>(NoHealthExport())
       ..registerSingleton<KeptBarcodeRepository>(FakeKeptBarcodeRepository())
       ..registerFactory<FastingBloc>(_FakeFastingBloc.new)
       ..registerFactory<MealDetailBloc>(_FakeMealDetailBloc.new)

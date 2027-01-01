@@ -15,6 +15,7 @@ import 'package:opennutritracker/core/domain/entity/tracked_day_entity.dart';
 import 'package:opennutritracker/core/domain/usecase/add_intake_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/add_tracked_day_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/delete_profile_usecase.dart';
+import 'package:opennutritracker/core/domain/usecase/export_diary_to_health_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_config_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_profiles_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_tracked_day_usecase.dart';
@@ -55,6 +56,7 @@ import 'package:opennutritracker/features/trends/presentation/bloc/trends_bloc.d
 import 'package:opennutritracker/generated/l10n.dart';
 import 'package:provider/provider.dart';
 
+import '../../helpers/no_health_export.dart';
 import '../../helpers/test_l10n.dart';
 
 /// #1414: an Apple Shortcuts or Siri action opens a filled-in form on top of
@@ -288,9 +290,10 @@ class _SlowDelete extends Fake implements DeleteProfileUsecase {
   _SlowDelete(this.deleted, this.profiles);
 
   @override
-  Future<void> deleteProfile(ProfileEntity profile) async {
+  Future<bool> deleteProfile(ProfileEntity profile) async {
     await deleted.future;
     profiles.active = _other;
+    return true;
   }
 }
 
@@ -364,6 +367,7 @@ void main() {
       ..registerSingleton<MealDetailBloc>(mealDetail)
       ..registerSingleton<ActivityDetailBloc>(_FakeActivityDetailBloc())
       ..registerSingleton<ImportWorkoutsUsecase>(_NoWorkouts())
+      ..registerSingleton<ExportDiaryToHealthUsecase>(NoHealthExport())
       ..registerSingleton<AddIntakeUsecase>(addIntake)
       ..registerSingleton<AddTrackedDayUsecase>(_ExistingDay())
       ..registerSingleton<GetTrackedDayUsecase>(_NoDayYet())

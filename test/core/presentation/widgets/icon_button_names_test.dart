@@ -60,7 +60,7 @@ class _Profiles extends Fake
   ProfileEntity? getActiveProfile() => profiles.first;
 
   @override
-  Future<void> deleteProfile(ProfileEntity profile) async =>
+  Future<bool> deleteProfile(ProfileEntity profile) async =>
       profiles.remove(profile);
 }
 

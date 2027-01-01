@@ -46,13 +46,14 @@ class _Delete extends Fake implements DeleteProfileUsecase {
   late final boxesRemoved = Completer<void>();
 
   @override
-  Future<void> deleteProfile(ProfileEntity profile) async {
+  Future<bool> deleteProfile(ProfileEntity profile) async {
     final others = profiles.profiles.where((p) => p.id != profile.id).toList();
     if (profiles.activeProfileId == profile.id) {
       profiles.activeProfileId = others.first.id;
     }
     await boxesRemoved.future;
     profiles.profiles = others;
+    return true;
   }
 }
 
@@ -121,7 +122,9 @@ void main() {
     }
     await tester.pumpAndSettle();
     await tester.tap(find.text(l10nEn.dialogDeleteLabel));
-    await tester.pumpAndSettle();
+    // Not settling: a progress indicator runs until the deletion ends.
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
   }
 
   testWidgets('deleting the active profile moves the tabs to the next one', (
@@ -134,11 +137,14 @@ void main() {
     expect(coordinator.switchedTo, ['Ben']);
   });
 
-  testWidgets('so it does when the user goes back while it is deleting', (
+  testWidgets('so it does when the screen is left while it is deleting', (
     tester,
   ) async {
     await deleteFromScreen(tester, 'Anna');
-    await tester.pageBack();
+    // The user cannot go back meanwhile, but a tapped notification can.
+    tester
+        .state<NavigatorState>(find.byType(Navigator))
+        .popUntil((route) => route.isFirst);
     await tester.pumpAndSettle();
     expect(find.byType(ManageProfilesScreen), findsNothing);
     delete.boxesRemoved.complete();

@@ -31,6 +31,7 @@ import 'package:opennutritracker/core/domain/usecase/add_water_intake_usecase.da
 import 'package:opennutritracker/core/domain/usecase/delete_intake_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/delete_user_activity_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/delete_water_intake_usecase.dart';
+import 'package:opennutritracker/core/domain/usecase/export_diary_to_health_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_config_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_intake_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_kcal_goal_usecase.dart';
@@ -72,6 +73,7 @@ import '../../helpers/fake_get_profiles.dart';
 import '../../helpers/fake_hive_db_provider.dart';
 import '../../helpers/fake_kept_barcodes.dart';
 import '../../helpers/hive_test_setup.dart';
+import '../../helpers/no_health_export.dart';
 import '../../helpers/test_l10n.dart';
 
 /// The boxes of two profiles, so that a switch swaps what a write reaches.
@@ -452,6 +454,7 @@ void main() {
         ),
       )
       ..registerSingleton<ImportWorkoutsUsecase>(_NoWorkouts())
+      ..registerSingleton<ExportDiaryToHealthUsecase>(NoHealthExport())
       ..registerSingleton<KeptBarcodeRepository>(FakeKeptBarcodeRepository())
       ..registerSingleton<MealDetailBloc>(_MealDetail())
       ..registerSingleton<ActivityDetailBloc>(_ActivityDetail())

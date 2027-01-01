@@ -13,6 +13,7 @@ import 'package:opennutritracker/core/presentation/ai_assist_summary.dart';
 import 'package:opennutritracker/core/styles/accent_colors.dart';
 import 'package:opennutritracker/core/styles/app_palette.dart';
 import 'package:opennutritracker/core/styles/dimens.dart';
+import 'package:opennutritracker/core/presentation/widgets/blocking_progress.dart';
 import 'package:opennutritracker/core/presentation/widgets/disclaimer_dialog.dart';
 import 'package:opennutritracker/core/presentation/widgets/error_dialog.dart';
 import 'package:opennutritracker/core/domain/usecase/delete_all_user_data_usecase.dart';
@@ -24,6 +25,7 @@ import 'package:opennutritracker/core/utils/navigation_options.dart';
 import 'package:opennutritracker/core/utils/compact_layout_provider.dart';
 import 'package:opennutritracker/core/utils/energy_macros_visibility.dart';
 import 'package:opennutritracker/core/utils/energy_unit_provider.dart';
+import 'package:opennutritracker/core/utils/hive_db_provider.dart';
 import 'package:opennutritracker/core/utils/locator.dart';
 import 'package:opennutritracker/core/utils/daily_reminder_scheduler.dart';
 import 'package:opennutritracker/core/utils/notification_service.dart';
@@ -741,7 +743,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     // the thing users already know ("Health Connect"), not
                     // as a generic feature label.
                     title: healthPlatformName,
-                    subtitle: S.of(context).settingsHealthSyncSubtitle,
+                    subtitle: S.of(context).settingsHealthSyncImportExportSubtitle,
                     showChevron: true,
                     onTap: () => _openHealthSyncScreen(context),
                   ),
@@ -1465,6 +1467,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
   Future<void> _confirmDeleteAllData(BuildContext context) async {
     final l10n = S.of(context);
     final navigator = Navigator.of(context);
+    final messenger = ScaffoldMessenger.of(context);
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
@@ -1486,12 +1489,21 @@ class _SettingsScreenState extends State<SettingsScreen> {
       ),
     );
     if (confirmed != true) return;
-    await locator<DeleteAllUserDataUsecase>().deleteAll();
-    if (!mounted) return;
-    navigator.pushNamedAndRemoveUntil(
-      NavigationOptions.onboardingRoute,
-      (_) => false,
+    final provider = locator<HiveDBProvider>();
+    final wiped = provider.activeProfileId;
+    final exportCleared = await runBehindProgress(
+      navigator,
+      locator<DeleteAllUserDataUsecase>().deleteAll,
     );
+    // Not "if mounted": the wiped profile must not stay on screen, whether
+    // or not Settings still is. A profile switched to meanwhile has its data.
+    if (navigator.mounted && provider.activeProfileId == wiped) {
+      navigator.pushNamedAndRemoveUntil(
+        NavigationOptions.onboardingRoute,
+        (_) => false,
+      );
+    }
+    if (!exportCleared) showHealthEntriesRemain(messenger, l10n);
   }
 
   /// Format a byte count for display in the cache-clear tile subtitle.
