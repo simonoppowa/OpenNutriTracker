@@ -452,10 +452,7 @@ void main() {
     expect(provider.waist.values, isEmpty);
   });
 
-  test('takes the body fat readings and the target with it (#1287)', () async {
-    final configs = ConfigDataSource(provider);
-    await configs.initializeConfig();
-    await configs.setConfigBodyFatTargetPercent(18.5);
+  test('takes the body fat readings with it (#1287)', () async {
     await provider.bodyFat.put(
       '2026-10-04',
       BodyFatLogDBO(day: '2026-10-04', percent: 22.5),
@@ -464,6 +461,15 @@ void main() {
     await sut.deleteAll();
 
     expect(provider.bodyFat.values, isEmpty);
+  });
+
+  test('takes the body fat target with it (#1287)', () async {
+    final configs = ConfigDataSource(provider);
+    await configs.initializeConfig();
+    await configs.setConfigBodyFatTargetPercent(18.5);
+
+    await sut.deleteAll();
+
     expect(configs.getConfigNow().bodyFatTargetPercent, isNull);
   });
 

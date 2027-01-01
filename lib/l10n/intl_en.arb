@@ -2225,7 +2225,7 @@
   "@bodyFatTargetLabel": {
     "description": "Button and dialog title. The target is a percentage the user types in; the app never suggests one."
   },
-  "bodyFatTargetDescription": "A number of your own. It is shown next to your readings and does not change your calorie goal.",
+  "bodyFatTargetDescription": "A number of your own. It is only shown next to your readings and changes nothing else.",
   "bodyFatLatestReading": "Latest reading: {value}",
   "@bodyFatLatestReading": {
     "description": "Shown next to the body fat target. The value includes the percent sign.",
