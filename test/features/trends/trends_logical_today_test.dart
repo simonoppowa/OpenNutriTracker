@@ -19,6 +19,8 @@ import 'package:opennutritracker/features/trends/presentation/trends_page.dart';
 import 'package:opennutritracker/generated/l10n.dart';
 import 'package:provider/provider.dart';
 
+import '../../helpers/trends_tiles.dart';
+
 // #139: the Trends cards end their windows on the Diary's logical today.
 // With the day starting at 04:00, 02:00 on Tuesday the 15th is still
 // Monday the 14th.
@@ -64,6 +66,7 @@ Future<void> _pump(
   List<WeightLogEntity> weight = const [],
   int rangeDays = 7,
   int windowDays = 7,
+  String? tile,
 }) async {
   // The Trends list is lazy; a tall surface builds every card.
   tester.view.physicalSize = const Size(1080, 6000);
@@ -101,6 +104,7 @@ Future<void> _pump(
     ),
   );
   await tester.pump();
+  if (tile != null) await openTrendsTile(tester, tile);
 }
 
 /// The last spot of every chart on the page: each chart's window ends there.
@@ -143,6 +147,7 @@ void main() {
     await _pump(
       tester,
       days: [_onTrack(_logicalToday, 1800), _onTrack(_wallClock, 900)],
+      tile: 'calories',
     );
     expect(_lastSpots(tester), contains(1800));
     expect(_lastSpots(tester), isNot(contains(900)));
@@ -152,6 +157,7 @@ void main() {
     await _pump(
       tester,
       water: {_logicalToday: 500, DateTime(2026, 9, 15): 900},
+      tile: 'water',
     );
     expect(_lastSpots(tester), contains(500));
     expect(_lastSpots(tester), isNot(contains(900)));
@@ -182,6 +188,7 @@ void main() {
         weight: [_weighed(9), _weighed(12), _weighed(15)],
         rangeDays: 0,
         windowDays: 6,
+        tile: 'weight',
       );
       expect(_weightDays(tester), [0, 3, 6]);
     });
@@ -193,6 +200,7 @@ void main() {
         weight: [_weighed(9), _weighed(12)],
         rangeDays: 0,
         windowDays: 6,
+        tile: 'weight',
       );
       expect(_weightDays(tester), [0, 3]);
     });
@@ -201,7 +209,11 @@ void main() {
   testWidgets('a fixed range keeps its length on the weight chart', (
     tester,
   ) async {
-    await _pump(tester, weight: [_weighed(8), _weighed(9), _weighed(15)]);
+    await _pump(
+      tester,
+      weight: [_weighed(8), _weighed(9), _weighed(15)],
+      tile: 'weight',
+    );
     expect(_weightDays(tester), [0, 6]);
   });
 }

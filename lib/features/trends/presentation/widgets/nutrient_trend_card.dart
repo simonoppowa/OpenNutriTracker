@@ -7,10 +7,10 @@ import 'package:opennutritracker/core/presentation/widgets/chart_touch.dart';
 import 'package:opennutritracker/core/presentation/widgets/nearest_day_line_chart.dart';
 import 'package:opennutritracker/core/styles/app_palette.dart';
 import 'package:opennutritracker/core/styles/dimens.dart';
-import 'package:opennutritracker/core/utils/calc/calendar_day_calc.dart';
 import 'package:opennutritracker/core/utils/calc/day_boundary_calc.dart';
 import 'package:opennutritracker/features/trends/domain/entity/nutrient_day_entity.dart';
 import 'package:opennutritracker/features/trends/domain/entity/trends_nutrient.dart';
+import 'package:opennutritracker/features/trends/presentation/trends_overview_calc.dart';
 import 'package:opennutritracker/generated/l10n.dart';
 
 /// The daily total of one nutrient, picked from a menu, over the Trends window
@@ -19,12 +19,20 @@ import 'package:opennutritracker/generated/l10n.dart';
 /// Three days that are easy to mix up look different: one without entries and
 /// one whose foods have no value leave a gap in the line, a measured zero is a
 /// point at 0. A total that misses a food's value has an open dot.
-class NutrientTrendCard extends StatefulWidget {
+class NutrientTrendCard extends StatelessWidget {
+  /// Longest window that marks every incomplete day. In a longer one the open
+  /// dots would run into each other and hide the line.
+  static const _maxDaysWithDots = 31;
+
   /// By [DayBoundaryCalc.dayKeyOf]; null when the entries could not be read.
   final Map<String, NutrientDayEntity>? nutrientDays;
 
   /// The nutrients to offer, at least one.
   final List<TrendsNutrient> nutrients;
+
+  /// The one of [nutrients] to show, see [shownOf].
+  final TrendsNutrient? picked;
+  final ValueChanged<TrendsNutrient?> onPicked;
   final DateTime today; // the Diary's logical today (#139), the window's end
   final int windowDays;
   final AppPalette palette;
@@ -33,37 +41,25 @@ class NutrientTrendCard extends StatefulWidget {
     super.key,
     required this.nutrientDays,
     required this.nutrients,
+    required this.picked,
+    required this.onPicked,
     required this.today,
     required this.windowDays,
     required this.palette,
   });
 
-  @override
-  State<NutrientTrendCard> createState() => _NutrientTrendCardState();
-}
-
-class _NutrientTrendCardState extends State<NutrientTrendCard>
-    with AutomaticKeepAliveClientMixin {
-  /// Longest window that marks every incomplete day. In a longer one the open
-  /// dots would run into each other and hide the line.
-  static const _maxDaysWithDots = 31;
-
-  TrendsNutrient? _picked;
-
-  // The page's list drops a card that is scrolled away, and the pick with it.
-  @override
-  bool get wantKeepAlive => true;
+  /// [picked], or the first of [nutrients] while nothing is picked or the
+  /// settings hide the picked one.
+  static TrendsNutrient shownOf(
+    List<TrendsNutrient> nutrients,
+    TrendsNutrient? picked,
+  ) => nutrients.contains(picked) ? picked! : nutrients.first;
 
   @override
   Widget build(BuildContext context) {
-    super.build(context);
     final s = S.of(context);
     final text = Theme.of(context).textTheme;
-    // The settings can hide the picked one while the page is open.
-    final picked = _picked;
-    final nutrient = widget.nutrients.contains(picked)
-        ? picked!
-        : widget.nutrients.first;
+    final nutrient = shownOf(nutrients, picked);
 
     return AppCard(
       padding: const EdgeInsets.all(Dimens.spacing20),
@@ -85,10 +81,10 @@ class _NutrientTrendCardState extends State<NutrientTrendCard>
               // As high as the text needs: large text can take two lines.
               itemHeight: null,
               items: [
-                for (final n in widget.nutrients)
-                  DropdownMenuItem(value: n, child: Text(_labelOf(s, n))),
+                for (final n in nutrients)
+                  DropdownMenuItem(value: n, child: Text(labelOf(s, n))),
               ],
-              onChanged: (value) => setState(() => _picked = value),
+              onChanged: onPicked,
             ),
           ),
           const SizedBox(height: Dimens.spacing16),
@@ -102,36 +98,40 @@ class _NutrientTrendCardState extends State<NutrientTrendCard>
     final s = S.of(context);
     final muted = Theme.of(
       context,
-    ).textTheme.bodySmall?.copyWith(color: widget.palette.textMuted);
-    final nutrientDays = widget.nutrientDays;
+    ).textTheme.bodySmall?.copyWith(color: palette.textMuted);
+    final nutrientDays = this.nutrientDays;
     if (nutrientDays == null) {
       return [Text(s.errorLoadingNutrients, style: muted)];
     }
 
-    // One key per calendar day, as on the calorie card (#1224).
-    final window = CalendarDayCalc.daysEnding(widget.today, widget.windowDays);
-    final days = [
-      for (final day in window) nutrientDays[DayBoundaryCalc.dayKeyOf(day, 0)],
-    ];
-    final totals = [for (final day in days) day?.totalOf(nutrient)];
+    final (
+      :window,
+      :days,
+      :totals,
+      :loggedDays,
+      :daysWithValue,
+      :average,
+    ) = nutrientWindow(
+      nutrientDays,
+      nutrient,
+      today: today,
+      windowDays: windowDays,
+    );
     final incomplete = [
       for (final (i, day) in days.indexed)
         totals[i] != null && day!.isIncomplete(nutrient),
     ];
-    final known = totals.nonNulls.toList();
-    final loggedDays = days.nonNulls.length;
     if (loggedDays == 0) {
       return [Text(s.trendsPeriodNothingLogged, style: muted)];
     }
-    if (known.isEmpty) {
+    if (average == null) {
       return [Text(s.trendsNutrientNoValue, style: muted)];
     }
 
-    final average = known.reduce((a, b) => a + b) / known.length;
     final incompleteDays = incomplete.where((i) => i).length;
     return [
       Semantics(
-        label: _labelOf(s, nutrient),
+        label: labelOf(s, nutrient),
         child: SizedBox(
           height: 140,
           child: _chart(context, nutrient, window, totals, incomplete, average),
@@ -140,8 +140,8 @@ class _NutrientTrendCardState extends State<NutrientTrendCard>
       const SizedBox(height: Dimens.spacing12),
       Text(
         s.trendsNutrientAverage(
-          _amount(average, nutrient),
-          known.length,
+          amountOf(average, nutrient),
+          daysWithValue,
           loggedDays,
         ),
         style: muted,
@@ -152,7 +152,7 @@ class _NutrientTrendCardState extends State<NutrientTrendCard>
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             // The open dot of these days in the chart above.
-            if (widget.windowDays <= _maxDaysWithDots) ...[
+            if (windowDays <= _maxDaysWithDots) ...[
               Icon(
                 Icons.radio_button_unchecked,
                 size: 14,
@@ -198,7 +198,7 @@ class _NutrientTrendCardState extends State<NutrientTrendCard>
     }
 
     String tooltip(int i) {
-      final amount = _amount(totals[i]!, nutrient);
+      final amount = amountOf(totals[i]!, nutrient);
       return '${dateFormat.format(window[i])}\n'
           '${incomplete[i] ? s.trendsNutrientAtLeast(amount) : amount}';
     }
@@ -222,7 +222,7 @@ class _NutrientTrendCardState extends State<NutrientTrendCard>
           horizontalLines: [
             HorizontalLine(
               y: average,
-              color: widget.palette.textMuted,
+              color: palette.textMuted,
               strokeWidth: 1.2,
               dashArray: const [6, 4],
             ),
@@ -242,9 +242,7 @@ class _NutrientTrendCardState extends State<NutrientTrendCard>
               checkToShowDot: (spot, _) => hasDot(spot.x.toInt()),
               getDotPainter: (spot, _, _, _) => FlDotCirclePainter(
                 radius: 3.5,
-                color: incomplete[spot.x.toInt()]
-                    ? widget.palette.surface
-                    : accent,
+                color: incomplete[spot.x.toInt()] ? palette.surface : accent,
                 strokeColor: accent,
                 strokeWidth: 2,
               ),
@@ -260,10 +258,10 @@ class _NutrientTrendCardState extends State<NutrientTrendCard>
   }
 
   /// With the decimals the Diary's nutrient panel uses.
-  static String _amount(double value, TrendsNutrient nutrient) =>
+  static String amountOf(double value, TrendsNutrient nutrient) =>
       '${value.toStringAsFixed(value >= 10 ? 0 : 1)} ${nutrient.unit}';
 
-  static String _labelOf(S s, TrendsNutrient nutrient) => switch (nutrient) {
+  static String labelOf(S s, TrendsNutrient nutrient) => switch (nutrient) {
     TrendsNutrient.carbs => s.carbsLabel,
     TrendsNutrient.fat => s.fatLabel,
     TrendsNutrient.protein => s.proteinLabel,

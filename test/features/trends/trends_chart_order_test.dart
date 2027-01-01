@@ -25,6 +25,7 @@ import 'package:provider/provider.dart';
 
 import '../../fixture/user_entity_fixtures.dart';
 import '../../helpers/test_l10n.dart';
+import '../../helpers/trends_tiles.dart';
 
 // #531: the Trends page draws its charts in the saved order.
 
@@ -110,23 +111,26 @@ void main() {
 
     final headings = {
       TrendsChart.calories: l10nEn.trendsCaloriesLabel,
-      TrendsChart.macros: l10nEn.trendsDailyAverageLabel,
+      TrendsChart.macros: l10nEn.trendsMacrosLabel,
       TrendsChart.water: l10nEn.trendsWaterLabel,
       TrendsChart.weight: l10nEn.weightHistoryWeightLabel,
     };
+    // Two tiles a row here: by row, then from left to right.
     List<TrendsChart> shown() {
-      double top(TrendsChart c) =>
-          tester.getTopLeft(find.text(headings[c]!).last).dy;
-      final order = List.of(TrendsChart.values)
-        ..sort((a, b) => top(a).compareTo(top(b)));
-      // The period's sums (#1507) stay right above the calories chart.
-      final sums = tester.getRect(find.byType(PeriodBalanceCard));
-      final calories = order.indexOf(TrendsChart.calories);
-      expect(sums.bottom, lessThan(top(TrendsChart.calories)));
-      if (calories > 0) {
-        expect(sums.top, greaterThan(top(order[calories - 1])));
+      double place(TrendsChart c) {
+        final corner = tester.getTopLeft(trendsTile(c.name));
+        expect(
+          find.descendant(
+            of: trendsTile(c.name),
+            matching: find.text(headings[c]!),
+          ),
+          findsOneWidget,
+        );
+        return corner.dy * 1000 + corner.dx;
       }
-      return order;
+
+      return List.of(TrendsChart.values)
+        ..sort((a, b) => place(a).compareTo(place(b)));
     }
 
     expect(shown(), TrendsChart.values);
@@ -140,5 +144,23 @@ void main() {
     bloc.add(const RefreshTrendsEvent());
     await tester.pumpAndSettle();
     expect(shown(), config.order);
+
+    // The period's sums (#1507) stay right above the calories chart.
+    await openTrendsTile(tester, 'calories');
+    expect(
+      tester.getRect(find.byType(PeriodBalanceCard)).bottom,
+      lessThan(
+        tester
+            .getTopLeft(
+              find
+                  .descendant(
+                    of: find.byType(ListView),
+                    matching: find.text(l10nEn.trendsCaloriesLabel),
+                  )
+                  .last,
+            )
+            .dy,
+      ),
+    );
   });
 }

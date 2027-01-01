@@ -18,6 +18,7 @@ import 'package:opennutritracker/generated/l10n.dart';
 import 'package:provider/provider.dart';
 
 import '../../helpers/test_l10n.dart';
+import '../../helpers/trends_tiles.dart';
 
 // The calorie and water charts' tooltips give the unit and the day after
 // the number; a range with nothing logged says so instead of drawing a
@@ -61,6 +62,7 @@ Future<void> _pump(
   List<TrackedDayEntity> days = const [],
   Map<DateTime, int> water = const {},
   bool imperial = false,
+  required String tile,
 }) async {
   // The Trends list is lazy; a tall surface builds every card.
   tester.view.physicalSize = const Size(1080, 6000);
@@ -98,6 +100,7 @@ Future<void> _pump(
     ),
   );
   await tester.pump();
+  await openTrendsTile(tester, tile);
 }
 
 LineChartData _chart(WidgetTester tester, String label) => tester
@@ -136,6 +139,7 @@ void main() {
           caloriesTracked: 1850,
         ),
       ],
+      tile: 'calories',
     );
     final data = _chart(tester, l10nEn.trendsCaloriesLabel);
     expect(_tooltip(data, 4), ('1850', ' kcal\n${_mmmd(_daysAgo(2))}'));
@@ -143,7 +147,7 @@ void main() {
   });
 
   testWidgets('the water tooltip gives the unit and the day', (tester) async {
-    await _pump(tester, water: {_today: 1400});
+    await _pump(tester, water: {_today: 1400}, tile: 'water');
     final data = _chart(tester, l10nEn.trendsWaterLabel);
     expect(_tooltip(data, 6), ('1400', ' ml\n${_mmmd(_today)}'));
   });
@@ -151,14 +155,17 @@ void main() {
   testWidgets('with imperial units the water tooltip says fl.oz', (
     tester,
   ) async {
-    await _pump(tester, water: {_today: 1400}, imperial: true);
+    await _pump(tester, water: {_today: 1400}, imperial: true, tile: 'water');
     final data = _chart(tester, l10nEn.trendsWaterLabel);
     expect(_tooltip(data, 6).$2, ' ${l10nEn.flOzUnit}\n${_mmmd(_today)}');
   });
 
   testWidgets('a range with nothing logged says so', (tester) async {
-    await _pump(tester);
+    await _pump(tester, tile: 'calories');
     expect(find.text(l10nEn.trendsNoCaloriesInRange), findsOneWidget);
+    expect(find.byType(LineChart), findsNothing);
+    await closeTrendsPage(tester);
+    await openTrendsTile(tester, 'water');
     expect(find.text(l10nEn.trendsNoWaterInRange), findsOneWidget);
     expect(
       find.descendant(
@@ -175,6 +182,7 @@ void main() {
     await _pump(
       tester,
       water: {for (var i = 0; i < 7; i++) _daysAgo(i): 1500 + i * 100},
+      tile: 'water',
     );
     final data = _chart(tester, l10nEn.trendsWaterLabel);
     // 1500 to 2100 ml, padded by 15% of the 600 ml span.
@@ -183,7 +191,7 @@ void main() {
   });
 
   testWidgets('the water chart marks each day up to a month', (tester) async {
-    await _pump(tester, rangeDays: 30, water: {_today: 1400});
+    await _pump(tester, rangeDays: 30, water: {_today: 1400}, tile: 'water');
     expect(
       _chart(tester, l10nEn.trendsWaterLabel).lineBarsData.single.dotData.show,
       isTrue,

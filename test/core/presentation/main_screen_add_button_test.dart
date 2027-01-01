@@ -32,6 +32,7 @@ import 'package:provider/provider.dart';
 
 import '../../fixture/user_entity_fixtures.dart';
 import '../../helpers/test_l10n.dart';
+import '../../helpers/trends_tiles.dart';
 
 // #531: the + button opens the same sheet on every tab; on Trends the weight
 // entry leads it. The real MainScreen and TrendsBloc run here; the other
@@ -224,10 +225,9 @@ void main() {
     await openSheetOn(tester, 'nav-trends');
     locator<TrendsBloc>().add(const LoadTrendsEvent(rangeDays: 30));
     await settle(tester);
-    expect(
-      tester.widget<WeightTrendChart>(find.byType(WeightTrendChart)).entries,
-      isEmpty,
-    );
+    Finder onTile(String text) =>
+        find.descendant(of: trendsTile('weight'), matching: find.text(text));
+    expect(onTile('–'), findsOneWidget);
 
     await tester.tap(weightTile());
     await settle(tester);
@@ -238,6 +238,11 @@ void main() {
 
     expect(weightLog.entries, hasLength(1));
     expect(profileBloc.updates, hasLength(1));
+    expect(onTile('–'), findsNothing);
+    await tester.ensureVisible(trendsTile('weight'));
+    await settle(tester);
+    await tester.tap(trendsTile('weight'));
+    await settle(tester);
     final chart = tester.widget<WeightTrendChart>(
       find.byType(WeightTrendChart),
     );

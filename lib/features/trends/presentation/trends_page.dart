@@ -5,12 +5,10 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:intl/intl.dart';
 import 'package:opennutritracker/core/domain/entity/body_weight_unit_entity.dart';
 import 'package:opennutritracker/core/domain/entity/tracked_day_entity.dart';
-import 'package:opennutritracker/core/domain/entity/trends_chart.dart';
 import 'package:opennutritracker/core/domain/entity/weight_log_entity.dart';
 import 'package:opennutritracker/core/presentation/widgets/app_card.dart';
 import 'package:opennutritracker/core/presentation/widgets/chart_touch.dart';
 import 'package:opennutritracker/core/presentation/widgets/day_rating_info_button.dart';
-import 'package:opennutritracker/core/presentation/widgets/error_dialog.dart';
 import 'package:opennutritracker/core/presentation/widgets/nearest_day_line_chart.dart';
 import 'package:opennutritracker/core/styles/app_palette.dart';
 import 'package:opennutritracker/core/styles/dimens.dart';
@@ -24,9 +22,9 @@ import 'package:opennutritracker/features/trends/domain/entity/trends_nutrient.d
 import 'package:opennutritracker/features/trends/presentation/bloc/trends_bloc.dart';
 import 'package:opennutritracker/features/trends/presentation/log_weight.dart';
 import 'package:opennutritracker/features/trends/presentation/trends_calc.dart';
-import 'package:opennutritracker/features/trends/presentation/widgets/body_fat_card.dart';
-import 'package:opennutritracker/features/trends/presentation/widgets/nutrient_trend_card.dart';
-import 'package:opennutritracker/features/trends/presentation/widgets/period_balance_card.dart';
+import 'package:opennutritracker/features/trends/presentation/trends_overview_calc.dart';
+import 'package:opennutritracker/features/trends/presentation/widgets/trends_loaded_builder.dart';
+import 'package:opennutritracker/features/trends/presentation/widgets/trends_overview.dart';
 import 'package:opennutritracker/generated/l10n.dart';
 
 class TrendsPage extends StatefulWidget {
@@ -41,6 +39,7 @@ class _TrendsPageState extends State<TrendsPage> {
   // BlocProvider close it on dispose. Settings holds the same instance and
   // pokes it with LoadTrendsEvent when the body-weight unit changes.
   final TrendsBloc _trendsBloc = locator<TrendsBloc>();
+  final _pickedNutrient = ValueNotifier<TrendsNutrient?>(null);
 
   @override
   void initState() {
@@ -49,188 +48,79 @@ class _TrendsPageState extends State<TrendsPage> {
   }
 
   @override
+  void dispose() {
+    _pickedNutrient.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
     return BlocProvider<TrendsBloc>.value(
       value: _trendsBloc,
-      child: const _TrendsView(),
+      child: _TrendsView(pickedNutrient: _pickedNutrient),
     );
   }
 }
 
 class _TrendsView extends StatelessWidget {
-  const _TrendsView();
+  /// The nutrient picked on the nutrients page. It lives as long as the tab,
+  /// so the tile follows the pick and the page opens on it again.
+  final ValueNotifier<TrendsNutrient?> pickedNutrient;
+
+  const _TrendsView({required this.pickedNutrient});
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final palette = isDark ? AppPalette.dark : AppPalette.light;
-    return BlocBuilder<TrendsBloc, TrendsState>(
-      // A reload keeps the loaded page until its result is in: a spinner in
-      // between would flash and lose the scroll position on every resume.
-      buildWhen: (previous, current) =>
-          !(previous is TrendsLoaded && current is TrendsLoading),
-      builder: (context, state) {
-        // A failed reload also replaces the charts: they could be old, for
-        // another range, or another profile's.
-        if (state is TrendsFailed) {
-          return SingleChildScrollView(
-            padding: const EdgeInsets.all(Dimens.spacing16),
-            child: Center(
-              child: ErrorDialog(
-                errorText: S.of(context).errorLoadingTrends,
-                // Refresh, not Load: it keeps the range the user picked.
-                onRefreshPressed: () =>
-                    context.read<TrendsBloc>().add(const RefreshTrendsEvent()),
-                retryIdentifier: 'trends-retry',
-              ),
-            ),
-          );
-        }
-        if (state is! TrendsLoaded) {
-          return const Center(child: CircularProgressIndicator());
-        }
-        // Never one profile's charts under another's name.
-        if (context.read<TrendsBloc>().isOfPreviousProfile) {
-          return const Center(child: CircularProgressIndicator());
-        }
-        final showEnergyAndMacros = showsEnergyAndMacros(context);
-        final nutrients = [
-          for (final nutrient in state.nutrients)
-            if (showEnergyAndMacros ||
-                (nutrient != TrendsNutrient.carbs &&
-                    nutrient != TrendsNutrient.fat))
-              nutrient,
-        ];
-        return ListView(
-          padding: const EdgeInsets.fromLTRB(
-              Dimens.spacing16, Dimens.spacing8, Dimens.spacing16, Dimens.spacing32),
-          children: [
-            // The streak counts days on track with the calorie goal.
-            if (showEnergyAndMacros) ...[
-              _StreakCard(
+    return TrendsLoadedBuilder(
+      builder: (context, state, palette) => TrendsOverview(
+        state: state,
+        pickedNutrient: pickedNutrient,
+        // The streak counts days on track with the calorie goal.
+        streak: showsEnergyAndMacros(context)
+            ? _StreakCard(
                 days: state.days,
                 today: state.logicalToday,
                 priorWeek: state.priorWeek,
                 daysBeforeWindow: state.daysBeforeWindow,
                 palette: palette,
-              ),
-              const SizedBox(height: Dimens.spacing16),
-            ],
-            _RangeSelector(rangeDays: state.rangeDays),
-            // The calories chart keeps its place in the order while hidden.
-            for (final chart in state.chartOrder.where(
-              (chart) => showEnergyAndMacros || chart != TrendsChart.calories,
-            )) ...[
-              const SizedBox(height: Dimens.spacing16),
-              // The period's sums (#1507) have no place of their own in the
-              // order: they lead the calories chart and move with it.
-              if (chart == TrendsChart.calories)
-                if (state.loggedDays case final loggedDays?) ...[
-                  PeriodBalanceCard(
-                    days: state.days,
-                    loggedDays: loggedDays,
-                    windowDays: state.windowDays,
-                    today: state.logicalToday,
-                    palette: palette,
-                  ),
-                  const SizedBox(height: Dimens.spacing16),
-                ],
-              switch (chart) {
-                TrendsChart.calories => _CaloriesTrendCard(
-                  days: state.days,
-                  today: state.logicalToday,
-                  rangeDays: state.windowDays,
-                  palette: palette,
+              )
+            : null,
+        caloriesCard: (context, state, palette) => _CaloriesTrendCard(
+          days: state.days,
+          today: state.logicalToday,
+          rangeDays: state.windowDays,
+          palette: palette,
+        ),
+        macrosCard: (context, state, palette) => _MacrosTrendCard(
+          days: state.days,
+          rangeDays: state.windowDays,
+          palette: palette,
+        ),
+        waterCard: (context, state, palette) => _WaterTrendCard(
+          waterByDay: state.waterByDay,
+          today: state.logicalToday,
+          goalMl: state.waterGoalMl,
+          rangeDays: state.windowDays,
+          palette: palette,
+          usesImperialUnits: state.usesImperialFoodUnits,
+        ),
+        weightCard: (context, state, palette) => _WeightCard(
+          entries: state.weight,
+          bodyWeightUnit: state.bodyWeightUnit,
+          targetWeightKg: state.targetWeightKg,
+          rangeDays: state.weightWindowDays,
+          palette: palette,
+          // 0 is the "All" pill, already the longest range.
+          onShowAll: state.rangeDays == 0
+              ? null
+              : () => context.read<TrendsBloc>().add(
+                  const LoadTrendsEvent(rangeDays: 0),
                 ),
-                TrendsChart.macros => _MacrosTrendCard(
-                  days: state.days,
-                  rangeDays: state.windowDays,
-                  palette: palette,
-                ),
-                TrendsChart.water => _WaterTrendCard(
-                  waterByDay: state.waterByDay,
-                  today: state.logicalToday,
-                  goalMl: state.waterGoalMl,
-                  rangeDays: state.windowDays,
-                  palette: palette,
-                  usesImperialUnits: state.usesImperialFoodUnits,
-                ),
-                TrendsChart.weight => _WeightCard(
-                  entries: state.weight,
-                  bodyWeightUnit: state.bodyWeightUnit,
-                  targetWeightKg: state.targetWeightKg,
-                  rangeDays: state.weightWindowDays,
-                  palette: palette,
-                  // 0 is the "All" chip, already the longest range.
-                  onShowAll: state.rangeDays == 0
-                      ? null
-                      : () => context.read<TrendsBloc>().add(
-                          const LoadTrendsEvent(rangeDays: 0),
-                        ),
-                ),
-              },
-              // Like the sums, the nutrients have no place of their own: they
-              // follow the macros and move with them.
-              if (chart == TrendsChart.macros && nutrients.isNotEmpty) ...[
-                const SizedBox(height: Dimens.spacing16),
-                NutrientTrendCard(
-                  nutrientDays: state.nutrientDays,
-                  nutrients: nutrients,
-                  today: state.logicalToday,
-                  windowDays: state.windowDays,
-                  palette: palette,
-                ),
-              ],
-            ],
-            // Not in the order yet: it shows only once there is an entry.
-            if (state.bodyFat.isNotEmpty) ...[
-              const SizedBox(height: Dimens.spacing16),
-              BodyFatCard(
-                entries: state.bodyFat,
-                rangeDays: state.weightWindowDays,
-              ),
-            ],
-          ],
-        );
-      },
-    );
-  }
-}
-
-class _RangeSelector extends StatelessWidget {
-  final int rangeDays;
-  const _RangeSelector({required this.rangeDays});
-
-  @override
-  Widget build(BuildContext context) {
-    return Align(
-      alignment: Alignment.centerLeft,
-      child: Semantics(
-        identifier: 'trends-range-selector',
-        child: SegmentedButton<int>(
-          showSelectedIcon: false,
-          segments: [
-            const ButtonSegment(value: 7, label: Text('7d')),
-            const ButtonSegment(value: 30, label: Text('30d')),
-            const ButtonSegment(value: 90, label: Text('90d')),
-            // 0 is the "All" sentinel; the bloc resolves it to the full span.
-            ButtonSegment(value: 0, label: Text(S.of(context).allItemsLabel)),
-          ],
-          selected: {rangeDays},
-          onSelectionChanged: (s) => context
-              .read<TrendsBloc>()
-              .add(LoadTrendsEvent(rangeDays: s.first)),
         ),
       ),
     );
   }
 }
-
-/// Whether no day of [days] that counts anything eaten lacks a goal (#1641).
-/// A row without a goal and without food, as a failed import leaves behind,
-/// has nothing to rate.
-bool _allEatenDaysHaveGoals(List<TrackedDayEntity> days) =>
-    days.every((d) => d.hasGoal || !d.hasConsumed);
 
 class _StreakCard extends StatelessWidget {
   final List<TrackedDayEntity> days;
@@ -408,10 +298,6 @@ class _CaloriesTrendCard extends StatelessWidget {
     // Values are converted to the user's energy unit up front (#1362), so the
     // plotted line, the goal reference and the tooltip all read in kcal or kJ.
     final spots = <FlSpot>[];
-    final goals = <double>[];
-    // The goal line spans the whole window, so it would also rate days in it
-    // that have no goal (#1641).
-    final allHaveGoals = _allEatenDaysHaveGoals(days);
     // One key per calendar day: a 24-hour step skips a day across a
     // spring-forward (#1224).
     final windowDays = CalendarDayCalc.daysEnding(today, rangeDays);
@@ -421,11 +307,9 @@ class _CaloriesTrendCard extends StatelessWidget {
       final tracked = d?.caloriesTracked ?? 0;
       if (tracked > 0) loggedDays++;
       spots.add(FlSpot(i.toDouble(), EnergyDisplay.convert(context, tracked)));
-      if (d != null && allHaveGoals && d.hasGoal) {
-        goals.add(EnergyDisplay.convert(context, d.calorieGoal));
-      }
     }
-    final avgGoal = goals.isEmpty ? 0.0 : goals.reduce((a, b) => a + b) / goals.length;
+    final avgGoal =
+        EnergyDisplay.convert(context, averageCalorieGoal(days) ?? 0);
     final maxTracked = spots.fold<double>(0, (m, s) => s.y > m ? s.y : m);
     final maxY = [maxTracked, avgGoal].reduce((a, b) => a > b ? a : b) * 1.15 + 1;
     final unit = EnergyDisplay.unitLabel(context);
@@ -523,19 +407,14 @@ class _WaterTrendCard extends StatelessWidget {
     final text = Theme.of(context).textTheme;
     final color = palette.proteinColor;
     final spots = <FlSpot>[];
-    var sum = 0;
-    var loggedDays = 0;
     // One key per calendar day, as on the calorie card (#1224).
     final windowDays = CalendarDayCalc.daysEnding(today, rangeDays);
     for (int i = 0; i < rangeDays; i++) {
       final ml = waterByDay[windowDays[i]] ?? 0;
       spots.add(FlSpot(i.toDouble(), _toUnit(ml)));
-      if (ml > 0) {
-        sum += ml;
-        loggedDays++;
-      }
     }
-    final avgMl = loggedDays == 0 ? 0 : (sum / rangeDays).round();
+    final (averageMl: avgMl, :loggedDays) =
+        waterAverage(waterByDay, today, rangeDays);
     final goal = _toUnit(goalMl);
     // From a little under the period's lowest day to a little over its
     // highest (or the goal), so the days' differences fill the chart.
@@ -640,22 +519,10 @@ class _MacrosTrendCard extends StatelessWidget {
   });
 
   /// The day's intake averaged over every day of the range.
-  double _avg(Iterable<double?> values) {
-    final present = values.whereType<double>().toList();
-    if (present.isEmpty) return 0;
-    return present.reduce((a, b) => a + b) / rangeDays;
-  }
+  double _avg(Iterable<double?> values) => windowAverage(values, rangeDays);
 
-  /// The goal averaged over the days that have one. A day without a
-  /// tracked-day row has no goal rather than a goal of zero, so dividing
-  /// by the range showed a week with one day logged a seventh of the goal.
-  /// A stored goal of zero, which an import can bring in, counts as none
-  /// too, as on the calorie card.
-  double _avgGoal(Iterable<double?> values) {
-    final present = values.whereType<double>().where((g) => g > 0).toList();
-    if (present.isEmpty) return 0;
-    return present.reduce((a, b) => a + b) / present.length;
-  }
+  /// The goal averaged over the days that have one.
+  double _avgGoal(Iterable<double?> values) => averageGoal(values) ?? 0;
 
   @override
   Widget build(BuildContext context) {
@@ -663,7 +530,7 @@ class _MacrosTrendCard extends StatelessWidget {
     // The intake covers every day of the window. With eaten days in it that
     // have no goal (#1641) the goals cover fewer days than the intake, and
     // comparing the two would rate the days without one.
-    final allHaveGoals = _allEatenDaysHaveGoals(days);
+    final allHaveGoals = allEatenDaysHaveGoals(days);
     final goalDays = allHaveGoals
         ? days.where((d) => d.hasGoal)
         : const <TrackedDayEntity>[];

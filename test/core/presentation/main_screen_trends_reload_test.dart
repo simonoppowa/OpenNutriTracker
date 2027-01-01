@@ -218,7 +218,7 @@ void main() {
   testWidgets('a reload keeps the picked range, and shows no spinner over the '
       'page', (tester) async {
     await pumpOnTrends(tester);
-    await tester.tap(find.text('30d'));
+    await tester.tap(find.text('1M'));
     await settle(tester);
 
     setToday(1900);

@@ -55,6 +55,7 @@ import '../../helpers/fake_favourites.dart';
 import '../../helpers/fake_kept_barcodes.dart';
 import '../../helpers/shown_text.dart';
 import '../../helpers/test_l10n.dart';
+import '../../helpers/trends_tiles.dart';
 
 /// #1312: with "Show calories and macros" off, no main screen says an
 /// energy, carb or fat figure, in text or to a screen reader. With it on,
@@ -485,10 +486,49 @@ void main() {
     });
   });
 
+  for (final metric in ['macros', 'nutrients', 'water', 'weight']) {
+    testWidgets('the Trends page of $metric says no energy, carbs or fat when '
+        'off', (tester) async {
+      await pump(tester, const Scaffold(body: TrendsPage()), shown: false);
+      expect(trendsTile('calories'), findsNothing);
+
+      await openTrendsTile(tester, metric);
+      expectNoEnergyOrMacros(tester);
+      if (metric == 'macros') {
+        expect(find.text(l10nEn.proteinLabel), findsOneWidget);
+      }
+    });
+  }
+
+  for (final metric in ['calories', 'macros', 'nutrients']) {
+    testWidgets('switching the setting off empties an open Trends page of '
+        '$metric too', (tester) async {
+      final visibility = EnergyMacrosVisibilityProvider(shown: true);
+      addTearDown(visibility.dispose);
+      await pump(
+        tester,
+        const Scaffold(body: TrendsPage()),
+        shown: null,
+        visibility: visibility,
+      );
+      await openTrendsTile(tester, metric);
+      expectEnergyOrMacros(tester);
+
+      visibility.update(false);
+      await settle(tester);
+      expectNoEnergyOrMacros(
+        tester,
+        // Only the page's own title is left of it.
+        allowed: [if (metric == 'calories') l10nEn.trendsCaloriesLabel],
+      );
+    });
+  }
+
   testWidgets('the Trends nutrient menu offers what is left, no carbs or fat', (
     tester,
   ) async {
     await pump(tester, const Scaffold(body: TrendsPage()), shown: false);
+    await openTrendsTile(tester, 'nutrients');
 
     final menu = tester.widget<DropdownButton<TrendsNutrient>>(
       find.byType(DropdownButton<TrendsNutrient>),

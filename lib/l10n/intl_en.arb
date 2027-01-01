@@ -823,6 +823,39 @@
   "trendsPerWeekSuffix": "/week",
   "trendsWeeksToGoalLabel": "weeks to goal",
   "trendsWaterLabel": "Water",
+  "trendsMacrosLabel": "Macros",
+  "@trendsMacrosLabel": {
+    "description": "Trends: title of the tile and the page with the average carbs, fat and protein a day."
+  },
+  "trendsRangeWeekLabel": "1W",
+  "@trendsRangeWeekLabel": {
+    "description": "Trends: short label of the button for the last 7 days. The five range buttons share one row, so keep it to 2 or 3 characters."
+  },
+  "trendsRangeMonthLabel": "1M",
+  "@trendsRangeMonthLabel": {
+    "description": "Like trendsRangeWeekLabel, for the last 30 days."
+  },
+  "trendsRangeThreeMonthsLabel": "3M",
+  "@trendsRangeThreeMonthsLabel": {
+    "description": "Like trendsRangeWeekLabel, for the last 90 days."
+  },
+  "trendsRangeSixMonthsLabel": "6M",
+  "@trendsRangeSixMonthsLabel": {
+    "description": "Like trendsRangeWeekLabel, for the last 180 days."
+  },
+  "trendsRangeYearLabel": "1Y",
+  "@trendsRangeYearLabel": {
+    "description": "Like trendsRangeWeekLabel, for the last 365 days."
+  },
+  "trendsRangeTooltip": "Last {days} days",
+  "@trendsRangeTooltip": {
+    "description": "Trends: what a range button such as 1W stands for, shown on a long press and read by a screen reader.",
+    "placeholders": {
+      "days": {
+        "type": "int"
+      }
+    }
+  },
   "trendsChartOrderMoveUp": "Move {chart} up",
   "@trendsChartOrderMoveUp": {
     "description": "Tooltip and screen reader label of the up arrow beside a chart in Settings, Trends chart order. {chart} is the chart's heading, such as Weight.",
@@ -1922,7 +1955,7 @@
   "settingsThemeLabel": "Theme",
   "settingsThemeLightLabel": "Light",
   "settingsThemeSystemDefaultLabel": "System default",
-  "settingsTrendsChartOrderHelp": "Trends shows the charts in this order, from top to bottom. Use the arrows to move a chart.",
+  "settingsTrendsTileOrderHelp": "Trends shows the tiles in this order. Use the arrows to move a tile.",
   "settingsTrendsChartOrderLabel": "Trends chart order",
   "settingsTrendsChartOrderSubtitle": "Pick which chart comes first on Trends",
   "settingsUnitsLabel": "Units",

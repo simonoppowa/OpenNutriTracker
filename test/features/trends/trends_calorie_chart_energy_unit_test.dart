@@ -18,6 +18,7 @@ import 'package:opennutritracker/generated/l10n.dart';
 import 'package:provider/provider.dart';
 
 import '../../helpers/test_l10n.dart';
+import '../../helpers/trends_tiles.dart';
 
 // #1362: the Trends calorie chart and its tooltip must follow the energy
 // unit setting, as the rest of the app does.
@@ -99,6 +100,8 @@ Future<LineChart> _pumpCaloriesChart(
     ),
   );
   await tester.pump();
+  // The calorie card is on the page the calories tile opens.
+  await openTrendsTile(tester, 'calories');
   // The calorie card is the first line chart on the page.
   return tester.widgetList<LineChart>(find.byType(LineChart)).first;
 }
@@ -180,8 +183,10 @@ void main() {
       tester.view.physicalSize = const Size(1080, 9000);
       addTearDown(tester.view.reset);
       await _pumpCaloriesChart(tester, usesKilojoules: false);
+      await closeTrendsPage(tester);
       // Today alone.
       expect(find.text('${l10nEn.trendsBestStreakLabel} 1'), findsOneWidget);
+      await openTrendsTile(tester, 'macros');
       // The carbs of both days over the seven of the window, rounded.
       expect(find.text('43 g'), findsOneWidget);
       expect(find.textContaining('43 / '), findsNothing);
