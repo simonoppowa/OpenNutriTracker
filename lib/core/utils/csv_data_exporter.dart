@@ -91,6 +91,10 @@ class CsvDataExporter {
     // entry is in (#1562); `type` is then `snack`, which is where a build
     // without this column lists it.
     'extra_meal',
+    // Appended after them, so older files read the same. Mirrors
+    // `MealDBO.fixedTotals` (#705): `true` on a Quick Add saved without a
+    // weight, empty everywhere else.
+    'meal_fixed_totals',
   ];
 
   static const userActivityColumns = <String>[
@@ -189,6 +193,7 @@ class CsvDataExporter {
         _cell(meal.backendSource),
         _flag(meal.machineTranslatedName),
         _cell(ExtraMealName.clean(intake.extraMeal)),
+        _cell(meal.fixedTotals == true ? 'true' : null),
       ];
       buf.writeln(cells.join(','));
     }
@@ -303,6 +308,7 @@ class CsvDataExporter {
         machineTranslatedName: _parseFlag(row['meal_machine_translated_name']),
         nutriments: nutriments,
         dataVersion: _double(row['meal_data_version'])?.toInt(),
+        fixedTotals: row['meal_fixed_totals']?.trim() == 'true' ? true : null,
       );
       _checkDate(row, 'date_time');
       final loggedAt = _loggedAt(row, 'date_time');
@@ -510,7 +516,7 @@ class CsvDataExporter {
   static MealSourceDBO _parseMealSource(String? raw) {
     final name = (raw ?? '').toLowerCase().trim();
     for (final s in MealSourceDBO.values) {
-      if (s.name == name) return s;
+      if (s.name.toLowerCase() == name) return s;
     }
     return MealSourceDBO.unknown;
   }

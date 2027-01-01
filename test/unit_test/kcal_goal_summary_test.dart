@@ -5,7 +5,7 @@ import 'package:opennutritracker/core/domain/entity/user_gender_entity.dart';
 import 'package:opennutritracker/core/domain/entity/user_pal_entity.dart';
 import 'package:opennutritracker/core/domain/entity/user_weight_goal_entity.dart';
 import 'package:opennutritracker/core/utils/calc/calorie_goal_calc.dart';
-import 'package:opennutritracker/core/utils/calc/unit_calc.dart';
+import 'package:opennutritracker/core/utils/energy_unit.dart';
 
 /// The short "how today's target is built" summary (#1308). Its rows must
 /// add up to the target the rest of the app shows, in whole display units,
@@ -52,15 +52,11 @@ void main() {
       summary.rows.fold(0, (sum, row) => sum + row.value);
 
   void expectRowsAddUp(KcalGoalBreakdownEntity breakdown) {
-    for (final kilojoules in [false, true]) {
-      final summary = breakdown.summary(kilojoules: kilojoules);
-      final shownTotal =
-          (kilojoules
-                  ? UnitCalc.kcalToKj(breakdown.totalKcalGoal)
-                  : breakdown.totalKcalGoal)
-              .round();
-      expect(summary.total, shownTotal, reason: 'kilojoules: $kilojoules');
-      expect(sumOf(summary), summary.total, reason: 'kilojoules: $kilojoules');
+    for (final unit in EnergyUnit.values) {
+      final summary = breakdown.summary(unit);
+      final shownTotal = unit.fromKcal(breakdown.totalKcalGoal).round();
+      expect(summary.total, shownTotal, reason: unit.name);
+      expect(sumOf(summary), summary.total, reason: unit.name);
     }
   }
 

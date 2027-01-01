@@ -6,9 +6,11 @@ import 'package:opennutritracker/core/utils/navigation_options.dart';
 import 'package:opennutritracker/core/utils/schema_org_recipe_parser.dart';
 import 'package:opennutritracker/features/recipes/presentation/screens/recipe_file_import_screen.dart';
 import 'package:opennutritracker/features/settings/domain/opened_import_file.dart';
+import 'package:opennutritracker/features/settings/domain/usecase/import_recipes_json_usecase.dart';
 import 'package:opennutritracker/features/settings/presentation/bloc/export_import_bloc.dart';
 import 'package:opennutritracker/features/settings/presentation/widgets/export_import_error_text.dart';
 import 'package:opennutritracker/features/settings/presentation/widgets/opened_file_import_actions.dart';
+import 'package:opennutritracker/features/settings/presentation/widgets/recipe_photos_dialog.dart';
 import 'package:opennutritracker/generated/l10n.dart';
 import 'package:opennutritracker/core/utils/safe_url_launcher.dart';
 
@@ -44,8 +46,28 @@ class _ImportCustomFoodDataDialogState
 
   _ImportFormat _selectedFormat = _ImportFormat.csv;
 
+  /// From the user's yes to the photos until the import has finished. It can
+  /// take two minutes, and this dialog is the only place that says which
+  /// recipes got no photo, so until then it cannot be closed and nothing else
+  /// in it can be started.
+  bool _downloadingPhotos = false;
+
   @override
   Widget build(BuildContext context) {
+    return BlocListener<ExportImportBloc, ExportImportState>(
+      bloc: _exportImportBloc,
+      listenWhen: (_, state) => state is! ExportImportLoadingState,
+      listener: (_, _) {
+        if (_downloadingPhotos) setState(() => _downloadingPhotos = false);
+      },
+      child: PopScope(
+        canPop: !_downloadingPhotos,
+        child: _buildDialog(context),
+      ),
+    );
+  }
+
+  Widget _buildDialog(BuildContext context) {
     final openedFile = widget.openedFile;
     return AlertDialog(
       // A damaged file can list more problems than fit.
@@ -75,7 +97,7 @@ class _ImportCustomFoodDataDialogState
                   ),
                 ],
                 selected: {_selectedFormat},
-                onSelectionChanged: (next) {
+                onSelectionChanged: _downloadingPhotos ? null : (next) {
                   setState(() {
                     _selectedFormat = next.first;
                   });
@@ -201,6 +223,7 @@ class _ImportCustomFoodDataDialogState
                   context,
                   summary,
                   state.errorMessages,
+                  missingPhotos: state.missingPhotos,
                 );
               } else if (state is RecipeFileReviewState) {
                 return _buildRecipeFileReview(context, state.content);
@@ -235,7 +258,10 @@ class _ImportCustomFoodDataDialogState
         (
           identifier: 'opened-file-import-recipes',
           label: S.of(context).importRecipesJsonAction,
-          event: ImportRecipesJsonEvent(filePath: file.path),
+          event: ImportRecipesJsonEvent(
+            filePath: file.path,
+            askAboutPhotos: _askAboutPhotos,
+          ),
         ),
       ],
     );
@@ -266,20 +292,29 @@ class _ImportCustomFoodDataDialogState
   List<Widget> _buildJsonActions(BuildContext context) {
     return _scrollableActions(context, <Widget>[
       TextButton(
-        onPressed: () => _exportImportBloc.add(DownloadSampleJsonEvent()),
+        onPressed: _downloadingPhotos
+            ? null
+            : () => _exportImportBloc.add(DownloadSampleJsonEvent()),
         child: Text(S.of(context).downloadSampleJsonAction),
       ),
       TextButton(
-        onPressed: () => _exportImportBloc.add(ImportMealsJsonEvent()),
+        onPressed: _downloadingPhotos
+            ? null
+            : () => _exportImportBloc.add(ImportMealsJsonEvent()),
         child: Text(S.of(context).importMealsJsonAction),
       ),
       TextButton(
-        onPressed: () =>
-            _exportImportBloc.add(DownloadSampleRecipesJsonEvent()),
+        onPressed: _downloadingPhotos
+            ? null
+            : () => _exportImportBloc.add(DownloadSampleRecipesJsonEvent()),
         child: Text(S.of(context).downloadSampleRecipesJsonAction),
       ),
       TextButton(
-        onPressed: () => _exportImportBloc.add(ImportRecipesJsonEvent()),
+        onPressed: _downloadingPhotos
+            ? null
+            : () => _exportImportBloc.add(
+                ImportRecipesJsonEvent(askAboutPhotos: _askAboutPhotos),
+              ),
         child: Text(S.of(context).importRecipesJsonAction),
       ),
     ]);
@@ -436,8 +471,9 @@ class _ImportCustomFoodDataDialogState
   Widget _successColumnWithErrors(
     BuildContext context,
     String summary,
-    List<String> errors,
-  ) {
+    List<String> errors, {
+    List<MissingRecipePhoto> missingPhotos = const [],
+  }) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -461,6 +497,20 @@ class _ImportCustomFoodDataDialogState
                 style: Theme.of(context).textTheme.bodySmall?.copyWith(
                       color: Theme.of(context).colorScheme.error,
                     ),
+              ),
+            ),
+        ],
+        if (missingPhotos.isNotEmpty) ...[
+          const SizedBox(height: 12),
+          Text(S.of(context).importRecipePhotosMissingLabel),
+          const SizedBox(height: 4),
+          for (final missing in missingPhotos)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 4),
+              child: Text(
+                '${missing.recipeName}: '
+                '${recipePhotoProblemText(S.of(context), missing.problem)}',
+                style: Theme.of(context).textTheme.bodySmall,
               ),
             ),
         ],
@@ -506,5 +556,16 @@ class _ImportCustomFoodDataDialogState
           ),
       ],
     );
+  }
+
+  Future<bool?> _askAboutPhotos(List<String> hosts) async {
+    // Closing this dialog while the file was being read cancels the import.
+    if (!mounted) return null;
+    final answer = await showDialog<bool>(
+      context: context,
+      builder: (_) => RecipePhotosDialog(hosts: hosts),
+    );
+    if (answer == true && mounted) setState(() => _downloadingPhotos = true);
+    return answer;
   }
 }

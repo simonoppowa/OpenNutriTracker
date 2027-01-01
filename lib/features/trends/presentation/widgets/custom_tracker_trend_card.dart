@@ -6,12 +6,12 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:opennutritracker/core/domain/entity/custom_tracker_day_entity.dart';
 import 'package:opennutritracker/core/presentation/widgets/app_card.dart';
+import 'package:opennutritracker/core/presentation/widgets/chart_touch.dart';
 import 'package:opennutritracker/core/presentation/widgets/nearest_day_line_chart.dart';
 import 'package:opennutritracker/core/styles/app_palette.dart';
 import 'package:opennutritracker/core/styles/dimens.dart';
-import 'package:opennutritracker/core/utils/calc/calendar_day_calc.dart';
-import 'package:opennutritracker/core/utils/calc/day_boundary_calc.dart';
 import 'package:opennutritracker/features/custom_trackers/presentation/widgets/custom_tracker_icon_display.dart';
+import 'package:opennutritracker/features/trends/presentation/trends_overview_calc.dart';
 import 'package:opennutritracker/generated/l10n.dart';
 
 /// How often one custom tracker, picked from a menu, was logged on each day of
@@ -20,9 +20,16 @@ import 'package:opennutritracker/generated/l10n.dart';
 /// It counts and concludes nothing (#1081): no goal, average or direction, and
 /// one colour whatever the count. A day without an entry is a gap that is
 /// called "nothing logged", never a 0.
-class CustomTrackerTrendCard extends StatefulWidget {
+class CustomTrackerTrendCard extends StatelessWidget {
+  /// The longest window a screen reader is read day by day.
+  static const _maxDaysReadOut = 7;
+
   /// At least one.
   final List<CustomTrackerCountsEntity> trackers;
+
+  /// The id of the one of [trackers] to show, see [shownOf].
+  final String? pickedId;
+  final ValueChanged<String?> onPicked;
   final DateTime today; // the Diary's logical today (#139), the window's end
   final int windowDays;
   final AppPalette palette;
@@ -30,35 +37,26 @@ class CustomTrackerTrendCard extends StatefulWidget {
   const CustomTrackerTrendCard({
     super.key,
     required this.trackers,
+    required this.pickedId,
+    required this.onPicked,
     required this.today,
     required this.windowDays,
     required this.palette,
   });
 
-  @override
-  State<CustomTrackerTrendCard> createState() => _CustomTrackerTrendCardState();
-}
-
-class _CustomTrackerTrendCardState extends State<CustomTrackerTrendCard>
-    with AutomaticKeepAliveClientMixin {
-  /// The longest window a screen reader is read day by day.
-  static const _maxDaysReadOut = 7;
-
-  /// The picked tracker's id, which a rename keeps.
-  String? _pickedId;
-
-  // The page's list drops a card that is scrolled away, and the pick with it.
-  @override
-  bool get wantKeepAlive => true;
+  /// The one with [pickedId], or the first of [trackers] while nothing is
+  /// picked or the picked one is deleted.
+  static CustomTrackerCountsEntity shownOf(
+    List<CustomTrackerCountsEntity> trackers,
+    String? pickedId,
+  ) =>
+      trackers.where((t) => t.tracker.id == pickedId).firstOrNull ??
+      trackers.first;
 
   @override
   Widget build(BuildContext context) {
-    super.build(context);
     final text = Theme.of(context).textTheme;
-    // The picked one can be deleted while the page is open.
-    final picked =
-        widget.trackers.where((t) => t.tracker.id == _pickedId).firstOrNull ??
-        widget.trackers.first;
+    final shown = shownOf(trackers, pickedId);
 
     return AppCard(
       padding: const EdgeInsets.all(Dimens.spacing20),
@@ -75,13 +73,12 @@ class _CustomTrackerTrendCardState extends State<CustomTrackerTrendCard>
           Semantics(
             identifier: 'trends-custom-tracker-picker',
             child: DropdownButton<String>(
-              value: picked.tracker.id,
+              value: shown.tracker.id,
               isExpanded: true,
               // As high as the text needs: large text can take two lines.
               itemHeight: null,
               items: [
-                for (final CustomTrackerCountsEntity(:tracker)
-                    in widget.trackers)
+                for (final CustomTrackerCountsEntity(:tracker) in trackers)
                   DropdownMenuItem(
                     value: tracker.id,
                     child: Row(
@@ -99,53 +96,51 @@ class _CustomTrackerTrendCardState extends State<CustomTrackerTrendCard>
                     ),
                   ),
               ],
-              onChanged: (id) => setState(() => _pickedId = id),
+              onChanged: onPicked,
             ),
           ),
           const SizedBox(height: Dimens.spacing16),
-          ..._content(context, picked),
+          ..._content(context, shown),
         ],
       ),
     );
   }
 
-  List<Widget> _content(
-    BuildContext context,
-    CustomTrackerCountsEntity picked,
-  ) {
+  List<Widget> _content(BuildContext context, CustomTrackerCountsEntity shown) {
     final s = S.of(context);
     final muted = Theme.of(
       context,
-    ).textTheme.bodySmall?.copyWith(color: widget.palette.textMuted);
-    // One key per calendar day, as on the calorie card (#1224).
-    final window = CalendarDayCalc.daysEnding(widget.today, widget.windowDays);
-    final counts = [
-      for (final day in window)
-        picked.countByDay[DayBoundaryCalc.dayKeyOf(day, 0)] ?? 0,
-    ];
-    final logged = counts.where((count) => count > 0);
-    if (logged.isEmpty) {
+    ).textTheme.bodySmall?.copyWith(color: palette.textMuted);
+    final (:window, :counts, :loggedDays, total: _, :most) = trackerWindow(
+      shown.countByDay,
+      today: today,
+      windowDays: windowDays,
+    );
+    if (loggedDays == 0) {
       return [Text(s.customTrackerPeriodEmptyLabel, style: muted)];
     }
-    final most = logged.reduce(max);
 
     return [
       Semantics(
         // Of its own, or the days are read out as part of the card's title.
         container: true,
         label: [
-          picked.tracker.name,
+          shown.tracker.name,
           if (window.length <= _maxDaysReadOut)
-            for (final (i, day) in window.indexed) _dayText(s, day, counts[i]),
+            for (final (i, day) in window.indexed)
+              _dayText(context, day, counts[i]),
         ].join('\n'),
-        child: SizedBox(height: 140, child: _chart(window, counts, most)),
+        child: SizedBox(
+          height: 140,
+          child: _chart(context, window, counts, most),
+        ),
       ),
       const SizedBox(height: Dimens.spacing12),
       Text(
-        s.customTrackerChartSummary(logged.length, window.length, most),
+        s.customTrackerChartSummary(loggedDays, window.length, most),
         style: muted,
       ),
-      if (logged.length < window.length) ...[
+      if (loggedDays < window.length) ...[
         const SizedBox(height: Dimens.spacing4),
         Text(s.customTrackerChartGapNote, style: muted),
       ],
@@ -157,9 +152,18 @@ class _CustomTrackerTrendCardState extends State<CustomTrackerTrendCard>
   /// Drawn as the lines below the points of an invisible line, so that a touch
   /// picks the nearest day as on the other charts, also where a bar is a
   /// pixel wide.
-  Widget _chart(List<DateTime> window, List<int> counts, int most) {
-    final s = S.of(context);
-    final colors = Theme.of(context).colorScheme;
+  Widget _chart(
+    BuildContext context,
+    List<DateTime> window,
+    List<int> counts,
+    int most,
+  ) {
+    final accent = Theme.of(context).colorScheme.primary;
+    final touch = labelledTouch(
+      context,
+      (spot) =>
+          _dayText(context, window[spot.x.toInt()], counts[spot.x.toInt()]),
+    );
     const nothing = Colors.transparent;
 
     return LayoutBuilder(
@@ -173,26 +177,14 @@ class _CustomTrackerTrendCardState extends State<CustomTrackerTrendCard>
           gridData: const FlGridData(show: false),
           borderData: FlBorderData(show: false),
           titlesData: const FlTitlesData(show: false),
-          lineTouchData: LineTouchData(
-            getTouchedSpotIndicator: (_, indexes) => [
-              for (final _ in indexes)
-                const TouchedSpotIndicatorData(
-                  FlLine(color: nothing),
-                  FlDotData(show: false),
-                ),
+          lineTouchData: touch.copyWith(
+            // A dot on the baseline would read as a 0.
+            getTouchedSpotIndicator: (bar, indexes) => [
+              for (final i in indexes)
+                counts[i] == 0
+                    ? null
+                    : touch.getTouchedSpotIndicator(bar, [i]).single,
             ],
-            touchTooltipData: LineTouchTooltipData(
-              fitInsideHorizontally: true,
-              fitInsideVertically: true,
-              getTooltipColor: (_) => colors.inverseSurface,
-              getTooltipItems: (spots) => [
-                for (final spot in spots)
-                  LineTooltipItem(
-                    _dayText(s, window[spot.x.toInt()], counts[spot.x.toInt()]),
-                    TextStyle(color: colors.onInverseSurface),
-                  ),
-              ],
-            ),
           ),
           lineBarsData: [
             LineChartBarData(
@@ -205,7 +197,9 @@ class _CustomTrackerTrendCardState extends State<CustomTrackerTrendCard>
                     count == 0 ? 0 : max(count.toDouble(), most * 0.03),
                   ),
               ],
-              color: nothing,
+              // A gradient and no colour, so that the touched dot is not
+              // invisible as well.
+              gradient: const LinearGradient(colors: [nothing, nothing]),
               barWidth: 0,
               dotData: const FlDotData(show: false),
               belowBarData: BarAreaData(
@@ -215,7 +209,7 @@ class _CustomTrackerTrendCardState extends State<CustomTrackerTrendCard>
                   show: true,
                   checkToShowSpotLine: (spot) => spot.y > 0,
                   flLineStyle: FlLine(
-                    color: colors.primary,
+                    color: accent,
                     strokeWidth: (constraints.maxWidth / window.length * 0.6)
                         .clamp(1, 24),
                   ),
@@ -228,7 +222,8 @@ class _CustomTrackerTrendCardState extends State<CustomTrackerTrendCard>
     );
   }
 
-  String _dayText(S s, DateTime day, int count) {
+  String _dayText(BuildContext context, DateTime day, int count) {
+    final s = S.of(context);
     final date = DateFormat.MMMEd(
       Localizations.localeOf(context).toLanguageTag(),
     ).format(day);

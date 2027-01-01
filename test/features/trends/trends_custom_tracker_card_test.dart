@@ -2,25 +2,23 @@ import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:opennutritracker/core/domain/entity/body_fat_log_entity.dart';
 import 'package:opennutritracker/core/domain/entity/body_weight_unit_entity.dart';
 import 'package:opennutritracker/core/domain/entity/custom_tracker_day_entity.dart';
 import 'package:opennutritracker/core/domain/entity/custom_tracker_entity.dart';
-import 'package:opennutritracker/core/styles/app_palette.dart';
 import 'package:opennutritracker/core/utils/calc/day_boundary_calc.dart';
 import 'package:opennutritracker/core/utils/energy_unit_provider.dart';
 import 'package:opennutritracker/core/utils/locator.dart';
 import 'package:opennutritracker/features/trends/presentation/bloc/trends_bloc.dart';
 import 'package:opennutritracker/features/trends/presentation/trends_page.dart';
-import 'package:opennutritracker/features/trends/presentation/widgets/body_fat_card.dart';
 import 'package:opennutritracker/features/trends/presentation/widgets/custom_tracker_trend_card.dart';
 import 'package:opennutritracker/generated/l10n.dart';
 import 'package:provider/provider.dart';
 
 import '../../helpers/seeded_trends_bloc.dart';
 import '../../helpers/test_l10n.dart';
+import '../../helpers/trends_tiles.dart';
 
-// #1304: one chart on Trends for how often the picked custom tracker was
+// #1304: one tile and page on Trends for how often the picked custom tracker was
 // logged on each day. A day without an entry is "nothing logged", not a 0.
 
 final _today = DateTime(2026, 6, 15);
@@ -43,7 +41,6 @@ TrendsLoaded _state(
   List<CustomTrackerCountsEntity> trackers, {
   int windowDays = 7,
   int dayStartMinutes = 0,
-  List<BodyFatLogEntity> bodyFat = const [],
 }) => TrendsLoaded(
   rangeDays: windowDays,
   windowDays: windowDays,
@@ -56,7 +53,6 @@ TrendsLoaded _state(
   waterGoalMl: 2000,
   dayStartMinutes: dayStartMinutes,
   customTrackers: trackers,
-  bodyFat: bodyFat,
 );
 
 Future<SeededTrendsBloc> _pump(
@@ -65,7 +61,7 @@ Future<SeededTrendsBloc> _pump(
   Size surface = const Size(400, 3000),
   double textScale = 1,
   DateTime? now,
-  Widget page = const TrendsPage(),
+  bool open = true,
 }) async {
   tester.view.physicalSize = surface;
   tester.view.devicePixelRatio = 1;
@@ -89,15 +85,21 @@ Future<SeededTrendsBloc> _pump(
           maxScaleFactor: textScale,
           child: child!,
         ),
-        home: Scaffold(body: page),
+        home: const Scaffold(body: TrendsPage()),
       ),
     ),
   );
   await tester.pump();
+  if (open) await openTrendsTile(tester, 'custom-trackers');
   return bloc;
 }
 
 final _card = find.byType(CustomTrackerTrendCard);
+
+final _tile = trendsTile('custom-trackers');
+
+Finder _inTile(String text) =>
+    find.descendant(of: _tile, matching: find.text(text));
 
 Finder _inCard(Finder finder) => find.descendant(of: _card, matching: finder);
 
@@ -146,10 +148,10 @@ void main() {
   testWidgets('without a tracker, or switched off, there is no trace of them', (
     tester,
   ) async {
-    await _pump(tester, _state([]));
+    await _pump(tester, _state([]), open: false);
 
-    expect(find.byType(TrendsPage), findsOneWidget);
-    expect(_card, findsNothing);
+    expect(trendsTile('water'), findsOneWidget);
+    expect(_tile, findsNothing);
     expect(find.text(l10nEn.customTrackersLabel), findsNothing);
   });
 
@@ -245,9 +247,6 @@ void main() {
       ]),
       surface: const Size(400, 900),
     );
-    await tester.scrollUntilVisible(_card, 300);
-    await tester.ensureVisible(_card);
-    await tester.pumpAndSettle();
     expect(_inCard(find.text('No. 1')), findsOneWidget);
 
     await _pick(tester, 'Tea');
@@ -272,21 +271,83 @@ void main() {
     );
   });
 
-  testWidgets('the pick stays when a card appears above', (tester) async {
-    final trackers = [
-      _tracker('a', {'2026-06-15': 1}, name: 'Coffee'),
-      _tracker('b', {'2026-06-15': 5}, name: 'Tea'),
-    ];
-    final bloc = await _pump(tester, _state(trackers));
-    await _pick(tester, 'Tea');
-    expect(_bars(tester).last, 5);
-
-    bloc.show(
-      _state(trackers, bodyFat: [BodyFatLogEntity(day: _today, percent: 20)]),
+  testWidgets('the tile shows the picked tracker as its page does, and the '
+      'pick outlives the page', (tester) async {
+    await _pump(
+      tester,
+      _state([
+        _tracker('a', {'2026-06-15': 1}, name: 'Coffee'),
+        _tracker('b', {
+          '2026-06-08': 9, // the day before the window
+          '2026-06-12': 3,
+          '2026-06-15': 2,
+        }, name: 'Tea'),
+        _tracker('c', {'2026-05-01': 4}, name: 'Walk'),
+      ]),
+      open: false,
     );
+    expect(_inTile('Coffee'), findsOneWidget);
+    expect(_inTile(l10nEn.customTrackerEntryCountLabel(1)), findsOneWidget);
+
+    await openTrendsTile(tester, 'custom-trackers');
+    await _pick(tester, 'Tea');
+    final summary = l10nEn.customTrackerChartSummary(2, 7, 3);
+    expect(_inCard(find.text(summary)), findsOneWidget);
+    await closeTrendsPage(tester);
+    expect(_inTile('Tea'), findsOneWidget);
+    expect(_inTile(l10nEn.customTrackerEntryCountLabel(5)), findsOneWidget);
+    expect(_inTile(summary), findsOneWidget);
+
+    await openTrendsTile(tester, 'custom-trackers');
+    expect(_bars(tester).last, 2);
+
+    // Nothing in the range: no 0 on the tile either.
+    await _pick(tester, 'Walk');
+    await closeTrendsPage(tester);
+    expect(_inTile('–'), findsOneWidget);
+    expect(_inTile(l10nEn.customTrackerPeriodEmptyLabel), findsOneWidget);
+    expect(
+      find.descendant(of: _tile, matching: find.textContaining('0')),
+      findsNothing,
+    );
+  });
+
+  testWidgets('an open page survives the last tracker going', (tester) async {
+    final bloc = await _pump(
+      tester,
+      _state([
+        _tracker('Tea', {'2026-06-15': 1}),
+      ]),
+    );
+
+    bloc.show(_state([]));
     await tester.pumpAndSettle();
-    expect(find.byType(BodyFatCard), findsOneWidget);
-    expect(_bars(tester).last, 5);
+    expect(tester.takeException(), isNull);
+    expect(_card, findsNothing);
+    await closeTrendsPage(tester);
+    expect(_tile, findsNothing);
+  });
+
+  testWidgets('a touch marks a day with an entry, and puts no point at 0 on '
+      'one without', (tester) async {
+    await _pump(
+      tester,
+      _state([
+        _tracker('Tea', {'2026-06-12': 3}),
+      ]),
+    );
+    final data = _chart(tester);
+    final marks = data.lineTouchData.getTouchedSpotIndicator(
+      data.lineBarsData.single,
+      [2, 3],
+    );
+
+    expect(marks.first, isNull);
+    final line = data.lineBarsData.single;
+    final dot =
+        marks.last!.touchedSpotDotData.getDotPainter(line.spots[3], 0, line, 3)
+            as FlDotCirclePainter;
+    expect(dot.color, Theme.of(tester.element(_card)).colorScheme.primary);
   });
 
   testWidgets('one colour for a low and a very high count', (tester) async {
@@ -365,7 +426,8 @@ void main() {
   testWidgets('large text and a very long name fit a narrow screen', (
     tester,
   ) async {
-    final name = 'Kopfschmerztablette nach dem Mittagessen ' * 5;
+    const name = 'Kopfschmerztablette nach dem Mittagessen';
+    expect(name.length, CustomTrackerEntity.maxNameLength);
     final trackers = [
       _tracker('a', {'2026-06-15': 1}, name: name),
       _tracker('b', {}, name: 'Tea'),
@@ -375,16 +437,6 @@ void main() {
       _state(trackers),
       surface: const Size(320, 1200),
       textScale: 3,
-      // Alone: the other cards are not what is checked here.
-      page: SingleChildScrollView(
-        padding: const EdgeInsets.all(16),
-        child: CustomTrackerTrendCard(
-          trackers: trackers,
-          today: _today,
-          windowDays: 7,
-          palette: AppPalette.light,
-        ),
-      ),
     );
     expect(_inCard(find.byType(LineChart)), findsOneWidget);
     expect(tester.takeException(), isNull);
@@ -392,6 +444,29 @@ void main() {
     await _pick(tester, 'Tea');
     expect(tester.takeException(), isNull);
   });
+
+  for (final scale in [1.0, 1.4, 2.0]) {
+    testWidgets('the tile fits a 360x640 phone at ${scale}x', (tester) async {
+      await _pump(
+        tester,
+        _state([
+          _tracker('a', {
+            '2026-06-14': 12345,
+            '2026-06-15': 12345,
+          }, name: 'Kopfschmerztablette nach Mittag'),
+        ], windowDays: 365),
+        surface: const Size(360, 640),
+        textScale: scale,
+      );
+      expect(tester.takeException(), isNull);
+      await closeTrendsPage(tester);
+      expect(
+        _inTile(l10nEn.customTrackerEntryCountLabel(24690)),
+        findsOneWidget,
+      );
+      expect(tester.takeException(), isNull);
+    });
+  }
 
   testWidgets('a screen reader gets a week day by day, and the summary of a '
       'longer period', (tester) async {

@@ -84,6 +84,13 @@ class MealDBO extends HiveObject {
   @HiveField(17)
   final int? dataVersion;
 
+  /// See `MealEntity.fixedTotals` (#705). True only on a Quick Add entry
+  /// saved without a weight; null everywhere else, including every row
+  /// written before the field existed, which reads as false. Copied through
+  /// JSON and CSV exports so a restored entry stays a fixed total.
+  @HiveField(18)
+  final bool? fixedTotals;
+
   /// Rows at this version or above carry every micronutrient in the app's
   /// units: milligrams for the minerals, cholesterol and vitamins C, B6 and
   /// niacin, micrograms for vitamins A, D and B12. Below it (null included)
@@ -116,6 +123,7 @@ class MealDBO extends HiveObject {
     this.backendSource,
     this.machineTranslatedName,
     this.dataVersion,
+    this.fixedTotals,
   });
 
   /// Entities always carry app units — every remote mapping converts on
@@ -141,10 +149,17 @@ class MealDBO extends HiveObject {
         backendSource: mealEntity.backendSource,
         machineTranslatedName: mealEntity.machineTranslatedName,
         dataVersion: currentDataVersion,
+        fixedTotals: mealEntity.fixedTotals ? true : null,
       );
 
-  factory MealDBO.fromJson(Map<String, dynamic> json) =>
-      _$MealDBOFromJson(json);
+  /// The key that marks an AI estimate in a JSON export; see [toJson].
+  static const aiEstimateJsonKey = 'aiEstimate';
+
+  factory MealDBO.fromJson(Map<String, dynamic> json) => _$MealDBOFromJson(
+    json[aiEstimateJsonKey] == true
+        ? {...json, 'source': MealSourceDBO.aiEstimate.name}
+        : json,
+  );
 
   /// Used only by the JSON export, which reaches every meal through here:
   /// intakes, saved custom meals, recipe ingredients and favourites.
@@ -153,9 +168,22 @@ class MealDBO extends HiveObject {
   /// `javascript:` URL, which 2.6.0 tolerates on display, but a backup
   /// carrying either brings back the #1456 crash when it is restored onto
   /// 2.5.0 or older.
-  Map<String, dynamic> toJson() => _$MealDBOToJson(this)
-    ..['mealQuantity'] = mealQuantity?.withDotDecimal()
-    ..['url'] = normalizeWebUrl(url);
+  ///
+  /// An AI estimate goes out as source `unknown` with [aiEstimateJsonKey]
+  /// beside it (#1640). An older app throws on a source it does not know and
+  /// refuses the whole backup; it ignores a key it does not know. It then
+  /// keeps the entry and shows no source, which is less than the truth and
+  /// not a false one.
+  Map<String, dynamic> toJson() {
+    final json = _$MealDBOToJson(this)
+      ..['mealQuantity'] = mealQuantity?.withDotDecimal()
+      ..['url'] = normalizeWebUrl(url);
+    if (source == MealSourceDBO.aiEstimate) {
+      json['source'] = MealSourceDBO.unknown.name;
+      json[aiEstimateJsonKey] = true;
+    }
+    return json;
+  }
 }
 
 @HiveType(typeId: 14)
@@ -169,7 +197,11 @@ enum MealSourceDBO {
   @HiveField(3)
   fdc,
   @HiveField(4)
-  recipe;
+  recipe,
+
+  /// A build without this value reads index 5 as [unknown].
+  @HiveField(5)
+  aiEstimate;
 
   factory MealSourceDBO.fromMealSourceEntity(MealSourceEntity entity) {
     MealSourceDBO mealSourceDBO;
@@ -188,6 +220,9 @@ enum MealSourceDBO {
         break;
       case MealSourceEntity.recipe:
         mealSourceDBO = MealSourceDBO.recipe;
+        break;
+      case MealSourceEntity.aiEstimate:
+        mealSourceDBO = MealSourceDBO.aiEstimate;
         break;
     }
     return mealSourceDBO;

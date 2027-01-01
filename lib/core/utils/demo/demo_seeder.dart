@@ -319,14 +319,16 @@ Future<void> seedDemoData(DemoSeedOptions options) async {
 ///
 /// The samples go first: the profile's wipe clears the demo flag, and with
 /// it the banner that would let the user retry if the rest failed.
-Future<void> _wipeActiveProfileAndDemoContent() async {
+///
+/// Returns what [DeleteAllUserDataUsecase.deleteAll] does.
+Future<bool> _wipeActiveProfileAndDemoContent() async {
   await removeSampleContent(locator<HiveDBProvider>());
   final wipe = locator<DeleteAllUserDataUsecase>();
   if (locator<GetProfilesUsecase>().getProfiles().length > 1) {
     await _cancelFastingAlarm();
-    await wipe.clearActiveProfile();
+    return wipe.clearActiveProfile();
   } else {
-    await wipe.deleteAll();
+    return wipe.deleteAll();
   }
 }
 
@@ -357,12 +359,15 @@ Future<void> _cancelFastingAlarm() async {
 /// need to fall back to the same blank slate `bootstrapActiveProfile`
 /// creates on first run, so a subsequent real onboarding starts from
 /// nothing.
-Future<void> exitDemoMode() async {
+///
+/// Returns false when sample meals exported to the health store may still be
+/// there (see [DeleteAllUserDataUsecase.deleteAll]).
+Future<bool> exitDemoMode() async {
   final active = locator<GetProfilesUsecase>().getActiveProfile();
 
-  await _wipeActiveProfileAndDemoContent();
+  final exportCleared = await _wipeActiveProfileAndDemoContent();
 
-  if (active == null) return;
+  if (active == null) return exportCleared;
   if (active.imagePath != null) {
     await UserImageStorage.delete(active.imagePath!);
   }
@@ -375,6 +380,7 @@ Future<void> exitDemoMode() async {
       imagePath: null,
     ),
   );
+  return exportCleared;
 }
 
 /// 178cm / 87kg puts BMI at ~27.5 ("overweight") — solidly outside the

@@ -23,8 +23,6 @@
       }
     }
   },
-  "foodSourcesAlwaysEnabledLabel": "常に有効",
-  "foodSourcesHelpText": "以下のデータベースから食品を検索します。商品検索とバーコード検索に使うOpen Food Factsは常に有効です。",
   "machineTranslatedNameHint": "自動翻訳された名称です",
   "measureUnitBar": "{count, plural, one{本} other{本}}",
   "@measureUnitBar": {
@@ -671,17 +669,6 @@
     }
   },
   "onboardingGoalSuggestedBadge": "おすすめ",
-  "onboardingGoalSuggestionBmi": "BMIは{bmi}で、WHOの分類では「{status}」に該当します。",
-  "@onboardingGoalSuggestionBmi": {
-    "placeholders": {
-      "bmi": {
-        "type": "String"
-      },
-      "status": {
-        "type": "String"
-      }
-    }
-  },
   "onboardingGoalSuggestionTarget": "入力した目標体重に基づく提案です。",
   "onboardingHeightExampleHintCm": "例：170",
   "onboardingHeightExampleHintFt": "例：5.8",
@@ -1553,7 +1540,6 @@
   "aiConsentChangeProviderNote": "プロバイダーは後から変更できます。各プロバイダーの利用規約は設定で確認できます。この機能を使うまで、入力した内容や撮影した写真が送信されることはありません。",
   "aiConsentOwnServerCheckNote": "サーバーのアドレスを保存すると、利用可能なモデルをサーバーに問い合わせ、設定を一度確認します。確認にはアプリが用意した定型の例文とサンプル写真だけを使い、ご自身のデータは一切使いません。",
   "aiConsentAgreeLabel": "理解しました",
-  "aiAssistDisclosureCommon": "食事日記やプロフィールは一切送信されません。栄養成分値には常に食品データベースの値を使い、AIモデルが生成した値は使いません。APIキーはこの端末にのみ保存されます。OpenNutriTrackerの運営側にキーが伝わることはなく、運営側がAPIの利用料を負担することもありません。",
   "aiAssistDisclosureAnthropic": "APIキーを保存してこの機能を使うと、「まとめて追加」画面で入力したテキストや、読み取り用に選んだ写真がAnthropicに送信されます。写真はそのリクエストのためだけに送信され、保存されません。",
   "aiAssistDisclosureOpenRouter": "APIキーを保存してこの機能を使うと、「まとめて追加」画面で入力したテキストや、読み取り用に選んだ写真がOpenRouterに送信されます。OpenRouterは、選択したモデルの提供元にその内容を転送します。リクエストのたびにアカウントの識別情報も提供元に転送されます。この転送は無効にできません。OpenRouterは、不正利用の検出、セキュリティの確保、請求、法令遵守に必要な場合を除き、転送後に送信内容を保持しません。モデルの提供元は、受け取った内容を独自のポリシーに基づいて保持します。",
   "aiAssistDisclosureOpenAI": "APIキーを保存してこの機能を使うと、「まとめて追加」画面で入力したテキストや、読み取り用に選んだ写真がOpenAIに送信されます。OpenAIは、不正利用の監視のために送信内容を最長30日間保持します。法令で求められる場合や、自社のサービスや第三者を被害から守るために合理的に必要な場合は、さらに長く保持します。",

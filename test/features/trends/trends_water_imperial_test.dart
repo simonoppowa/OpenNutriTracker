@@ -8,6 +8,7 @@ import 'package:opennutritracker/features/trends/presentation/bloc/trends_bloc.d
 
 import '../../helpers/seeded_trends_bloc.dart';
 import '../../helpers/test_l10n.dart';
+import '../../helpers/trends_tiles.dart';
 
 // #1306: the Trends water card follows the food unit preference, the way
 // the calorie card follows the energy unit (#1362).
@@ -37,6 +38,8 @@ Future<void> _pump(WidgetTester tester, {required bool imperial}) async {
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
   await pumpSeededTrends(tester, _loaded(imperial: imperial));
+  // The water card is on the page the water tile opens.
+  await openTrendsTile(tester, 'water');
 }
 
 /// The water card's chart is the only one with today's water as its last

@@ -14,7 +14,7 @@ void main() {
       // started measuring.
       final properties =
           (_itemProps['properties'] as Map).keys.cast<String>().toSet();
-      expect(properties, {'query', 'quantity', 'unit', 'portion'});
+      expect(properties, {'query', 'user_query', 'quantity', 'unit', 'portion'});
       expect(_itemProps['additionalProperties'], isFalse);
     });
 

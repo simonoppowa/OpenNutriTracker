@@ -23,8 +23,6 @@
       }
     }
   },
-  "foodSourcesAlwaysEnabledLabel": "Sempre activada",
-  "foodSourcesHelpText": "Els resultats de la cerca provenen d'aquestes bases de dades d'aliments. Open Food Facts s'utilitza per a la cerca de productes i de codis de barres i sempre està activada.",
   "machineTranslatedNameHint": "Nom traduït automàticament",
   "measureUnitBar": "{count, plural, one{barreta} other{barretes}}",
   "@measureUnitBar": {
@@ -671,17 +669,6 @@
     }
   },
   "onboardingGoalSuggestedBadge": "Suggerit",
-  "onboardingGoalSuggestionBmi": "El vostre IMC és de {bmi} — OMS: {status}.",
-  "@onboardingGoalSuggestionBmi": {
-    "placeholders": {
-      "bmi": {
-        "type": "String"
-      },
-      "status": {
-        "type": "String"
-      }
-    }
-  },
   "onboardingGoalSuggestionTarget": "Segons el pes objectiu que heu introduït.",
   "onboardingHeightExampleHintCm": "p. ex. 170",
   "onboardingHeightExampleHintFt": "p. ex. 5.8",
@@ -1553,7 +1540,6 @@
   "aiConsentChangeProviderNote": "Podeu canviar de proveïdor més endavant. Les condicions de cada proveïdor es mostren a Configuració, i no s'envia res del que escriviu o fotografieu fins que no feu servir la funcionalitat.",
   "aiConsentOwnServerCheckNote": "En desar l'adreça del vostre servidor, també se li pregunta quins models ofereix i s'hi fa una comprovació de configuració — amb una línia d'exemple fixa i una fotografia de mostra nostra, mai res vostre.",
   "aiConsentAgreeLabel": "HO ENTENC",
-  "aiAssistDisclosureCommon": "El vostre diari i el vostre perfil no s'envien mai. Els valors nutricionals sempre provenen de les bases de dades d'aliments, mai del model. La clau només es desa en aquest dispositiu: OpenNutriTracker no la veu mai i no en paga l'ús.",
   "aiAssistDisclosureAnthropic": "Amb una clau desada, el text que escriviu a la pantalla d'afegir diversos aliments, i qualsevol foto que hi decidiu llegir, s'envia a Anthropic. Les fotos s'envien només per a aquella sol·licitud i no es desen mai.",
   "aiAssistDisclosureOpenRouter": "Amb una clau desada, el text que escriviu a la pantalla d'afegir diversos aliments, i qualsevol foto que hi decidiu llegir, s'envia a OpenRouter, que ho reenvia al proveïdor que serveix el model que hàgiu triat. A més, OpenRouter reenvia a aquest proveïdor una identitat associada al compte en cada sol·licitud, i això no es pot desactivar. OpenRouter no conserva el vostre contingut més enllà d'encaminar la sol·licitud, excepte quan ho requereixin la detecció d'abusos, la seguretat, la facturació o el compliment legal. L'empresa que serveix el vostre model conserva el que rep d'acord amb la seva pròpia política.",
   "aiAssistDisclosureOpenAI": "Amb una clau desada, el text que escriviu a la pantalla d'afegir diversos aliments, i qualsevol foto que hi decidiu llegir, s'envia a OpenAI. OpenAI conserva el que envieu durant un màxim de 30 dies per detectar possibles abusos, i més temps si la llei ho exigeix o si és raonablement necessari per protegir de danys els seus serveis o un tercer.",

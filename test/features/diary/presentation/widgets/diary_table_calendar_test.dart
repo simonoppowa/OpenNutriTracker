@@ -3,8 +3,11 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:opennutritracker/core/domain/entity/tracked_day_entity.dart';
+import 'package:opennutritracker/core/styles/app_palette.dart';
+import 'package:opennutritracker/core/utils/energy_macros_visibility.dart';
 import 'package:opennutritracker/features/diary/presentation/widgets/diary_table_calendar.dart';
 import 'package:opennutritracker/generated/l10n.dart';
+import 'package:provider/provider.dart';
 
 Widget _app({
   double textScale = 1.0,
@@ -186,6 +189,29 @@ void main() {
     expect(label(5), contains('Custom trackers'));
     expect(label(21), isNot(contains('Custom trackers')));
     semantics.dispose();
+  });
+
+  testWidgets('beside a tracker mark too, hidden calories give no rating '
+      'colour (#1312)', (tester) async {
+    Future<Color?> colour({required bool shown}) async {
+      await tester.pumpWidget(
+        ChangeNotifierProvider(
+          key: ValueKey(shown),
+          create: (_) => EnergyMacrosVisibilityProvider(shown: shown),
+          child: _app(
+            trackedDaysMap: {'2026-08-20': row(20, 9000)},
+            daysWithEntries: {'2026-08-20'},
+            daysWithTrackerEntries: {'2026-08-20'},
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final dot = tester.widget<Container>(markers).decoration;
+      return (dot! as BoxDecoration).color;
+    }
+
+    expect(await colour(shown: false), AppPalette.light.textMuted);
+    expect(await colour(shown: true), isNot(AppPalette.light.textMuted));
   });
 
   testWidgets('a rounding residue on an emptied day leaves no marker',

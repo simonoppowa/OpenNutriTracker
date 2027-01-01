@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:opennutritracker/core/domain/usecase/split_recipe_intake_usecase.dart';
 import 'package:opennutritracker/core/utils/energy_display.dart';
+import 'package:opennutritracker/core/utils/energy_macros_visibility.dart';
 import 'package:opennutritracker/generated/l10n.dart';
 
 /// Asks before a logged recipe is replaced by its ingredients (#1264), and
@@ -31,7 +32,9 @@ class SplitRecipeDialog extends StatelessWidget {
             Text(
               before == after
                   ? s.splitRecipeNutrientsChangedLabel
-                  : s.splitRecipeChangedLabel(before, after),
+                  : showsEnergyAndMacros(context)
+                  ? s.splitRecipeChangedLabel(before, after)
+                  : s.splitRecipeChangedNoFigureLabel,
               style: const TextStyle(fontWeight: FontWeight.w700),
             ),
           ],

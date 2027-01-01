@@ -223,7 +223,7 @@ void main() {
     tester,
   ) async {
     await _pump(tester, _run(119, 0));
-    for (final range in ['7d', '30d', '90d', l10nEn.allItemsLabel]) {
+    for (final range in ['1W', '1M', '3M', '6M', '1Y', l10nEn.allItemsLabel]) {
       await tester.tap(find.text(range));
       await tester.pumpAndSettle();
       _expectStreak(tester, 120, best: 120, reason: range);
@@ -232,7 +232,7 @@ void main() {
 
   testWidgets('a gap outside the range ends the streak', (tester) async {
     await _pump(tester, [..._run(60, 21), ..._run(19, 0)]);
-    for (final range in ['7d', '30d', '90d', l10nEn.allItemsLabel]) {
+    for (final range in ['1W', '1M', '3M', '6M', '1Y', l10nEn.allItemsLabel]) {
       await tester.tap(find.text(range));
       await tester.pumpAndSettle();
       _expectStreak(tester, 20, best: 40, reason: range);
