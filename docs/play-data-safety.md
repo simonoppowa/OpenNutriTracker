@@ -139,6 +139,10 @@ Before a build that declares `READ_ACTIVE_CALORIES_BURNED` ships, the
 declaration and the published privacy policy both have to name active
 calories.
 
+The nutrition export (#103) adds `WRITE_NUTRITION` and `WRITE_HYDRATION`, both
+opt-in. The declaration has to cover those writes before the release that
+carries them ships.
+
 ## "Encrypted in transit": stays Yes, and what that rests on
 
 Decided by the maintainer on 2026-09-28

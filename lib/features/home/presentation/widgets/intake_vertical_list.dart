@@ -12,6 +12,7 @@ import 'package:opennutritracker/core/presentation/widgets/copy_dialog.dart';
 import 'package:opennutritracker/core/presentation/widgets/copy_to_meal_dialog.dart';
 import 'package:opennutritracker/core/presentation/widgets/copy_to_profile_sheet.dart';
 import 'package:opennutritracker/core/presentation/widgets/delete_all_dialog.dart';
+import 'package:opennutritracker/core/presentation/widgets/delete_dialog.dart';
 import 'package:opennutritracker/core/presentation/widgets/intake_card.dart';
 import 'package:opennutritracker/core/presentation/widgets/placeholder_card.dart';
 import 'package:opennutritracker/core/presentation/widgets/share_qr_dialog.dart';
@@ -21,6 +22,7 @@ import 'package:opennutritracker/core/styles/day_spacing.dart';
 import 'package:opennutritracker/core/styles/dimens.dart';
 import 'package:opennutritracker/core/utils/calc/day_boundary_calc.dart';
 import 'package:opennutritracker/core/utils/energy_display.dart';
+import 'package:opennutritracker/core/utils/energy_macros_visibility.dart';
 import 'package:opennutritracker/core/utils/locator.dart';
 import 'package:opennutritracker/core/utils/reload_diary_and_trends.dart';
 import 'package:opennutritracker/core/utils/navigation_options.dart';
@@ -205,10 +207,16 @@ class _IntakeVerticalListState extends State<IntakeVerticalList> {
   bool get _hasMealKcalTarget =>
       widget.mealKcalTarget != null && widget.mealKcalTarget! > 0;
 
-  bool get _shouldShowHeaderSummary =>
-      widget.intakeList.isNotEmpty || _hasMealKcalTarget;
+  bool get _shouldShowHeaderSummary => showsEnergyAndMacros(context)
+      ? widget.intakeList.isNotEmpty || _hasMealKcalTarget
+      : widget.showMealMacros && widget.intakeList.isNotEmpty;
 
   String _buildHeaderSummary(BuildContext context) {
+    if (!showsEnergyAndMacros(context)) {
+      // Spelled out: a lone "20 p" would not say what it counts (#1312).
+      return '${totalProteinsGram.toInt()} ${S.of(context).gramUnit} '
+          '${S.of(context).proteinLabel}';
+    }
     final consumed = EnergyDisplay.formatValue(context, totalKcal);
     final kcalLine = _hasMealKcalTarget
         ? S.of(context).diaryMealEnergyConsumedOfTarget(
@@ -228,6 +236,8 @@ class _IntakeVerticalListState extends State<IntakeVerticalList> {
 
   /// The header summary in words, "20 g carbs" rather than "20 C".
   String _headerSummaryLabel(BuildContext context) {
+    // The protein on its own is spelled out already.
+    if (!showsEnergyAndMacros(context)) return _buildHeaderSummary(context);
     final s = S.of(context);
     final consumed = EnergyDisplay.formatValue(context, totalKcal);
     final kcalLine = _hasMealKcalTarget
@@ -535,6 +545,7 @@ class _IntakeVerticalListState extends State<IntakeVerticalList> {
                       onItemTapped: widget.onItemTappedCallback == null
                           ? null
                           : _onItemTapped,
+                      onDelete: () => _confirmDeleteIntake(intakeEntity),
                       onShare: () => _shareIntakes(
                         [intakeEntity],
                         title: S.of(context).shareFoodLabel,
@@ -591,6 +602,20 @@ class _IntakeVerticalListState extends State<IntakeVerticalList> {
         ],
       ),
     );
+  }
+
+  Future<void> _confirmDeleteIntake(IntakeEntity intake) async {
+    // The menu can outlive this list.
+    if (!mounted) return;
+    // The day and the profile the entry is listed under: both can change
+    // while the question is open.
+    final onDeleteIntakes = widget.onDeleteIntakeCallback;
+    final startedOn = ProfileStamp.now();
+    final shouldDelete = await showDialog<bool>(
+      context: context,
+      builder: (_) => const DeleteDialog(),
+    );
+    if (shouldDelete == true) onDeleteIntakes([intake], startedOn);
   }
 
   Future<void> _shareIntakes(
@@ -703,6 +728,7 @@ class _IntakeVerticalListState extends State<IntakeVerticalList> {
 
   Widget _buildSortMenu(BuildContext context) {
     final current = widget.sortType ?? DiarySortType.timeAdded;
+    final showEnergyAndMacros = showsEnergyAndMacros(context);
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final palette = isDark ? AppPalette.dark : AppPalette.light;
     return Semantics(
@@ -723,26 +749,29 @@ class _IntakeVerticalListState extends State<IntakeVerticalList> {
             checked: current == DiarySortType.timeAdded,
             child: Text(S.of(context).diarySortByTime),
           ),
-          CheckedPopupMenuItem<DiarySortType>(
-            value: DiarySortType.kcal,
-            checked: current == DiarySortType.kcal,
-            child: Text(S.of(context).diarySortByKcal),
-          ),
+          if (showEnergyAndMacros)
+            CheckedPopupMenuItem<DiarySortType>(
+              value: DiarySortType.kcal,
+              checked: current == DiarySortType.kcal,
+              child: Text(S.of(context).diarySortByKcal),
+            ),
           CheckedPopupMenuItem<DiarySortType>(
             value: DiarySortType.protein,
             checked: current == DiarySortType.protein,
             child: Text(S.of(context).diarySortByProtein),
           ),
-          CheckedPopupMenuItem<DiarySortType>(
-            value: DiarySortType.carbs,
-            checked: current == DiarySortType.carbs,
-            child: Text(S.of(context).diarySortByCarbs),
-          ),
-          CheckedPopupMenuItem<DiarySortType>(
-            value: DiarySortType.fat,
-            checked: current == DiarySortType.fat,
-            child: Text(S.of(context).diarySortByFat),
-          ),
+          if (showEnergyAndMacros) ...[
+            CheckedPopupMenuItem<DiarySortType>(
+              value: DiarySortType.carbs,
+              checked: current == DiarySortType.carbs,
+              child: Text(S.of(context).diarySortByCarbs),
+            ),
+            CheckedPopupMenuItem<DiarySortType>(
+              value: DiarySortType.fat,
+              checked: current == DiarySortType.fat,
+              child: Text(S.of(context).diarySortByFat),
+            ),
+          ],
         ],
       ),
     );

@@ -386,7 +386,7 @@ void main() {
 
     expect(inSnackBar(l10nEn.healthSyncFailedLabel(platform)), findsOneWidget);
     expect(
-      tester.widget<SwitchListTile>(find.byType(SwitchListTile)).value,
+      tester.widget<SwitchListTile>(find.byType(SwitchListTile).first).value,
       isFalse,
     );
   });

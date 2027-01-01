@@ -11,6 +11,8 @@ import 'package:opennutritracker/core/domain/entity/user_entity.dart';
 import 'package:opennutritracker/core/domain/usecase/get_physical_activity_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_user_usecase.dart';
 import 'package:opennutritracker/core/utils/ai_credential_storage.dart';
+import 'package:opennutritracker/core/utils/energy_macros_visibility.dart';
+import 'package:opennutritracker/core/utils/energy_unit.dart';
 import 'package:opennutritracker/core/utils/energy_unit_provider.dart';
 import 'package:opennutritracker/core/utils/locator.dart';
 import 'package:opennutritracker/core/utils/navigation_options.dart';
@@ -128,10 +130,19 @@ void main() {
     WidgetTester tester,
     String text, {
     Brightness brightness = Brightness.light,
+    EnergyUnit energyUnit = EnergyUnit.kcal,
+    bool showsEnergy = true,
   }) async {
     await tester.pumpWidget(
-      ChangeNotifierProvider(
-        create: (_) => EnergyUnitProvider(),
+      MultiProvider(
+        providers: [
+          ChangeNotifierProvider(
+            create: (_) => EnergyUnitProvider(energyUnit: energyUnit),
+          ),
+          ChangeNotifierProvider(
+            create: (_) => EnergyMacrosVisibilityProvider(shown: showsEnergy),
+          ),
+        ],
         child: MaterialApp(
           theme: ThemeData(brightness: brightness),
           supportedLocales: S.supportedLocales,
@@ -214,6 +225,30 @@ void main() {
     await tester.pumpAndSettle();
     expect(diary.entries.map((e) => e.duration), [30, 20]);
     expect(diary.entries.first.burnedKcal, closeTo(8.0 * 80 * 0.5, 1e-9));
+  });
+
+  testWidgets('rows read by AI show their energy in the chosen unit', (
+    tester,
+  ) async {
+    await agree();
+    model.answer = () => twoFound;
+    await review(tester, sentence, energyUnit: EnergyUnit.wh);
+    await tapRead(tester);
+    // 320 kcal of running.
+    expect(inCard(0, '372 Wh'), findsOneWidget);
+    expect(find.textContaining('kcal'), findsNothing);
+  });
+
+  testWidgets('rows read by AI show no energy while calories are hidden', (
+    tester,
+  ) async {
+    await agree();
+    model.answer = () => twoFound;
+    await review(tester, sentence, showsEnergy: false);
+    await tapRead(tester);
+    expect(find.byType(DescribedActivityCard), findsNWidgets(2));
+    expect(find.textContaining('kcal'), findsNothing);
+    expect(find.textContaining('320'), findsNothing);
   });
 
   group('the agreement', () {

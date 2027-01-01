@@ -33,6 +33,7 @@ import 'package:opennutritracker/core/domain/usecase/add_water_intake_usecase.da
 import 'package:opennutritracker/core/domain/usecase/delete_intake_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/delete_user_activity_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/delete_water_intake_usecase.dart';
+import 'package:opennutritracker/core/domain/usecase/export_diary_to_health_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_config_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_intake_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_kcal_goal_usecase.dart';
@@ -71,6 +72,7 @@ import '../../fixture/user_entity_fixtures.dart';
 import '../../helpers/fake_hive_db_provider.dart';
 import '../../helpers/fake_kept_barcodes.dart';
 import '../../helpers/hive_test_setup.dart';
+import '../../helpers/no_health_export.dart';
 import '../../helpers/test_l10n.dart';
 
 class _User extends Fake implements GetUserUsecase {
@@ -304,6 +306,7 @@ void main() {
       ..registerSingleton<DiaryBloc>(_NoDiary())
       ..registerFactory<FastingBloc>(_NoFasting.new)
       ..registerSingleton<ImportWorkoutsUsecase>(_NoWorkouts())
+      ..registerSingleton<ExportDiaryToHealthUsecase>(NoHealthExport())
       ..registerSingleton<GetProfilesUsecase>(_OneProfile())
       ..registerSingleton<KeptBarcodeRepository>(FakeKeptBarcodeRepository());
   });

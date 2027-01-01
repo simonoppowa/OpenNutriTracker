@@ -164,7 +164,7 @@ class AnthropicMealItemsApi with MealToolCalls {
   /// than on [MealContent].
   Object _contentJson(MealContent content) => switch (content) {
     MealTextContent(:final text) => text,
-    MealPhotoContent(:final mediaType, :final base64Data) => [
+    MealPhotoContent(:final mediaType, :final base64Data, :final note) => [
       {
         'type': 'image',
         'source': {
@@ -173,7 +173,7 @@ class AnthropicMealItemsApi with MealToolCalls {
           'data': base64Data,
         },
       },
-      {'type': 'text', 'text': mealPhotoContentPrompt},
+      {'type': 'text', 'text': mealPhotoContentText(note)},
     ],
   };
 

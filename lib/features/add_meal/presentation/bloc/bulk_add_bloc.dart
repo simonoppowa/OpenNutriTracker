@@ -7,6 +7,7 @@ import 'package:opennutritracker/features/add_meal/domain/meal_photo_interpreter
 import 'package:opennutritracker/features/add_meal/domain/usecase/estimate_missed_meals_usecase.dart';
 import 'package:opennutritracker/features/add_meal/domain/usecase/read_meal_photo_usecase.dart';
 import 'package:opennutritracker/features/add_meal/domain/usecase/read_meal_text_usecase.dart';
+import 'package:opennutritracker/features/add_meal/domain/usecase/pick_resolved_matches_usecase.dart';
 import 'package:opennutritracker/features/add_meal/domain/usecase/resolve_parsed_meals_usecase.dart';
 import 'package:opennutritracker/features/add_meal/util/estimated_meal.dart';
 import 'package:opennutritracker/features/add_meal/util/meal_text_parser.dart';
@@ -576,6 +577,11 @@ class BulkAddBloc extends Bloc<BulkAddEvent, BulkAddState> {
   /// Null leaves every miss as it is, with no estimate asked for.
   final EstimateMissedMealsUseCase? _estimateMissedMeals;
 
+  /// Lets the model choose among each item's candidates after a line it
+  /// read has been resolved. Null where nothing is wired, which reads every
+  /// line as before.
+  final PickResolvedMatchesUseCase? _matchPicker;
+
   /// Which read is current. Bumped by every parse, photo read and cancel, and
   /// compared after every await, so a result that lands for an earlier
   /// attempt is dropped. `emit.isDone` cannot do this: it only answers for a
@@ -590,7 +596,9 @@ class BulkAddBloc extends Bloc<BulkAddEvent, BulkAddState> {
     this._readMealTextUseCase,
     this._readMealPhotoUseCase, {
     EstimateMissedMealsUseCase? estimateMissedMeals,
+    PickResolvedMatchesUseCase? matchPicker,
   }) : _estimateMissedMeals = estimateMissedMeals,
+       _matchPicker = matchPicker,
        super(const BulkAddInitial()) {
     on<ParseBulkTextEvent>(_onParse);
     on<ReadMealPhotoEvent>(_onReadPhoto);
@@ -636,6 +644,9 @@ class BulkAddBloc extends Bloc<BulkAddEvent, BulkAddState> {
           ? BulkAddReadSource.model
           : BulkAddReadSource.parser,
       modelFailure: reading.modelFailure,
+      // Only a line a model read: the parser's rows were never shown to one,
+      // and a failed model read is not worth a second request.
+      pickMatchesFor: reading.usedModel ? event.text : null,
     );
   }
 
@@ -653,6 +664,7 @@ class BulkAddBloc extends Bloc<BulkAddEvent, BulkAddState> {
     final reading = await _readMealPhotoUseCase.read(
       event.photo,
       localeCode: event.localeCode,
+      note: event.note,
     );
     if (emit.isDone || _superseded(attempt)) return;
 
@@ -716,6 +728,7 @@ class BulkAddBloc extends Bloc<BulkAddEvent, BulkAddState> {
     required bool usesImperialUnits,
     required BulkAddReadSource source,
     MealTextModelFailure? modelFailure,
+    String? pickMatchesFor,
   }) async {
     if (parsed.items.isEmpty) {
       // Nothing usable. The parser's own errors still go through so the
@@ -734,9 +747,15 @@ class BulkAddBloc extends Bloc<BulkAddEvent, BulkAddState> {
 
     final Map<int, ParsedMealItem> misses;
     try {
-      final resolved = await _resolveParsedMealsUseCase.resolve(parsed.items);
+      var resolved = await _resolveParsedMealsUseCase.resolve(parsed.items);
       if (emit.isDone || _superseded(attempt)) return;
       misses = _missesToEstimate(resolved, source);
+
+      final matchPicker = _matchPicker;
+      if (matchPicker != null && pickMatchesFor != null) {
+        resolved = await matchPicker.pick(pickMatchesFor, resolved);
+        if (emit.isDone || _superseded(attempt)) return;
+      }
 
       emit(
         BulkAddLoadedState(

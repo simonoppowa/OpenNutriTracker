@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:home_widget/home_widget.dart';
 import 'package:opennutritracker/core/utils/widget/calorie_widget_labels.dart';
+import 'package:opennutritracker/core/utils/widget/calorie_widget_nutrients.dart';
 import 'package:opennutritracker/core/utils/widget/calorie_widget_snapshot.dart';
 import 'package:opennutritracker/core/utils/widget/streak_widget_snapshot.dart';
 import 'package:opennutritracker/core/utils/widget/water_widget_snapshot.dart';
@@ -111,8 +112,9 @@ class HomeWidgetCalorieStore implements CalorieWidgetStore {
     await _saveStreak({
       StreakWidgetSnapshot.labelsStorageKey: StreakWidgetSnapshot.encodeLabels(
         s,
+        hidden: streak.hidden,
       ),
-      StreakWidgetSnapshot.storageKey: streak.encode(s),
+      StreakWidgetSnapshot.storageKey: streak.hidden ? null : streak.encode(s),
     });
   });
 
@@ -145,11 +147,16 @@ class HomeWidgetCalorieStore implements CalorieWidgetStore {
 
   Future<void> _relabel(S s) async {
     final group = await _enterAppGroup();
-    final stored = await _readSnapshot(group);
+    final stored = await _readJson(CalorieWidgetSnapshot.storageKey, group);
+    final language = await _readJson(CalorieWidgetLabels.storageKey, group);
     final labels = CalorieWidgetLabels.forFigures(
       s,
       consumedKcal: (stored?['consumed'] as int?) ?? 0,
       goalKcal: (stored?['goal'] as int?) ?? 0,
+      figuresHidden: language?['figuresHidden'] == true,
+      macros: CalorieWidgetMacros.fromJson(stored?['macros']),
+      water: CalorieWidgetWater.fromJson(stored?['water']),
+      nutrients: CalorieWidgetNutrient.listFromJson(stored?['nutrients']),
     );
     await _save({
       CalorieWidgetLabels.storageKey: labels.encodeLanguage(),
@@ -171,9 +178,9 @@ class HomeWidgetCalorieStore implements CalorieWidgetStore {
     return group;
   }
 
-  Future<Map<String, Object?>?> _readSnapshot(String group) async {
+  Future<Map<String, Object?>?> _readJson(String key, String group) async {
     final value = await HomeWidget.getWidgetData<String>(
-      CalorieWidgetSnapshot.storageKey,
+      key,
       appGroupId: group,
     );
     if (value == null) return null;
@@ -194,10 +201,27 @@ class HomeWidgetCalorieStore implements CalorieWidgetStore {
         appGroupId: group,
       );
     }
+    await _reload(
+      iOSName: CalorieWidgetSnapshot.iosWidgetKind,
+      qualifiedAndroidName: CalorieWidgetSnapshot.androidWidgetQualifiedName,
+    );
+    if (defaultTargetPlatform != TargetPlatform.iOS) return;
+    for (final kind in [
+      CalorieWidgetSnapshot.nutritionRowIosWidgetKind,
+      CalorieWidgetSnapshot.macrosSmallIosWidgetKind,
+      CalorieWidgetSnapshot.waterSmallIosWidgetKind,
+    ]) {
+      await _reload(iOSName: kind);
+    }
+  }
+
+  /// Each widget is reloaded on its own, so one that cannot be reached
+  /// does not stop the next.
+  Future<void> _reload({String? iOSName, String? qualifiedAndroidName}) async {
     try {
       await HomeWidget.updateWidget(
-        iOSName: CalorieWidgetSnapshot.iosWidgetKind,
-        qualifiedAndroidName: CalorieWidgetSnapshot.androidWidgetQualifiedName,
+        iOSName: iOSName,
+        qualifiedAndroidName: qualifiedAndroidName,
       );
     } on MissingPluginException {
       // Tests and platforms without the plugin skip the reload.
@@ -212,9 +236,13 @@ class HomeWidgetCalorieStore implements CalorieWidgetStore {
     final stored = StreakWidgetSnapshot.decode(
       await HomeWidget.getWidgetData<String>(StreakWidgetSnapshot.storageKey),
     );
+    final labels = await HomeWidget.getWidgetData<String>(
+      StreakWidgetSnapshot.labelsStorageKey,
+    );
     await _saveStreak({
       StreakWidgetSnapshot.labelsStorageKey: StreakWidgetSnapshot.encodeLabels(
         s,
+        hidden: StreakWidgetSnapshot.labelsAreHidden(labels),
       ),
       if (stored != null) StreakWidgetSnapshot.storageKey: stored.encode(s),
     });

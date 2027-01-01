@@ -121,9 +121,10 @@
                  list is what the AI path does and does not add — not a claim
                  that the whole manifest is complete.
                * Health. Workouts and body fat percentage are read from
-                 HealthKit and never transmitted off the device — and
-                 "collect" is about transmission, not access. Fitness is
-                 declared below, for described activities only.
+                 HealthKit, meals and water are written to it, and neither
+                 transmits anything off the device — and "collect" is about
+                 transmission, not access. Fitness is declared below, for
+                 described activities only.
                * Photos attached to a custom meal or recipe. Those stay on
                  disk and are never sent anywhere.
 

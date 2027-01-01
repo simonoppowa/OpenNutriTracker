@@ -36,7 +36,7 @@ class ScannerLoadedState extends ScannerState {
 class ScannerFailedState extends ScannerState {
   final ScannerFailedStateType type;
 
-  /// Read by the "keep for later" offer.
+  /// Read by the "keep for later" offer and the "create custom food" action.
   final bool usesImperialUnits;
 
   const ScannerFailedState(this.type, {this.usesImperialUnits = false});

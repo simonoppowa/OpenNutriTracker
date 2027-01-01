@@ -64,10 +64,11 @@ void main() {
 
   tearDown(() => locator.reset());
 
-  Future<Set<AppThemeEntity>> themeOnOptionsPage(
+  Future<void> pumpOnboarding(
     WidgetTester tester,
-    AppThemeDBO stored,
-  ) async {
+    AppThemeDBO stored, {
+    ThemeData? theme,
+  }) async {
     final repository = _StoredConfig(
       ConfigDBO.empty()..selectedAppTheme = stored,
     );
@@ -89,14 +90,22 @@ void main() {
     await tester.pumpWidget(
       ChangeNotifierProvider(
         create: (_) => ThemeModeProvider(appTheme: AppThemeEntity.system),
-        child: const MaterialApp(
-          localizationsDelegates: [S.delegate],
-          supportedLocales: [Locale('en')],
-          home: OnboardingScreen(),
+        child: MaterialApp(
+          theme: theme,
+          localizationsDelegates: const [S.delegate],
+          supportedLocales: const [Locale('en')],
+          home: const OnboardingScreen(),
         ),
       ),
     );
     await tester.pumpAndSettle();
+  }
+
+  Future<Set<AppThemeEntity>> themeOnOptionsPage(
+    WidgetTester tester,
+    AppThemeDBO stored,
+  ) async {
+    await pumpOnboarding(tester, stored);
 
     final intro = tester.state<IntroductionScreenState>(
       find.byType(IntroductionScreen),
@@ -122,5 +131,32 @@ void main() {
     expect(await themeOnOptionsPage(tester, AppThemeDBO.defaultTheme), {
       AppThemeEntity.system,
     });
+  });
+
+  // introduction_screen 5 takes its colours from the material_ui package,
+  // which does not see the app's theme: the pages turned white under the
+  // light text of the dark theme.
+  testWidgets('the pages have the background of the app\'s theme', (
+    tester,
+  ) async {
+    const background = Color(0xFF102030);
+    await pumpOnboarding(
+      tester,
+      AppThemeDBO.dark,
+      theme: ThemeData(
+        brightness: Brightness.dark,
+        scaffoldBackgroundColor: background,
+      ),
+    );
+
+    expect(
+      find.descendant(
+        of: find.byType(IntroductionScreen),
+        matching: find.byWidgetPredicate(
+          (widget) => widget is Material && widget.color == background,
+        ),
+      ),
+      findsOneWidget,
+    );
   });
 }
