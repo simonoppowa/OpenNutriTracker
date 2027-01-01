@@ -14,8 +14,6 @@
       }
     }
   },
-  "foodSourcesAlwaysEnabledLabel": "تفعيل دائما",
-  "foodSourcesHelpText": "تأتي نتائج البحث من قواعد بيانات الأطعمة التالية. تُستخدم قاعدة بيانات Open Food Facts للبحث عن المنتجات والرموز الشريطية، وهي مفعّلة دائمًا.",
   "machineTranslatedNameHint": "تمت ترجمة الاسم تلقائيًا",
   "measureUnitBar": "{count, plural, one{لوح} other{ألواح}}",
   "@measureUnitBar": {

@@ -3,6 +3,7 @@ import 'package:logging/logging.dart';
 import 'package:opennutritracker/core/data/dbo/app_theme_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/config_dbo.dart';
 import 'package:opennutritracker/core/utils/demo/demo_profile_name.dart';
+import 'package:opennutritracker/core/utils/energy_unit.dart';
 import 'package:opennutritracker/core/utils/extra_meal_name.dart';
 import 'package:opennutritracker/core/utils/hive_db_provider.dart';
 
@@ -27,9 +28,10 @@ import 'package:opennutritracker/core/utils/hive_db_provider.dart';
 ///   trackers and the switch that shows them. So is `isDemoData`:
 ///   it says whether *this* profile holds sample data, and onboarding a
 ///   second profile must not take the demo-mode banner off the first. So
-///   is the automatic export, whose folder belongs to one profile (#1356).
-///   The choice to share recent foods is here too, which each profile makes
-///   for itself (#1250).
+  ///   is the automatic export, whose folder belongs to one profile (#1356),
+  ///   and whether the profile sends its daily totals to an address of its
+  ///   own (#1674). The choice to share recent foods is here too, which each
+  ///   profile makes for itself (#1250).
 ///
 /// Reads merge the two — shared fields from the app box, personal fields
 /// from the active profile's box. Writes store a detached copy of the merged
@@ -76,6 +78,8 @@ class ConfigDataSource {
       merged.healthLastImportAt = profile.healthLastImportAt;
       merged.healthDeletedExternalIds = profile.healthDeletedExternalIds;
       merged.healthDeletedWorkouts = profile.healthDeletedWorkouts;
+      merged.healthExportEnabled = profile.healthExportEnabled;
+      merged.healthLastExportAt = profile.healthLastExportAt;
       merged.trackedDaysOffsetMinutes = profile.trackedDaysOffsetMinutes;
       merged.userMacroGoalsInGrams = profile.userMacroGoalsInGrams;
       merged.userCarbGoalGrams = profile.userCarbGoalGrams;
@@ -87,6 +91,8 @@ class ConfigDataSource {
       merged.autoExportState = profile.autoExportState;
       merged.customTrackersEnabled = profile.customTrackersEnabled;
       merged.shareRecentFoods = profile.shareRecentFoods;
+      merged.dailyTotalsEnabled = profile.dailyTotalsEnabled;
+      merged.dailyTotalsState = profile.dailyTotalsState;
     } else {
       // Explicitly clear personal fields so they don't leak from the
       // app box after a profile reset. A fresh profile therefore reads as
@@ -107,6 +113,8 @@ class ConfigDataSource {
       merged.healthLastImportAt = null;
       merged.healthDeletedExternalIds = null;
       merged.healthDeletedWorkouts = null;
+      merged.healthExportEnabled = null;
+      merged.healthLastExportAt = null;
       merged.trackedDaysOffsetMinutes = null;
       merged.userMacroGoalsInGrams = null;
       merged.userCarbGoalGrams = null;
@@ -118,6 +126,8 @@ class ConfigDataSource {
       merged.autoExportState = null;
       merged.customTrackersEnabled = null;
       merged.shareRecentFoods = null;
+      merged.dailyTotalsEnabled = null;
+      merged.dailyTotalsState = null;
     }
     return merged;
   }
@@ -350,6 +360,14 @@ class ConfigDataSource {
     await _update((c) => c.showMealMacros = show);
   }
 
+  Future<void> setConfigShowBmiCard(bool show) async {
+    await _update((c) => c.showBmiCard = show);
+  }
+
+  Future<void> setConfigShowEnergyAndMacros(bool show) async {
+    await _update((c) => c.showEnergyAndMacros = show);
+  }
+
   Future<void> setConfigShowMealKcalTargets(bool show) async {
     await _update((c) => c.showMealKcalTargets = show);
   }
@@ -423,8 +441,13 @@ class ConfigDataSource {
     await _update((c) => c.showMicronutrients = show);
   }
 
-  Future<void> setConfigUsesKilojoules(bool usesKilojoules) async {
-    await _update((c) => c.usesKilojoules = usesKilojoules);
+  /// Writes the older kJ switch as well, which is what an app version from
+  /// before the third unit reads. Wh is kcal there.
+  Future<void> setConfigEnergyUnit(EnergyUnit energyUnit) async {
+    await _update((c) {
+      c.energyUnitIndex = energyUnit.index;
+      c.usesKilojoules = energyUnit == EnergyUnit.kJ;
+    });
   }
 
   Future<void> setConfigDefaultToRawFoodUnits(bool value) async {
@@ -532,6 +555,14 @@ class ConfigDataSource {
   Future<void> setConfigTrackedDaysOffsetMinutes(int minutes) async {
     await _update((c) => c.trackedDaysOffsetMinutes = minutes);
   }
+
+  /// Records whether the active profile sends its daily totals, and how that
+  /// is going (#1674). See [ConfigDBO.dailyTotalsEnabled].
+  Future<void> setDailyTotals(bool? enabled, Map<String, String>? state) =>
+      _update((c) {
+        c.dailyTotalsEnabled = enabled;
+        c.dailyTotalsState = state;
+      });
 
   /// Records the active profile's automatic export (#1356). See
   /// [ConfigDBO.autoExportFolder].
@@ -652,6 +683,40 @@ class ConfigDataSource {
 
   Future<void> setConfigHealthLastImportAt(DateTime? importedAt) async {
     await _update((c) => c.healthLastImportAt = importedAt);
+  }
+
+  Future<void> setConfigHealthExportEnabled(bool enabled) async {
+    await _update((c) => c.healthExportEnabled = enabled);
+  }
+
+  Future<void> setConfigHealthLastExportAt(DateTime? exportedAt) async {
+    await _update((c) => c.healthLastExportAt = exportedAt);
+  }
+
+  /// Records [fingerprint] as what the store now holds for [day]; null
+  /// forgets the day.
+  Future<void> setConfigHealthExportedDay(
+    String day,
+    String? fingerprint,
+  ) async {
+    await _update((c) {
+      final days = {...?c.healthExportedDays};
+      if (fingerprint == null) {
+        days.remove(day);
+      } else {
+        days[day] = fingerprint;
+      }
+      c.healthExportedDays = days;
+    });
+  }
+
+  /// [setConfigHealthExportedDay] for several days in one write.
+  Future<void> setConfigHealthExportedDays(
+    Map<String, String> fingerprints,
+  ) async {
+    await _update(
+      (c) => c.healthExportedDays = {...?c.healthExportedDays, ...fingerprints},
+    );
   }
 
   /// Records that the imported workout behind [externalId], which started at

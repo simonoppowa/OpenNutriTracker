@@ -4,6 +4,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:opennutritracker/core/styles/dimens.dart';
 import 'package:opennutritracker/core/utils/custom_text_input_formatter.dart';
 import 'package:opennutritracker/core/utils/energy_display.dart';
+import 'package:opennutritracker/core/utils/energy_macros_visibility.dart';
 import 'package:opennutritracker/core/utils/locator.dart';
 import 'package:opennutritracker/core/utils/schema_org_recipe_parser.dart';
 import 'package:opennutritracker/features/add_meal/domain/entity/meal_entity.dart';
@@ -147,13 +148,15 @@ class _RecipeImportReviewScreenState extends State<RecipeImportReviewScreen> {
                 _bloc.add(SetImportNutritionSourceEvent(selection.first)),
           ),
         ),
-        const SizedBox(height: Dimens.spacing8),
-        Text(
-          s.recipeFileImportFileFigures(
-            EnergyDisplay.formatWithUnit(context, nutrition.kcal),
+        if (showsEnergyAndMacros(context)) ...[
+          const SizedBox(height: Dimens.spacing8),
+          Text(
+            s.recipeFileImportFileFigures(
+              EnergyDisplay.formatWithUnit(context, nutrition.kcal),
+            ),
+            style: textTheme.bodySmall,
           ),
-          style: textTheme.bodySmall,
-        ),
+        ],
       ],
       const SizedBox(height: Dimens.spacing16),
       if (state.useFileNutrition)

@@ -5,6 +5,7 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get_it/get_it.dart';
 import 'package:opennutritracker/core/utils/day_range.dart';
+import 'package:opennutritracker/core/utils/energy_macros_visibility.dart';
 import 'package:opennutritracker/core/utils/energy_unit_provider.dart';
 import 'package:opennutritracker/features/diary/domain/entity/period_summary_entity.dart';
 import 'package:opennutritracker/features/diary/domain/usecase/get_period_summary_usecase.dart';
@@ -83,10 +84,18 @@ void main() {
     bool usesKilojoules = false,
     double textScale = 1,
     bool settle = true,
+    bool showsEnergy = true,
   }) async {
     await tester.pumpWidget(
-      ChangeNotifierProvider(
-        create: (_) => EnergyUnitProvider(usesKilojoules: usesKilojoules),
+      MultiProvider(
+        providers: [
+          ChangeNotifierProvider(
+            create: (_) => EnergyUnitProvider(usesKilojoules: usesKilojoules),
+          ),
+          ChangeNotifierProvider(
+            create: (_) => EnergyMacrosVisibilityProvider(shown: showsEnergy),
+          ),
+        ],
         child: MaterialApp(
           localizationsDelegates: const [
             S.delegate,
@@ -137,6 +146,24 @@ void main() {
 
     await pick(tester, '10/01/2026', '10/02/2026');
     expect(find.text('Thu, Oct 1'), findsOneWidget);
+  });
+
+  testWidgets('shows protein only while calories and macros are hidden '
+      '(#1312)', (tester) async {
+    summaries.answer = (range) async => _summaryOf(range, const {
+      10: PeriodFiguresEntity(kcal: 1701, carbs: 201, fat: 61, protein: 91),
+    });
+    tester.view.physicalSize = const Size(1200, 4000);
+    addTearDown(tester.view.reset);
+    await open(tester, showsEnergy: false);
+
+    // The total, the average and the day.
+    expect(find.text('91 g protein'), findsNWidgets(3));
+    for (final hidden in ['1701', '2000', '201', '61 g']) {
+      expect(find.textContaining(hidden), findsNothing, reason: hidden);
+    }
+    // A logged day does not read as one without food.
+    expect(find.text(l10nEn.periodSummaryNotLoggedLabel), findsNWidgets(6));
   });
 
   testWidgets('starts with the week that ends on the selected day', (

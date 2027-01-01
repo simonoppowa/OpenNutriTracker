@@ -533,7 +533,7 @@ double? conflictingMacroKcal({
     atwaterLabelRoundingKcal,
     atwaterEnergyTolerance * kcal,
   );
-  // An energy typed in kJ comes back a little off after the conversion.
+  // An energy typed in kJ or Wh comes back a little off after the conversion.
   const conversionError = 0.01;
   return (computed - kcal).abs() > tolerance + conversionError
       ? computed

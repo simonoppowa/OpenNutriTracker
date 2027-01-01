@@ -5,6 +5,7 @@ import 'package:opennutritracker/core/presentation/widgets/ai_estimate_label.dar
 import 'package:opennutritracker/core/presentation/widgets/meal_value_unit_text.dart';
 import 'package:opennutritracker/core/styles/dimens.dart';
 import 'package:opennutritracker/core/utils/energy_display.dart';
+import 'package:opennutritracker/core/utils/energy_macros_visibility.dart';
 import 'package:opennutritracker/features/add_meal/domain/entity/meal_entity.dart';
 import 'package:opennutritracker/features/home/domain/entity/shared_meal_payload.dart';
 import 'package:opennutritracker/generated/l10n.dart';
@@ -115,6 +116,7 @@ class SharedMealPreviewDialog extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final available = items.where((item) => item.meal != null).toList();
+    final showEnergy = showsEnergyAndMacros(context);
     // Summed as the rows show them, so the total adds up on screen (#1469).
     final kcals = available.map((item) => item.energyKcal ?? 0.0);
     // A skipped row (failed lookup) is missing from the sum too, so it makes
@@ -168,10 +170,11 @@ class SharedMealPreviewDialog extends StatelessWidget {
                           else
                             Text('${numbers.format(item.amount)} '
                                 '${_baseUnit(context, item.unit)}'),
-                          Text(item.energyKcal == null
-                              ? '—'
-                              : EnergyDisplay.formatWithUnit(
-                                  context, item.energyKcal!)),
+                          if (showEnergy)
+                            Text(item.energyKcal == null
+                                ? '—'
+                                : EnergyDisplay.formatWithUnit(
+                                    context, item.energyKcal!)),
                         ],
                       ),
                       if (item.meal?.isAiEstimate ?? false)
@@ -181,16 +184,18 @@ class SharedMealPreviewDialog extends StatelessWidget {
                     ],
                   ),
                 ),
-              const Divider(),
-              Wrap(
-                spacing: Dimens.spacing16,
-                children: [
-                  Text(incomplete
-                      ? S.of(context).sharedMealPartialTotalLabel
-                      : S.of(context).sharedMealTotalLabel),
-                  Text(EnergyDisplay.formatSumWithUnit(context, kcals)),
-                ],
-              ),
+              if (showEnergy) ...[
+                const Divider(),
+                Wrap(
+                  spacing: Dimens.spacing16,
+                  children: [
+                    Text(incomplete
+                        ? S.of(context).sharedMealPartialTotalLabel
+                        : S.of(context).sharedMealTotalLabel),
+                    Text(EnergyDisplay.formatSumWithUnit(context, kcals)),
+                  ],
+                ),
+              ],
             ],
           ),
         ),

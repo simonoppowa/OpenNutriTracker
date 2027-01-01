@@ -12,7 +12,8 @@ import 'package:opennutritracker/core/domain/usecase/add_tracked_day_usecase.dar
 import 'package:opennutritracker/core/domain/usecase/get_kcal_goal_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_macro_goal_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_tracked_day_usecase.dart';
-import 'package:opennutritracker/core/utils/calc/unit_calc.dart';
+import 'package:opennutritracker/core/presentation/widgets/intake_date_time_field.dart';
+import 'package:opennutritracker/core/utils/energy_unit.dart';
 import 'package:opennutritracker/core/utils/energy_unit_provider.dart';
 import 'package:opennutritracker/core/utils/id_generator.dart';
 import 'package:opennutritracker/core/utils/locator.dart';
@@ -22,6 +23,7 @@ import 'package:opennutritracker/core/utils/reload_diary_and_trends.dart';
 import 'package:opennutritracker/core/utils/sheet_bottom_inset.dart';
 import 'package:opennutritracker/core/utils/tracked_day_lock.dart';
 import 'package:opennutritracker/features/add_meal/presentation/add_meal_type.dart';
+import 'package:opennutritracker/features/add_meal/presentation/log_time.dart';
 import 'package:opennutritracker/features/add_meal/presentation/log_tray.dart';
 import 'package:opennutritracker/features/add_meal/domain/entity/meal_entity.dart';
 import 'package:opennutritracker/features/add_meal/domain/entity/meal_nutriments_entity.dart';
@@ -36,6 +38,7 @@ Future<void> showQuickAddBottomSheet(
   BuildContext context, {
   required IntakeTypeEntity intakeType,
   required DateTime day,
+  LogTime? logTime,
   LogTray? logTray,
   bool addsToListOnly = false,
   bool returnsToCaller = false,
@@ -49,6 +52,7 @@ Future<void> showQuickAddBottomSheet(
   builder: (_) => QuickAddBottomSheet(
     intakeType: intakeType,
     day: day,
+    logTime: logTime,
     logTray: logTray,
     addsToListOnly: addsToListOnly,
     returnsToCaller: returnsToCaller,
@@ -58,7 +62,14 @@ Future<void> showQuickAddBottomSheet(
 
 class QuickAddBottomSheet extends StatefulWidget {
   final IntakeTypeEntity intakeType;
+
+  /// The day the entry is logged to, until the date or time chip changes
+  /// it. Not read when a [logTime] is given.
   final DateTime day;
+
+  /// When the food was eaten, shared with the add-food screen. Without one
+  /// the sheet keeps its own, starting from [day].
+  final LogTime? logTime;
 
   /// The add-food screen's "To log" list. Once it has items, the entry goes
   /// on the list and the sheet closes, instead of logging and leaving for
@@ -85,6 +96,7 @@ class QuickAddBottomSheet extends StatefulWidget {
     super.key,
     required this.intakeType,
     required this.day,
+    this.logTime,
     this.logTray,
     this.addsToListOnly = false,
     this.returnsToCaller = false,
@@ -103,6 +115,7 @@ class _QuickAddBottomSheetState extends State<QuickAddBottomSheet> {
   final _carbsController = TextEditingController();
   final _fatController = TextEditingController();
   final _proteinController = TextEditingController();
+  final _weightController = TextEditingController();
 
   /// The optional fields under "More nutrients" (#818). Held here and not in
   /// the section, so closing it keeps what was typed.
@@ -120,8 +133,14 @@ class _QuickAddBottomSheetState extends State<QuickAddBottomSheet> {
     _carbsController,
     _fatController,
     _proteinController,
+    // A weight that is typed but not usable blocks the entry (#705).
+    _weightController,
     ..._extraControllers.values,
   ];
+
+  /// The energy a shortcut filled in, and the text it filled in. The field
+  /// shows it with two decimals, which is not exact in kJ or Wh.
+  (String, double)? _prefilledEnergy;
 
   bool _saving = false;
 
@@ -139,6 +158,8 @@ class _QuickAddBottomSheetState extends State<QuickAddBottomSheet> {
 
   /// How far the finger has moved down in the current drag.
   double _dragged = 0;
+
+  late final LogTime _logTime = widget.logTime ?? LogTime(widget.day);
 
   @override
   void initState() {
@@ -159,16 +180,19 @@ class _QuickAddBottomSheetState extends State<QuickAddBottomSheet> {
     for (final controller in _controllers) {
       controller.dispose();
     }
+    // Its own only; one it was handed belongs to the screen that made it.
+    if (widget.logTime == null) _logTime.dispose();
     super.dispose();
   }
 
   void _fillIn(QuickAddShortcutRequest prefill) {
-    final usesKj = context.read<EnergyUnitProvider>().usesKilojoules;
+    final energyUnit = context.read<EnergyUnitProvider>().energyUnit;
     final kcal = prefill.energyKcal;
     _titleController.text = prefill.name;
     _energyController.text = _fieldText(
-      kcal != null && usesKj ? UnitCalc.kcalToKj(kcal) : kcal,
+      kcal == null ? null : energyUnit.fromKcal(kcal),
     );
+    if (kcal != null) _prefilledEnergy = (_energyController.text, kcal);
     _carbsController.text = _fieldText(prefill.carbs);
     _fatController.text = _fieldText(prefill.fat);
     _proteinController.text = _fieldText(prefill.protein);
@@ -178,6 +202,14 @@ class _QuickAddBottomSheetState extends State<QuickAddBottomSheet> {
   static String _fieldText(double? value) => value == null
       ? ''
       : value.toStringAsFixed(2).replaceFirst(RegExp(r'\.?0+$'), '');
+
+  /// [entered] in kcal, exact while the field still shows what a shortcut
+  /// filled in.
+  double _enteredKcal(double entered, EnergyUnit energyUnit) =>
+      switch (_prefilledEnergy) {
+        (final text, final exact) when text == _energyController.text => exact,
+        _ => energyUnit.toKcal(entered),
+      };
 
   /// Names what the shortcut gave but the form could not take as it was.
   String? _unusedValuesNotice(S s) {
@@ -201,12 +233,16 @@ class _QuickAddBottomSheetState extends State<QuickAddBottomSheet> {
 
   /// Says that the energy and the macros do not fit together. Only for values
   /// from a shortcut, which nobody has read yet, and only as a hint.
-  String? _macrosMismatchNotice(BuildContext context, S s, bool usesKj) {
+  String? _macrosMismatchNotice(
+    BuildContext context,
+    S s,
+    EnergyUnit energyUnit,
+  ) {
     if (widget.prefill == null) return null;
     final entered = _parsed(_energyController);
     if (entered == null) return null;
     final macroKcal = conflictingMacroKcal(
-      kcal: usesKj ? UnitCalc.kjToKcal(entered) : entered,
+      kcal: _enteredKcal(entered, energyUnit),
       carbs: _parsed(_carbsController),
       fat: _parsed(_fatController),
       protein: _parsed(_proteinController),
@@ -214,11 +250,8 @@ class _QuickAddBottomSheetState extends State<QuickAddBottomSheet> {
     if (macroKcal == null) return null;
     final locale = Localizations.localeOf(context).toString();
     return s.shortcutMacrosMismatchNotice(
-      NumberFormat(
-        '0',
-        locale,
-      ).format(usesKj ? UnitCalc.kcalToKj(macroKcal) : macroKcal),
-      usesKj ? s.kjLabel : s.kcalLabel,
+      NumberFormat('0', locale).format(energyUnit.fromKcal(macroKcal)),
+      energyUnit.label(s),
       NumberFormat('0.##', locale).format(entered),
     );
   }
@@ -272,8 +305,21 @@ class _QuickAddBottomSheetState extends State<QuickAddBottomSheet> {
     final raw = c.text.trim().replaceAll(',', '.');
     if (raw.isEmpty) return null;
     final value = double.tryParse(raw);
-    if (value == null || value < 0) return null;
+    // tryParse reads "NaN" and "Infinity" too, and the field takes letters:
+    // either would store totals that cannot be shown (#705 review).
+    if (value == null || !value.isFinite || value < 0) return null;
     return value;
+  }
+
+  /// The weight typed, in grams, or null when the field is left empty.
+  double? get _weight => _weightInvalid ? null : _parsed(_weightController);
+
+  /// A weight was typed that cannot be one: zero, negative or not a number.
+  /// Empty is not invalid — it means the weight is unknown (#705).
+  bool get _weightInvalid {
+    if (_weightController.text.trim().isEmpty) return false;
+    final weight = _parsed(_weightController);
+    return weight == null || weight <= 0;
   }
 
   /// The total typed for [nutrient], or null when it is not known: left empty,
@@ -286,7 +332,11 @@ class _QuickAddBottomSheetState extends State<QuickAddBottomSheet> {
   bool get _canSubmit {
     final energy = _parsed(_energyController);
     final hasTitle = _titleController.text.trim().isNotEmpty;
-    return !_saving && hasTitle && energy != null && energy > 0;
+    return !_saving &&
+        hasTitle &&
+        energy != null &&
+        energy > 0 &&
+        !_weightInvalid;
   }
 
   /// Whether the main button adds to the list rather than logging.
@@ -306,13 +356,14 @@ class _QuickAddBottomSheetState extends State<QuickAddBottomSheet> {
     final s = S.of(context);
     final mealTypeLabel = AddMealType(widget.intakeType).getTypeName(context);
 
-    final usesKj = context.read<EnergyUnitProvider>().usesKilojoules;
+    final energyUnit = context.read<EnergyUnitProvider>().energyUnit;
     final enteredEnergy = _parsed(_energyController)!;
-    final kcal = usesKj ? UnitCalc.kjToKcal(enteredEnergy) : enteredEnergy;
+    final kcal = _enteredKcal(enteredEnergy, energyUnit);
     final carbs = _parsed(_carbsController);
     final fat = _parsed(_fatController);
     final protein = _parsed(_proteinController);
     final title = _titleController.text.trim();
+    final weight = _weight;
 
     final bool? saved;
     try {
@@ -322,6 +373,7 @@ class _QuickAddBottomSheetState extends State<QuickAddBottomSheet> {
         fat: fat,
         protein: protein,
         title: title,
+        weight: weight,
       );
       final logTray = widget.logTray;
       // Asked again, not taken from the press: a food that reached the list
@@ -332,7 +384,9 @@ class _QuickAddBottomSheetState extends State<QuickAddBottomSheet> {
             meal: intake.meal,
             unit: intake.unit,
             amount: intake.amount,
-            amountLabel: S.of(context).quickAddCardLabel,
+            amountLabel: weight == null
+                ? S.of(context).quickAddCardLabel
+                : logTrayAmountLabel(context, weight, intake.unit, intake.meal),
           ),
         );
         Navigator.of(context).pop();
@@ -402,68 +456,83 @@ class _QuickAddBottomSheetState extends State<QuickAddBottomSheet> {
     required double? fat,
     required double? protein,
     required String title,
+    required double? weight,
   }) {
-    // Store per-100g, intake amount = 100g, so totals math returns the
-    // exact values the user typed.
+    // The values typed are totals. Nutrition is stored per 100 g, so they
+    // are scaled to that basis and the intake carries the amount they are
+    // totals for: the weight when there is one, otherwise 100 g/ml with the
+    // meal marked as fixed totals (#705), so nothing shows or rescales that
+    // made-up 100.
+    final basis = weight ?? MealEntity.fixedTotalsBasis;
+    double? per100(double? total) => total == null ? null : total * 100 / basis;
     final nutriments = MealNutrimentsEntity(
-      energyKcal100: kcal,
-      carbohydrates100: carbs,
-      fat100: fat,
-      proteins100: protein,
-      sugars100: _extra(ExtraNutrient.sugars),
-      saturatedFat100: _extra(ExtraNutrient.saturatedFat),
-      fiber100: _extra(ExtraNutrient.fiber),
-      sodium100: _extra(ExtraNutrient.sodium),
-      calcium100: _extra(ExtraNutrient.calcium),
-      iron100: _extra(ExtraNutrient.iron),
-      potassium100: _extra(ExtraNutrient.potassium),
-      magnesium100: _extra(ExtraNutrient.magnesium),
-      vitaminD100: _extra(ExtraNutrient.vitaminD),
-      vitaminB12100: _extra(ExtraNutrient.vitaminB12),
+      energyKcal100: per100(kcal),
+      carbohydrates100: per100(carbs),
+      fat100: per100(fat),
+      proteins100: per100(protein),
+      sugars100: per100(_extra(ExtraNutrient.sugars)),
+      saturatedFat100: per100(_extra(ExtraNutrient.saturatedFat)),
+      fiber100: per100(_extra(ExtraNutrient.fiber)),
+      sodium100: per100(_extra(ExtraNutrient.sodium)),
+      calcium100: per100(_extra(ExtraNutrient.calcium)),
+      iron100: per100(_extra(ExtraNutrient.iron)),
+      potassium100: per100(_extra(ExtraNutrient.potassium)),
+      magnesium100: per100(_extra(ExtraNutrient.magnesium)),
+      vitaminD100: per100(_extra(ExtraNutrient.vitaminD)),
+      vitaminB12100: per100(_extra(ExtraNutrient.vitaminB12)),
     );
+    final unit = weight == null ? 'gml' : 'g';
     final meal = MealEntity(
       code: IdGenerator.getUniqueID(),
       name: title,
       url: null,
-      mealQuantity: '100',
-      mealUnit: 'gml',
+      mealQuantity: _formatWeight(basis),
+      mealUnit: unit,
       servingQuantity: null,
-      servingUnit: 'gml',
+      servingUnit: unit,
       servingSize: '',
       nutriments: nutriments,
       source: MealSourceEntity.custom,
+      fixedTotals: weight == null,
     );
     return IntakeEntity(
       id: IdGenerator.getUniqueID(),
       unit: 'g',
-      amount: 100,
+      amount: basis,
       type: widget.intakeType,
       meal: meal,
-      dateTime: widget.day,
+      dateTime: _logTime.value,
     );
   }
 
+  /// "100", "312.5": how the weight is kept as the meal's quantity.
+  static String _formatWeight(double grams) => grams == grams.roundToDouble()
+      ? grams.toStringAsFixed(0)
+      : grams.toString();
+
   Future<void> _updateTrackedDay(IntakeEntity intake) async {
+    // The entry's own day, which the date chip may have changed.
+    final day = intake.dateTime;
     final addTrackedDay = locator<AddTrackedDayUsecase>();
-    final hasTrackedDay = await addTrackedDay.hasTrackedDay(widget.day);
+    final hasTrackedDay = await addTrackedDay.hasTrackedDay(day);
     if (!hasTrackedDay) {
       // A day with no row has no activity: logging one creates the row.
       final kcalGoal = await locator<GetKcalGoalUsecase>().getKcalGoal(
         totalKcalActivitiesParam: 0,
-        day: widget.day,
+        day: day,
       );
       final macroGoal = locator<GetMacroGoalUsecase>();
       await addTrackedDay.addNewTrackedDayIfAbsent(
-        widget.day,
+        day,
         kcalGoal,
         await macroGoal.getCarbsGoal(kcalGoal),
         await macroGoal.getFatsGoal(kcalGoal),
         await macroGoal.getProteinsGoal(kcalGoal),
       );
     }
-    await addTrackedDay.addDayCaloriesTracked(widget.day, intake.totalKcal);
+    await addTrackedDay.addDayCaloriesTracked(day, intake.totalKcal);
     await addTrackedDay.addDayMacrosTracked(
-      widget.day,
+      day,
       carbsTracked: intake.totalCarbsGram,
       fatTracked: intake.totalFatsGram,
       proteinTracked: intake.totalProteinsGram,
@@ -474,26 +543,25 @@ class _QuickAddBottomSheetState extends State<QuickAddBottomSheet> {
   /// food is not stored and the totals are back where they were, so a retry
   /// does not count it twice.
   Future<void> _storeIntake(IntakeEntity intake) async {
+    final day = intake.dateTime;
     // Null for a day without a row, which starts from zero.
-    final before = await locator<GetTrackedDayUsecase>().getTrackedDay(
-      widget.day,
-    );
+    final before = await locator<GetTrackedDayUsecase>().getTrackedDay(day);
     try {
       await _updateTrackedDay(intake);
       // Last, so that a failure never leaves a food to take back out.
       await locator<AddIntakeUsecase>().addIntake(intake);
     } catch (_) {
-      await _restoreTotals(before);
+      await _restoreTotals(day, before);
       rethrow;
     }
   }
 
   /// Written back whole, not subtracted: a write that failed can still have
   /// changed the row in memory.
-  Future<void> _restoreTotals(TrackedDayEntity? before) async {
+  Future<void> _restoreTotals(DateTime day, TrackedDayEntity? before) async {
     try {
       await locator<AddTrackedDayUsecase>().reconcileDayTracked(
-        widget.day,
+        day,
         before?.caloriesTracked ?? 0,
         before?.carbsTracked ?? 0,
         before?.fatTracked ?? 0,
@@ -507,7 +575,7 @@ class _QuickAddBottomSheetState extends State<QuickAddBottomSheet> {
 
   @override
   Widget build(BuildContext context) {
-    final usesKj = context.watch<EnergyUnitProvider>().usesKilojoules;
+    final energyUnit = context.watch<EnergyUnitProvider>().energyUnit;
     final s = S.of(context);
     final hasTypedInput = _hasTypedInput;
 
@@ -530,7 +598,7 @@ class _QuickAddBottomSheetState extends State<QuickAddBottomSheet> {
           mainAxisSize: MainAxisSize.min,
           children: [
             _dragHandle(context),
-            Flexible(child: _form(context, s, usesKj)),
+            Flexible(child: _form(context, s, energyUnit)),
           ],
         ),
       ),
@@ -571,10 +639,10 @@ class _QuickAddBottomSheetState extends State<QuickAddBottomSheet> {
     ),
   );
 
-  Widget _form(BuildContext context, S s, bool usesKj) {
+  Widget _form(BuildContext context, S s, EnergyUnit energyUnit) {
     final notAddedMessage = _notAddedMessage;
     final unusedValuesNotice = _unusedValuesNotice(s);
-    final macrosMismatchNotice = _macrosMismatchNotice(context, s, usesKj);
+    final macrosMismatchNotice = _macrosMismatchNotice(context, s, energyUnit);
     return Padding(
       padding: EdgeInsets.only(bottom: sheetBottomInset(context)),
       child: SingleChildScrollView(
@@ -608,9 +676,11 @@ class _QuickAddBottomSheetState extends State<QuickAddBottomSheet> {
             _field(
               controller: _energyController,
               identifier: 'quick-add-energy',
-              label: usesKj
-                  ? s.quickAddEnergyLabelKj
-                  : s.quickAddEnergyLabelKcal,
+              label: switch (energyUnit) {
+                EnergyUnit.kcal => s.quickAddEnergyLabelKcal,
+                EnergyUnit.kJ => s.quickAddEnergyLabelKj,
+                EnergyUnit.wh => s.quickAddEnergyLabelWh,
+              },
               isRequired: true,
               numeric: true,
             ),
@@ -635,7 +705,31 @@ class _QuickAddBottomSheetState extends State<QuickAddBottomSheet> {
               isRequired: false,
               numeric: true,
             ),
+            _field(
+              controller: _weightController,
+              identifier: 'quick-add-weight',
+              label: s.quickAddWeightHint,
+              isRequired: false,
+              numeric: true,
+              helperText: s.quickAddWeightHelper,
+              errorText: _weightInvalid ? s.quickAddWeightInvalid : null,
+            ),
             ..._moreNutrients(context, s),
+            const SizedBox(height: 16),
+            // When it was eaten: now, unless it is being logged after the
+            // fact.
+            Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: ValueListenableBuilder<DateTime>(
+                valueListenable: _logTime,
+                builder: (context, eatenAt, _) => IntakeDateTimeField(
+                  value: eatenAt,
+                  onChanged: (value) => _logTime.value = value,
+                  identifierPrefix: 'quick-add',
+                  enabled: !_saving,
+                ),
+              ),
+            ),
             const SizedBox(height: 16),
             if (notAddedMessage != null)
               Semantics(
@@ -727,6 +821,8 @@ class _QuickAddBottomSheetState extends State<QuickAddBottomSheet> {
     required bool isRequired,
     required bool numeric,
     bool autofocus = false,
+    String? helperText,
+    String? errorText,
   }) {
     return Padding(
       padding: const EdgeInsets.only(bottom: 12),
@@ -743,6 +839,10 @@ class _QuickAddBottomSheetState extends State<QuickAddBottomSheet> {
               : null,
           decoration: InputDecoration(
             labelText: isRequired ? '$label *' : label,
+            helperText: helperText,
+            helperMaxLines: 3,
+            errorText: errorText,
+            errorMaxLines: 3,
             border: const OutlineInputBorder(),
           ),
         ),

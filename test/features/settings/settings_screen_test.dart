@@ -7,10 +7,14 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:get_it/get_it.dart';
 import 'package:opennutritracker/core/domain/entity/app_theme_entity.dart';
 import 'package:opennutritracker/core/domain/entity/config_entity.dart';
+import 'package:opennutritracker/core/domain/usecase/delete_all_user_data_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_config_usecase.dart';
+import 'package:opennutritracker/core/l10n/shipped_locales.dart';
 import 'package:opennutritracker/core/styles/accent_colors.dart';
 import 'package:opennutritracker/core/utils/ai_credential_storage.dart';
 import 'package:opennutritracker/core/utils/compact_layout_provider.dart';
+import 'package:opennutritracker/core/utils/energy_macros_visibility.dart';
+import 'package:opennutritracker/core/utils/hive_db_provider.dart';
 import 'package:opennutritracker/core/utils/locator.dart';
 import 'package:opennutritracker/core/utils/navigation_options.dart';
 import 'package:opennutritracker/features/add_meal/domain/usecase/probe_ai_endpoint_usecase.dart';
@@ -22,9 +26,11 @@ import 'package:opennutritracker/features/diary_import/presentation/diary_import
 import 'package:opennutritracker/features/diary_import/presentation/diary_import_screen.dart';
 import 'package:opennutritracker/features/home/presentation/bloc/home_bloc.dart';
 import 'package:opennutritracker/features/profile/presentation/bloc/profile_bloc.dart';
+import 'package:opennutritracker/features/settings/domain/daily_totals_service.dart';
 import 'package:opennutritracker/features/settings/presentation/bloc/settings_bloc.dart';
 import 'package:opennutritracker/features/settings/presentation/bloc/tip_jar_cubit.dart';
 import 'package:opennutritracker/features/settings/presentation/support/support_screen.dart';
+import 'package:opennutritracker/features/settings/presentation/widgets/health_sync_screen.dart';
 import 'package:opennutritracker/features/settings/presentation/widgets/settings_rows.dart';
 import 'package:opennutritracker/features/settings/presentation/widgets/ai_assist_dialog.dart';
 import 'package:opennutritracker/features/settings/presentation/widgets/trends_chart_order_screen.dart';
@@ -33,6 +39,7 @@ import 'package:opennutritracker/features/trends/presentation/bloc/trends_bloc.d
 import 'package:opennutritracker/generated/l10n.dart';
 import 'package:provider/provider.dart';
 
+import '../../helpers/fake_daily_totals_service.dart';
 import '../../helpers/fake_tip_store.dart';
 import '../../helpers/test_l10n.dart';
 
@@ -78,6 +85,15 @@ class _FakeSettingsBloc extends Fake implements SettingsBloc {
   @override
   Future<void> setShowMealMacros(bool showMealMacros) =>
       (mealMacrosSaved = Completer<void>()).future;
+
+  Completer<void>? energyAndMacrosSaved;
+  bool? energyAndMacros;
+
+  @override
+  Future<void> setShowEnergyAndMacros(bool showEnergyAndMacros) {
+    energyAndMacros = showEnergyAndMacros;
+    return (energyAndMacrosSaved = Completer<void>()).future;
+  }
 
   final savedCustomTrackers = <bool>[];
   Completer<void>? customTrackersSaved;
@@ -237,8 +253,23 @@ class _MemoryStorage implements FlutterSecureStorage {
 /// Nothing here presses the check, so it is never asked anything.
 class _FakeProber extends Fake implements AiEndpointProber {}
 
+class _FakeHiveDBProvider extends Fake implements HiveDBProvider {
+  @override
+  String activeProfileId = 'a';
+}
+
+/// A wipe the test ends, saying whether the health store is clean.
+class _FakeDeleteAllUserDataUsecase extends Fake
+    implements DeleteAllUserDataUsecase {
+  final wiped = Completer<bool>();
+
+  @override
+  Future<bool> deleteAll() => wiped.future;
+}
+
 void _register({FlutterSecureStorage? storage}) {
   final getIt = GetIt.instance;
+  getIt.registerSingleton<DailyTotalsService>(FakeDailyTotalsService());
   getIt.registerSingleton<SettingsBloc>(_FakeSettingsBloc());
   getIt.registerSingleton<ProfileBloc>(_FakeProfileBloc());
   getIt.registerSingleton<HomeBloc>(_FakeHomeBloc());
@@ -604,7 +635,8 @@ void main() {
     );
     expect(dialogList, findsOneWidget);
 
-    final lastLanguage = find.text('Español');
+    // The picker lists the map in order, so its last entry is the last row.
+    final lastLanguage = find.text(shippedLocales.values.last);
     await tester.scrollUntilVisible(lastLanguage, 100, scrollable: dialogList);
     await tester.tap(lastLanguage);
     await tester.pumpAndSettle();
@@ -613,7 +645,7 @@ void main() {
       tester
           .widget<RadioGroup<String>>(find.byType(RadioGroup<String>))
           .groupValue,
-      'es',
+      shippedLocales.keys.last,
     );
     final actions = tester.getRect(
       find
@@ -655,6 +687,42 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(diaryBloc.added, contains(isA<LoadDiaryYearEvent>()));
+  });
+
+  testWidgets('Show calories and macros hides them once stored, and reloads '
+      'Home, which writes the widget (#1312)', (tester) async {
+    final visibility = EnergyMacrosVisibilityProvider(shown: true);
+    addTearDown(visibility.dispose);
+    await tester.pumpWidget(
+      ChangeNotifierProvider.value(value: visibility, child: _app()),
+    );
+    await tester.pumpAndSettle();
+
+    final tile = find.text(l10nEn.settingsShowEnergyAndMacrosLabel);
+    await tester.scrollUntilVisible(
+      tile,
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    expect(
+      find.text(l10nEn.settingsShowEnergyAndMacrosSubtitle),
+      findsOneWidget,
+    );
+    await tester.tap(tile);
+    await tester.pumpAndSettle();
+
+    // Not before it is stored, or Home writes the figures to the widget.
+    final homeBloc = locator<HomeBloc>() as _FakeHomeBloc;
+    final settingsBloc = locator<SettingsBloc>() as _FakeSettingsBloc;
+    expect(settingsBloc.energyAndMacros, isFalse);
+    expect(visibility.shown, isTrue);
+    expect(homeBloc.added, isEmpty);
+
+    settingsBloc.energyAndMacrosSaved!.complete();
+    await tester.pumpAndSettle();
+
+    expect(visibility.shown, isFalse);
+    expect(homeBloc.added, contains(isA<LoadItemsEvent>()));
   });
 
   testWidgets('switching the custom trackers on reloads the Diary once it is '
@@ -844,5 +912,102 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.byType(SupportScreen), findsOneWidget);
+  });
+
+  group('Delete all my data', () {
+    late _FakeDeleteAllUserDataUsecase wipe;
+    late _FakeHiveDBProvider provider;
+    final navigatorKey = GlobalKey<NavigatorState>();
+    final message = l10nEn.healthSyncEntriesRemainLabel(healthPlatformName);
+
+    Future<void> startWiping(WidgetTester tester) async {
+      wipe = _FakeDeleteAllUserDataUsecase();
+      provider = _FakeHiveDBProvider();
+      locator.registerSingleton<DeleteAllUserDataUsecase>(wipe);
+      locator.registerSingleton<HiveDBProvider>(provider);
+      await tester.pumpWidget(
+        MaterialApp(
+          navigatorKey: navigatorKey,
+          localizationsDelegates: const [
+            S.delegate,
+            GlobalMaterialLocalizations.delegate,
+            GlobalWidgetsLocalizations.delegate,
+            GlobalCupertinoLocalizations.delegate,
+          ],
+          supportedLocales: S.supportedLocales,
+          home: const SettingsScreen(),
+          routes: {
+            NavigationOptions.onboardingRoute: (_) =>
+                const Scaffold(body: Text('onboarding')),
+          },
+        ),
+      );
+      await tester.pumpAndSettle();
+      final tile = find.bySemanticsIdentifier('settings-delete-all-data');
+      await tester.scrollUntilVisible(
+        tile,
+        300,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.ensureVisible(tile);
+      await tester.pumpAndSettle();
+      await tester.tap(tile);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(l10nEn.settingsDeleteAllDataConfirmAction));
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+    }
+
+    for (final cleared in [false, true]) {
+      testWidgets(
+        cleared
+            ? 'ends on onboarding, with nothing to say'
+            : 'ends on onboarding, saying what the health store may still hold',
+        (tester) async {
+          await startWiping(tester);
+          expect(find.byType(CircularProgressIndicator), findsOneWidget);
+          await tester.binding.handlePopRoute();
+          await tester.pump();
+          await tester.pump(const Duration(seconds: 1));
+          expect(find.byType(CircularProgressIndicator), findsOneWidget);
+
+          wipe.wiped.complete(cleared);
+          await tester.pumpAndSettle();
+          expect(find.text('onboarding'), findsOneWidget);
+          expect(find.text(message), cleared ? findsNothing : findsOneWidget);
+        },
+      );
+    }
+
+    testWidgets('ends on onboarding even if Settings is gone by then', (
+      tester,
+    ) async {
+      await startWiping(tester);
+      unawaited(
+        navigatorKey.currentState!.pushAndRemoveUntil(
+          MaterialPageRoute<void>(builder: (_) => const Scaffold()),
+          (_) => false,
+        ),
+      );
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+      expect(find.byType(SettingsScreen), findsNothing);
+
+      wipe.wiped.complete(false);
+      await tester.pumpAndSettle();
+      expect(find.text('onboarding'), findsOneWidget);
+      expect(find.text(message), findsOneWidget);
+    });
+
+    testWidgets('does not send a profile switched to meanwhile to '
+        'onboarding', (tester) async {
+      await startWiping(tester);
+      provider.activeProfileId = 'b';
+
+      wipe.wiped.complete(false);
+      await tester.pumpAndSettle();
+      expect(find.text('onboarding'), findsNothing);
+      expect(find.text(message), findsOneWidget);
+    });
   });
 }

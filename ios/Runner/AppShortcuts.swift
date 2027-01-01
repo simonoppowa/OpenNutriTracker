@@ -73,7 +73,7 @@ struct QuickAddIntent: AppIntent {
   // value outside them, which is when the optional ones need their question.
   @Parameter(
     title: "Energy (kcal)",
-    description: "Always in kcal. If the app is set to kJ, it converts the value. For a value in kJ, divide it by 4.184 first.",
+    description: "Always in kcal. If the app is set to kJ or Wh, it converts the value. Divide a value in kJ by 4.184 first, or one in Wh by 1.162.",
     controlStyle: .field,
     inclusiveRange: (1, 20_000),
     requestValueDialog: "How many calories?"

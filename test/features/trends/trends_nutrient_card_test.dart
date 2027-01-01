@@ -17,6 +17,7 @@ import 'package:provider/provider.dart';
 
 import '../../helpers/seeded_trends_bloc.dart';
 import '../../helpers/test_l10n.dart';
+import '../../helpers/trends_tiles.dart';
 
 // #1507: one chart on Trends for whichever nutrient is picked. Three things
 // must stay apart: nothing logged, logged without a value, and a measured 0.
@@ -88,6 +89,7 @@ Future<SeededTrendsBloc> _pump(
     ),
   );
   await tester.pump();
+  await openTrendsTile(tester, 'nutrients');
   return bloc;
 }
 
@@ -369,6 +371,7 @@ void main() {
     await _pump(tester, _state(null));
 
     expect(_inCard(find.text(l10nEn.errorLoadingNutrients)), findsOne);
+    await closeTrendsPage(tester);
     expect(find.text(l10nEn.trendsCaloriesLabel), findsOne);
     expect(find.text(l10nEn.trendsWaterLabel), findsOne);
   });
@@ -393,6 +396,7 @@ void main() {
     tester.view.physicalSize = const Size(320, 640);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
+    TrendsNutrient? picked;
     await tester.pumpWidget(
       MaterialApp(
         localizationsDelegates: S.localizationsDelegates,
@@ -407,20 +411,24 @@ void main() {
           body: ListView(
             padding: const EdgeInsets.all(16),
             children: [
-              NutrientTrendCard(
-                nutrientDays: {
-                  '2026-06-14': _day([
-                    {TrendsNutrient.polyunsaturatedFat: 12.3},
-                    {},
-                  ]),
-                  '2026-06-15': _day([
-                    {TrendsNutrient.polyunsaturatedFat: 3},
-                  ]),
-                },
-                nutrients: TrendsNutrient.values,
-                today: _today,
-                windowDays: 7,
-                palette: AppPalette.light,
+              StatefulBuilder(
+                builder: (_, setState) => NutrientTrendCard(
+                  nutrientDays: {
+                    '2026-06-14': _day([
+                      {TrendsNutrient.polyunsaturatedFat: 12.3},
+                      {},
+                    ]),
+                    '2026-06-15': _day([
+                      {TrendsNutrient.polyunsaturatedFat: 3},
+                    ]),
+                  },
+                  nutrients: TrendsNutrient.values,
+                  picked: picked,
+                  onPicked: (nutrient) => setState(() => picked = nutrient),
+                  today: _today,
+                  windowDays: 7,
+                  palette: AppPalette.light,
+                ),
               ),
             ],
           ),

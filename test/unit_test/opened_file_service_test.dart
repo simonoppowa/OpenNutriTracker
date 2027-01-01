@@ -154,16 +154,32 @@ void main() {
       dotAll: true,
     ).allMatches(activity).map((m) => m.group(0)!).toList();
 
+    final openFilters = filters.where((f) => f.contains('action.VIEW"'));
+
     List<String> values(String filter, String attribute) => RegExp(
       'android:$attribute="([^"]*)"',
     ).allMatches(filter).map((m) => m.group(1)!).toList();
 
     test('takes content:// only and no web links', () {
-      expect(filters, hasLength(2));
-      for (final filter in filters) {
+      expect(openFilters, hasLength(2));
+      for (final filter in openFilters) {
         expect(values(filter, 'scheme'), ['content']);
+      }
+      for (final filter in filters) {
         expect(filter, isNot(contains('BROWSABLE')));
       }
+    });
+
+    // A share carries no address to match, so this filter has no scheme or
+    // path; OpenFileActivity checks what comes in (#587).
+    test('takes one shared text or JSON file, and nothing else', () {
+      final others = filters.where((f) => !openFilters.contains(f));
+      final share = others.single;
+      expect(values(share, 'name'), [
+        'android.intent.action.SEND',
+        'android.intent.category.DEFAULT',
+      ]);
+      expect(values(share, 'mimeType'), ['text/plain', 'application/json']);
     });
 
     test('never registers for every file', () {
@@ -173,7 +189,7 @@ void main() {
 
     test('takes a generic type only with a matching ending', () {
       const generic = {'application/octet-stream', 'text/plain'};
-      for (final filter in filters) {
+      for (final filter in openFilters) {
         if (!values(filter, 'mimeType').any(generic.contains)) continue;
         final patterns = values(filter, 'pathPattern');
         expect(patterns, isNotEmpty);

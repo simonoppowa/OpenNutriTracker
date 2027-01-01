@@ -15,13 +15,16 @@ import 'package:opennutritracker/core/domain/entity/tracked_day_entity.dart';
 import 'package:opennutritracker/core/domain/usecase/add_intake_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/add_tracked_day_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/delete_profile_usecase.dart';
+import 'package:opennutritracker/core/domain/usecase/export_diary_to_health_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_config_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_profiles_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_tracked_day_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/import_workouts_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/switch_profile_usecase.dart';
 import 'package:opennutritracker/core/presentation/main_screen.dart';
+import 'package:opennutritracker/core/presentation/widgets/intake_date_time_field.dart';
 import 'package:opennutritracker/core/utils/ai_credential_storage.dart';
+import 'package:opennutritracker/core/utils/energy_unit.dart';
 import 'package:opennutritracker/core/utils/energy_unit_provider.dart';
 import 'package:opennutritracker/core/utils/locator.dart';
 import 'package:opennutritracker/core/utils/navigation_options.dart';
@@ -55,6 +58,7 @@ import 'package:opennutritracker/features/trends/presentation/bloc/trends_bloc.d
 import 'package:opennutritracker/generated/l10n.dart';
 import 'package:provider/provider.dart';
 
+import '../../helpers/no_health_export.dart';
 import '../../helpers/test_l10n.dart';
 
 /// #1414: an Apple Shortcuts or Siri action opens a filled-in form on top of
@@ -288,9 +292,10 @@ class _SlowDelete extends Fake implements DeleteProfileUsecase {
   _SlowDelete(this.deleted, this.profiles);
 
   @override
-  Future<void> deleteProfile(ProfileEntity profile) async {
+  Future<bool> deleteProfile(ProfileEntity profile) async {
     await deleted.future;
     profiles.active = _other;
+    return true;
   }
 }
 
@@ -364,6 +369,7 @@ void main() {
       ..registerSingleton<MealDetailBloc>(mealDetail)
       ..registerSingleton<ActivityDetailBloc>(_FakeActivityDetailBloc())
       ..registerSingleton<ImportWorkoutsUsecase>(_NoWorkouts())
+      ..registerSingleton<ExportDiaryToHealthUsecase>(NoHealthExport())
       ..registerSingleton<AddIntakeUsecase>(addIntake)
       ..registerSingleton<AddTrackedDayUsecase>(_ExistingDay())
       ..registerSingleton<GetTrackedDayUsecase>(_NoDayYet())
@@ -413,14 +419,14 @@ void main() {
   Future<NavigatorState> pumpApp(
     WidgetTester tester, {
     String route = NavigationOptions.mainRoute,
-    bool usesKilojoules = false,
+    EnergyUnit energyUnit = EnergyUnit.kcal,
   }) async {
     tester.view.physicalSize = const Size(1080, 2400);
     tester.view.devicePixelRatio = 2.625;
     addTearDown(tester.view.reset);
     await tester.pumpWidget(
       ChangeNotifierProvider(
-        create: (_) => EnergyUnitProvider(usesKilojoules: usesKilojoules),
+        create: (_) => EnergyUnitProvider(energyUnit: energyUnit),
         child: MaterialApp(
           localizationsDelegates: S.localizationsDelegates,
           supportedLocales: S.supportedLocales,
@@ -603,11 +609,79 @@ void main() {
     pending = [
       {'action': 'quickAdd', 'name': 'Oil', 'energyKcal': 100, 'fat': 50},
     ];
-    await pumpApp(tester, usesKilojoules: true);
+    await pumpApp(tester, energyUnit: EnergyUnit.kJ);
     expect(
       find.text(l10nEn.shortcutMacrosMismatchNotice('1883', 'kJ', '418.4')),
       findsOneWidget,
     );
+  });
+
+  testWidgets('the macro notice speaks Wh, and follows what is typed in Wh', (
+    tester,
+  ) async {
+    pending = [
+      {'action': 'quickAdd', 'name': 'Oil', 'energyKcal': 100, 'fat': 50},
+    ];
+    await pumpApp(tester, energyUnit: EnergyUnit.wh);
+    expect(
+      find.text(l10nEn.shortcutMacrosMismatchNotice('523', 'Wh', '116.22')),
+      findsOneWidget,
+    );
+
+    // 450 kcal, which is what 50 g of fat have. Read as kcal or kJ it would
+    // not fit them.
+    await tester.enterText(
+      find.bySemanticsIdentifier('quick-add-energy'),
+      '523',
+    );
+    await tester.pump();
+    expect(find.textContaining('add up to'), findsNothing);
+    // 400 Wh are 344 kcal: too little for the fat, though 400 kcal fit.
+    await tester.enterText(
+      find.bySemanticsIdentifier('quick-add-energy'),
+      '400',
+    );
+    await tester.pump();
+    expect(
+      find.text(l10nEn.shortcutMacrosMismatchNotice('523', 'Wh', '400')),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('the limits of the energy are in kcal, whatever unit is shown', (
+    tester,
+  ) async {
+    await pumpApp(tester, energyUnit: EnergyUnit.wh);
+    for (final (kcal, shown) in [(20000, '23244.44'), (20001, '')]) {
+      await run(tester, [
+        {'action': 'quickAdd', 'name': 'Feast', 'energyKcal': kcal},
+      ]);
+      expect(fieldText(tester, 'quick-add-energy'), shown);
+      expect(
+        find.text(l10nEn.shortcutUnusedValuesNotice('Energy')),
+        shown.isEmpty ? findsOneWidget : findsNothing,
+      );
+    }
+  });
+
+  testWidgets('it is logged with the time the form shows', (tester) async {
+    await pumpApp(tester);
+    final before = DateTime.now();
+    await run(tester, [_bagel]);
+    final after = DateTime.now();
+    final time = tester.widget<IntakeDateTimeField>(
+      find.byType(IntakeDateTimeField),
+    );
+    expect(time.value.isBefore(before), isFalse);
+    expect(time.value.isAfter(after), isFalse);
+
+    final eaten = DateTime(2026, 12, 24, 18, 30);
+    time.onChanged(eaten);
+    await tester.pump();
+    await tester.ensureVisible(find.bySemanticsIdentifier('quick-add-submit'));
+    await tester.tap(find.bySemanticsIdentifier('quick-add-submit'));
+    await settle(tester);
+    expect(addIntake.stored.single.dateTime, eaten);
   });
 
   testWidgets('a form opened by hand has no macro notice', (tester) async {
@@ -652,12 +726,42 @@ void main() {
 
   testWidgets('energy is shown in the unit the user chose', (tester) async {
     pending = [_bagel];
-    await pumpApp(tester, usesKilojoules: true);
+    await pumpApp(tester, energyUnit: EnergyUnit.kJ);
 
     expect(fieldText(tester, 'quick-add-energy'), '1464.4');
     await tester.tap(find.bySemanticsIdentifier('quick-add-submit'));
     await settle(tester);
     expect(addIntake.stored.single.totalKcal, closeTo(350, 0.01));
+  });
+
+  testWidgets('energy shown in Wh is stored exactly unless it is changed', (
+    tester,
+  ) async {
+    pending = [_bagel];
+    await pumpApp(tester, energyUnit: EnergyUnit.wh);
+
+    expect(fieldText(tester, 'quick-add-energy'), '406.78');
+    await tester.tap(find.bySemanticsIdentifier('quick-add-submit'));
+    await settle(tester);
+    expect(addIntake.stored.single.totalKcal, closeTo(350, 1e-9));
+  });
+
+  testWidgets('energy a shortcut filled in and the user changed in Wh is '
+      'stored as typed', (tester) async {
+    pending = [_bagel];
+    await pumpApp(tester, energyUnit: EnergyUnit.wh);
+
+    await tester.enterText(
+      find.descendant(
+        of: find.bySemanticsIdentifier('quick-add-energy'),
+        matching: find.byType(TextField),
+      ),
+      '500',
+    );
+    await tester.pump();
+    await tester.tap(find.bySemanticsIdentifier('quick-add-submit'));
+    await settle(tester);
+    expect(addIntake.stored.single.totalKcal, closeTo(1800 / 4.184, 1e-9));
   });
 
   testWidgets('values it cannot use are left empty, with a notice', (

@@ -195,6 +195,48 @@ void main() {
     expect(await usecase.getLastIntakeOfMeal(_food('4000000000000')), isNull);
   });
 
+  for (final source in [MealSourceDBO.off, MealSourceDBO.fdc]) {
+    test('a custom food corrected from $source keeps the amount logged before '
+        'the correction', () async {
+      final original = _intake(
+        'before',
+        _meal(code: '4000000000000', source: source),
+        DateTime(2026, 3, 1),
+        amount: 45,
+      );
+      await boxA.add(original);
+      final corrected = _food('4000000000000', source: MealSourceEntity.custom);
+      expect((await usecase.getLastIntakeOfMeal(corrected))?.id, 'before');
+
+      await boxA.add(
+        _intake(
+          'after',
+          _meal(code: '4000000000000', source: MealSourceDBO.custom),
+          DateTime(2026, 3, 2),
+          amount: 60,
+        ),
+      );
+      expect((await usecase.getLastIntakeOfMeal(corrected))?.id, 'after');
+    });
+  }
+
+  test('a custom food does not take the amount of a recipe', () async {
+    await boxA.add(
+      _intake(
+        'recipe',
+        _meal(code: 'same', source: MealSourceDBO.recipe),
+        DateTime(2026, 3, 1),
+      ),
+    );
+
+    expect(
+      await usecase.getLastIntakeOfMeal(
+        _food('same', source: MealSourceEntity.custom),
+      ),
+      isNull,
+    );
+  });
+
   test('a food without a code is never matched', () async {
     await boxA.addAll([
       _intake(

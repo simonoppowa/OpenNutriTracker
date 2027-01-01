@@ -111,12 +111,14 @@ class _FakeProber implements AiEndpointProber {
   Future<AiCapability> probeText(
     AiSelection selection, {
     String? localeCode,
+    Future<bool> Function()? stillWanted,
   }) async => result.text;
 
   @override
   Future<AiCapability> probePhoto(
     AiSelection selection, {
     String? localeCode,
+    Future<bool> Function()? stillWanted,
   }) async => result.photo;
 }
 

@@ -17,6 +17,9 @@ import 'package:opennutritracker/features/trends/presentation/trends_page.dart';
 import 'package:opennutritracker/generated/l10n.dart';
 import 'package:provider/provider.dart';
 
+import '../../helpers/test_l10n.dart';
+import '../../helpers/trends_tiles.dart';
+
 // #1224: the Trends calorie and water cards plot one point per calendar day
 // and the streak card's week starts on the right calendar day, in every zone.
 //
@@ -154,13 +157,17 @@ List<double> _waterYs(WidgetTester tester) => tester
     .map((s) => s.y)
     .toList();
 
-void _expectEveryDayOnce(WidgetTester tester) {
+Future<void> _expectEveryDayOnce(WidgetTester tester) async {
+  await openTrendsTile(tester, 'calories');
   expect(_calorieYs(tester), [
     for (var i = 0; i < _windowDays; i++) _goalKcal + i,
   ], reason: 'one calorie point per calendar day, none skipped or doubled');
+  await closeTrendsPage(tester);
+  await openTrendsTile(tester, 'water');
   expect(_waterYs(tester), [
     for (var i = 0; i < _windowDays; i++) 100.0 + i,
   ], reason: 'one water point per calendar day, none skipped or doubled');
+  await closeTrendsPage(tester);
   // Every window day is on track: the streak runs the whole window, and this
   // week holds exactly seven days, level with the prior week (no chip).
   expect(find.text('$_windowDays'), findsOneWidget);
@@ -174,9 +181,7 @@ void main() {
     await locator.reset();
   });
 
-  testWidgets('an empty range still plots a zero for every day', (
-    tester,
-  ) async {
+  testWidgets('an empty range says so and has no streak', (tester) async {
     DayBoundaryCalc.clock = () => DateTime(2026, 6, 15, 9);
     await _pump(
       tester,
@@ -192,9 +197,12 @@ void main() {
         waterGoalMl: _waterGoalMl,
       ),
     );
-    expect(_calorieYs(tester), List.filled(_windowDays, 0.0));
-    expect(_waterYs(tester), List.filled(_windowDays, 0.0));
     expect(find.text('0'), findsOneWidget, reason: 'no streak');
+    await openTrendsTile(tester, 'calories');
+    expect(find.text(l10nEn.trendsNoCaloriesInRange), findsOneWidget);
+    await closeTrendsPage(tester);
+    await openTrendsTile(tester, 'water');
+    expect(find.text(l10nEn.trendsNoWaterInRange), findsOneWidget);
   });
 
   group('window spanning an autumn fall-back', () {
@@ -208,7 +216,7 @@ void main() {
         tester,
         _everyDay(DateTime(2025, 10, 1), DateTime(2025, 10, 30)),
       );
-      _expectEveryDayOnce(tester);
+      await _expectEveryDayOnce(tester);
     });
   }, skip: _skipUnless(DateTime(2025, 10, 26), 25, 'autumn fall-back'));
 
@@ -225,7 +233,7 @@ void main() {
         tester,
         _everyDay(DateTime(2026, 3, 4), DateTime(2026, 4, 2)),
       );
-      _expectEveryDayOnce(tester);
+      await _expectEveryDayOnce(tester);
     });
   }, skip: _skipUnless(DateTime(2026, 3, 29), 23, 'spring-forward'));
 }
