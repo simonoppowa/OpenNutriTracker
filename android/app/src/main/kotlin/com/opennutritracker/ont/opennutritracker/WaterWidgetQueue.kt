@@ -32,10 +32,11 @@ internal object WaterWidgetQueue {
             .put("at", now.toInstant().toEpochMilli())
             .put("offsetMinutes", now.offset.totalSeconds / 60)
             .put("profile", profile)
+        val id = "water-widget-${UUID.randomUUID()}"
         // Not apply(): the process may end as soon as the tap is handled.
-        prefs(context).edit()
-            .putString("water-widget-${UUID.randomUUID()}", entry.toString())
-            .commit()
+        val saved = prefs(context).edit().putString(id, entry.toString()).commit()
+        // Still in memory, where the widget would count it as logged.
+        if (!saved) prefs(context).edit().remove(id).apply()
     }
 
     fun entries(context: Context): List<Entry> =

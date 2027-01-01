@@ -259,7 +259,7 @@ class DailyTotalsService extends ChangeNotifier {
       ..add(
         _hive.waterIntakeBox.watch().listen((event) {
           // Set for a deleted entry too.
-          final at = event.value?.dateTime;
+          final at = event.value?.loggedDateTime;
           if (at is DateTime) _onChange(profileId, () => _waterDay(at));
         }),
       )
@@ -538,7 +538,7 @@ class DailyTotalsService extends ChangeNotifier {
         protein: config.userProteinGoalPct,
       ),
       waterMl: _hive.waterIntakeBox.values
-          .where((entry) => _waterDay(entry.dateTime) == day)
+          .where((entry) => _waterDay(entry.loggedDateTime) == day)
           .fold(0, (sum, entry) => sum + entry.amountMl),
     );
   }
