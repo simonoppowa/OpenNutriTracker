@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:get_it/get_it.dart';
 import 'package:hive_ce/hive.dart';
 import 'package:opennutritracker/core/data/data_source/config_data_source.dart';
+import 'package:opennutritracker/core/data/data_source/hidden_recent_data_source.dart';
 import 'package:opennutritracker/core/data/data_source/intake_data_source.dart';
 import 'package:opennutritracker/core/data/data_source/recipe_data_source.dart';
 import 'package:opennutritracker/core/data/data_source/tracked_day_data_source.dart';
@@ -78,6 +79,40 @@ class _FakeCalendarDayBloc extends Fake implements CalendarDayBloc {
   void add(CalendarDayEvent event) {}
 }
 
+/// Fails edits before they reach the box while [failing] is set.
+class _Activities extends UserActivityDataSource {
+  _Activities(super.db);
+
+  var failing = false;
+
+  @override
+  Future<UserActivityDBO?> updateUserActivity(
+    String id,
+    double newDuration,
+    double newBurnedKcal, {
+    double? userKcal,
+    double? sourceReportedKcal,
+  }) {
+    if (failing) throw HiveError('disk full');
+    return super.updateUserActivity(
+      id,
+      newDuration,
+      newBurnedKcal,
+      userKcal: userKcal,
+      sourceReportedKcal: sourceReportedKcal,
+    );
+  }
+}
+
+/// 30 minutes, 360 kcal, logged by hand at the weight the user had then.
+final _jog = UserActivityEntity(
+  'jog',
+  30,
+  360,
+  DateTime(2026, 10, 5, 8),
+  PhysicalActivityFixtures.vigorousRunning,
+);
+
 /// 60 minutes, 100 kcal, as Home drew it.
 final _run = UserActivityEntity(
   'run',
@@ -94,6 +129,7 @@ void main() {
   var boxTag = 0;
 
   late Box<TrackedDayDBO> trackedDayBox;
+  late _Activities activityDataSource;
   late UserActivityRepository activityRepository;
   late HomeBloc bloc;
 
@@ -122,7 +158,8 @@ void main() {
     final configRepository = ConfigRepository(configDataSource);
     final intakeRepository = IntakeRepository(IntakeDataSource(db));
 
-    activityRepository = UserActivityRepository(UserActivityDataSource(db));
+    activityDataSource = _Activities(db);
+    activityRepository = UserActivityRepository(activityDataSource);
     await activityRepository.addUserActivity(_run);
     // The import's correction: 400 kcal on the row and on the day.
     await activityRepository.updateUserActivity(
@@ -153,6 +190,7 @@ void main() {
       GetIntakeUsecase(
         intakeRepository,
         RecipeRepository(RecipeDataSource(db)),
+        HiddenRecentDataSource(db),
       ),
       DeleteIntakeUsecase(intakeRepository),
       UpdateIntakeUsecase(intakeRepository),
@@ -206,5 +244,45 @@ void main() {
     expect(row.burnedKcal, 200);
     expect(row.duration, 30);
     expectGoals(-200);
+  });
+
+  group('an activity logged by hand', () {
+    setUp(() => activityRepository.addUserActivity(_jog));
+
+    Future<void> expectJog(double minutes, double kcal) async {
+      final row = await activityRepository.getUserActivityById('jog');
+      expect(row!.duration, minutes);
+      expect(row.burnedKcal, closeTo(kcal, 1e-9));
+    }
+
+    test('scales with its time, and the goals of its day with it', () async {
+      await bloc.updateUserActivityItem(_jog, 32);
+      await expectJog(32, 384);
+      expectGoals(24);
+
+      await bloc.updateUserActivityItem(_jog, 20);
+      await expectJog(20, 240);
+      expectGoals(-120);
+
+      await bloc.updateUserActivityItem(_jog, 30);
+      await expectJog(30, 360);
+      expectGoals(0);
+    });
+
+    test('a failed edit changes nothing, and the next one counts '
+        'once', () async {
+      activityDataSource.failing = true;
+      await expectLater(
+        bloc.updateUserActivityItem(_jog, 32),
+        throwsA(isA<HiveError>()),
+      );
+      await expectJog(30, 360);
+      expectGoals(0);
+
+      activityDataSource.failing = false;
+      await bloc.updateUserActivityItem(_jog, 32);
+      await expectJog(32, 384);
+      expectGoals(24);
+    });
   });
 }

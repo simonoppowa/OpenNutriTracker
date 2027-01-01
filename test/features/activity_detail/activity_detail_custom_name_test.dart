@@ -29,13 +29,15 @@ class _RecordingActivityDetailBloc extends Fake implements ActivityDetailBloc {
   void add(ActivityDetailEvent event) {}
 
   @override
-  Future<void> persistActivity(
+  Future<bool> persistActivity(
     String quantityText,
     double totalKcalBurned,
     PhysicalActivityEntity activityEntity,
-    DateTime day,
-  ) async {
+    DateTime day, {
+    double? sourceReportedKcal,
+  }) async {
     logged.add(activityEntity);
+    return true;
   }
 
   @override

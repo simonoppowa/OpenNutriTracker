@@ -5,6 +5,7 @@ import 'package:hive_ce/hive.dart';
 import 'package:opennutritracker/core/data/data_source/custom_meal_data_source.dart';
 import 'package:opennutritracker/core/data/data_source/favourite_meal_data_source.dart';
 import 'package:opennutritracker/core/data/data_source/intake_data_source.dart';
+import 'package:opennutritracker/core/data/data_source/meal_photo_usage_data_source.dart';
 import 'package:opennutritracker/core/data/data_source/recipe_data_source.dart';
 import 'package:opennutritracker/core/data/data_source/tracked_day_data_source.dart';
 import 'package:opennutritracker/core/data/dbo/favourite_meal_dbo.dart';
@@ -16,6 +17,7 @@ import 'package:opennutritracker/core/data/dbo/tracked_day_dbo.dart';
 import 'package:opennutritracker/core/data/repository/config_repository.dart';
 import 'package:opennutritracker/core/data/repository/favourite_meal_repository.dart';
 import 'package:opennutritracker/core/data/repository/intake_repository.dart';
+import 'package:opennutritracker/core/data/repository/prepared_food_repository.dart';
 import 'package:opennutritracker/core/data/repository/recipe_repository.dart';
 import 'package:opennutritracker/core/data/repository/tracked_day_repository.dart';
 import 'package:opennutritracker/core/domain/entity/recipe_entity.dart';
@@ -75,7 +77,12 @@ class _NoOtherProfileDiaries implements OtherProfileDiariesUsecase {
   @override
   Future<void> forEachLoggingCustomMeal(
     String mealKey,
-    Future<void> Function(IntakeRepository, AddTrackedDayUsecase) action, {
+    Future<void> Function(
+      IntakeRepository,
+      AddTrackedDayUsecase,
+      PreparedFoodRepository,
+    )
+    action, {
     required Future<void> Function() onActive,
   }) => onActive();
 }
@@ -117,27 +124,31 @@ class _NoIntakesRepository implements IntakeRepository {
       throw UnimplementedError('Unexpected call: ${invocation.memberName}');
 }
 
-MealEntity _meal(String code, {double kcal = 150, String name = 'Oats'}) =>
-    MealEntity(
-      code: code,
-      name: name,
-      url: null,
-      mealQuantity: '100',
-      mealUnit: 'g',
-      servingQuantity: null,
-      servingUnit: null,
-      servingSize: null,
-      nutriments: MealNutrimentsEntity(
-        energyKcal100: kcal,
-        carbohydrates100: null,
-        fat100: null,
-        proteins100: null,
-        sugars100: null,
-        saturatedFat100: null,
-        fiber100: null,
-      ),
-      source: MealSourceEntity.custom,
-    );
+MealEntity _meal(
+  String code, {
+  double kcal = 150,
+  String name = 'Oats',
+  MealSourceEntity source = MealSourceEntity.custom,
+}) => MealEntity(
+  code: code,
+  name: name,
+  url: null,
+  mealQuantity: '100',
+  mealUnit: 'g',
+  servingQuantity: null,
+  servingUnit: null,
+  servingSize: null,
+  nutriments: MealNutrimentsEntity(
+    energyKcal100: kcal,
+    carbohydrates100: null,
+    fat100: null,
+    proteins100: null,
+    sugars100: null,
+    saturatedFat100: null,
+    fiber100: null,
+  ),
+  source: source,
+);
 
 RecipeEntity _recipe(String name) => RecipeEntity(
   id: 'r1',
@@ -215,6 +226,51 @@ void main() {
   });
 
   test(
+    'saving an OFF correction moves existing stars to the personal food in every profile',
+    () async {
+      final original = _meal('4006381333931', source: MealSourceEntity.off);
+      for (final id in ['a', 'b']) {
+        await favourites[id]!.put(
+          'off:4006381333931',
+          _favourite(original, starredAt),
+        );
+      }
+      final bloc = EditMealBloc(
+        _FakeGetConfigUsecase(),
+        CustomMealDataSource(provider),
+        _FakeConfigRepository(),
+        repository,
+        _NoIntakesRepository(),
+      );
+      addTearDown(bloc.close);
+      final corrected = bloc.createNewMealEntity(
+        original,
+        'Personal oats',
+        '',
+        '400',
+        '40',
+        '100',
+        'g',
+        '180',
+        '20',
+        '8',
+        '7',
+        asOwnFood: true,
+      );
+      await bloc.saveCustomMeal(corrected, previous: original);
+      for (final id in ['a', 'b']) {
+        provider.activate(id);
+        final shown = await repository.getAllFavourites();
+        expect(shown.single.source, MealSourceEntity.custom);
+        expect(shown.single.nutriments.energyKcal100, 180);
+        expect(favourites[id]!.values.single.addedAt, starredAt);
+        expect(favourites[id]!.containsKey('off:4006381333931'), isFalse);
+      }
+      expect(favourites['c']!.isEmpty, isTrue);
+    },
+  );
+
+  test(
     'a custom meal deleted in one profile keeps its latest version in every '
     'profile that stars it',
     () async {
@@ -263,6 +319,7 @@ void main() {
       await DeleteRecipeUseCase(
         RecipeRepository(recipes),
         repository,
+        MealPhotoUsageDataSource(provider),
       ).delete('r1');
 
       expect(recipeBox.isEmpty, isTrue);

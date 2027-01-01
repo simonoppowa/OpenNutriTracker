@@ -104,8 +104,18 @@ class ReadMealPhotoUseCase {
   Future<MealPhotoReadResult> read(
     MealPhoto photo, {
     String? localeCode,
+    String? note,
   }) async {
-    final selection = await _credentials.readSelection();
+    final AiSelection? selection;
+    try {
+      selection = await _credentials.readSelection();
+    } catch (e) {
+      // Not `unavailable`: that says no provider is set up, which is not
+      // known here. The type alone is logged, because what the platform puts
+      // in the error is not ours to vouch for and this read carries the key.
+      _log.severe('Could not read the AI settings: ${e.runtimeType}');
+      return const MealPhotoFailed(MealPhotoFailure.transient);
+    }
     if (selection == null) {
       return const MealPhotoUnavailable();
     }
@@ -113,7 +123,7 @@ class ReadMealPhotoUseCase {
     try {
       final result = await _interpreterFactory(
         selection,
-      ).interpret(photo, localeCode: localeCode);
+      ).interpret(photo, localeCode: localeCode, note: note);
       return MealPhotoRead(result);
     } on MealInterpreterException catch (e) {
       _log.info('Photo interpreter failed: ${e.reason}');

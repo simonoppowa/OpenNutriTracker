@@ -23,7 +23,8 @@ void main() {
   test('umlauts and case', () {
     expect(matches('Käsespätzle mit Röstzwiebeln', 'RÖST KÄSE'), isTrue);
     expect(matches('Öl und Essig', 'essig öl'), isTrue);
-    expect(matches('Kasespatzle', 'käse'), isFalse);
+    // Without the umlaut too, on either side (#576).
+    expect(matches('Kasespatzle', 'käse'), isTrue);
     // The umlaut stored as a letter plus a combining mark, on both sides.
     expect(matches('Ka\u0308se mit Brot', 'brot ka\u0308se'), isTrue);
   });
@@ -49,6 +50,23 @@ void main() {
     expect(matches('Nudeln', 'barilla', brands: 'Barilla'), isTrue);
     expect(matches('Nudeln', 'barilla nudeln', brands: 'Barilla'), isTrue);
     expect(matches(null, 'barilla', brands: 'Barilla'), isTrue);
+  });
+
+  test('a word with another ending, alone or among others', () {
+    expect(matches('Pancake', 'pancakes'), isTrue);
+    expect(matches('Mixed berry bowl', 'berries'), isTrue);
+    expect(matches('Überbackene Kartoffel', 'kartoffeln überbackene'), isTrue);
+    expect(matches('Grey peas', 'green peas'), isFalse);
+    // Nor may one find a different dish in a script without word ends.
+    expect(matches('牛肉面', '牛肉面包'), isFalse);
+  });
+
+  test('a word with another ending is listed after the others', () {
+    final meals = [_meal('Pancake', null), _meal('Banana pancakes', null)];
+    expect(mealsMatchingSearch(meals, 'pancakes').map((meal) => meal.name), [
+      'Banana pancakes',
+      'Pancake',
+    ]);
   });
 
   test('nothing to search for, or in', () {

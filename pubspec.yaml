@@ -43,7 +43,10 @@ dependencies:
   json_annotation: ^4.12.0
   logging: ^1.3.0
   path_provider: ^2.1.7
-  flutter_secure_storage: ^11.2.0
+  # Pinned: 10.3.4 cannot read what app 1.1.0 and older (plugin 9.2.3) stored,
+  # so those installs would never open again. Do not raise it without testing
+  # that upgrade on a device; the v11 bump is #809.
+  flutter_secure_storage: 10.3.3
   cupertino_icons: ^2.0.0
   package_info_plus: ^10.2.2
   url_launcher: ^6.3.3
@@ -59,10 +62,10 @@ dependencies:
   stream_transform: ^2.1.2
   equatable: ^3.0.0
 
-  percent_indicator: ^4.2.5
-  horizontal_picker: ^1.2.0
   table_calendar: ^3.3.0
-  introduction_screen: ^5.0.1
+  # 5 draws with the material_ui package, which ignores the app's theme: white
+  # pages under light text in dark mode.
+  introduction_screen: ^4.0.0
   auto_size_text: ^3.0.0
   animated_flip_counter: ^0.3.4
   fl_chart: ^1.2.0
@@ -81,7 +84,8 @@ dependencies:
   hive_ce: ^2.20.2
   hive_ce_flutter: ^2.4.0
 
-  sentry_flutter: ^10.10.0
+  # 10 needs Swift Package Manager on iOS; CI builds with CocoaPods only.
+  sentry_flutter: ^9.30.0
   synchronized: ^3.6.1+3
 
   supabase_flutter: ^2.18.6
@@ -97,6 +101,10 @@ dependencies:
   in_app_purchase: ^3.3.2
   in_app_purchase_storekit: ^0.4.17
   in_app_purchase_android: ^0.5.5
+  # The types the tip jar works with; Dart only, so a build that swaps in
+  # NoTipStore can drop the three store plugins above
+  # (docs/fdroid-submission-feasibility.md).
+  in_app_purchase_platform_interface: ^1.4.1
 
   # Dictating a meal on the Describe fields. Uses the platform recognizer
   # (Android SpeechRecognizer / iOS SFSpeech); no audio is sent by the app.
@@ -121,6 +129,10 @@ dev_dependencies:
   # Transitively required by share_plus; declared explicitly so widget tests
   # can verify ShareParams at the plugin boundary.
   share_plus_platform_interface: ^7.2.0
+  # Transitively required by flutter_secure_storage; declared explicitly so
+  # tests can install a recording FlutterSecureStoragePlatform and pin the
+  # Android options the app hands the plugin.
+  flutter_secure_storage_platform_interface: ^2.0.1
   plugin_platform_interface: ^2.1.8
 
 flutter:

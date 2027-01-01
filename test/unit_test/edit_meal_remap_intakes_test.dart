@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hive_ce/hive.dart';
 import 'package:opennutritracker/core/data/data_source/custom_meal_data_source.dart';
+import 'package:opennutritracker/core/data/data_source/hidden_recent_data_source.dart';
 import 'package:opennutritracker/core/data/data_source/intake_data_source.dart';
 import 'package:opennutritracker/core/data/data_source/recipe_data_source.dart';
 import 'package:opennutritracker/core/data/data_source/tracked_day_data_source.dart';
@@ -158,6 +159,44 @@ void main() {
   IntakeDBO storedIntake(Box<IntakeDBO> box, String id) =>
       box.values.singleWhere((intake) => intake.id == id);
 
+  test(
+    'saving a scanned correction leaves existing intakes in every profile unchanged',
+    () async {
+      final original = customMeal(
+        code: '4006381333931',
+        name: 'Scanned oats',
+        source: MealSourceEntity.off,
+      );
+      await intakeBox.add(intakeOf('original', original));
+      await otherIntakeBox.add(intakeOf('other-profile', original));
+      final corrected = bloc.createNewMealEntity(
+        original,
+        'Personal oats',
+        '',
+        '400',
+        '40',
+        '100',
+        'g',
+        '180',
+        '20',
+        '8',
+        '7',
+        asOwnFood: true,
+      );
+      await bloc.saveCustomMeal(corrected, previous: original);
+      for (final box in [intakeBox, otherIntakeBox]) {
+        final intake = box.values.single;
+        expect(intake.meal.source, MealSourceDBO.off);
+        expect(intake.meal.nutriments.energyKcal100, 89);
+        expect(intake.meal.code, '4006381333931');
+        expect(intake.amount, 100);
+        expect(intake.dateTime, day);
+      }
+      expect(customMealBox.values.single.source, MealSourceDBO.custom);
+      expect(customMealBox.values.single.nutriments.energyKcal100, 180);
+    },
+  );
+
   test('renaming a meal without a barcode renames its past diary entries, '
       'and keeps what they logged', () async {
     final banana = customMeal(code: null, name: 'Banana');
@@ -270,6 +309,7 @@ void main() {
       GetIntakeUsecase(
         intakeRepository,
         RecipeRepository(RecipeDataSource(db)),
+        HiddenRecentDataSource(db),
       ),
       DeleteIntakeUsecase(intakeRepository),
       addTrackedDay,

@@ -2,7 +2,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:hive_ce/hive.dart';
 import 'package:opennutritracker/core/data/data_source/custom_meal_data_source.dart';
 import 'package:opennutritracker/core/data/data_source/favourite_meal_data_source.dart';
+import 'package:opennutritracker/core/data/data_source/hidden_recent_data_source.dart';
 import 'package:opennutritracker/core/data/data_source/intake_data_source.dart';
+import 'package:opennutritracker/core/data/data_source/prepared_food_data_source.dart';
 import 'package:opennutritracker/core/data/data_source/recipe_data_source.dart';
 import 'package:opennutritracker/core/data/data_source/tracked_day_data_source.dart';
 import 'package:opennutritracker/core/data/data_source/user_activity_dbo.dart';
@@ -11,11 +13,13 @@ import 'package:opennutritracker/core/data/dbo/favourite_meal_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/intake_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/intake_type_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/meal_dbo.dart';
+import 'package:opennutritracker/core/data/dbo/prepared_food_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/profile_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/tracked_day_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/user_dbo.dart';
 import 'package:opennutritracker/core/data/repository/favourite_meal_repository.dart';
 import 'package:opennutritracker/core/data/repository/intake_repository.dart';
+import 'package:opennutritracker/core/data/repository/prepared_food_repository.dart';
 import 'package:opennutritracker/core/data/repository/recipe_repository.dart';
 import 'package:opennutritracker/core/data/repository/tracked_day_repository.dart';
 import 'package:opennutritracker/core/domain/usecase/add_tracked_day_usecase.dart';
@@ -74,6 +78,9 @@ void main() {
       ),
       HiveDBProvider.favouriteMealBoxName: await Hive.openBox<FavouriteMealDBO>(
         '${name}_favourites',
+      ),
+      HiveDBProvider.preparedFoodBoxName: await Hive.openBox<PreparedFoodDBO>(
+        '${name}_prepared',
       ),
     };
   }
@@ -140,7 +147,11 @@ void main() {
     await Hive.deleteFromDisk();
   });
 
-  MealEntity customMeal(String code, {double kcal = 100}) => MealEntity(
+  MealEntity customMeal(
+    String code, {
+    double kcal = 100,
+    MealSourceEntity source = MealSourceEntity.custom,
+  }) => MealEntity(
     code: code,
     name: 'Oats $code',
     url: null,
@@ -158,7 +169,7 @@ void main() {
       saturatedFat100: null,
       fiber100: null,
     ),
-    source: MealSourceEntity.custom,
+    source: source,
   );
 
   IntakeDBO intakeOf(String id, MealEntity meal) => IntakeDBO(
@@ -229,6 +240,7 @@ void main() {
       GetIntakeUsecase(
         intakeRepository,
         RecipeRepository(RecipeDataSource(db)),
+        HiddenRecentDataSource(db),
       ),
       DeleteIntakeUsecase(intakeRepository),
       activeTrackedDays,
@@ -289,6 +301,26 @@ void main() {
     }
   }
 
+  test('deleting a food corrected from a database removes the entries logged '
+      'with the correction and keeps those logged before it (#506)', () async {
+    final corrected = customMeal('4006381333931');
+    final original = customMeal('4006381333931', source: MealSourceEntity.off);
+    await customMealBox.add(MealDBO.fromMealEntity(corrected));
+    await log(intakeBox, trackedDayBox, configBox, [
+      intakeOf('before', original),
+      intakeOf('after', corrected),
+    ]);
+    for (final boxes in [partnerBoxes, guestBoxes]) {
+      await log(intakesOf(boxes), trackedDaysOf(boxes), configOf(boxes), []);
+    }
+
+    await run(customMealsBloc(), DeleteCustomMealEvent('4006381333931'));
+
+    expect(customMealBox.isEmpty, isTrue);
+    expect(intakeBox.values.map((intake) => intake.id), ['before']);
+    expect(trackedDayBox.values.single.caloriesTracked, closeTo(100, 1e-9));
+  });
+
   test('deleting a meal removes the entries every profile logged with it, '
       'and takes them off each day', () async {
     final oats = customMeal('oats');
@@ -332,6 +364,7 @@ void main() {
       (HiveDBProvider.userBoxName, '_partner'),
       (HiveDBProvider.configBoxName, '_partner'),
       (HiveDBProvider.userActivityBoxName, '_partner'),
+      (HiveDBProvider.preparedFoodBoxName, '_partner'),
       (HiveDBProvider.intakeBoxName, '_guest'),
       (HiveDBProvider.favouriteMealBoxName, '_guest'),
       (HiveDBProvider.trackedDayBoxName, '_guest'),
@@ -342,6 +375,40 @@ void main() {
       reason: 'every box opened for another profile is closed again',
     );
   });
+
+  // The entries go because the meal does, so the portions stay eaten (#745).
+  test(
+    'deleting a meal puts no portion back that another profile ate',
+    () async {
+      final oats = customMeal('oats');
+      await customMealBox.add(MealDBO.fromMealEntity(oats));
+      await log(
+        intakesOf(partnerBoxes),
+        trackedDaysOf(partnerBoxes),
+        configOf(partnerBoxes),
+        [intakeOf('p1', oats)],
+      );
+      final partner = FakeHiveDBProvider(
+        intakeBox: intakesOf(partnerBoxes),
+        preparedFoodBox:
+            partnerBoxes[HiveDBProvider.preparedFoodBoxName]!
+                as Box<PreparedFoodDBO>,
+      );
+      final prepared = PreparedFoodRepository(
+        PreparedFoodDataSource(partner),
+        IntakeDataSource(partner),
+      );
+      await prepared.addPreparedFood(oats, portions: 4, portionSize: 100);
+      final food = (await prepared.getPreparedFood()).single;
+      await prepared.linkIntake(food.id, 'p1', portions: 1);
+      expect((await prepared.getPreparedFood()).single.portionsLeft, 3);
+
+      await run(customMealsBloc(), DeleteCustomMealEvent('oats'));
+
+      expect(intakesOf(partnerBoxes).isEmpty, isTrue);
+      expect((await prepared.getPreparedFood()).single.portionsLeft, 3);
+    },
+  );
 
   // Its settings are not created until it is first activated, so nothing may
   // write them before.

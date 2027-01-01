@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:opennutritracker/features/add_meal/domain/entity/meal_entity.dart';
 import 'package:opennutritracker/features/add_meal/domain/entity/meal_nutriments_entity.dart';
@@ -46,14 +48,24 @@ MealEntity meal(
 class _FakeSearch implements SearchProductsUseCase {
   final Map<String, List<MealEntity>> off;
   final Map<String, List<MealEntity>> supabase;
+
+  /// What a search that stays on the device finds, by query.
+  final Map<String, List<MealEntity>> local;
+  final Set<String> throwLocal;
   final Set<String> throwOff;
   final Set<String> throwSupabase;
+
+  /// How `SearchProductsUseCase` reports being offline: no throw, no foods.
+  final bool remoteFailed;
 
   /// The full Open Food Facts record behind a thin hit, by code; a code in
   /// [throwFullRecord] fails the lookup instead.
   final Map<String, MealEntity> fullRecords;
   final Set<String> throwFullRecord;
   final List<String> fullRecordLookups = [];
+
+  /// Codes whose full-record lookup never answers, as on a stalled network.
+  final Set<String> hangFullRecord = {};
   final List<String> started = [];
   final List<String> finished = [];
   int maxConcurrent = 0;
@@ -62,12 +74,17 @@ class _FakeSearch implements SearchProductsUseCase {
   _FakeSearch({
     Map<String, List<MealEntity>>? off,
     Map<String, List<MealEntity>>? supabase,
+    Map<String, List<MealEntity>>? local,
+    Set<String>? throwLocal,
     Set<String>? throwOff,
     Set<String>? throwSupabase,
     Map<String, MealEntity>? fullRecords,
     Set<String>? throwFullRecord,
+    this.remoteFailed = false,
   }) : off = off ?? {},
        supabase = supabase ?? {},
+       local = local ?? {},
+       throwLocal = throwLocal ?? {},
        throwOff = throwOff ?? {},
        throwSupabase = throwSupabase ?? {},
        fullRecords = fullRecords ?? {},
@@ -88,6 +105,7 @@ class _FakeSearch implements SearchProductsUseCase {
     return SearchProductsResult(
       meals: from[query] ?? const [],
       remoteSourceEmpty: false,
+      remoteSourceFailed: remoteFailed,
     );
   }
 
@@ -96,6 +114,10 @@ class _FakeSearch implements SearchProductsUseCase {
     String searchString, {
     bool skipRemote = false,
   }) async {
+    if (skipRemote) {
+      if (throwLocal.contains(searchString)) throw StateError('box is closed');
+      return _respond('local', searchString, local);
+    }
     if (throwOff.contains(searchString)) {
       started.add('off:$searchString');
       throw StateError('OFF is down');
@@ -121,6 +143,7 @@ class _FakeSearch implements SearchProductsUseCase {
     final code = meal.code!;
     fullRecordLookups.add(code);
     if (throwFullRecord.contains(code)) throw StateError('OFF is down');
+    if (hangFullRecord.contains(code)) return Completer<MealEntity?>().future;
     return fullRecords[code];
   }
 
@@ -171,6 +194,55 @@ void main() {
     expect(resolved[1].confidence, 0.0);
     // Still carries the parsed item so the row can be shown and fixed.
     expect(resolved[1].parsed.query, 'unicorn steak');
+  });
+
+  group('a miss is a food every source answered for (#1640)', () {
+    Future<ResolvedMealItem> resolve(_FakeSearch search) async =>
+        (await ResolveParsedMealsUseCase(
+          search,
+        ).resolve([item('stew')])).single;
+
+    test('no source has it', () async {
+      final resolved = await resolve(_FakeSearch());
+      expect(resolved.isMiss, isTrue);
+      expect(resolved.searchFailed, isFalse);
+    });
+
+    test('a source that could not answer leaves it open', () async {
+      for (final search in [
+        _FakeSearch(throwOff: {'stew'}),
+        _FakeSearch(throwSupabase: {'stew'}),
+        _FakeSearch(remoteFailed: true),
+      ]) {
+        final resolved = await resolve(search);
+        expect(resolved.isResolved, isFalse);
+        expect(resolved.isMiss, isFalse);
+      }
+    });
+
+    test('a weak match is a match', () async {
+      final resolved = await resolve(
+        _FakeSearch(
+          off: {
+            'stew': [meal('Stewed Rhubarb Dessert Family Value Pack')],
+          },
+        ),
+      );
+      expect(resolved.isLowConfidence, isTrue);
+      expect(resolved.isMiss, isFalse);
+    });
+
+    test('a match beside a failed source is a match', () async {
+      final resolved = await resolve(
+        _FakeSearch(
+          off: {
+            'stew': [meal('Stew')],
+          },
+          throwSupabase: {'stew'},
+        ),
+      );
+      expect(resolved.isMiss, isFalse);
+    });
   });
 
   test('results from both sources are merged and ranked together', () async {
@@ -621,6 +693,28 @@ void main() {
       },
     );
 
+    testWidgets('a lookup that does not answer gives up after 5 s and '
+        'keeps the search hit', (tester) async {
+      final fake = search()..hangFullRecord.addAll({'lidl', 'aldi'});
+      List<ResolvedMealItem>? resolved;
+      unawaited(
+        ResolveParsedMealsUseCase(
+          fake,
+        ).resolve([eggs]).then((rows) => resolved = rows),
+      );
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 4));
+      expect(resolved, isNull);
+
+      await tester.pump(const Duration(seconds: 2));
+      expect(resolved, isNotNull);
+      final offCandidates = resolved!.single.candidates.where(
+        (meal) => meal.source == MealSourceEntity.off,
+      );
+      expect(offCandidates.map((meal) => meal.brands), ['lidl', 'aldi']);
+      expect(offCandidates.map((meal) => meal.detailed), everyElement(false));
+    });
+
     test('the bound counts what a hit gains once detailed', () async {
       // A cached, detailed "Apple" with no serving sorts at 0.85 under the
       // count; thin "Apples" scores 0.833 but 0.863 once detailed, and its
@@ -730,6 +824,245 @@ void main() {
       ).resolve([item('salmon', quantity: 2)]);
 
       expect(resolved.single.selected!.code, 'pack');
+    });
+  });
+
+  // Where the database is searched by English names, the model also gives the
+  // name the user wrote. Their own foods are saved under that one.
+  group('a food with a second name, in the user\'s words', () {
+    const item = ParsedMealItem(query: 'pancakes', userQuery: 'tortitas');
+
+    test('is searched by it on the device only, and by the English name in '
+        'both databases', () async {
+      final search = _FakeSearch();
+
+      await ResolveParsedMealsUseCase(search).resolve([item]);
+
+      expect(
+        search.started,
+        unorderedEquals(['off:pancakes', 'sp:pancakes', 'local:tortitas']),
+      );
+    });
+
+    test('one name means no third search', () async {
+      final search = _FakeSearch();
+
+      await ResolveParsedMealsUseCase(
+        search,
+      ).resolve([const ParsedMealItem(query: 'pancakes')]);
+
+      expect(search.started, unorderedEquals(['off:pancakes', 'sp:pancakes']));
+    });
+
+    for (final source in [MealSourceEntity.custom, MealSourceEntity.recipe]) {
+      test('finds the user\'s own ${source.name} by it, above the database, '
+          'and sure of it', () async {
+        final search = _FakeSearch(
+          local: {
+            'tortitas': [meal('Tortitas', source: source)],
+          },
+          supabase: {
+            'pancakes': [
+              meal('Pancakes', source: MealSourceEntity.fdc, portions: 3),
+            ],
+          },
+        );
+
+        final row = (await ResolveParsedMealsUseCase(
+          search,
+        ).resolve([item])).single;
+
+        expect(row.candidates.map((m) => m.name), ['Tortitas', 'Pancakes']);
+        expect(row.isLowConfidence, isFalse);
+      });
+    }
+
+    test('still finds an own food saved under the English name', () async {
+      final own = meal('Pancakes', source: MealSourceEntity.custom);
+      final search = _FakeSearch(
+        off: {
+          'pancakes': [own],
+        },
+        supabase: {
+          'pancakes': [own],
+        },
+      );
+
+      final row = (await ResolveParsedMealsUseCase(
+        search,
+      ).resolve([item])).single;
+
+      expect(row.candidates.map((m) => m.name), ['Pancakes']);
+      expect(row.isLowConfidence, isFalse);
+    });
+
+    test('lists an own food both names find once', () async {
+      final own = meal('Tortitas pancakes', source: MealSourceEntity.custom);
+      final search = _FakeSearch(
+        local: {
+          'tortitas': [own],
+        },
+        off: {
+          'pancakes': [own],
+        },
+        supabase: {
+          'pancakes': [own],
+        },
+      );
+
+      final row = (await ResolveParsedMealsUseCase(
+        search,
+      ).resolve([item])).single;
+
+      expect(row.candidates, hasLength(1));
+    });
+
+    test('leaves out an own food that only holds its words somewhere, as with '
+        'one name (#1752)', () async {
+      final search = _FakeSearch(
+        local: {
+          'leche chocolate': [
+            meal('Chocolate con leche', source: MealSourceEntity.custom),
+          ],
+        },
+        supabase: {
+          'chocolate milk': [
+            meal('Chocolate milk', source: MealSourceEntity.fdc, portions: 1),
+          ],
+        },
+      );
+
+      final row = (await ResolveParsedMealsUseCase(search).resolve([
+        const ParsedMealItem(
+          query: 'chocolate milk',
+          userQuery: 'leche chocolate',
+        ),
+      ])).single;
+
+      expect(row.selected!.name, 'Chocolate milk');
+    });
+
+    test(
+      'takes no database food by it: "pan" is bread, and not a pan',
+      () async {
+        final search = _FakeSearch(
+          local: {
+            'pan': [
+              meal('Pan pizza', source: MealSourceEntity.fdc),
+              meal('Pan pizza', source: MealSourceEntity.off),
+            ],
+          },
+          supabase: {
+            'bread': [meal('Bread', source: MealSourceEntity.fdc, portions: 1)],
+          },
+        );
+
+        final row = (await ResolveParsedMealsUseCase(search).resolve([
+          const ParsedMealItem(query: 'bread', userQuery: 'pan'),
+        ])).single;
+
+        expect(row.candidates.map((m) => m.name), ['Bread']);
+      },
+    );
+
+    test('orders two own foods by it, the closer one first', () async {
+      final search = _FakeSearch(
+        local: {
+          'tortitas': [
+            meal(
+              'Tortitas de avena con plátano',
+              source: MealSourceEntity.custom,
+            ),
+            meal('Tortitas', source: MealSourceEntity.recipe),
+          ],
+        },
+      );
+
+      final row = (await ResolveParsedMealsUseCase(
+        search,
+      ).resolve([item])).single;
+
+      expect(row.selected!.name, 'Tortitas');
+      expect(row.candidates, hasLength(2));
+    });
+
+    test('looks up no full product when an own food leads', () async {
+      final search = _FakeSearch(
+        local: {
+          'tortitas': [
+            meal(
+              'Tortitas',
+              source: MealSourceEntity.custom,
+              servingQuantity: 40,
+            ),
+          ],
+        },
+        off: {
+          'pancakes': [meal('Pancakes', code: 'thin')],
+        },
+      );
+
+      final row = (await ResolveParsedMealsUseCase(search).resolve([
+        const ParsedMealItem(
+          query: 'pancakes',
+          userQuery: 'tortitas',
+          quantity: 2,
+        ),
+      ])).single;
+
+      expect(row.selected!.name, 'Tortitas');
+      expect(search.fullRecordLookups, isEmpty);
+    });
+
+    test(
+      'found nowhere is a miss; found nowhere while offline is not',
+      () async {
+        final missed = (await ResolveParsedMealsUseCase(
+          _FakeSearch(),
+        ).resolve([item])).single;
+        final offline = (await ResolveParsedMealsUseCase(
+          _FakeSearch(remoteFailed: true),
+        ).resolve([item])).single;
+
+        expect(missed.isMiss, isTrue);
+        expect(offline.isMiss, isFalse);
+      },
+    );
+
+    test(
+      'keeps the database foods when the search on the device fails',
+      () async {
+        final search = _FakeSearch(
+          throwLocal: {'tortitas'},
+          supabase: {
+            'pancakes': [
+              meal('Pancakes', source: MealSourceEntity.fdc, portions: 3),
+            ],
+          },
+        );
+
+        final row = (await ResolveParsedMealsUseCase(
+          search,
+        ).resolve([item])).single;
+
+        expect(row.selected!.name, 'Pancakes');
+      },
+    );
+
+    test('finds the own food while the databases are down', () async {
+      final search = _FakeSearch(
+        throwOff: {'pancakes'},
+        throwSupabase: {'pancakes'},
+        local: {
+          'tortitas': [meal('Tortitas', source: MealSourceEntity.custom)],
+        },
+      );
+
+      final row = (await ResolveParsedMealsUseCase(
+        search,
+      ).resolve([item])).single;
+
+      expect(row.selected!.name, 'Tortitas');
     });
   });
 }

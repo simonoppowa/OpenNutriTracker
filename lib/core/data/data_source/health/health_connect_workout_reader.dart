@@ -55,6 +55,15 @@ class HealthConnectWorkoutReader {
       await _methodChannel.invokeMethod<bool>('hasWorkoutReadPermissions') ??
       false;
 
+  /// Whether both write grants the nutrition export needs are held:
+  /// nutrition for meals and hydration for water. Health Connect lets the
+  /// user tick one and not the other, and answers the request as granted
+  /// either way. Asked here for the same reason as
+  /// [hasWorkoutReadPermissions].
+  Future<bool> hasExportWritePermissions() async =>
+      await _methodChannel.invokeMethod<bool>('hasExportWritePermissions') ??
+      false;
+
   /// Sessions starting within `[from, to)`.
   ///
   /// Throws [PlatformException] when the platform refuses — code
@@ -93,9 +102,31 @@ class HealthConnectWorkoutReader {
   Future<List<CalorieRecord>> readTotalCaloriesBurned({
     required DateTime from,
     required DateTime to,
+  }) => _readCalories('readTotalCaloriesBurned', from: from, to: to);
+
+  /// ACTIVE_CALORIES_BURNED records Health Connect returns for `[from, to)`.
+  ///
+  /// Empty when the user has not granted them, which is not a failure: the
+  /// permission is optional and total calories stay the fallback. Any other
+  /// refusal throws like [readExerciseSessions] does.
+  Future<List<CalorieRecord>> readActiveCaloriesBurned({
+    required DateTime from,
+    required DateTime to,
+  }) => _readCalories('readActiveCaloriesBurned', from: from, to: to);
+
+  /// Whether the optional active calories grant is held. Throws like
+  /// [readExerciseSessions].
+  Future<bool> hasActiveCaloriesPermission() async =>
+      await _methodChannel.invokeMethod<bool>('hasActiveCaloriesPermission') ??
+      false;
+
+  Future<List<CalorieRecord>> _readCalories(
+    String method, {
+    required DateTime from,
+    required DateTime to,
   }) async {
     final records = await _methodChannel
-        .invokeListMethod<dynamic>('readTotalCaloriesBurned', <String, dynamic>{
+        .invokeListMethod<dynamic>(method, <String, dynamic>{
           'fromMillis': from.millisecondsSinceEpoch,
           'toMillis': to.millisecondsSinceEpoch,
         });

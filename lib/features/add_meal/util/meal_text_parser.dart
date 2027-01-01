@@ -1,5 +1,8 @@
+import 'dart:math' show max, min;
+
 import 'package:opennutritracker/core/utils/food_name_validator.dart';
 
+part 'meal_text_sentences.dart';
 part 'stated_amounts.dart';
 
 /// Upper bound for a parsed quantity, matching the manual-entry check in
@@ -18,6 +21,15 @@ const _validUnits = {'g', 'ml', 'g/ml', 'oz', 'fl.oz', 'serving'};
 /// ._applyInitialSelection` already uses.
 class ParsedMealItem {
   final String query;
+
+  /// The same food in the user's own words, where [query] is not in them:
+  /// "huevos" beside "eggs". Null when there is only the one name.
+  ///
+  /// Where the food database is searched by English names a model writes
+  /// [query] in English (`appLanguageNote`), and the user's own foods are not
+  /// saved under that. So their own foods are looked up by this one as well,
+  /// and a food nothing was found for is called by it ([nameForUser]).
+  final String? userQuery;
   final double? quantity;
   final String? unit;
 
@@ -30,10 +42,9 @@ class ParsedMealItem {
   /// photograph above all, where nobody wrote "slices" for anything to match.
   ///
   /// Nothing numeric arrives with it. The grams still come from the portion
-  /// the key resolves to, which came from the food database, so "every number
-  /// is cited" is untouched — the model names, the data measures. A key that
-  /// matches nothing is ignored, which is a far weaker failure than a wrong
-  /// number. #864.
+  /// the key resolves to, which came from the food database — the model
+  /// names, the data measures. A key that matches nothing is ignored, which
+  /// is a far weaker failure than a wrong number. #864.
   final String? portion;
 
   /// True when [quantity] came out of a weight or volume the typed line does
@@ -46,15 +57,20 @@ class ParsedMealItem {
 
   const ParsedMealItem({
     required this.query,
+    this.userQuery,
     this.quantity,
     this.unit,
     this.portion,
     this.unitUnconfirmed = false,
   });
 
+  /// What to call this food in front of the user.
+  String get nameForUser => userQuery ?? query;
+
   @override
   String toString() =>
-      'ParsedMealItem(query: $query, quantity: $quantity, unit: $unit, '
+      'ParsedMealItem(query: $query, userQuery: $userQuery, '
+      'quantity: $quantity, unit: $unit, '
       'portion: $portion, unitUnconfirmed: $unitUnconfirmed)';
 }
 
@@ -177,7 +193,7 @@ class MealTextParseResult {
 bool textStatesAUnit(String input) => _segment(input).any(
   (segment) =>
       _extractQuantityAndUnit(segment).unit != null ||
-      _unitInPhrase.hasMatch(segment),
+      _unitInPhrase.hasMatch(_halfWidth(segment)),
 );
 
 /// `½` and its like, one character each.
@@ -308,6 +324,7 @@ MealTextParseResult validateParsedMealItems(
     items.add(
       ParsedMealItem(
         query: query,
+        userQuery: _secondName(candidate.userQuery, query),
         quantity: quantity,
         unit: keptUnit,
         portion: candidate.portion,
@@ -317,6 +334,14 @@ MealTextParseResult validateParsedMealItems(
   }
 
   return MealTextParseResult(items: items, errors: errors);
+}
+
+/// [name] as a second name beside [query], or null when it is not a food name
+/// or says the same. Dropped rather than rejected: the food has its [query].
+String? _secondName(String? name, String query) {
+  final trimmed = name?.trim();
+  if (!FoodNameValidator.isValid(trimmed)) return null;
+  return trimmed!.toLowerCase() == query.toLowerCase() ? null : trimmed;
 }
 
 /// A comma with a digit immediately before it *and* immediately after it
@@ -356,6 +381,21 @@ List<String> _segment(String input) => input
     .where((s) => s.isNotEmpty)
     .toList();
 
+/// The separator rules of [parseMealText] for other typed lists, so an
+/// activity description (#1757) splits exactly where a meal does.
+List<String> splitTypedList(String input) => _segment(input);
+
+/// [text] with the digits and letters a Japanese keyboard types full-width,
+/// `１０ｇ`, and the signs that belong to a number, as their ASCII forms.
+///
+/// For matching only, since a food name stays as it was typed. One character
+/// takes the place of one, so a position in the result is one in [text]. The
+/// full-width minus is left alone: it is a dash as often, as in `１－２`.
+String _halfWidth(String text) => text.replaceAllMapped(
+  RegExp('[．-９Ａ-Ｚａ-ｚ％]'),
+  (match) => String.fromCharCode(match[0]!.codeUnitAt(0) - 0xFEE0),
+);
+
 /// The units this parser recognizes as *input*: the names in [_measureNames]
 /// that mean the same amount wherever they are typed. A name must end where
 /// the word does, which the patterns around this see to. Naming the units
@@ -374,10 +414,10 @@ final _readUnits = [
 /// What starts like a unit and belongs to the food: `2 pound cakes`, `2 chili
 /// peppers` beside the Italian `2 chili di patate`, `2 gram flour pancakes`
 /// and, as a cookbook shortens `große`, `2 gr. Eier`. The last only after a
-/// single digit, so `200 gr. pilav` is a weight.
+/// single digit or a `½`, so `200 gr. pilav` is a weight.
 const _nameOfAFood =
     r'(?:pound\s+cakes?|chili)(?!\p{L})|gram\s+flour\s+\p{L}'
-    r'|(?<=(?<![\d.,])\d\s*)gr\.\s+\p{L}';
+    '|(?<=(?:(?<![\\d.,])\\d|$_fraction)\\s*)gr\\.\\s+\\p{L}';
 
 /// Scripts that do not put spaces between words. A number and the food it
 /// counts sit flush against each other in all of them, so the whitespace
@@ -388,8 +428,16 @@ const _nameOfAFood =
 /// in #600. `2个鸡蛋` splits here for the same reason `2 eggs` splits on a
 /// space.
 const _unspacedScript =
-    r'[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}'
-    r'\p{Script=Hangul}]';
+    r'(?:[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}'
+    '\\p{Script=Hangul}]|$_kanaMark)';
+
+/// The long vowel mark, as in `バター`, and the voicing marks of half-width
+/// kana, as in `ﾀﾏｺﾞ`. Unicode gives them to no single script.
+///
+/// Only after kana: the long vowel mark is also typed as a dash, and `100ー200g`
+/// is a range. `Script_Extensions` would find the marks as well, but not tell
+/// the two apart, and it adds `〜` and the brackets.
+const _kanaMark = r'(?<=[\p{Script=Hiragana}\p{Script=Katakana}ﾞﾟ])[ーｰﾞﾟ]';
 
 /// A number, accepting either decimal separator. `JsonMealImporter` takes
 /// both the same way; [_parseQuantity] does the conversion.
@@ -416,17 +464,51 @@ const _number = r'-?\d+(?:[.,]\d+)?';
 /// makes the engine find the no-unit reading itself.
 ///
 /// A full stop may shorten the unit: `200 gr. pilav`.
+///
+/// A hyphen right after a [_kanaMark] is no minus sign: `コーヒー-200ml` stays a
+/// name rather than being refused as less than nothing.
+///
+/// A multiplier counts, or multiplies the amount beside it: `2x eggs`, `3 x
+/// 330 ml beer`, `eggs x2`. An `x` with more letters against it is part of a
+/// word: `100xyz toast`, `2 x-large eggs`. A share is no amount: `2 % milk`.
+///
+/// After the food a `1/2` needs a unit or a [_pieceCounter], since `牛乳1/2` is
+/// a kind of milk.
 final _leadingQuantity = RegExp(
-  '^($_number)\\s*(?:($_unitName)\\.?)?(?:\\s+|(?=$_unspacedScript))(.+)\$',
+  '^(?<sign>-?)$_multipliedNumber'
+  '(?:$_unitAndFactor|\\s*$_times)?'
+  '(?:\\s+|(?=$_unspacedScript)|(?<=[×*]))(?!\\s*%)(?<food>.+)\$',
   caseSensitive: false,
   unicode: true,
 );
 final _trailingQuantity = RegExp(
-  '^(.+?)(?:\\s+|(?<=$_unspacedScript))($_number)\\s*'
-  '(?:($_unitName)\\.?)?\\s*\$',
+  '^(?<food>.+?)'
+  '(?:\\s+|(?<=$_unspacedScript)(?!(?<=$_kanaMark)-)|(?=[×*]))'
+  '(?<sign>-?)(?:$_times\\s*(?=$_unsigned\\s*\$))?$_multipliedNumber'
+  '(?:$_unitAndFactor|\\s*$_pieceCounter|(?<!/\\d+)(?:\\s*$_times)?)\\s*\$',
   caseSensitive: false,
   unicode: true,
 );
+
+/// "Piece" as Korean, Japanese and Chinese write it after a count: `계란 2개`,
+/// `卵2個`, `鸡蛋2个`. It says no more than the number does, so it is dropped.
+///
+/// Only this one. A cup or a slice (`커피 2잔`, `パン2枚`) is a portion, and
+/// dropping its name would log it as something else.
+const _pieceCounter = '[개個个]';
+
+/// `330`, `3 x 330`, `1½` or `1 1/2`.
+///
+/// Fewer fractions than [_anyNumber] has, which only sees what stands before a
+/// unit: `80/20 beef`, `50/50 juice` and `cola 6/330 ml` are none.
+const _multipliedNumber =
+    '(?<factors>(?:$_unsigned\\s*$_times\\s*)*)'
+    '(?<number>(?:\\d+\\s*)?$_fraction'
+    '|(?:\\d+\\s+)?[1-9]/(?:[2-9]|1[06])(?!\\d)|$_unsigned)';
+
+/// The ` ml` of `330 ml`, or the ` ml x 3` of `330 ml x 3`.
+final _unitAndFactor =
+    '\\s*(?<unit>$_unitName)\\.?(?:\\s*$_times\\s*(?<times>$_unsigned))?';
 
 /// Both decimal separators reach here; `double.parse` only accepts `.`.
 double _parseQuantity(String raw) => double.parse(raw.replaceAll(',', '.'));
@@ -448,26 +530,30 @@ class _Extracted {
 /// breasts` keeps its quantity, and `100xyz toast` (letters glued to the
 /// number, more often a product code than anything else) is left whole for
 /// the search rather than silently losing the `100xyz`.
-_Extracted _extractQuantityAndUnit(String segment) {
-  final leading = _leadingQuantity.firstMatch(segment);
-  if (leading != null) {
-    return _Extracted(
-      query: leading.group(3)!,
-      quantity: _parseQuantity(leading.group(1)!),
-      unit: leading.group(2),
-    );
-  }
+_Extracted _extractQuantityAndUnit(String text) {
+  // Both patterns rescan a run of spaces from each of its characters, so a
+  // long gap in pasted text would block the screen for seconds.
+  final segment = text.replaceAll(RegExp(r'\s+'), ' ');
+  final halfWidth = _halfWidth(segment);
+  final leading = _leadingQuantity.firstMatch(halfWidth);
+  final match = leading ?? _trailingQuantity.firstMatch(halfWidth);
+  if (match == null) return _Extracted(query: segment);
 
-  final trailing = _trailingQuantity.firstMatch(segment);
-  if (trailing != null) {
-    return _Extracted(
-      query: trailing.group(1)!,
-      quantity: _parseQuantity(trailing.group(2)!),
-      unit: trailing.group(3),
-    );
+  final length = match.namedGroup('food')!.length;
+  final unit = match.namedGroup('unit');
+  var quantity = _readNumberOf(unit, match.namedGroup('number')!);
+  for (final factor in RegExp(_unsigned).allMatches(
+    '${match.namedGroup('factors')} ${match.namedGroup('times') ?? ''}',
+  )) {
+    quantity *= _parseQuantity(factor[0]!);
   }
-
-  return _Extracted(query: segment);
+  return _Extracted(
+    query: leading != null
+        ? segment.substring(segment.length - length)
+        : segment.substring(0, length),
+    quantity: match.namedGroup('sign') == '-' ? -quantity : quantity,
+    unit: unit,
+  );
 }
 
 /// The app's [UnitDropdownItem] (`meal_detail_bloc.dart`) has no `kg` or
@@ -506,7 +592,8 @@ _Extracted _extractQuantityAndUnit(String segment) {
 /// //    ]
 /// ```
 ///
-/// Each `,` / `;` / newline / `+`-separated segment becomes one
+/// Each `,` / `;` / newline / `+`-separated segment, and each sentence in one
+/// (see [_sentences]), becomes one
 /// [ParsedMealItem], resolved independently against the existing food
 /// search downstream (this parser never invents nutrient estimates — see
 /// #599 for why that constraint matters to the project's privacy/citation
@@ -522,7 +609,7 @@ _Extracted _extractQuantityAndUnit(String segment) {
 /// the segmentation and unit-normalization rules, and the class docs on
 /// [ParsedMealItem] and [MealTextParseResult] for the result shape.
 MealTextParseResult parseMealText(String input) {
-  final segments = _segment(input.trim());
+  final segments = _sentences(input);
 
   final items = <ParsedMealItem>[];
   final errors = <MealTextParseError>[];
@@ -534,7 +621,7 @@ MealTextParseResult parseMealText(String input) {
   for (final segment in segments) {
     itemNum++;
     final extracted = _extractQuantityAndUnit(segment);
-    final query = extracted.query.trim();
+    final query = _withoutStopBeforeAmount(extracted.query.trim());
 
     if (!FoodNameValidator.isValid(query)) {
       errors.add(InvalidFoodNameError(itemNum));
@@ -551,7 +638,8 @@ MealTextParseResult parseMealText(String input) {
     // Applied after kg/l conversion, so '15 kg' is rejected as 15000 g
     // rather than silently becoming a valid-looking 15.
     if (quantity != null) {
-      if (quantity <= 0) {
+      // Not `<= 0`: zero times a number too long for a double is NaN.
+      if (!(quantity > 0)) {
         errors.add(QuantityTooSmallError(itemNum));
         continue;
       }

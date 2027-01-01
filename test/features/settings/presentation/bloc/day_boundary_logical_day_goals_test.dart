@@ -8,6 +8,7 @@ import 'package:opennutritracker/core/data/data_source/user_activity_data_source
 import 'package:opennutritracker/core/data/data_source/user_activity_dbo.dart';
 import 'package:opennutritracker/core/data/data_source/user_data_source.dart';
 import 'package:opennutritracker/core/data/dbo/config_dbo.dart';
+import 'package:opennutritracker/core/data/dbo/favourite_meal_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/intake_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/meal_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/recipe_dbo.dart';
@@ -52,6 +53,8 @@ import 'package:opennutritracker/core/utils/tracked_day_reconciler.dart';
 import 'package:opennutritracker/core/utils/widget/calorie_widget_labels.dart';
 import 'package:opennutritracker/core/utils/widget/calorie_widget_snapshot.dart';
 import 'package:opennutritracker/core/utils/widget/calorie_widget_writer.dart';
+import 'package:opennutritracker/core/utils/widget/streak_widget_snapshot.dart';
+import 'package:opennutritracker/core/utils/widget/water_widget_snapshot.dart';
 import 'package:opennutritracker/features/add_meal/domain/entity/meal_entity.dart';
 import 'package:opennutritracker/features/add_meal/domain/entity/meal_nutriments_entity.dart';
 import 'package:opennutritracker/features/home/presentation/bloc/home_bloc.dart';
@@ -154,6 +157,7 @@ void main() {
     final customMealBox = await open<MealDBO>('custom');
     final cachedMealBox = await open<MealDBO>('cached');
     final recipeBox = await open<RecipeDBO>('recipe');
+    final favouriteBox = await open<FavouriteMealDBO>('favourite');
     boxes = [
       configBox,
       intakeBox,
@@ -163,11 +167,13 @@ void main() {
       customMealBox,
       cachedMealBox,
       recipeBox,
+      favouriteBox,
     ];
     db = _SwitchableDBProvider(
       customMealBox: customMealBox,
       cachedOffMealBox: cachedMealBox,
       recipeBox: recipeBox,
+      favouriteMealBox: favouriteBox,
       configBox: configBox,
       intakeBox: intakeBox,
       trackedDayBox: trackedDayBox,
@@ -597,6 +603,7 @@ class _SwitchableDBProvider extends FakeHiveDBProvider {
     required super.customMealBox,
     required super.cachedOffMealBox,
     required super.recipeBox,
+    required super.favouriteMealBox,
   });
 
   @override
@@ -632,6 +639,12 @@ class _NoIntake extends Fake implements GetIntakeUsecase {
     int dayStartOffsetHours = 0,
     int dayStartOffsetMinutes = 0,
   }) async => [];
+
+  @override
+  Future<List<IntakeEntity>> getTodayExtraMealIntakes({
+    int dayStartOffsetHours = 0,
+    int dayStartOffsetMinutes = 0,
+  }) async => [];
 }
 
 class _NoActivities extends Fake implements GetUserActivityUsecase {
@@ -657,6 +670,20 @@ class _NoWidget implements CalorieWidgetStore {
   Future<void> write(
     CalorieWidgetSnapshot snapshot,
     CalorieWidgetLabels labels, {
+    int? generation,
+  }) async {}
+
+  @override
+  Future<void> writeStreak(
+    StreakWidgetSnapshot streak,
+    S s, {
+    int? generation,
+  }) async {}
+
+  @override
+  Future<void> writeWater(
+    WaterWidgetSnapshot water,
+    S s, {
     int? generation,
   }) async {}
 

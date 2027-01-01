@@ -4,6 +4,7 @@ import 'package:opennutritracker/core/domain/entity/recipe_entity.dart';
 import 'package:opennutritracker/core/domain/entity/recipe_ingredient_entity.dart';
 import 'package:opennutritracker/core/domain/usecase/compute_recipe_nutrition_usecase.dart';
 import 'package:opennutritracker/core/utils/id_generator.dart';
+import 'package:opennutritracker/core/utils/recipe_photo_downloader.dart';
 import 'package:opennutritracker/features/add_meal/domain/entity/meal_entity.dart';
 import 'package:opennutritracker/features/add_meal/domain/entity/meal_nutriments_entity.dart';
 
@@ -24,9 +25,19 @@ class ImportedRecipe {
   final RecipeEntity recipe;
   final bool totalWeightOverridden;
 
+  /// The photo the JSON links to (#1140). Parsing never fetches it; that is up
+  /// to the import, once the user has agreed.
+  final Uri? photoUrl;
+
+  /// True when the JSON has an `imageUrl` that is not a usable link. The
+  /// recipe is imported without a photo.
+  final bool photoUrlInvalid;
+
   const ImportedRecipe({
     required this.recipe,
     required this.totalWeightOverridden,
+    this.photoUrl,
+    this.photoUrlInvalid = false,
   });
 }
 
@@ -51,6 +62,7 @@ class ImportedRecipe {
 ///   "servings": 8,                              // optional
 ///   "totalWeight": 1500,                        // optional (g; otherwise summed from ingredients)
 ///   "tags": ["dessert", "baking"],              // optional
+///   "imageUrl": "https://example.com/cake.jpg", // optional, https only
 ///   "ingredients": [
 ///     {
 ///       "name": "Flour",
@@ -70,6 +82,7 @@ class JsonRecipeImporter {
   static const _kServings = 'servings';
   static const _kTotalWeight = 'totalWeight';
   static const _kTags = 'tags';
+  static const _kImageUrl = 'imageUrl';
   static const _kIngredients = 'ingredients';
 
   static const _kIngName = 'name';
@@ -175,7 +188,7 @@ class JsonRecipeImporter {
         }
 
         final amount = _asDouble(ing[_kIngAmount]);
-        if (amount == null || amount <= 0) {
+        if (amount == null || !amount.isFinite || amount <= 0) {
           errors.add(
             'Recipe $entryNum ($name) ingredient $ingNum ($ingName): "amount" must be a positive number',
           );
@@ -191,11 +204,30 @@ class JsonRecipeImporter {
           ingredientHadError = true;
           break;
         }
+        final measured = compute.readImportedAmount(amount: amount, unit: unit);
+        if (measured == null) {
+          errors.add(
+            'Recipe $entryNum ($name) ingredient $ingNum ($ingName): "unit" "$unit" has no known weight. '
+            'Use a unit like g, kg, oz, lb, ml or l.',
+          );
+          ingredientHadError = true;
+          break;
+        }
 
         final kcal100 = _asDouble(ing[_kIngKcal]);
-        if (kcal100 == null) {
+        if (kcal100 == null || !kcal100.isFinite) {
           errors.add(
             'Recipe $entryNum ($name) ingredient $ingNum ($ingName): "kcalPer100" must be a number',
+          );
+          ingredientHadError = true;
+          break;
+        }
+        final notFinite = [_kIngCarbs, _kIngProtein, _kIngFat]
+            .where((key) => _asDouble(ing[key])?.isFinite == false)
+            .firstOrNull;
+        if (notFinite != null) {
+          errors.add(
+            'Recipe $entryNum ($name) ingredient $ingNum ($ingName): "$notFinite" must be a number',
           );
           ingredientHadError = true;
           break;
@@ -225,18 +257,11 @@ class JsonRecipeImporter {
           source: MealSourceEntity.custom,
         );
 
-        final convertedG = compute.convertAmountToGrams(
-              amount: amount,
-              unit: unit,
-              servingQuantityG: null,
-            ) ??
-            0;
-
         ingredients.add(RecipeIngredientEntity(
           snapshotMeal: ingredientMeal,
-          amount: amount,
-          unit: unit,
-          convertedAmountG: convertedG,
+          amount: measured.amount,
+          unit: measured.unit,
+          convertedAmountG: measured.weightG,
         ));
       }
 
@@ -245,6 +270,10 @@ class JsonRecipeImporter {
       }
 
       final description = _asString(entry[_kDescription])?.trim();
+      if (_asDouble(entry[_kServings])?.isFinite == false) {
+        errors.add('Recipe $entryNum ($name): "servings" must be a number');
+        continue;
+      }
       final servingsCount = _asInt(entry[_kServings]);
       final totalWeightOverride = _asDouble(entry[_kTotalWeight]);
       if (totalWeightOverride != null &&
@@ -264,10 +293,32 @@ class JsonRecipeImporter {
         }
       }
 
+      // An empty value is an unfilled template field, not a mistake.
+      final rawPhotoUrl = entry[_kImageUrl];
+      final hasPhotoUrl = rawPhotoUrl != null &&
+          !(rawPhotoUrl is String && rawPhotoUrl.trim().isEmpty);
+      final photoUrl = rawPhotoUrl is String
+          ? RecipePhotoDownloader.parseUrl(rawPhotoUrl)
+          : null;
+
       final result = compute.compute(
         ingredients,
         totalWeightOverride: totalWeightOverride,
       );
+      // Finite numbers can still overflow when multiplied and added up.
+      final per100 = result.perHundredG;
+      if (![
+        result.totalWeightG,
+        per100.energyKcal100 ?? 0,
+        per100.carbohydrates100 ?? 0,
+        per100.fat100 ?? 0,
+        per100.proteins100 ?? 0,
+      ].every((value) => value.isFinite)) {
+        errors.add(
+          'Recipe $entryNum ($name): the numbers are too large or too small',
+        );
+        continue;
+      }
 
       recipes.add(ImportedRecipe(
         recipe: RecipeEntity(
@@ -285,6 +336,8 @@ class JsonRecipeImporter {
           tags: List.unmodifiable(tags),
         ),
         totalWeightOverridden: totalWeightOverride != null,
+        photoUrl: photoUrl,
+        photoUrlInvalid: hasPhotoUrl && photoUrl == null,
       ));
     }
 
@@ -293,7 +346,8 @@ class JsonRecipeImporter {
 
   /// Bundled sample shipped via the "Sample recipes JSON" button. Two
   /// recipes that between them exercise every supported field, including
-  /// the optional ones (description, servings, totalWeight, tags).
+  /// the optional ones (description, servings, totalWeight, tags, imageUrl).
+  /// `imageUrl` is left empty, so importing the sample contacts nobody.
   static String sampleJson() {
     return '''[
   {
@@ -302,6 +356,7 @@ class JsonRecipeImporter {
     "servings": 8,
     "totalWeight": 1500,
     "tags": ["dessert", "baking"],
+    "imageUrl": "",
     "ingredients": [
       { "name": "Flour", "amount": 200, "unit": "g", "kcalPer100": 340, "carbsPer100": 70, "proteinPer100": 10, "fatPer100": 1 },
       { "name": "Sugar", "amount": 150, "unit": "g", "kcalPer100": 387, "carbsPer100": 100, "proteinPer100": 0, "fatPer100": 0 },

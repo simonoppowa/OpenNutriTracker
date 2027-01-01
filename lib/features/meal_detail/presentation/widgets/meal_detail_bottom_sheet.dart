@@ -1,23 +1,31 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:logging/logging.dart';
+import 'package:opennutritracker/core/data/dbo/intake_type_dbo.dart';
+import 'package:opennutritracker/core/data/repository/kept_barcode_repository.dart';
 import 'package:opennutritracker/core/presentation/widgets/bottom_sheet_safe_area.dart';
 import 'package:opennutritracker/core/styles/app_palette.dart';
 import 'package:opennutritracker/core/styles/dimens.dart';
-import 'package:opennutritracker/core/domain/entity/intake_entity.dart';
 import 'package:opennutritracker/core/domain/entity/intake_type_entity.dart';
+import 'package:opennutritracker/core/domain/entity/kept_barcode_entity.dart';
+import 'package:opennutritracker/core/domain/usecase/get_config_usecase.dart';
+import 'package:opennutritracker/core/domain/usecase/get_config_or_null.dart';
 import 'package:opennutritracker/core/domain/usecase/get_intake_usecase.dart';
+import 'package:opennutritracker/core/utils/calc/day_boundary_calc.dart';
+import 'package:opennutritracker/core/utils/custom_text_input_formatter.dart';
 import 'package:opennutritracker/core/utils/locator.dart';
 import 'package:opennutritracker/core/utils/serving_label_localizer.dart';
 import 'package:opennutritracker/core/utils/navigation_options.dart';
 import 'package:opennutritracker/core/utils/navigation_predicates.dart';
+import 'package:opennutritracker/features/add_meal/presentation/add_meal_type.dart';
 import 'package:opennutritracker/features/add_meal/presentation/log_tray.dart';
+import 'package:opennutritracker/features/add_meal/util/missing_nutrients_text.dart';
 import 'package:opennutritracker/features/add_meal/util/portion_unit.dart';
 import 'package:opennutritracker/features/add_meal/domain/entity/meal_entity.dart';
 import 'package:opennutritracker/features/diary/presentation/bloc/calendar_day_bloc.dart';
 import 'package:opennutritracker/features/diary/presentation/bloc/diary_bloc.dart';
 import 'package:opennutritracker/features/home/presentation/bloc/home_bloc.dart';
 import 'package:opennutritracker/features/meal_detail/presentation/bloc/meal_detail_bloc.dart';
+import 'package:opennutritracker/features/meal_detail/util/package_portion.dart';
 import 'package:opennutritracker/features/meal_detail/util/quick_serving_option.dart';
 import 'package:opennutritracker/features/meal_detail/util/unit_change.dart';
 import 'package:opennutritracker/generated/l10n.dart';
@@ -49,6 +57,13 @@ class MealDetailBottomSheet extends StatefulWidget {
   /// tapping it. The button then saves the new amount over that row.
   final LogTrayItem? editingTrayItem;
 
+  /// The row of the "look up later" list this food was found for. Logging
+  /// takes it off that list and returns there.
+  final KeptBarcodeEntity? keptBarcode;
+
+  /// The most of one food that can be logged at once (#210).
+  static const maxAmount = 10000;
+
   const MealDetailBottomSheet({
     super.key,
     required this.product,
@@ -61,6 +76,7 @@ class MealDetailBottomSheet extends StatefulWidget {
     this.usesImperialUnits = false,
     this.logTray,
     this.editingTrayItem,
+    this.keptBarcode,
   }) : assert(
          editingTrayItem == null || logTray != null,
          'a row to edit needs the list it is on',
@@ -208,15 +224,12 @@ class _MealDetailBottomSheetState extends State<MealDetailBottomSheet> {
   @override
   Widget build(BuildContext context) {
     final productMissingRequiredInfo = _hasRequiredProductInfoMissing();
-    // A row already on the list (the review screen accepts a food with a
-    // value missing) keeps the warning but can still change its amount.
+    // A row already on the list keeps the warning but can still change its
+    // amount.
     final amountLocked = productMissingRequiredInfo && _editing == null;
     final logTray = widget.logTray;
     final addsToList = _addsToList;
     final canSubmit = !amountLocked && !_submitting;
-    final missingFieldsText = S.of(
-      context,
-    ).missingProductInfoFields(_missingRequiredProductInfo().join(', '));
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final palette = isDark ? AppPalette.dark : AppPalette.light;
     return BottomSheet(
@@ -233,6 +246,7 @@ class _MealDetailBottomSheetState extends State<MealDetailBottomSheet> {
             : quickServingOptionsFor(
                 widget.product,
                 S.of(context).gramUnit,
+                packageLabel: _packageLabel(context),
               );
         return Container(
           decoration: BoxDecoration(
@@ -263,11 +277,8 @@ class _MealDetailBottomSheetState extends State<MealDetailBottomSheet> {
                               keyboardType: TextInputType.numberWithOptions(
                                 decimal: true,
                               ),
-                              inputFormatters: [
-                                FilteringTextInputFormatter.allow(
-                                  RegExp(r'^\d+([.,]\d{0,2})?$'),
-                                ),
-                              ],
+                              inputFormatters:
+                                  CustomTextInputFormatter.doubleAsTyped(),
                               decoration: InputDecoration(
                                 border: const OutlineInputBorder(
                                   borderRadius: Dimens.borderRadiusM,
@@ -311,6 +322,8 @@ class _MealDetailBottomSheetState extends State<MealDetailBottomSheet> {
                                 // is a no-op dressed as a unit.
                                 if (offersServingUnit(widget.product))
                                   _getServingDropdownItem(context),
+                                if (_packageLabel(context) case final label?)
+                                  _getPackageDropdownItem(label),
                                 if (offersSolidUnits(widget.product))
                                   ..._getSolidUnitDropdownItems(context),
                                 if (offersLiquidUnits(widget.product))
@@ -410,8 +423,10 @@ class _MealDetailBottomSheetState extends State<MealDetailBottomSheet> {
                         ),
                       productMissingRequiredInfo
                           ? Text(
-                              '${S.of(context).missingProductInfo}\n'
-                              '$missingFieldsText',
+                              missingNutrientsText(
+                                context,
+                                widget.product.missingRequiredNutrients,
+                              ),
                               style: Theme.of(context).textTheme.bodyMedium
                                   ?.copyWith(
                                     color: Theme.of(context).colorScheme.error,
@@ -430,22 +445,7 @@ class _MealDetailBottomSheetState extends State<MealDetailBottomSheet> {
   }
 
   bool _hasRequiredProductInfoMissing() =>
-      _missingRequiredProductInfo().isNotEmpty;
-
-  /// The labels of the required values the product lacks, so the warning
-  /// can say which one is missing (#1474).
-  List<String> _missingRequiredProductInfo() {
-    final s = S.of(context);
-    return [
-      for (final nutrient in widget.product.missingRequiredNutrients)
-        switch (nutrient) {
-          RequiredNutrient.energy => s.energyLabel,
-          RequiredNutrient.carbohydrates => s.carbohydrateLabel,
-          RequiredNutrient.fat => s.fatLabel,
-          RequiredNutrient.protein => s.proteinLabel,
-        },
-    ];
-  }
+      widget.product.missingRequiredNutrients.isNotEmpty;
 
   /// Logs the food, or with [toList] puts it on the add-food screen's list.
   Future<void> onAddButtonPressed(
@@ -475,22 +475,15 @@ class _MealDetailBottomSheetState extends State<MealDetailBottomSheet> {
 
     if (quantity == null || quantity <= 0) {
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            '${S.of(context).quantityLabel} must be greater than 0',
-          ),
-        ),
+        SnackBar(content: Text(S.of(context).bulkAddRowQuantityTooSmall)),
       );
       return;
     }
 
-    // Reasonable maximum limit per meal (#210)
-    if (quantity > 10000) {
+    if (quantity > MealDetailBottomSheet.maxAmount) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text(
-            '${S.of(context).quantityLabel} seems unrealistically high',
-          ),
+          content: Text(S.of(context).bulkAddRowQuantityTooLarge(10000)),
         ),
       );
       return;
@@ -500,10 +493,13 @@ class _MealDetailBottomSheetState extends State<MealDetailBottomSheet> {
 
     // Check for duplicate additions (#212). Changing the amount of a row
     // already on the list adds nothing, so there is nothing to ask.
-    final isDuplicate = editing == null && await _checkForDuplicate(context);
+    final duplicate = editing == null ? await _checkForDuplicate() : null;
     if (!context.mounted) return;
-    if (isDuplicate) {
-      final shouldAdd = await _showDuplicateDialog(context);
+    if (duplicate != null) {
+      final shouldAdd = await _showDuplicateDialog(
+        context,
+        isToday: duplicate.isToday,
+      );
       if (!context.mounted) return;
       if (shouldAdd != true) return;
     }
@@ -543,7 +539,7 @@ class _MealDetailBottomSheetState extends State<MealDetailBottomSheet> {
       // came: it replaced itself with this screen.
       Navigator.of(
         context,
-      ).popUntil(namedRouteOrFirst(NavigationOptions.addMealRoute));
+      ).popUntil(bulkReviewOrNamedRoute(NavigationOptions.addMealRoute));
       return;
     }
 
@@ -576,6 +572,7 @@ class _MealDetailBottomSheetState extends State<MealDetailBottomSheet> {
       _showNotAdded(messenger, s.infoIntakeProfileChangedLabel);
       return;
     }
+    await _takeOffKeptList();
 
     // Refresh Home Page
     locator<HomeBloc>().add(const LoadItemsEvent());
@@ -585,13 +582,34 @@ class _MealDetailBottomSheetState extends State<MealDetailBottomSheet> {
     locator<CalendarDayBloc>().add(const RefreshCalendarDayEvent());
 
     if (!context.mounted) return;
-    // Show snackbar and return to dashboard
-    ScaffoldMessenger.of(
-      context,
-    ).showSnackBar(SnackBar(content: Text(S.of(context).infoAddedIntakeLabel)));
-    Navigator.of(
-      context,
-    ).popUntil(namedRouteOrFirst(NavigationOptions.mainRoute));
+    // Show snackbar and return to dashboard. It names the meal, which a
+    // large font can squeeze off the add screen's title.
+    final mealName = AddMealExtension.fromIntakeTypeEntity(
+      widget.intakeTypeEntity,
+    ).getTypeName(context);
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(S.of(context).quickAddAddedSnack(mealName))),
+    );
+    Navigator.of(context).popUntil(
+      bulkReviewOrNamedRoute(
+        widget.keptBarcode == null
+            ? NavigationOptions.mainRoute
+            : NavigationOptions.keptBarcodesRoute,
+      ),
+    );
+  }
+
+  /// Runs once the food is in the diary, so a row is never lost before that.
+  /// A failure leaves the row on its list, where the user can remove it; it
+  /// must not read as a failed log.
+  Future<void> _takeOffKeptList() async {
+    final kept = widget.keptBarcode;
+    if (kept == null) return;
+    try {
+      await locator<KeptBarcodeRepository>().remove(kept.id);
+    } catch (error, stackTrace) {
+      _log.warning('Could not remove a kept barcode', error, stackTrace);
+    }
   }
 
   void _showNotAdded(ScaffoldMessengerState messenger, String message) {
@@ -600,46 +618,79 @@ class _MealDetailBottomSheetState extends State<MealDetailBottomSheet> {
       ..showSnackBar(SnackBar(content: Text(message)));
   }
 
-  // #212: Check if this meal was already added today for the same meal type
-  Future<bool> _checkForDuplicate(BuildContext context) async {
+  /// #212: Looks for this food in the same meal of the day it would be
+  /// logged to. Null when it is not there; otherwise whether that day is
+  /// today, which the question names.
+  ///
+  /// [MealDetailBottomSheet.day] is a clock reading when the sheet was opened
+  /// from Home or the + button, and a day label when it was opened from a day
+  /// in the Diary. The queries take a label, so both go through the rule the
+  /// Diary files the entry by.
+  ///
+  /// When the settings cannot be read, the day starts at midnight, as it does
+  /// by default. That only decides whether to ask; the write reads the day
+  /// start itself.
+  Future<({bool isToday})?> _checkForDuplicate() async {
     final getIntakeUsecase = locator<GetIntakeUsecase>();
-    final List<IntakeEntity> todayIntakes;
+    final config = await locator<GetConfigUsecase>().getConfigOrNull();
+    final hours = config?.dayStartOffsetHours ?? 0;
+    final minutes = config?.dayStartOffsetMinutes ?? 0;
+    final day = DayBoundaryCalc.dayLabelOf(
+      widget.day,
+      DayBoundaryCalc.totalMinutesOf(hours, minutes),
+    );
 
-    switch (widget.intakeTypeEntity) {
-      case IntakeTypeEntity.breakfast:
-        todayIntakes = await getIntakeUsecase.getBreakfastIntakeByDay(
-          widget.day,
-        );
-        break;
-      case IntakeTypeEntity.lunch:
-        todayIntakes = await getIntakeUsecase.getLunchIntakeByDay(widget.day);
-        break;
-      case IntakeTypeEntity.dinner:
-        todayIntakes = await getIntakeUsecase.getDinnerIntakeByDay(widget.day);
-        break;
-      case IntakeTypeEntity.snack:
-        todayIntakes = await getIntakeUsecase.getSnackIntakeByDay(widget.day);
-        break;
-    }
+    final type = widget.intakeTypeEntity;
+    final getIntakeByDay = type.isExtra
+        ? getIntakeUsecase.getExtraMealIntakesByDay
+        : switch (type.storedType) {
+            IntakeTypeDBO.breakfast => getIntakeUsecase.getBreakfastIntakeByDay,
+            IntakeTypeDBO.lunch => getIntakeUsecase.getLunchIntakeByDay,
+            IntakeTypeDBO.dinner => getIntakeUsecase.getDinnerIntakeByDay,
+            IntakeTypeDBO.snack => getIntakeUsecase.getSnackIntakeByDay,
+          };
+    final dayIntakes = [
+      for (final intake in await getIntakeByDay(
+        day,
+        dayStartOffsetHours: hours,
+        dayStartOffsetMinutes: minutes,
+      ))
+        // The extra meals come in one list.
+        if (!type.isExtra || intake.type == type) intake,
+    ];
 
     // Check if meal with same code or name already exists
-    return todayIntakes.any(
+    final isDuplicate = dayIntakes.any(
       (intake) =>
           (widget.product.code != null &&
               intake.meal.code == widget.product.code) ||
           (widget.product.name != null &&
               intake.meal.name == widget.product.name),
     );
+    if (!isDuplicate) return null;
+    return (
+      isToday: DateUtils.isSameDay(
+        day,
+        DayBoundaryCalc.currentLogicalDayLabel(hours, minutes),
+      ),
+    );
   }
 
   // #212: Show confirmation dialog for duplicate meals
-  Future<bool?> _showDuplicateDialog(BuildContext context) {
+  Future<bool?> _showDuplicateDialog(
+    BuildContext context, {
+    required bool isToday,
+  }) {
     return showDialog<bool>(
       context: context,
       builder: (BuildContext context) {
         return AlertDialog(
           title: Text(S.of(context).warningLabel),
-          content: Text(S.of(context).duplicateMealDialogContent),
+          content: Text(
+            isToday
+                ? S.of(context).duplicateMealDialogContent
+                : S.of(context).duplicateMealOtherDayDialogContent,
+          ),
           actions: <Widget>[
             TextButton(
               onPressed: () => Navigator.of(context).pop(false),
@@ -679,6 +730,19 @@ class _MealDetailBottomSheetState extends State<MealDetailBottomSheet> {
       child: Text(servingText, overflow: TextOverflow.ellipsis, maxLines: 3),
     );
   }
+
+  String? _packageLabel(BuildContext context) => packageLabelFor(
+    S.of(context),
+    widget.product,
+    usesImperialUnits: widget.usesImperialUnits,
+  );
+
+  DropdownMenuItem<String> _getPackageDropdownItem(String label) =>
+      DropdownMenuItem(
+        value: packageUnitFor(widget.product),
+        // Wraps like the serving, so its weight is never cut off.
+        child: Text(label, overflow: TextOverflow.ellipsis, maxLines: 3),
+      );
 
   List<DropdownMenuItem<String>> _getSolidUnitDropdownItems(
     BuildContext context,
@@ -759,6 +823,9 @@ bool offersBaseUnit(MealEntity meal) => !meal.isCountedInServings;
 /// Whether [unit] is one of the values the unit dropdown offers for [meal].
 /// A value it does not list would fail the dropdown's assertion.
 bool offersUnit(MealEntity meal, String unit) {
+  if (isPackageUnit(unit)) {
+    return unit == packageUnitFor(meal) && packageAmountOf(meal) != null;
+  }
   if (unit == UnitDropdownItem.serving.toString()) {
     return offersServingUnit(meal);
   }

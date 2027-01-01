@@ -2,12 +2,12 @@ import 'package:auto_size_text/auto_size_text.dart';
 import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:intl/intl.dart';
 import 'package:opennutritracker/core/domain/entity/body_weight_unit_entity.dart';
 import 'package:opennutritracker/core/domain/entity/tracked_day_entity.dart';
 import 'package:opennutritracker/core/domain/entity/weight_log_entity.dart';
-import 'package:opennutritracker/core/domain/usecase/add_weight_log_usecase.dart';
-import 'package:opennutritracker/core/domain/usecase/get_user_usecase.dart';
 import 'package:opennutritracker/core/presentation/widgets/app_card.dart';
+import 'package:opennutritracker/core/presentation/widgets/chart_touch.dart';
 import 'package:opennutritracker/core/presentation/widgets/day_rating_info_button.dart';
 import 'package:opennutritracker/core/presentation/widgets/nearest_day_line_chart.dart';
 import 'package:opennutritracker/core/styles/app_palette.dart';
@@ -15,12 +15,16 @@ import 'package:opennutritracker/core/styles/dimens.dart';
 import 'package:opennutritracker/core/utils/calc/calendar_day_calc.dart';
 import 'package:opennutritracker/core/utils/calc/unit_calc.dart';
 import 'package:opennutritracker/core/utils/energy_display.dart';
+import 'package:opennutritracker/core/utils/energy_macros_visibility.dart';
 import 'package:opennutritracker/core/utils/locator.dart';
-import 'package:opennutritracker/features/profile/presentation/bloc/profile_bloc.dart';
-import 'package:opennutritracker/features/profile/presentation/widgets/set_weight_dialog.dart';
 import 'package:opennutritracker/features/profile/presentation/widgets/weight_trend_chart.dart';
+import 'package:opennutritracker/features/trends/domain/entity/trends_nutrient.dart';
 import 'package:opennutritracker/features/trends/presentation/bloc/trends_bloc.dart';
+import 'package:opennutritracker/features/trends/presentation/log_weight.dart';
 import 'package:opennutritracker/features/trends/presentation/trends_calc.dart';
+import 'package:opennutritracker/features/trends/presentation/trends_overview_calc.dart';
+import 'package:opennutritracker/features/trends/presentation/widgets/trends_loaded_builder.dart';
+import 'package:opennutritracker/features/trends/presentation/widgets/trends_overview.dart';
 import 'package:opennutritracker/generated/l10n.dart';
 
 class TrendsPage extends StatefulWidget {
@@ -35,6 +39,7 @@ class _TrendsPageState extends State<TrendsPage> {
   // BlocProvider close it on dispose. Settings holds the same instance and
   // pokes it with LoadTrendsEvent when the body-weight unit changes.
   final TrendsBloc _trendsBloc = locator<TrendsBloc>();
+  final _pickedNutrient = ValueNotifier<TrendsNutrient?>(null);
 
   @override
   void initState() {
@@ -43,105 +48,74 @@ class _TrendsPageState extends State<TrendsPage> {
   }
 
   @override
+  void dispose() {
+    _pickedNutrient.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
     return BlocProvider<TrendsBloc>.value(
       value: _trendsBloc,
-      child: const _TrendsView(),
+      child: _TrendsView(pickedNutrient: _pickedNutrient),
     );
   }
 }
 
 class _TrendsView extends StatelessWidget {
-  const _TrendsView();
+  /// The nutrient picked on the nutrients page. It lives as long as the tab,
+  /// so the tile follows the pick and the page opens on it again.
+  final ValueNotifier<TrendsNutrient?> pickedNutrient;
+
+  const _TrendsView({required this.pickedNutrient});
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final palette = isDark ? AppPalette.dark : AppPalette.light;
-    return BlocBuilder<TrendsBloc, TrendsState>(
-      // A reload keeps the loaded page until its result is in: a spinner in
-      // between would flash and lose the scroll position on every resume.
-      buildWhen: (previous, current) =>
-          !(previous is TrendsLoaded && current is TrendsLoading),
-      builder: (context, state) {
-        if (state is! TrendsLoaded) {
-          return const Center(child: CircularProgressIndicator());
-        }
-        return ListView(
-          padding: const EdgeInsets.fromLTRB(
-              Dimens.spacing16, Dimens.spacing8, Dimens.spacing16, Dimens.spacing32),
-          children: [
-            _StreakCard(
-              days: state.days,
-              today: state.logicalToday,
-              priorWeek: state.priorWeek,
-              rangeDays: state.windowDays,
-              palette: palette,
-            ),
-            const SizedBox(height: Dimens.spacing16),
-            _RangeSelector(rangeDays: state.rangeDays),
-            const SizedBox(height: Dimens.spacing16),
-            _CaloriesTrendCard(
+    return TrendsLoadedBuilder(
+      builder: (context, state, palette) => TrendsOverview(
+        state: state,
+        pickedNutrient: pickedNutrient,
+        // The streak counts days on track with the calorie goal.
+        streak: showsEnergyAndMacros(context)
+            ? _StreakCard(
                 days: state.days,
                 today: state.logicalToday,
-                rangeDays: state.windowDays,
-                palette: palette),
-            const SizedBox(height: Dimens.spacing16),
-            _MacrosTrendCard(
-                days: state.days, rangeDays: state.windowDays, palette: palette),
-            const SizedBox(height: Dimens.spacing16),
-            _WaterTrendCard(
-              waterByDay: state.waterByDay,
-              today: state.logicalToday,
-              goalMl: state.waterGoalMl,
-              rangeDays: state.windowDays,
-              palette: palette,
-              usesImperialUnits: state.usesImperialFoodUnits,
-            ),
-            const SizedBox(height: Dimens.spacing16),
-            _WeightCard(
-              entries: state.weight,
-              bodyWeightUnit: state.bodyWeightUnit,
-              targetWeightKg: state.targetWeightKg,
-              rangeDays: state.weightWindowDays,
-              palette: palette,
-              // 0 is the "All" chip, already the longest range.
-              onShowAll: state.rangeDays == 0
-                  ? null
-                  : () => context.read<TrendsBloc>().add(
-                      const LoadTrendsEvent(rangeDays: 0),
-                    ),
-            ),
-          ],
-        );
-      },
-    );
-  }
-}
-
-class _RangeSelector extends StatelessWidget {
-  final int rangeDays;
-  const _RangeSelector({required this.rangeDays});
-
-  @override
-  Widget build(BuildContext context) {
-    return Align(
-      alignment: Alignment.centerLeft,
-      child: Semantics(
-        identifier: 'trends-range-selector',
-        child: SegmentedButton<int>(
-          showSelectedIcon: false,
-          segments: [
-            const ButtonSegment(value: 7, label: Text('7d')),
-            const ButtonSegment(value: 30, label: Text('30d')),
-            const ButtonSegment(value: 90, label: Text('90d')),
-            // 0 is the "All" sentinel; the bloc resolves it to the full span.
-            ButtonSegment(value: 0, label: Text(S.of(context).allItemsLabel)),
-          ],
-          selected: {rangeDays},
-          onSelectionChanged: (s) => context
-              .read<TrendsBloc>()
-              .add(LoadTrendsEvent(rangeDays: s.first)),
+                priorWeek: state.priorWeek,
+                daysBeforeWindow: state.daysBeforeWindow,
+                palette: palette,
+              )
+            : null,
+        caloriesCard: (context, state, palette) => _CaloriesTrendCard(
+          days: state.days,
+          today: state.logicalToday,
+          rangeDays: state.windowDays,
+          palette: palette,
+        ),
+        macrosCard: (context, state, palette) => _MacrosTrendCard(
+          days: state.days,
+          rangeDays: state.windowDays,
+          palette: palette,
+        ),
+        waterCard: (context, state, palette) => _WaterTrendCard(
+          waterByDay: state.waterByDay,
+          today: state.logicalToday,
+          goalMl: state.waterGoalMl,
+          rangeDays: state.windowDays,
+          palette: palette,
+          usesImperialUnits: state.usesImperialFoodUnits,
+        ),
+        weightCard: (context, state, palette) => _WeightCard(
+          entries: state.weight,
+          bodyWeightUnit: state.bodyWeightUnit,
+          targetWeightKg: state.targetWeightKg,
+          rangeDays: state.weightWindowDays,
+          palette: palette,
+          // 0 is the "All" pill, already the longest range.
+          onShowAll: state.rangeDays == 0
+              ? null
+              : () => context.read<TrendsBloc>().add(
+                  const LoadTrendsEvent(rangeDays: 0),
+                ),
         ),
       ),
     );
@@ -153,13 +127,13 @@ class _StreakCard extends StatelessWidget {
   // The Diary's logical today (#139), which the streak and week run to.
   final DateTime today;
   final List<TrackedDayEntity> priorWeek;
-  final int rangeDays;
+  final List<TrackedDayEntity> daysBeforeWindow;
   final AppPalette palette;
   const _StreakCard({
     required this.days,
     required this.today,
     required this.priorWeek,
-    required this.rangeDays,
+    required this.daysBeforeWindow,
     required this.palette,
   });
 
@@ -167,7 +141,6 @@ class _StreakCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final accent = Theme.of(context).colorScheme.primary;
     final text = Theme.of(context).textTheme;
-    final windowStart = CalendarDayCalc.addDays(today, -(rangeDays - 1));
     final weekEnd = today;
     // Calendar days: a `Duration` lands an hour off midnight across a DST
     // transition and can pull an eighth day into the week (#1224).
@@ -179,7 +152,16 @@ class _StreakCard extends StatelessWidget {
       for (final d in days)
         if (onTrack(d)) DateTime(d.day.year, d.day.month, d.day.day),
     };
-    final stats = streakStats(onTrackDays, windowStart, today);
+    // The whole history, not the picked range: a streak is as long as it is,
+    // and so is the best one.
+    final streakDays = <DateTime>{
+      ...onTrackDays,
+      for (final d in daysBeforeWindow)
+        if (onTrack(d)) DateTime(d.day.year, d.day.month, d.day.day),
+    };
+    final firstDay = streakDays.fold(today, (a, b) => b.isBefore(a) ? b : a);
+    final stats = streakStats(streakDays, firstDay, today);
+    final streakColor = stats.todayOpen ? palette.textMuted : accent;
 
     // Week-over-week on-track delta (this week vs the prior week).
     // Suppress the chip when the prior week is empty — a new user with
@@ -193,6 +175,20 @@ class _StreakCard extends StatelessWidget {
         ? thisWeek - priorOnTrack.length
         : 0;
 
+    final comparison = [
+      if (delta != 0) ...[
+        _WeekDeltaChip(delta: delta, palette: palette),
+        const SizedBox(height: 6),
+      ],
+      Text(
+        '${S.of(context).trendsBestStreakLabel} ${stats.longest}',
+        style: text.bodySmall?.copyWith(color: palette.textMuted),
+      ),
+    ];
+    // At a large font a second column leaves the streak no room, so the
+    // comparison goes below it.
+    final stacked = MediaQuery.textScalerOf(context).scale(10) > 13;
+
     return AppCard(
       padding: const EdgeInsets.all(Dimens.spacing20),
       child: Row(
@@ -200,35 +196,39 @@ class _StreakCard extends StatelessWidget {
           Container(
             padding: const EdgeInsets.all(Dimens.spacing12),
             decoration: BoxDecoration(
-                color: accent.withValues(alpha: 0.16), shape: BoxShape.circle),
+                color: streakColor.withValues(alpha: 0.16),
+                shape: BoxShape.circle),
             child: Icon(Icons.local_fire_department_rounded,
-                color: accent, size: 28),
+                color: streakColor, size: 28),
           ),
           const SizedBox(width: Dimens.spacing16),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text('${stats.current}', style: text.headlineSmall),
+                Text('${stats.current}',
+                    style: text.headlineSmall?.copyWith(
+                        color: stats.todayOpen ? palette.textMuted : null)),
                 Text(S.of(context).trendsDayStreakLabel,
+                    // The grey alone says nothing to a screen reader.
+                    semanticsLabel: stats.todayOpen
+                        ? '${S.of(context).trendsDayStreakLabel}, '
+                            '${S.of(context).trendsStreakTodayOpenLabel}'
+                        : null,
                     style: text.bodyMedium?.copyWith(color: palette.textMuted)),
+                if (stacked) ...[
+                  const SizedBox(height: Dimens.spacing8),
+                  ...comparison,
+                ],
               ],
             ),
           ),
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.end,
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              if (delta != 0) ...[
-                _WeekDeltaChip(delta: delta, palette: palette),
-                const SizedBox(height: 6),
-              ],
-              Text(
-                '${S.of(context).trendsBestStreakLabel} ${stats.longest}',
-                style: text.bodySmall?.copyWith(color: palette.textMuted),
-              ),
-            ],
-          ),
+          if (!stacked)
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              mainAxisSize: MainAxisSize.min,
+              children: comparison,
+            ),
           DayRatingInfoButton(
             identifier: 'trends-streak-info',
             trackedDay: days
@@ -298,21 +298,23 @@ class _CaloriesTrendCard extends StatelessWidget {
     // Values are converted to the user's energy unit up front (#1362), so the
     // plotted line, the goal reference and the tooltip all read in kcal or kJ.
     final spots = <FlSpot>[];
-    final goals = <double>[];
     // One key per calendar day: a 24-hour step skips a day across a
     // spring-forward (#1224).
     final windowDays = CalendarDayCalc.daysEnding(today, rangeDays);
+    var loggedDays = 0;
     for (int i = 0; i < rangeDays; i++) {
       final d = byDay[windowDays[i]];
       final tracked = d?.caloriesTracked ?? 0;
+      if (tracked > 0) loggedDays++;
       spots.add(FlSpot(i.toDouble(), EnergyDisplay.convert(context, tracked)));
-      if (d != null && d.calorieGoal > 0) {
-        goals.add(EnergyDisplay.convert(context, d.calorieGoal));
-      }
     }
-    final avgGoal = goals.isEmpty ? 0.0 : goals.reduce((a, b) => a + b) / goals.length;
+    final avgGoal =
+        EnergyDisplay.convert(context, averageCalorieGoal(days) ?? 0);
     final maxTracked = spots.fold<double>(0, (m, s) => s.y > m ? s.y : m);
     final maxY = [maxTracked, avgGoal].reduce((a, b) => a > b ? a : b) * 1.15 + 1;
+    final unit = EnergyDisplay.unitLabel(context);
+    final dateFormat =
+        DateFormat.MMMd(Localizations.localeOf(context).toLanguageTag());
 
     return AppCard(
       padding: const EdgeInsets.all(Dimens.spacing20),
@@ -321,57 +323,58 @@ class _CaloriesTrendCard extends StatelessWidget {
         children: [
           Text(S.of(context).trendsCaloriesLabel, style: text.titleMedium),
           const SizedBox(height: Dimens.spacing20),
-          Semantics(
-            label: S.of(context).trendsCaloriesLabel,
-            child: SizedBox(
-            height: 140,
-            child: NearestDayLineChart(
-              LineChartData(
-                minX: 0,
-                maxX: (rangeDays - 1).toDouble(),
-                minY: 0,
-                maxY: maxY,
-                gridData: const FlGridData(show: false),
-                borderData: FlBorderData(show: false),
-                titlesData: const FlTitlesData(show: false),
-                lineTouchData: LineTouchData(
-                  touchTooltipData: LineTouchTooltipData(
-                    getTooltipItems: (spots) => [
-                      for (final s in spots)
-                        LineTooltipItem(
-                          s.y.toInt().toString(),
-                          text.labelMedium ?? const TextStyle(),
-                        ),
+          // A range with nothing logged says so, rather than drawing a flat
+          // line along the bottom.
+          if (loggedDays == 0)
+            _NoDataInRange(S.of(context).trendsNoCaloriesInRange)
+          else
+            Semantics(
+              label: S.of(context).trendsCaloriesLabel,
+              child: SizedBox(
+                height: 140,
+                child: NearestDayLineChart(
+                  LineChartData(
+                    minX: 0,
+                    maxX: (rangeDays - 1).toDouble(),
+                    minY: 0,
+                    maxY: maxY,
+                    gridData: const FlGridData(show: false),
+                    borderData: FlBorderData(show: false),
+                    titlesData: const FlTitlesData(show: false),
+                    lineTouchData: labelledTouch(
+                      context,
+                      (s) => s.y.toInt().toString(),
+                      after: (s) =>
+                          ' $unit\n${dateFormat.format(windowDays[s.x.round()])}',
+                    ),
+                    // Dashed average-goal reference: the line above/below it
+                    // reads as days over / under goal at a glance.
+                    extraLinesData: avgGoal <= 0
+                        ? const ExtraLinesData()
+                        : ExtraLinesData(horizontalLines: [
+                            HorizontalLine(
+                              y: avgGoal,
+                              color: palette.textMuted,
+                              strokeWidth: 1.2,
+                              dashArray: const [6, 4],
+                            ),
+                          ]),
+                    lineBarsData: [
+                      LineChartBarData(
+                        spots: spots,
+                        isCurved: true,
+                        preventCurveOverShooting: true,
+                        color: accent,
+                        barWidth: 3,
+                        dotData: FlDotData(show: rangeDays <= 7),
+                        belowBarData: BarAreaData(
+                            show: true, color: accent.withValues(alpha: 0.12)),
+                      ),
                     ],
                   ),
                 ),
-                // Dashed average-goal reference: the line above/below it reads
-                // as days over / under goal at a glance.
-                extraLinesData: avgGoal <= 0
-                    ? const ExtraLinesData()
-                    : ExtraLinesData(horizontalLines: [
-                        HorizontalLine(
-                          y: avgGoal,
-                          color: palette.textMuted,
-                          strokeWidth: 1.2,
-                          dashArray: const [6, 4],
-                        ),
-                      ]),
-                lineBarsData: [
-                  LineChartBarData(
-                    spots: spots,
-                    isCurved: true,
-                    preventCurveOverShooting: true,
-                    color: accent,
-                    barWidth: 3,
-                    dotData: FlDotData(show: rangeDays <= 7),
-                    belowBarData: BarAreaData(show: true, color: accent.withValues(alpha: 0.12)),
-                  ),
-                ],
               ),
             ),
-          ),
-          ),
         ],
       ),
     );
@@ -404,37 +407,40 @@ class _WaterTrendCard extends StatelessWidget {
     final text = Theme.of(context).textTheme;
     final color = palette.proteinColor;
     final spots = <FlSpot>[];
-    var sum = 0;
-    var loggedDays = 0;
     // One key per calendar day, as on the calorie card (#1224).
     final windowDays = CalendarDayCalc.daysEnding(today, rangeDays);
     for (int i = 0; i < rangeDays; i++) {
       final ml = waterByDay[windowDays[i]] ?? 0;
       spots.add(FlSpot(i.toDouble(), _toUnit(ml)));
-      if (ml > 0) {
-        sum += ml;
-        loggedDays++;
-      }
     }
-    final avgMl = loggedDays == 0 ? 0 : (sum / rangeDays).round();
+    final (averageMl: avgMl, :loggedDays) =
+        waterAverage(waterByDay, today, rangeDays);
     final goal = _toUnit(goalMl);
-    final maxWater = spots.fold<double>(0, (m, s) => s.y > m ? s.y : m);
-    final maxY = [maxWater, goal].reduce((a, b) => a > b ? a : b) * 1.15 + 1;
+    // From a little under the period's lowest day to a little over its
+    // highest (or the goal), so the days' differences fill the chart.
+    final range = fittedRange([
+      for (final s in spots) s.y,
+      if (goalMl > 0) goal,
+    ], minSpan: _toUnit(100));
+    final unit =
+        usesImperialUnits ? S.of(context).flOzUnit : S.of(context).mlLabel;
+    final dateFormat =
+        DateFormat.MMMd(Localizations.localeOf(context).toLanguageTag());
 
     return AppCard(
       padding: const EdgeInsets.all(Dimens.spacing20),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
+          // One line where both fit, else the amount goes below the title.
+          OverflowBar(
+            alignment: MainAxisAlignment.spaceBetween,
             children: [
-              Expanded(
-                child: AutoSizeText(S.of(context).trendsWaterLabel,
-                    style: text.titleMedium,
-                    maxLines: 1,
-                    minFontSize: 12,
-                    overflow: TextOverflow.ellipsis),
-              ),
+              AutoSizeText(S.of(context).trendsWaterLabel,
+                  style: text.titleMedium,
+                  maxLines: 1,
+                  minFontSize: 12,
+                  overflow: TextOverflow.ellipsis),
               Text(
                 usesImperialUnits
                     ? S.of(context).waterChipLabelFlOz(
@@ -446,56 +452,56 @@ class _WaterTrendCard extends StatelessWidget {
             ],
           ),
           const SizedBox(height: Dimens.spacing20),
-          Semantics(
-            label: S.of(context).trendsWaterLabel,
-            child: SizedBox(
-              height: 140,
-              child: NearestDayLineChart(
-                LineChartData(
-                  minX: 0,
-                  maxX: (rangeDays - 1).toDouble(),
-                  minY: 0,
-                  maxY: maxY,
-                  gridData: const FlGridData(show: false),
-                  borderData: FlBorderData(show: false),
-                  titlesData: const FlTitlesData(show: false),
-                  lineTouchData: LineTouchData(
-                    touchTooltipData: LineTouchTooltipData(
-                      getTooltipItems: (spots) => [
-                        for (final s in spots)
-                          LineTooltipItem(
-                            s.y.round().toString(),
-                            text.labelMedium ?? const TextStyle(),
-                          ),
-                      ],
+          if (loggedDays == 0)
+            _NoDataInRange(S.of(context).trendsNoWaterInRange)
+          else
+            Semantics(
+              label: S.of(context).trendsWaterLabel,
+              child: SizedBox(
+                height: 140,
+                child: NearestDayLineChart(
+                  LineChartData(
+                    minX: 0,
+                    maxX: (rangeDays - 1).toDouble(),
+                    minY: range.min,
+                    maxY: range.max,
+                    gridData: const FlGridData(show: false),
+                    borderData: FlBorderData(show: false),
+                    titlesData: const FlTitlesData(show: false),
+                    lineTouchData: labelledTouch(
+                      context,
+                      (s) => s.y.round().toString(),
+                      after: (s) =>
+                          ' $unit\n${dateFormat.format(windowDays[s.x.round()])}',
                     ),
+                    extraLinesData: goalMl <= 0
+                        ? const ExtraLinesData()
+                        : ExtraLinesData(horizontalLines: [
+                            HorizontalLine(
+                              y: goal,
+                              color: palette.textMuted,
+                              strokeWidth: 1.2,
+                              dashArray: const [6, 4],
+                            ),
+                          ]),
+                    lineBarsData: [
+                      LineChartBarData(
+                        spots: spots,
+                        isCurved: true,
+                        preventCurveOverShooting: true,
+                        color: color,
+                        barWidth: 3,
+                        // A dot a day up to a month, so each day's total
+                        // reads as its own point on the 30-day range too.
+                        dotData: FlDotData(show: rangeDays <= 31),
+                        belowBarData: BarAreaData(
+                            show: true, color: color.withValues(alpha: 0.12)),
+                      ),
+                    ],
                   ),
-                  extraLinesData: goalMl <= 0
-                      ? const ExtraLinesData()
-                      : ExtraLinesData(horizontalLines: [
-                          HorizontalLine(
-                            y: goal,
-                            color: palette.textMuted,
-                            strokeWidth: 1.2,
-                            dashArray: const [6, 4],
-                          ),
-                        ]),
-                  lineBarsData: [
-                    LineChartBarData(
-                      spots: spots,
-                      isCurved: true,
-                      preventCurveOverShooting: true,
-                      color: color,
-                      barWidth: 3,
-                      dotData: FlDotData(show: rangeDays <= 7),
-                      belowBarData: BarAreaData(
-                          show: true, color: color.withValues(alpha: 0.12)),
-                    ),
-                  ],
                 ),
               ),
             ),
-          ),
         ],
       ),
     );
@@ -513,33 +519,30 @@ class _MacrosTrendCard extends StatelessWidget {
   });
 
   /// The day's intake averaged over every day of the range.
-  double _avg(Iterable<double?> values) {
-    final present = values.whereType<double>().toList();
-    if (present.isEmpty) return 0;
-    return present.reduce((a, b) => a + b) / rangeDays;
-  }
+  double _avg(Iterable<double?> values) => windowAverage(values, rangeDays);
 
-  /// The goal averaged over the days that have one. A day without a
-  /// tracked-day row has no goal rather than a goal of zero, so dividing
-  /// by the range showed a week with one day logged a seventh of the goal.
-  /// A stored goal of zero, which an import can bring in, counts as none
-  /// too, as on the calorie card.
-  double _avgGoal(Iterable<double?> values) {
-    final present = values.whereType<double>().where((g) => g > 0).toList();
-    if (present.isEmpty) return 0;
-    return present.reduce((a, b) => a + b) / present.length;
-  }
+  /// The goal averaged over the days that have one.
+  double _avgGoal(Iterable<double?> values) => averageGoal(values) ?? 0;
 
   @override
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
+    // The intake covers every day of the window. With eaten days in it that
+    // have no goal (#1641) the goals cover fewer days than the intake, and
+    // comparing the two would rate the days without one.
+    final allHaveGoals = allEatenDaysHaveGoals(days);
+    final goalDays = allHaveGoals
+        ? days.where((d) => d.hasGoal)
+        : const <TrackedDayEntity>[];
     final rows = [
-      (S.of(context).carbsLabel, _avg(days.map((d) => d.carbsTracked)),
-          _avgGoal(days.map((d) => d.carbsGoal)), palette.carbs),
-      (S.of(context).fatLabel, _avg(days.map((d) => d.fatTracked)),
-          _avgGoal(days.map((d) => d.fatGoal)), palette.fat),
+      if (showsEnergyAndMacros(context)) ...[
+        (S.of(context).carbsLabel, _avg(days.map((d) => d.carbsTracked)),
+            _avgGoal(goalDays.map((d) => d.carbsGoal)), palette.carbs),
+        (S.of(context).fatLabel, _avg(days.map((d) => d.fatTracked)),
+            _avgGoal(goalDays.map((d) => d.fatGoal)), palette.fat),
+      ],
       (S.of(context).proteinLabel, _avg(days.map((d) => d.proteinTracked)),
-          _avgGoal(days.map((d) => d.proteinGoal)), palette.protein),
+          _avgGoal(goalDays.map((d) => d.proteinGoal)), palette.protein),
     ];
     return AppCard(
       padding: const EdgeInsets.all(Dimens.spacing20),
@@ -560,7 +563,10 @@ class _MacrosTrendCard extends StatelessWidget {
                 ),
                 const SizedBox(width: Dimens.spacing8),
                 // Rounded, not cut off: 438.9 g reads 439 g.
-                Text('${intake.round()} / ${goal.round()} g',
+                Text(
+                    allHaveGoals
+                        ? '${intake.round()} / ${goal.round()} g'
+                        : '${intake.round()} g',
                     style: text.bodySmall?.copyWith(color: palette.textStrong, fontWeight: FontWeight.w700)),
               ],
             ),
@@ -577,6 +583,29 @@ class _MacrosTrendCard extends StatelessWidget {
             const SizedBox(height: Dimens.spacing16),
           ],
         ],
+      ),
+    );
+  }
+}
+
+/// Stands in for a chart whose range has nothing logged, at the chart's
+/// height so the card keeps its size.
+class _NoDataInRange extends StatelessWidget {
+  final String message;
+  const _NoDataInRange(this.message);
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      height: 140,
+      child: Center(
+        child: Text(
+          message,
+          textAlign: TextAlign.center,
+          style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
+              ),
+        ),
       ),
     );
   }
@@ -627,7 +656,8 @@ class _WeightCard extends StatelessWidget {
                 child: IconButton(
                   tooltip: S.of(context).weightHistoryAddEntry,
                   icon: const Icon(Icons.add_rounded),
-                  onPressed: () => _logWeight(context),
+                  onPressed: () =>
+                      logWeightFromTrends(context, bodyWeightUnit),
                 ),
               ),
             ],
@@ -679,41 +709,5 @@ class _WeightCard extends StatelessWidget {
           '${S.of(context).trendsWeeksToGoalLabel}';
     }
     return label;
-  }
-
-  /// Logs a weight entry from the trends view, reusing the same dialog and
-  /// persistence path as the home weight chip, then reloads the trend so the
-  /// chart reflects the new point. Keeping weight editable here means it no
-  /// longer lives only behind the home widget.
-  Future<void> _logWeight(BuildContext context) async {
-    final trendsBloc = context.read<TrendsBloc>();
-    final rangeDays = trendsBloc.state is TrendsLoaded
-        ? (trendsBloc.state as TrendsLoaded).rangeDays
-        : 7;
-    final user = await locator<GetUserUsecase>().getUserData();
-    if (!context.mounted) return;
-    final entered = await showDialog<({double weight, DateTime date})>(
-      context: context,
-      builder: (_) => SetWeightDialog(
-        initialKg: user.weightKG,
-        unit: bodyWeightUnit,
-        allowDateSelection: true,
-      ),
-    );
-    if (entered == null) return;
-    // The dialog now always returns kg in the weight slot.
-    final kg = entered.weight;
-    final d = entered.date;
-    await locator<AddWeightLogUsecase>().addEntry(
-      WeightLogEntity(
-        date: DateTime(d.year, d.month, d.day),
-        weightKg: kg,
-      ),
-    );
-    final updated = await locator<GetUserUsecase>().getUserData();
-    await locator<ProfileBloc>().updateUser(updated);
-    if (context.mounted) {
-      trendsBloc.add(LoadTrendsEvent(rangeDays: rangeDays));
-    }
   }
 }

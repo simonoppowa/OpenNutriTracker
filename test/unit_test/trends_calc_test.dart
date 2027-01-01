@@ -39,7 +39,7 @@ void main() {
       };
       final s = streakStats(onTrack, start, today);
       expect(s.longest, 5); // 5..9
-      expect(s.current, 0); // today (10th) not on track
+      expect(s.current, 5); // today (10th) is still open: the run to the 9th
     });
 
     test('current counts the run ending today', () {
@@ -52,8 +52,53 @@ void main() {
     test('empty set → zeros', () {
       final s = streakStats(<DateTime>{}, start, today);
       expect(s.current, 0);
+      expect(s.todayOpen, isFalse); // there is nothing for today to join
       expect(s.longest, 0);
     });
+  });
+
+  group('streakStats with today open', () {
+    // The caller decides which day "today" is, so a user's own day start only
+    // moves this argument (#139).
+    final today = DateTime(2026, 5, 10);
+
+    test('a run as long as the window keeps its length overnight', () {
+      final onTrack = {for (var i = 1; i <= 20; i++) DateTime(2026, 5, 10 - i)};
+      final s = streakStats(onTrack, DateTime(2026, 5, 4), today);
+      expect(s.current, 7); // the 3rd..9th, as last night showed it
+      expect(s.longest, 7);
+      expect(s.todayOpen, isTrue);
+
+      final met = streakStats({...onTrack, today}, DateTime(2026, 5, 4), today);
+      expect(met.current, 7); // the 4th..10th
+      expect(met.longest, 7);
+      expect(met.todayOpen, isFalse);
+    });
+
+    test('keeps a longer run from earlier as the longest', () {
+      final onTrack = {
+        for (var day = 1; day <= 5; day++) DateTime(2026, 5, day),
+        DateTime(2026, 5, 8),
+        DateTime(2026, 5, 9),
+      };
+      final s = streakStats(onTrack, DateTime(2026, 5, 1), today);
+      expect(s.current, 2);
+      expect(s.longest, 5);
+    });
+
+    // Europe/Berlin falls back on 2025-10-26 and springs forward on
+    // 2026-03-29. In a zone without those (UTC on CI) these are plain days;
+    // `just test_dst` covers them.
+    for (final transition in [DateTime(2025, 10, 26), DateTime(2026, 3, 29)]) {
+      test('counts each day once around $transition', () {
+        DateTime day(int offset) =>
+            DateTime(transition.year, transition.month, transition.day + offset);
+        final onTrack = {for (var i = -5; i <= 0; i++) day(i)};
+        final s = streakStats(onTrack, day(-5), day(1));
+        expect(s.current, 6);
+        expect(s.longest, 6);
+      });
+    }
   });
 
   group('weightProjection', () {
@@ -142,4 +187,26 @@ void main() {
       });
     }, skip: _skipWithoutDst);
   }
+
+  group('fittedRange', () {
+    test('a little under the lowest to a little over the highest', () {
+      final r = fittedRange([2100, 2400, 2250]);
+      expect(r.min, closeTo(2055, 1e-9));
+      expect(r.max, closeTo(2445, 1e-9));
+    });
+
+    test('positive values never go under zero; crossing it keeps it', () {
+      expect(fittedRange([1, 50]).min, 0);
+      final r = fittedRange([-300, 200]);
+      expect(r.min, closeTo(-375, 1e-9));
+      expect(r.max, closeTo(275, 1e-9));
+    });
+
+    test('a flat period pads by its minimum span; none is a unit span', () {
+      final r = fittedRange([80, 80], minSpan: 2);
+      expect(r.min, closeTo(79.7, 1e-9));
+      expect(r.max, closeTo(80.3, 1e-9));
+      expect(fittedRange(const [], minSpan: 5), (min: 0, max: 5));
+    });
+  });
 }

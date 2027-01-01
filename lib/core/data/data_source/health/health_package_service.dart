@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io' show Platform;
 import 'dart:math' show max;
 
@@ -7,7 +8,9 @@ import 'package:meta/meta.dart';
 import 'package:opennutritracker/core/data/data_source/health/calorie_record.dart';
 import 'package:opennutritracker/core/data/data_source/health/external_workout.dart';
 import 'package:opennutritracker/core/data/data_source/health/health_connect_workout_reader.dart';
+import 'package:opennutritracker/core/data/data_source/health/health_export_records.dart';
 import 'package:opennutritracker/core/data/data_source/health/health_service.dart';
+import 'package:opennutritracker/core/utils/answer_within.dart';
 
 /// Which platform's health store rules apply.
 ///
@@ -26,7 +29,7 @@ enum HealthTargetPlatform {
   }
 }
 
-/// What one app's calorie records say about a session: the energy, how much
+/// What one app's calorie records of one kind say about a session: the energy, how much
 /// of the session they cover, and whether part of it came from a record
 /// without a duration, which covers no time.
 typedef _SourceEnergy = ({double kcal, Duration covered, bool hasPoint});
@@ -93,12 +96,22 @@ class HealthPackageService implements HealthService {
   static const _workoutType = HealthDataType.WORKOUT;
 
   /// Health Connect sessions carry no energy of their own — apps write
-  /// separate TOTAL_CALORIES_BURNED records — so the calorie read is what
-  /// gives an imported workout its kcal. HealthKit puts the total on the
-  /// workout itself, so asking for this on iOS would add a permission row the
-  /// feature never uses. Requested through the plugin, read through
-  /// [HealthConnectWorkoutReader].
+  /// separate calorie records — so the calorie read is what gives an imported
+  /// workout its kcal. TOTAL_CALORIES_BURNED is the fallback every writer
+  /// offers; [_androidActiveEnergyType] is preferred where a writer logs it.
+  /// HealthKit puts the total on the workout itself, so asking for this on
+  /// iOS would add a permission row the feature never uses. Requested through
+  /// the plugin, read through [HealthConnectWorkoutReader].
   static const _androidEnergyType = HealthDataType.TOTAL_CALORIES_BURNED;
+
+  /// ACTIVE_CALORIES_BURNED, which some writers (Zepp) log per session while
+  /// their TOTAL records come in chunks that do not line up with it.
+  ///
+  /// Requested but optional: it is not in [_workoutReadTypes], because users
+  /// who granted before it was asked for hold only exercise and total, and an
+  /// import must not fail until they re-grant. An ungranted read answers with
+  /// no records, which leaves the total.
+  static const _androidActiveEnergyType = HealthDataType.ACTIVE_ENERGY_BURNED;
 
   /// Body fat personalises the calorie-credit suggestion. iOS only; see the
   /// class doc.
@@ -106,7 +119,10 @@ class HealthPackageService implements HealthService {
 
   List<HealthDataType> get _readTypes => [
     _workoutType,
-    if (_platform == HealthTargetPlatform.android) _androidEnergyType,
+    if (_platform == HealthTargetPlatform.android) ...[
+      _androidEnergyType,
+      _androidActiveEnergyType,
+    ],
     if (_platform == HealthTargetPlatform.ios) _iosBodyCompositionType,
   ];
 
@@ -151,6 +167,44 @@ class HealthPackageService implements HealthService {
   /// How far two records of one description may run into each other, up to a
   /// tenth of the later one. Writers round the bounds of a workout's parts.
   static const _maxPartOverlap = Duration(minutes: 1);
+
+  /// More than a body burns at rest: 2880 kcal a day. A total may exceed the
+  /// active energy next to it by this much. See [_isPlausibleActive].
+  static const _maxRestingKcalPerMinute = 2;
+
+  /// The nutrients a meal write carries. HealthKit asks the user per type,
+  /// so iOS requests exactly these rather than the plugin's whole nutrition
+  /// umbrella; Health Connect has one nutrition permission.
+  static const _mealNutrientTypes = [
+    HealthDataType.DIETARY_ENERGY_CONSUMED,
+    HealthDataType.DIETARY_CARBS_CONSUMED,
+    HealthDataType.DIETARY_PROTEIN_CONSUMED,
+    HealthDataType.DIETARY_FATS_CONSUMED,
+    HealthDataType.DIETARY_FIBER,
+    HealthDataType.DIETARY_SUGAR,
+    HealthDataType.DIETARY_FAT_SATURATED,
+    HealthDataType.DIETARY_SODIUM,
+  ];
+
+  List<HealthDataType> get _exportTypes => [
+    if (_platform == HealthTargetPlatform.ios)
+      ..._mealNutrientTypes
+    else
+      HealthDataType.NUTRITION,
+    HealthDataType.WATER,
+  ];
+
+  /// What an export may have left in the store.
+  ///
+  /// A HealthKit meal is a correlation over one sample per nutrient, and
+  /// deleting the correlation is not documented to delete those samples.
+  Set<HealthDataType> get _exportedTypes => {
+    HealthDataType.NUTRITION,
+    ..._exportTypes,
+  };
+
+  List<HealthDataAccess> get _exportWrites =>
+      List.filled(_exportTypes.length, HealthDataAccess.WRITE);
 
   static final _log = Logger('HealthPackageService');
   final Health _health;
@@ -214,13 +268,18 @@ class HealthPackageService implements HealthService {
   }
 
   @override
+  Future<bool> isActiveCaloriesGrantMissing() async =>
+      _platform == HealthTargetPlatform.android &&
+      !await _workoutReader.hasActiveCaloriesPermission();
+
+  @override
   Future<List<ExternalWorkout>> readWorkouts({
     required DateTime from,
     required DateTime to,
   }) async {
-    // The plugin swallows a SecurityException from a partially-revoked grant
-    // and answers with an empty list, which upstream would file as "nothing
-    // new" and advance the watermark. Check first and fail loudly instead.
+    // Check first, so that a partially-revoked grant is reported as one. An
+    // empty list in its place would be filed as "nothing new" upstream and
+    // advance the watermark.
     // hasPermissions answers null where the platform will not say (iOS never
     // reports read grants); only a definite refusal aborts.
     final hasPermissions = await _hasWorkoutReadPermissions();
@@ -270,10 +329,10 @@ class HealthPackageService implements HealthService {
 
   /// Workouts from Health Connect, read outside the plugin.
   ///
-  /// A session record carries no energy, so the calorie records around all
-  /// the sessions are read once and attributed per workout by
-  /// [androidWorkoutEnergyKcal]. Both reads throw when Health Connect refuses
-  /// them; a refused calorie read must not turn into workouts without energy,
+  /// A session record carries no energy, so the active and total calorie
+  /// records around all the sessions are read once and attributed per workout
+  /// by [androidWorkoutEnergyKcal]. Every read throws when Health Connect
+  /// refuses it; a refused calorie read must not turn into workouts without energy,
   /// which the import would skip and then never read again (#1459).
   Future<List<ExternalWorkout>> _readAndroidWorkouts({
     required DateTime from,
@@ -290,9 +349,15 @@ class HealthPackageService implements HealthService {
       if (session.start.isBefore(earliestStart)) earliestStart = session.start;
       if (session.end.isAfter(latestEnd)) latestEnd = session.end;
     }
-    final calorieRecords = await _workoutReader.readTotalCaloriesBurned(
-      from: earliestStart.subtract(_calorieReadMargin),
-      to: latestEnd.add(_calorieReadMargin),
+    final calorieFrom = earliestStart.subtract(_calorieReadMargin);
+    final calorieTo = latestEnd.add(_calorieReadMargin);
+    final totalRecords = await _workoutReader.readTotalCaloriesBurned(
+      from: calorieFrom,
+      to: calorieTo,
+    );
+    final activeRecords = await _workoutReader.readActiveCaloriesBurned(
+      from: calorieFrom,
+      to: calorieTo,
     );
     return [
       for (final session in sessions)
@@ -305,7 +370,8 @@ class HealthPackageService implements HealthService {
             start: session.start,
             end: session.end,
             sourceName: session.sourceAppName ?? '',
-            calorieRecords: calorieRecords,
+            totalRecords: totalRecords,
+            activeRecords: activeRecords,
           ),
           sourceAppName: session.sourceAppName,
         ),
@@ -315,7 +381,16 @@ class HealthPackageService implements HealthService {
   /// Energy attributable to one Android workout session.
   ///
   /// A Health Connect session record carries no calories of its own; apps
-  /// write separate TOTAL_CALORIES_BURNED records, and the plugin fills a
+  /// write separate active and total calorie records. The app is chosen
+  /// first: the session's own writer when its records are about this session
+  /// ([_isAboutSession]), otherwise the app with the largest figure. Its
+  /// active energy is used when that is plausible next to its total
+  /// ([_isPlausibleActive]), or when it has no total. Active energy that covers
+  /// half the session or less, and has no total beside it, is the last resort:
+  /// a neighbouring record reaching a minute into the session would otherwise
+  /// stand in for the whole workout.
+  ///
+  /// The plugin fills a
   /// workout's total by summing every such record overlapping the session
   /// window regardless of who wrote it. Alongside an all-day calorie stream
   /// (Fitbit and Google Fit write basal+activity in 15-minute buckets —
@@ -342,27 +417,80 @@ class HealthPackageService implements HealthService {
     required DateTime start,
     required DateTime end,
     required String sourceName,
-    required List<CalorieRecord> calorieRecords,
+    required List<CalorieRecord> totalRecords,
+    List<CalorieRecord> activeRecords = const [],
+  }) {
+    final active = _energyBySource(activeRecords, start: start, end: end);
+    final total = _energyBySource(totalRecords, start: start, end: end);
+    final session = end.difference(start);
+
+    /// What [source] says the session burned, null when it only has active
+    /// energy of a neighbour.
+    _SourceEnergy? energyOf(String source) {
+      final ofActive = active[source];
+      final ofTotal = total[source];
+      if (ofActive == null) return ofTotal;
+      if (ofTotal == null) {
+        return _isAboutSession(ofActive, session) ? ofActive : null;
+      }
+      return _isPlausibleActive(ofActive, ofTotal) ? ofActive : ofTotal;
+    }
+
+    final own = energyOf(sourceName);
+    final ownTotal = total[sourceName];
+    if (own != null &&
+        (_isAboutSession(own, session) ||
+            ownTotal != null && _isAboutSession(ownTotal, session))) {
+      return own.kcal;
+    }
+
+    double? kcal;
+    var largestFigure = 0.0;
+    for (final source in {...active.keys, ...total.keys}) {
+      final energy = energyOf(source);
+      if (energy == null) continue;
+      final figure = max(total[source]?.kcal ?? 0, energy.kcal);
+      if (figure > largestFigure) {
+        kcal = energy.kcal;
+        largestFigure = figure;
+      }
+    }
+    if (kcal != null) return kcal;
+
+    // Active energy that covers little of the session, with no total at all.
+    final little =
+        active[sourceName]?.kcal ??
+        active.values.fold<double>(0, (kcal, energy) => max(kcal, energy.kcal));
+    return little > 0 ? little : null;
+  }
+
+  /// Whether [active] can be what one app's [total] holds beyond resting
+  /// energy: it covers about the same time, and what it leaves of the total
+  /// is no more than a body burns at rest. Six active kilocalories next to a
+  /// total of 450 are a step count, not the workout. More active than total
+  /// energy means that the total missed the workout.
+  static bool _isPlausibleActive(_SourceEnergy active, _SourceEnergy total) =>
+      active.kcal >= total.kcal ||
+      active.covered >= total.covered * 0.9 &&
+          total.kcal - active.kcal <=
+              _maxRestingKcalPerMinute * total.covered.inSeconds / 60;
+
+  /// Each source's energy over one calorie type.
+  static Map<String, _SourceEnergy> _energyBySource(
+    List<CalorieRecord> records, {
+    required DateTime start,
+    required DateTime end,
   }) {
     final recordsBySource = <String, List<CalorieRecord>>{};
-    for (final record in calorieRecords) {
+    for (final record in records) {
       if (record.kcal <= 0) continue;
       if (!_describesSession(record, start: start, end: end)) continue;
       recordsBySource.putIfAbsent(record.sourceName, () => []).add(record);
     }
-    final energyBySource = recordsBySource.map(
+    return recordsBySource.map(
       (source, records) =>
           MapEntry(source, _sessionEnergy(records, start: start, end: end)),
     );
-    final own = energyBySource[sourceName];
-    if (own != null && _isAboutSession(own, end.difference(start))) {
-      return own.kcal;
-    }
-    final largestKcal = energyBySource.values.fold<double>(
-      0,
-      (kcal, energy) => max(kcal, energy.kcal),
-    );
-    return largestKcal > 0 ? largestKcal : null;
   }
 
   /// Whether [energy] is about a session of length [session] rather than
@@ -541,6 +669,142 @@ class HealthPackageService implements HealthService {
     final value = latest?.value;
     if (value is! NumericHealthValue) return null;
     return _bodyFatAsPercent(value.numericValue.toDouble());
+  }
+
+  @override
+  Future<bool> requestExportPermissions() async {
+    final granted = await _health.requestAuthorization(
+      _exportTypes,
+      permissions: _exportWrites,
+    );
+    if (!granted) return false;
+    // Health Connect answers "was anything granted", so nutrition alone or
+    // hydration alone reads as success, and every day would then fail on the
+    // type left out.
+    return await hasExportPermissions();
+  }
+
+  @override
+  Future<bool> hasExportPermissions() async {
+    // Through the app's own channel on Android: the plugin's check takes the
+    // process down when Health Connect refuses the call (see
+    // HealthConnectWorkoutReader.hasWorkoutReadPermissions).
+    if (_platform == HealthTargetPlatform.android) {
+      return await _answer(_workoutReader.hasExportWritePermissions());
+    }
+    // iOS reports write grants, unlike read grants.
+    return await _answer(
+          _health.hasPermissions(_exportTypes, permissions: _exportWrites),
+        ) !=
+        false;
+  }
+
+  @override
+  Future<void> replaceExportedDay({
+    required DateTime from,
+    required DateTime to,
+    required List<ExportedMeal> meals,
+    required List<ExportedWater> water,
+  }) async {
+    for (final type in _exportedTypes) {
+      _check(
+        await _answer(_health.delete(type: type, startTime: from, endTime: to)),
+        'delete $type',
+      );
+    }
+    // Health Connect refuses an interval that ends when it starts; HealthKit
+    // takes a point sample as it is.
+    final span = _platform == HealthTargetPlatform.android
+        ? const Duration(seconds: 1)
+        : Duration.zero;
+    for (final meal in meals) {
+      // A HealthKit meal is made of its nutrient samples, so one with none
+      // has nothing to hold it.
+      if (_platform == HealthTargetPlatform.ios && !meal.hasNutrients) continue;
+      _check(
+        await _answer(
+          _health.writeMeal(
+            mealType: MealType.values.byName(meal.slot.name.toUpperCase()),
+            startTime: meal.time,
+            endTime: meal.time.add(span),
+            name: meal.name,
+            caloriesConsumed: meal.energyKcal,
+            carbohydrates: meal.carbsGram,
+            protein: meal.proteinGram,
+            fatTotal: meal.fatGram,
+            fiber: meal.fiberGram,
+            sugar: meal.sugarGram,
+            fatSaturated: meal.saturatedFatGram,
+            sodium: meal.sodiumGram,
+            recordingMethod: RecordingMethod.manual,
+          ),
+          writes: true,
+        ),
+        'write a meal',
+      );
+    }
+    for (final entry in water) {
+      // Litres on both platforms: Health Connect ignores the unit and takes
+      // litres, HealthKit honours it.
+      _check(
+        await _answer(
+          _health.writeHealthData(
+            value: entry.millilitres / 1000,
+            unit: HealthDataUnit.LITER,
+            type: HealthDataType.WATER,
+            startTime: entry.time,
+            endTime: entry.time.add(span),
+            recordingMethod: RecordingMethod.manual,
+          ),
+          writes: true,
+        ),
+        'write water',
+      );
+    }
+  }
+
+  @override
+  Future<void> clearExported({
+    required DateTime from,
+    required DateTime to,
+  }) async {
+    final refused = <HealthDataType>[];
+    for (final type in _exportedTypes) {
+      try {
+        final deleted = await _answer(
+          _health.delete(type: type, startTime: from, endTime: to),
+        );
+        if (!deleted) refused.add(type);
+      } on HealthStoreSilentException {
+        // The next type would only wait as long.
+        rethrow;
+      } catch (error, stackTrace) {
+        _log.warning('Could not delete $type', error, stackTrace);
+        refused.add(type);
+      }
+    }
+    _check(refused.isEmpty, 'delete $refused');
+  }
+
+  /// How long one call to the store may go unanswered. An export holds up
+  /// every later one, so a call that never ends would stop them all until
+  /// the app is restarted.
+  @visibleForTesting
+  static Duration patience = const Duration(minutes: 2);
+
+  /// What [call] answers, or a [HealthStoreSilentException] if nothing.
+  static Future<T> _answer<T>(Future<T> call, {bool writes = false}) =>
+      answerWithin(
+        patience,
+        call,
+        onSilence: () => throw HealthStoreSilentException(
+          call.then((_) {}, onError: (_) {}),
+          mayWrite: writes,
+        ),
+      );
+
+  static void _check(bool success, String step) {
+    if (!success) throw StateError('The health store refused to $step');
   }
 
   /// Both platform bridges report workout energy in kilocalories, but the

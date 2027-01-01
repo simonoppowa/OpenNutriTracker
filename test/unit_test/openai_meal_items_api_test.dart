@@ -5,6 +5,7 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:opennutritracker/features/add_meal/data/openai_meal_items_api.dart';
 import 'package:opennutritracker/features/add_meal/domain/meal_items_api.dart';
+import 'package:opennutritracker/features/add_meal/util/meal_text_parser.dart';
 
 /// What the client sent, so a rule about the request can actually fail.
 class _Captured {
@@ -333,6 +334,195 @@ void main() {
 
       expect(result.items, hasLength(1));
       expect(result.items.single.query, 'toast');
+    });
+  });
+
+  // Shapes from the Response object in OpenAI's API reference and the
+  // reasoning guide's section on running out of tokens:
+  // https://developers.openai.com/api/reference/resources/responses
+  // https://developers.openai.com/api/docs/guides/reasoning
+  group('a reply that stopped early', () {
+    const whole = '{"items":[{"query":"egg","quantity":2}]}';
+
+    String reply({
+      required String status,
+      String? reason,
+      List<Map<String, Object?>> output = const [],
+    }) => jsonEncode({
+      'id': 'resp_1',
+      'object': 'response',
+      'status': status,
+      'error': null,
+      'incomplete_details': reason == null ? null : {'reason': reason},
+      'output': [
+        {'type': 'reasoning', 'id': 'rs_1', 'summary': []},
+        ...output,
+      ],
+    });
+
+    Map<String, Object?> call(String arguments, {String? status}) => {
+      'type': 'function_call',
+      'id': 'fc_1',
+      'call_id': 'call_1',
+      'status': ?status,
+      'name': mealItemsToolName,
+      'arguments': arguments,
+    };
+
+    Map<String, Object?> message(Map<String, Object?> part) => {
+      'type': 'message',
+      'id': 'msg_1',
+      'status': 'completed',
+      'role': 'assistant',
+      'content': [part],
+    };
+
+    Future<MealTextParseResult> send(String body) =>
+        subject(responseBody: body).api.requestItems(
+          content: const MealTextContent('2 eggs and toast'),
+          system: 'rules',
+        );
+
+    Matcher failsAs(MealInterpreterFailure failure) => throwsA(
+      isA<MealInterpreterException>().having(
+        (e) => e.failure,
+        'failure',
+        failure,
+      ),
+    );
+
+    test('out of tokens before the tool call is cut off', () async {
+      // The whole budget went on reasoning. `unsupported` told the user that
+      // the model can't read photos.
+      await expectLater(
+        send(reply(status: 'incomplete', reason: 'max_output_tokens')),
+        failsAs(MealInterpreterFailure.cutOff),
+      );
+    });
+
+    test('out of tokens inside the tool call is cut off', () async {
+      for (final arguments in [
+        '',
+        '{}',
+        '{"items":[{"query":"egg","quantity":2},{"query":"toa',
+      ]) {
+        for (final status in ['incomplete', null]) {
+          await expectLater(
+            send(
+              reply(
+                status: 'incomplete',
+                reason: 'max_output_tokens',
+                output: [call(arguments, status: status)],
+              ),
+            ),
+            failsAs(MealInterpreterFailure.cutOff),
+            reason: '"$arguments", $status',
+          );
+        }
+      }
+    });
+
+    test('an unfinished call is not a meal even where it parses', () async {
+      // The toast is missing, and nothing on screen would say so.
+      await expectLater(
+        send(
+          reply(
+            status: 'incomplete',
+            reason: 'max_output_tokens',
+            output: [call(whole, status: 'incomplete')],
+          ),
+        ),
+        failsAs(MealInterpreterFailure.cutOff),
+      );
+    });
+
+    test('a tool call that made it out whole is used', () async {
+      for (final status in ['completed', null]) {
+        final result = await send(
+          reply(
+            status: 'incomplete',
+            reason: 'max_output_tokens',
+            output: [call(whole, status: status)],
+          ),
+        );
+
+        expect(result.items.single.query, 'egg', reason: '$status');
+      }
+    });
+
+    test('a complete reply is used', () async {
+      final result = await send(
+        reply(
+          status: 'completed',
+          output: [call(whole, status: 'completed')],
+        ),
+      );
+
+      expect(result.items.single.query, 'egg');
+    });
+
+    test('garbled arguments in a finished reply are still transient', () async {
+      await expectLater(
+        send(reply(status: 'completed', output: [call('{"items":[')])),
+        failsAs(MealInterpreterFailure.transient),
+      );
+    });
+
+    test('a refusal is about this request, not the model', () async {
+      await expectLater(
+        send(
+          reply(
+            status: 'completed',
+            output: [
+              message({
+                'type': 'refusal',
+                'refusal': "I can't help with that.",
+              }),
+            ],
+          ),
+        ),
+        failsAs(MealInterpreterFailure.rejected),
+      );
+      for (final output in [
+        <Map<String, Object?>>[],
+        [call('{"items":[{"qu', status: 'incomplete')],
+      ]) {
+        await expectLater(
+          send(
+            reply(
+              status: 'incomplete',
+              reason: 'content_filter',
+              output: output,
+            ),
+          ),
+          failsAs(MealInterpreterFailure.rejected),
+          reason: 'content filter, $output',
+        );
+      }
+    });
+
+    test('stopped for any other reason, it says nothing lasting', () async {
+      for (final reason in ['reasoning_deadline_exceeded', 'new_one', null]) {
+        await expectLater(
+          send(reply(status: 'incomplete', reason: reason)),
+          failsAs(MealInterpreterFailure.transient),
+          reason: '$reason',
+        );
+      }
+    });
+
+    test('a finished reply in prose is still a refusal of the tool', () async {
+      await expectLater(
+        send(
+          reply(
+            status: 'completed',
+            output: [
+              message({'type': 'output_text', 'text': 'You ate two eggs.'}),
+            ],
+          ),
+        ),
+        failsAs(MealInterpreterFailure.unsupported),
+      );
     });
   });
 

@@ -2,6 +2,8 @@ import 'package:opennutritracker/core/data/repository/config_repository.dart';
 import 'package:opennutritracker/core/domain/entity/app_theme_entity.dart';
 import 'package:opennutritracker/core/domain/entity/body_weight_unit_entity.dart';
 import 'package:opennutritracker/core/domain/entity/config_entity.dart';
+import 'package:opennutritracker/core/domain/entity/energy_equation_entity.dart';
+import 'package:opennutritracker/core/domain/entity/trends_chart.dart';
 
 class AddConfigUsecase {
   final ConfigRepository _configRepository;
@@ -56,6 +58,15 @@ class AddConfigUsecase {
     await _configRepository.setConfigKcalAdjustment(kcalAdjustment);
   }
 
+  /// Null clears the fixed goal, so the calculated goal applies again.
+  Future<void> setConfigFixedKcalGoal(double? kcal) async {
+    await _configRepository.setConfigFixedKcalGoal(kcal);
+  }
+
+  Future<void> setConfigEnergyEquation(EnergyEquationEntity equation) async {
+    await _configRepository.setConfigEnergyEquation(equation);
+  }
+
   Future<void> setConfigMacroGoalPct(
     double carbGoalPct,
     double proteinGoalPct,
@@ -68,12 +79,45 @@ class AddConfigUsecase {
     );
   }
 
+  /// #642: absolute macro goals in grams; switches to them.
+  Future<void> setConfigMacroGoalGrams(
+    double carbGrams,
+    double proteinGrams,
+    double fatGrams,
+  ) async {
+    await _configRepository.setUserMacroGrams(
+      carbGrams,
+      proteinGrams,
+      fatGrams,
+    );
+  }
+
+  Future<void> setConfigMacroGoalsInGrams(bool inGrams) async {
+    await _configRepository.setUserMacroGoalsInGrams(inGrams);
+  }
+
   Future<void> setConfigShowActivityTracking(bool show) async {
     await _configRepository.setConfigShowActivityTracking(show);
   }
 
+  Future<void> setConfigShareRecentFoods(bool value) async {
+    await _configRepository.setConfigShareRecentFoods(value);
+  }
+
   Future<void> setConfigShowMealMacros(bool show) async {
     await _configRepository.setConfigShowMealMacros(show);
+  }
+
+  Future<void> setConfigShowBmiCard(bool show) async {
+    await _configRepository.setConfigShowBmiCard(show);
+  }
+
+  Future<void> setConfigShowEnergyAndMacros(bool show) async {
+    await _configRepository.setConfigShowEnergyAndMacros(show);
+  }
+
+  Future<void> setConfigShowMealKcalTargets(bool show) async {
+    await _configRepository.setConfigShowMealKcalTargets(show);
   }
 
   Future<void> setSelectedLocale(String? locale) async {
@@ -92,9 +136,20 @@ class AddConfigUsecase {
     await _configRepository.setConfigDefaultToRawFoodUnits(value);
   }
 
+  Future<void> setConfigCompactLayout(bool value) async {
+    await _configRepository.setConfigCompactLayout(value);
+  }
+
   Future<void> setConfigMealKcalSharesPct(Map<String, int> shares) async {
     await _configRepository.setConfigMealKcalSharesPct(shares);
   }
+
+  Future<void> setConfigWeekdayKcalTargets(Map<int, int> targets) async {
+    await _configRepository.setConfigWeekdayKcalTargets(targets);
+  }
+
+  Future<void> setConfigExtraMeals(List<String> names) =>
+      _configRepository.setConfigExtraMeals(names);
 
   Future<void> setDiarySortPreference(String mealKey, int sortIndex) async {
     await _configRepository.setDiarySortPreference(mealKey, sortIndex);
@@ -104,6 +159,10 @@ class AddConfigUsecase {
     Map<String, bool> visibility,
   ) async {
     await _configRepository.setConfigNutrientPanelVisibility(visibility);
+  }
+
+  Future<void> setConfigTrendsChartOrder(List<TrendsChart> order) async {
+    await _configRepository.setConfigTrendsChartOrder(order);
   }
 
   Future<void> setConfigDailyWaterGoalMl(int goalMl) async {
@@ -130,11 +189,19 @@ class AddConfigUsecase {
     await _configRepository.setIsDemoData(isDemoData);
   }
 
+  Future<void> setConfigCustomTrackersEnabled(bool enabled) async {
+    await _configRepository.setConfigCustomTrackersEnabled(enabled);
+  }
+
   Future<void> setConfigHealthImportEnabled(bool enabled) async {
     await _configRepository.setConfigHealthImportEnabled(enabled);
   }
 
   Future<void> setConfigHealthWorkoutKcalMultiplier(double multiplier) async {
     await _configRepository.setConfigHealthWorkoutKcalMultiplier(multiplier);
+  }
+
+  Future<void> setConfigHealthExportEnabled(bool enabled) async {
+    await _configRepository.setConfigHealthExportEnabled(enabled);
   }
 }

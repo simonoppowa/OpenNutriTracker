@@ -6,9 +6,11 @@ import 'package:intl/intl.dart';
 import 'package:logging/logging.dart';
 import 'package:opennutritracker/core/data/data_source/health/health_connect_workout_reader.dart';
 import 'package:opennutritracker/core/data/data_source/health/health_service.dart';
+import 'package:opennutritracker/core/data/repository/health_export_repository.dart';
 import 'package:opennutritracker/core/data/repository/health_import_repository.dart';
 import 'package:opennutritracker/core/domain/entity/config_entity.dart';
 import 'package:opennutritracker/core/domain/entity/workout_import_report.dart';
+import 'package:opennutritracker/core/domain/usecase/export_diary_to_health_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_config_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_user_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/import_workouts_usecase.dart';
@@ -32,6 +34,18 @@ import 'package:opennutritracker/core/utils/safe_url_launcher.dart';
 /// this screen shows the same name and reads it from here.
 String get healthPlatformName =>
     Platform.isIOS ? 'Apple Health' : 'Health Connect';
+
+/// Says that a profile is gone but what it exported may not be. Takes the
+/// messenger rather than a context, since every caller has by then left the
+/// screen it was called from.
+void showHealthEntriesRemain(ScaffoldMessengerState messenger, S s) {
+  messenger.showSnackBar(
+    SnackBar(
+      content: Text(s.healthSyncEntriesRemainLabel(healthPlatformName)),
+      duration: const Duration(seconds: 10),
+    ),
+  );
+}
 
 /// Whether the platform health store is asked for body fat as well as
 /// workouts, which decides whether the disclosure mentions it.
@@ -83,6 +97,11 @@ class _HealthSyncScreenState extends State<HealthSyncScreen> {
 
   bool _importEnabled = false;
 
+  /// Whether to offer the active calories grant: the import is on, and the
+  /// user has not allowed them. Everyone who opted in before the app asked
+  /// for them is in that position, and nothing else would tell them.
+  bool _activeCaloriesMissing = false;
+
   /// The stored credit, null until the user opts in. Kept apart from
   /// [_multiplier] so the enable flow knows whether to seed a suggestion.
   double? _storedMultiplier;
@@ -97,6 +116,9 @@ class _HealthSyncScreenState extends State<HealthSyncScreen> {
   /// What the last import started from this screen did. Not stored: it answers
   /// the tap that asked for it.
   WorkoutImportReport? _report;
+
+  bool _exportEnabled = false;
+  DateTime? _lastExportAt;
 
   @override
   void initState() {
@@ -114,11 +136,55 @@ class _HealthSyncScreenState extends State<HealthSyncScreen> {
       _storedMultiplier = config.healthWorkoutKcalMultiplier;
       _multiplier = config.effectiveHealthWorkoutKcalMultiplier;
       _lastImportAt = config.healthLastImportAt;
+      _exportEnabled = config.healthExportEnabled;
+      _lastExportAt = config.healthLastExportAt;
       _loading = false;
     });
     // Only meaningful once the user has opted in: the body fat reading the
     // suggestion prefers is itself behind the permission the switch asks for.
-    if (_importEnabled) await _loadSuggestion();
+    if (_importEnabled) {
+      await _loadSuggestion();
+      await _loadActiveCaloriesGrant();
+    }
+  }
+
+  Future<void> _loadActiveCaloriesGrant() async {
+    var missing = false;
+    try {
+      missing = await locator<HealthImportRepository>()
+          .isActiveCaloriesGrantMissing();
+    } catch (error, stackTrace) {
+      // The grant is optional, so a store that will not answer only costs the
+      // offer.
+      _log.warning('Could not check active calories', error, stackTrace);
+    }
+    if (!mounted) return;
+    setState(() => _activeCaloriesMissing = missing);
+  }
+
+  /// Asks for the grants again, which on Health Connect lists only what is
+  /// still missing, and imports once more so recent workouts pick up their
+  /// active calories.
+  Future<void> _onAllowActiveCaloriesPressed() async {
+    setState(() => _busy = true);
+    try {
+      await locator<HealthImportRepository>().requestPermissions();
+      await _loadActiveCaloriesGrant();
+      if (!mounted) return;
+      if (_activeCaloriesMissing) {
+        _showMessage(
+          S.of(context).healthSyncActiveCaloriesDeniedLabel(healthPlatformName),
+        );
+        return;
+      }
+      await _runImport(reportCount: false);
+    } catch (error, stackTrace) {
+      _log.warning('Asking for active calories failed', error, stackTrace);
+      if (!mounted) return;
+      _showMessage(_failureMessage(error));
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
   }
 
   /// Computes the credit this user's body composition suggests, or leaves it
@@ -167,7 +233,7 @@ class _HealthSyncScreenState extends State<HealthSyncScreen> {
     // Shown on every opt-in, not once ever. Re-enabling is rare, and a
     // disclosure that only the first user of a device ever saw would be a
     // disclosure to the wrong person on a shared handset.
-    if (!await _confirmDisclosure()) return;
+    if (!await _confirmDisclosure(const HealthDisclosureDialog())) return;
 
     setState(() => _busy = true);
     try {
@@ -195,6 +261,7 @@ class _HealthSyncScreenState extends State<HealthSyncScreen> {
         if (suggested != null) await _applyMultiplier(suggested);
       }
       await _runImport(reportCount: false);
+      await _loadActiveCaloriesGrant();
     } catch (error, stackTrace) {
       _log.warning('Enabling workout import failed', error, stackTrace);
       if (!mounted) return;
@@ -264,6 +331,78 @@ class _HealthSyncScreenState extends State<HealthSyncScreen> {
     }
   }
 
+  Future<void> _onExportChanged(bool enabled) async {
+    if (!enabled) {
+      setState(() => _exportEnabled = false);
+      await locator<SettingsBloc>().setHealthExportEnabled(false);
+      return;
+    }
+    if (!await _confirmDisclosure(const HealthDisclosureDialog.export())) {
+      return;
+    }
+    setState(() => _busy = true);
+    try {
+      final granted = await locator<HealthExportRepository>()
+          .requestPermissions();
+      if (!mounted) return;
+      if (!granted) {
+        _showExportDenied();
+        return;
+      }
+      // Before the switch is stored, or a pass that a resume starts could
+      // still take the days on record for written.
+      await locator<ExportDiaryToHealthUsecase>().rewriteRecentDays();
+      await locator<SettingsBloc>().setHealthExportEnabled(true);
+      if (!mounted) return;
+      setState(() => _exportEnabled = true);
+      await _runExport(reportCount: false);
+    } catch (error, stackTrace) {
+      _log.warning('Enabling health export failed', error, stackTrace);
+      if (!mounted) return;
+      setState(() => _exportEnabled = false);
+      _showExportFailed();
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _runExport({bool reportCount = true}) async {
+    try {
+      final written = await locator<ExportDiaryToHealthUsecase>().exportNow();
+      final config = await locator<GetConfigUsecase>().getConfig();
+      if (!mounted) return;
+      setState(() => _lastExportAt = config.healthLastExportAt);
+      if (reportCount) {
+        _showMessage(S.of(context).healthSyncExportedCountLabel(written));
+      }
+    } on HealthExportPermissionException {
+      if (mounted) _showExportDenied();
+    } catch (error, stackTrace) {
+      _log.warning('Health export failed', error, stackTrace);
+      if (mounted) _showExportFailed();
+    }
+  }
+
+  Future<void> _onExportNowPressed() async {
+    setState(() => _busy = true);
+    try {
+      await _runExport();
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  void _showExportDenied() => _showMessage(
+    S.of(context).healthSyncExportPermissionDeniedLabel(healthPlatformName),
+  );
+
+  /// Anything but a missing grant: a store that is busy or unreachable, or
+  /// one day it would not take. Sending the user to the permission settings
+  /// for those would send them to the wrong place.
+  void _showExportFailed() => _showMessage(
+    S.of(context).healthSyncExportFailedLabel(healthPlatformName),
+  );
+
   /// Re-reads the watermark the importer just wrote, so the "last import"
   /// subtitle reflects the run that finished rather than the one before it.
   Future<void> _reloadWatermark() async {
@@ -297,11 +436,11 @@ class _HealthSyncScreenState extends State<HealthSyncScreen> {
   /// A dismissal returns null, which reads as a refusal — the one direction
   /// this must fail in, since the alternative is asking the platform for
   /// health data on the strength of a stray tap.
-  Future<bool> _confirmDisclosure() async {
+  Future<bool> _confirmDisclosure(Widget dialog) async {
     final accepted = await showDialog<bool>(
       context: context,
       barrierDismissible: false,
-      builder: (_) => const HealthDisclosureDialog(),
+      builder: (_) => dialog,
     );
     return accepted ?? false;
   }
@@ -332,9 +471,9 @@ class _HealthSyncScreenState extends State<HealthSyncScreen> {
     return suggested;
   }
 
-  String _formatLastImport(BuildContext context, DateTime lastImportAt) {
+  String _formatTime(BuildContext context, DateTime time) {
     final localeTag = Localizations.localeOf(context).toLanguageTag();
-    return DateFormat.yMMMd(localeTag).add_Hm().format(lastImportAt);
+    return DateFormat.yMMMd(localeTag).add_Hm().format(time);
   }
 
   @override
@@ -372,6 +511,30 @@ class _HealthSyncScreenState extends State<HealthSyncScreen> {
                         : null,
                   ),
                 ),
+                // Not the switch's subtitle: it would be squeezed between the
+                // icon and the switch at large text sizes, and read out with
+                // the switch every time.
+                Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: Dimens.spacing16,
+                    vertical: Dimens.spacing8,
+                  ),
+                  child: Text(
+                    s.healthSyncEverydayMovementNote(healthPlatformName),
+                    style: textTheme.bodySmall,
+                  ),
+                ),
+                if (_importEnabled && _activeCaloriesMissing)
+                  Semantics(
+                    identifier: 'health-sync-allow-active-calories',
+                    child: ListTile(
+                      leading: const Icon(Icons.local_fire_department_outlined),
+                      title: Text(s.healthSyncActiveCaloriesLabel),
+                      subtitle: Text(s.healthSyncActiveCaloriesSubtitle),
+                      enabled: canEdit,
+                      onTap: _onAllowActiveCaloriesPressed,
+                    ),
+                  ),
                 _buildMultiplierSection(context, s, textTheme, canEdit),
                 Semantics(
                   identifier: 'health-sync-import-now',
@@ -382,7 +545,7 @@ class _HealthSyncScreenState extends State<HealthSyncScreen> {
                       _lastImportAt == null
                           ? s.healthSyncNeverImportedLabel
                           : s.healthSyncLastImportLabel(
-                              _formatLastImport(context, _lastImportAt!),
+                              _formatTime(context, _lastImportAt!),
                             ),
                     ),
                     enabled: canEdit,
@@ -394,6 +557,36 @@ class _HealthSyncScreenState extends State<HealthSyncScreen> {
                     report: report,
                     platformName: healthPlatformName,
                   ),
+                const Divider(),
+                Semantics(
+                  identifier: 'health-sync-export',
+                  child: SwitchListTile(
+                    secondary: const Icon(Icons.upload_rounded),
+                    title: Text(s.healthSyncExportLabel(healthPlatformName)),
+                    value: _exportEnabled,
+                    // Switching off asks nothing of the health store, so it
+                    // stays possible when the store is gone.
+                    onChanged: (_isAvailable || _exportEnabled) && !_busy
+                        ? _onExportChanged
+                        : null,
+                  ),
+                ),
+                Semantics(
+                  identifier: 'health-sync-export-now',
+                  child: ListTile(
+                    leading: const Icon(Icons.upload_file_rounded),
+                    title: Text(s.healthSyncExportNowLabel),
+                    subtitle: Text(
+                      _lastExportAt == null
+                          ? s.healthSyncNeverExportedLabel
+                          : s.healthSyncLastExportLabel(
+                              _formatTime(context, _lastExportAt!),
+                            ),
+                    ),
+                    enabled: _isAvailable && _exportEnabled && !_busy,
+                    onTap: _onExportNowPressed,
+                  ),
+                ),
                 // Health Connect can send the user straight here to ask what
                 // the app wants their data for (#927), and the policy is the
                 // rest of that answer. Reachable from settings too, but a

@@ -37,6 +37,7 @@ import 'package:opennutritracker/core/utils/demo/unsplash_attribution.dart';
 import 'package:opennutritracker/core/utils/hive_db_provider.dart';
 import 'package:opennutritracker/core/utils/id_generator.dart';
 import 'package:opennutritracker/core/utils/locator.dart';
+import 'package:opennutritracker/core/utils/notification_service.dart';
 import 'package:opennutritracker/core/utils/user_image_storage.dart';
 import 'package:opennutritracker/core/utils/url_const.dart';
 import 'package:opennutritracker/features/fasting/data/repository/fasting_repository.dart';
@@ -139,6 +140,8 @@ Future<void> seedDemoData(DemoSeedOptions options) async {
     0,
     kcalUserAdjustment: config.userKcalAdjustment,
     caloriesTaperEnabled: user.caloriesTaperEnabled,
+    fixedKcalGoal: config.userFixedKcalGoal,
+    energyEquation: config.energyEquation,
   );
   final baseCarbsGoal = MacroCalc.getTotalCarbsGoal(
     baseKcalGoal,
@@ -197,10 +200,8 @@ Future<void> seedDemoData(DemoSeedOptions options) async {
 
     // The most recent [guaranteedStreakDays] are always on-track,
     // guaranteeing a current streak of that length (Trends' "current"
-    // streak is the run ending today, within whichever window chip is
-    // selected — the default 7d chip only ever looks at 7 days, so a
-    // longer guaranteed run only shows once the 30d/90d/All chip is
-    // picked). Beyond that, each day has a [missedDayProbability] chance
+    // streak is the run ending today, whichever window chip is
+    // selected). Beyond that, each day has a [missedDayProbability] chance
     // of missing the goal outright (an over- or under-shoot well past the
     // "on track" tolerance) — zero for the onboarding fixture, so every
     // day lands on-track by construction. The boundary day is always
@@ -310,11 +311,40 @@ Future<void> seedDemoData(DemoSeedOptions options) async {
 /// [removeSampleContent]). Shared by [seedDemoData]'s own pre-reseed wipe
 /// and [exitDemoMode] so the two can't drift apart.
 ///
+/// The AI credentials, the daily reminder and the "you left a tip" line belong
+/// to every profile, and nothing on the way in or out of the demo says they
+/// would go, so they stay while there is another profile. On its own, the demo
+/// profile is reset in full: onboarding comes next, and whoever sets the
+/// profile up must not inherit a working key (#892).
+///
 /// The samples go first: the profile's wipe clears the demo flag, and with
 /// it the banner that would let the user retry if the rest failed.
-Future<void> _wipeActiveProfileAndDemoContent() async {
+///
+/// Returns what [DeleteAllUserDataUsecase.deleteAll] does.
+Future<bool> _wipeActiveProfileAndDemoContent() async {
   await removeSampleContent(locator<HiveDBProvider>());
-  await locator<DeleteAllUserDataUsecase>().deleteAll();
+  final wipe = locator<DeleteAllUserDataUsecase>();
+  if (locator<GetProfilesUsecase>().getProfiles().length > 1) {
+    await _cancelFastingAlarm();
+    return wipe.clearActiveProfile();
+  } else {
+    return wipe.deleteAll();
+  }
+}
+
+/// Cancels the alarm for a fast of the active profile, which is about to be
+/// wiped; opening the sample fast sets one. The app has a single fasting
+/// alarm, so one set for another profile's fast is left alone. A failure must
+/// not stop the wipe.
+Future<void> _cancelFastingAlarm() async {
+  try {
+    final sessions = await locator<FastingRepository>().allSessions();
+    await locator<NotificationService>().cancelFastingCompleteOf({
+      for (final session in sessions) session.id,
+    });
+  } catch (error, stackTrace) {
+    _log.warning('Could not cancel the fasting alarm', error, stackTrace);
+  }
 }
 
 /// Called when the user taps "Set up your profile" on the demo-mode
@@ -329,12 +359,15 @@ Future<void> _wipeActiveProfileAndDemoContent() async {
 /// need to fall back to the same blank slate `bootstrapActiveProfile`
 /// creates on first run, so a subsequent real onboarding starts from
 /// nothing.
-Future<void> exitDemoMode() async {
+///
+/// Returns false when sample meals exported to the health store may still be
+/// there (see [DeleteAllUserDataUsecase.deleteAll]).
+Future<bool> exitDemoMode() async {
   final active = locator<GetProfilesUsecase>().getActiveProfile();
 
-  await _wipeActiveProfileAndDemoContent();
+  final exportCleared = await _wipeActiveProfileAndDemoContent();
 
-  if (active == null) return;
+  if (active == null) return exportCleared;
   if (active.imagePath != null) {
     await UserImageStorage.delete(active.imagePath!);
   }
@@ -347,6 +380,7 @@ Future<void> exitDemoMode() async {
       imagePath: null,
     ),
   );
+  return exportCleared;
 }
 
 /// 178cm / 87kg puts BMI at ~27.5 ("overweight") — solidly outside the

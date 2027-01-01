@@ -30,6 +30,19 @@ class TrackedDayRepository {
     }
   }
 
+  /// See [TrackedDayDataSource.changeEntryOnDay].
+  Future<T> changeEntryOnDay<T>(
+    DateTime day,
+    Future<T> Function() change, {
+    String? intakeId,
+    String? activityId,
+  }) => _trackedDayDataSource.changeEntryOnDay(
+    day,
+    change,
+    intakeId: intakeId,
+    activityId: activityId,
+  );
+
   Future<List<TrackedDayEntity>> getTrackedDayByRange(
     DateTime start,
     DateTime end,
@@ -155,44 +168,38 @@ class TrackedDayRepository {
 
   Future<void> updateDayMacroGoal(
     DateTime day, {
+    double? calorieGoal,
     double? carbGoal,
     double? fatGoal,
     double? proteinGoal,
   }) async {
     await _trackedDayDataSource.updateDayMacroGoals(
       day,
+      calorieGoal: calorieGoal,
       carbsGoal: carbGoal,
       fatGoal: fatGoal,
       proteinGoal: proteinGoal,
     );
   }
 
-  Future<void> increaseDayMacroGoal(
+  Future<void> restoreDayMacroGoals(
     DateTime day, {
-    double? carbGoal,
-    double? fatGoal,
-    double? proteinGoal,
+    required double? carbsGoal,
+    required double? fatGoal,
+    required double? proteinGoal,
+    required bool? inGrams,
   }) async {
-    await _trackedDayDataSource.increaseDayMacroGoal(
+    await _trackedDayDataSource.restoreDayMacroGoals(
       day,
-      carbsAmount: carbGoal,
-      fatAmount: fatGoal,
-      proteinAmount: proteinGoal,
+      carbsGoal: carbsGoal,
+      fatGoal: fatGoal,
+      proteinGoal: proteinGoal,
+      inGrams: inGrams,
     );
   }
 
-  Future<void> reduceDayMacroGoal(
-    DateTime day, {
-    double? carbGoal,
-    double? fatGoal,
-    double? proteinGoal,
-  }) async {
-    await _trackedDayDataSource.reduceDayMacroGoal(
-      day,
-      carbsAmount: carbGoal,
-      fatAmount: fatGoal,
-      proteinAmount: proteinGoal,
-    );
+  Future<void> addDayActivityMacroGoals(DateTime day, double burnedKcal) async {
+    await _trackedDayDataSource.addDayActivityMacroGoals(day, burnedKcal);
   }
 
   Future<void> addDayMacrosTracked(
