@@ -148,6 +148,7 @@ class _RecordingExportDataUsecase extends _EmptyExportDataUsecase {
     String userIntakeCsvFileName = 'user_intake.csv',
     String trackedDayCsvFileName = 'user_tracked_day.csv',
     DayRange? range,
+    bool withHealthImports = true,
   }) async {
     archivedRange = range;
     return Archive()..addFile(ArchiveFile('a.csv', 1, [0]));

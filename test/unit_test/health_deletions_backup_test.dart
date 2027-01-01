@@ -26,6 +26,7 @@ import 'package:opennutritracker/core/data/dbo/config_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/favourite_meal_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/intake_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/meal_dbo.dart';
+import 'package:opennutritracker/core/data/dbo/physical_activity_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/recipe_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/tracked_day_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/user_dbo.dart';
@@ -49,6 +50,7 @@ import 'package:opennutritracker/core/domain/usecase/get_macro_goal_usecase.dart
 import 'package:opennutritracker/core/domain/usecase/get_physical_activity_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/import_workouts_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/log_user_activity_usecase.dart';
+import 'package:opennutritracker/core/utils/extensions.dart';
 import 'package:opennutritracker/features/settings/domain/export_import_failure.dart';
 import 'package:opennutritracker/features/settings/domain/health_deletions_backup.dart';
 import 'package:opennutritracker/features/settings/domain/usecase/export_data_usecase.dart';
@@ -241,17 +243,20 @@ class _Profile {
     await start();
   }
 
-  Future<Archive> assemble({ExportFormat format = ExportFormat.json}) =>
-      exporter.assembleArchive(
-        format: format,
-        userActivityJsonFileName: ExportImportBloc.userActivityJsonFileName,
-        userIntakeJsonFileName: ExportImportBloc.userIntakeJsonFileName,
-        trackedDayJsonFileName: ExportImportBloc.trackedDayJsonFileName,
-        recipeJsonFileName: ExportImportBloc.recipeJsonFileName,
-        weightLogJsonFileName: ExportImportBloc.weightLogJsonFileName,
-        customActivityTemplateJsonFileName:
-            ExportImportBloc.customActivityTemplateJsonFileName,
-      );
+  Future<Archive> assemble({
+    ExportFormat format = ExportFormat.json,
+    bool withHealthImports = true,
+  }) => exporter.assembleArchive(
+    format: format,
+    withHealthImports: withHealthImports,
+    userActivityJsonFileName: ExportImportBloc.userActivityJsonFileName,
+    userIntakeJsonFileName: ExportImportBloc.userIntakeJsonFileName,
+    trackedDayJsonFileName: ExportImportBloc.trackedDayJsonFileName,
+    recipeJsonFileName: ExportImportBloc.recipeJsonFileName,
+    weightLogJsonFileName: ExportImportBloc.weightLogJsonFileName,
+    customActivityTemplateJsonFileName:
+        ExportImportBloc.customActivityTemplateJsonFileName,
+  );
 
   Future<bool> importJson() => importer.importData(
     ExportImportBloc.userActivityJsonFileName,
@@ -275,6 +280,15 @@ class _Profile {
   Future<Map<String, DateTime>> deletions() async =>
       (await config.getConfig()).healthDeletedWorkouts ?? {};
 }
+
+final _running = PhysicalActivityDBO(
+  '12150',
+  'running',
+  'running, general',
+  8.0,
+  const <String>[],
+  PhysicalActivityTypeDBO.running,
+);
 
 /// Deleting an imported workout has to survive a backup and restore (#1422).
 void main() {
@@ -385,6 +399,130 @@ void main() {
     await profile.config.setConfigHealthImportEnabled(true);
     expect(await profile.healthImport.importNow(), 0);
     expect(profile.workoutIds, ['kept']);
+  });
+
+  group('without health imports, as sent to a server (#585)', () {
+    Future<List<dynamic>> rows(String name, {bool withHealth = false}) async {
+      final archive = await profile.assemble(withHealthImports: withHealth);
+      return jsonDecode(utf8.decode(archive.findFile(name)!.content))
+          as List<dynamic>;
+    }
+
+    Future<Map<String, dynamic>> day({bool withHealth = false}) async =>
+        (await rows(
+              ExportImportBloc.trackedDayJsonFileName,
+              withHealth: withHealth,
+            )).single
+            as Map<String, dynamic>;
+
+    final noon = DateTime(yesterday.year, yesterday.month, yesterday.day, 12);
+
+    test('holds no workout, no copy of one, no deletion and no record '
+        'id', () async {
+      profile.health.workouts = [workout('record-1', noon)];
+      await profile.config.setConfigHealthImportEnabled(true);
+      await profile.healthImport.importNow();
+      await profile.config.addConfigHealthDeletedWorkout('record-2', noon);
+      expect(deletionsIn(await profile.assemble()), isNotNull);
+      final imported = profile.activityBox.values.single;
+      await profile.activityBox.addAll([
+        UserActivityDBO(
+          'copy',
+          30,
+          imported.burnedKcal,
+          noon,
+          _running,
+          sourceReportedKcal: imported.sourceReportedKcal,
+        ),
+        UserActivityDBO('typed', 30, 300, noon, _running),
+      ]);
+
+      final archive = await profile.assemble(withHealthImports: false);
+      final text = archive.files
+          .map((f) => utf8.decode(f.content as List<int>))
+          .join();
+      expect(text, isNot(contains('record-')));
+      expect(deletionsIn(archive), isNull);
+      final sent = await rows(ExportImportBloc.userActivityJsonFileName);
+      expect(sent.map((a) => (a as Map)['id']), ['typed']);
+      expect(
+        await rows(ExportImportBloc.userActivityJsonFileName, withHealth: true),
+        hasLength(3),
+      );
+    });
+
+    test('takes the energy of the workouts out of the goals of their day, '
+        'and importing them again after a restore puts it back', () async {
+      profile.health.workouts = [workout('record-1', noon)];
+      await profile.config.setConfigHealthImportEnabled(true);
+      await profile.healthImport.importNow();
+      final full = await day(withHealth: true);
+      final sent = await day();
+      final kcal = profile.activityBox.values.single.burnedKcal;
+      expect(kcal, greaterThan(0));
+      expect(sent['calorieGoal'], closeTo(full['calorieGoal'] - kcal, 0.01));
+      for (final macro in ['carbsGoal', 'fatGoal', 'proteinGoal']) {
+        expect(
+          sent[macro] / sent['calorieGoal'],
+          closeTo(full[macro] / full['calorieGoal'], 0.0001),
+          reason: macro,
+        );
+      }
+
+      writeArchive(await profile.assemble(withHealthImports: false));
+      await profile.reset();
+      expect(await profile.importJson(), isTrue);
+      expect(profile.workoutIds, isEmpty);
+      await profile.config.setConfigHealthImportEnabled(true);
+      expect(await profile.healthImport.importNow(), 1);
+      final restored = await day(withHealth: true);
+      expect(restored['calorieGoal'], closeTo(full['calorieGoal'], 0.01));
+      expect(restored['carbsGoal'], closeTo(full['carbsGoal'], 0.01));
+    });
+
+    test('leaves goals in grams, days without a goal and days without a '
+        'workout as they are', () async {
+      final box = profile.provider.trackedDayBox;
+      TrackedDayDBO row(DateTime day, double goal, {bool grams = false}) =>
+          TrackedDayDBO(
+            day: day,
+            calorieGoal: goal,
+            caloriesTracked: 500,
+            carbsGoal: goal == 0 ? null : 200,
+            macroGoalsInGrams: grams,
+          );
+      final days = [
+        for (final ago in [1, 2, 3])
+          DateTime(noon.year, noon.month, noon.day - ago),
+      ];
+      await box.put(days[0].toParsedDay(), row(days[0], 2300, grams: true));
+      await box.put(days[1].toParsedDay(), row(days[1], 0));
+      await box.put(days[2].toParsedDay(), row(days[2], 2000));
+      await profile.activityBox.addAll([
+        for (final day in days.take(2))
+          UserActivityDBO(
+            'w${day.day}',
+            30,
+            300,
+            day.add(const Duration(hours: 12)),
+            _running,
+            externalId: 'w${day.day}',
+          ),
+      ]);
+
+      final sent = {
+        for (final row in await rows(ExportImportBloc.trackedDayJsonFileName))
+          DateTime.parse((row as Map)['day'] as String).toParsedDay(): (
+            row['calorieGoal'],
+            row['carbsGoal'],
+          ),
+      };
+      expect(sent, {
+        days[0].toParsedDay(): (2000.0, 200.0),
+        days[1].toParsedDay(): (0.0, null),
+        days[2].toParsedDay(): (2000.0, 200.0),
+      });
+    });
   });
 
   group('export', () {

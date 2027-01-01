@@ -71,6 +71,7 @@ class _FixedArchiveExportDataUsecase extends ExportDataUsecase {
     String userIntakeCsvFileName = 'user_intake.csv',
     String trackedDayCsvFileName = 'user_tracked_day.csv',
     DayRange? range,
+    bool withHealthImports = true,
   }) async {
     final bytes = [1, 2, 3, 4];
     return Archive()..addFile(ArchiveFile('entry.json', bytes.length, bytes));

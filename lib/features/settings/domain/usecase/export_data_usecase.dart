@@ -35,6 +35,7 @@ import 'package:opennutritracker/features/settings/domain/custom_meal_backup.dar
 import 'package:opennutritracker/features/settings/domain/export_import_failure.dart';
 import 'package:opennutritracker/features/settings/domain/goal_settings_backup.dart';
 import 'package:opennutritracker/features/settings/domain/health_deletions_backup.dart';
+import 'package:opennutritracker/features/settings/domain/health_import_exclusion.dart';
 import 'package:opennutritracker/features/settings/domain/tracked_day_boundary_record.dart';
 
 /// The two export shapes available from Settings → Export / Import App Data.
@@ -264,6 +265,9 @@ class ExportDataUsecase {
   /// day (recipes, saved custom meals, favourites, weight log, templates,
   /// goal settings, health deletions) stays out. A row without an entry is
   /// left out because it would read as a day of 0 kcal.
+  ///
+  /// Without [withHealthImports] the JSON bundle holds nothing that was read
+  /// from Apple Health or Health Connect, see [HealthImportExclusion].
   Future<Archive> assembleArchive({
     required ExportFormat format,
     required String userActivityJsonFileName,
@@ -278,7 +282,9 @@ class ExportDataUsecase {
     String userIntakeCsvFileName = 'user_intake.csv',
     String trackedDayCsvFileName = 'user_tracked_day.csv',
     DayRange? range,
+    bool withHealthImports = true,
   }) async {
+    assert(withHealthImports || format == ExportFormat.json);
     final archive = Archive();
     final imagePaths = <String>[];
 
@@ -306,15 +312,21 @@ class ExportDataUsecase {
       }
 
       // Activity dataset
+      final allActivities = await _userActivityRepository
+          .getAllUserActivityDBO();
+      final exclusion = withHealthImports
+          ? null
+          : HealthImportExclusion(config, allActivities, offsetMinutes);
       final fullUserActivity = [
-        for (final activity
-            in await _userActivityRepository.getAllUserActivityDBO())
+        for (final activity in allActivities)
           // An imported workout's date is always a clock reading, as in
           // UserActivityDataSource.
-          if (takeIfInRange(
-            activity.loggedWallClock,
-            clockReading: activity.externalId != null,
-          ))
+          if ((withHealthImports ||
+                  !HealthImportExclusion.isImported(activity)) &&
+              takeIfInRange(
+                activity.loggedWallClock,
+                clockReading: activity.externalId != null,
+              ))
             activity,
       ];
       if (format == ExportFormat.json) {
@@ -361,7 +373,10 @@ class ExportDataUsecase {
       ];
       if (format == ExportFormat.json) {
         final bytes = utf8.encode(
-          jsonEncode(fullTrackedDay.map((d) => d.toJson()).toList()),
+          jsonEncode([
+            for (final day in fullTrackedDay)
+              exclusion?.trackedDayToJson(day) ?? day.toJson(),
+          ]),
         );
         archive.addFile(
           ArchiveFile(trackedDayJsonFileName, bytes.length, bytes),
@@ -567,11 +582,13 @@ class ExportDataUsecase {
         // The health records the user deleted (#1422), so the health import
         // does not bring them back after a restore. Left out when there are
         // none, which reads the same as a bundle from before the file.
-        final healthDeletions = HealthDeletionsBackup.toJson(
-          ConfigDataSource.datedHealthDeletions(config),
-          now: DateTime.now(),
-          lastImportAt: config.healthLastImportAt,
-        );
+        final healthDeletions = withHealthImports
+            ? HealthDeletionsBackup.toJson(
+                ConfigDataSource.datedHealthDeletions(config),
+                now: DateTime.now(),
+                lastImportAt: config.healthLastImportAt,
+              )
+            : null;
         if (healthDeletions != null) {
           final bytes = utf8.encode(healthDeletions);
           archive.addFile(
