@@ -47,6 +47,7 @@ import '../../../helpers/fake_get_profiles.dart';
 import '../../../helpers/fake_hive_db_provider.dart';
 import '../../../helpers/hive_test_setup.dart';
 import '../../../helpers/test_l10n.dart';
+import '../../../helpers/trends_tiles.dart';
 
 /// The boxes of the active profile, which a test can swap.
 class _Boxes extends FakeHiveDBProvider {
@@ -246,6 +247,7 @@ void main() {
         DateTime? day,
       }) async {
         await show(tester, place.page());
+        if (name == 'Trends') await openTrendsTile(tester, 'weight');
         await tester.tap(find.bySemanticsIdentifier(place.control));
         await tester.pumpAndSettle();
         Navigator.of(

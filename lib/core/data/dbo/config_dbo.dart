@@ -305,6 +305,13 @@ class ConfigDBO extends HiveObject {
   // it. Per-profile and not in the backup, like the folder.
   @HiveField(72)
   Map<String, String>? autoExportState;
+  // #1312: whether calories, carbs and fat are shown. Null means shown, as
+  // before the field existed. Device-wide like the other view toggles, so it
+  // is absent from the personal-field overlay in
+  // `ConfigDataSource._readMerged` and from the backup's
+  // `goal_settings.json`. Field 64 because open changes claim 43 to 63.
+  @HiveField(64)
+  bool? showEnergyAndMacros;
   // #1674, #1293: whether this profile sends the totals of a day to an
   // address the user entered. Null means off, which is every profile that
   // predates the field. Per-profile, so one profile's totals never go where
@@ -317,6 +324,10 @@ class ConfigDBO extends HiveObject {
   // `DailyTotalsStatusEntity` reads and writes it. Per-profile like the switch.
   @HiveField(75)
   Map<String, String>? dailyTotalsState;
+  // #1753: whether the You tab shows the BMI card. Device-wide like the other
+  // display switches. Null means the user never touched it, which shows it.
+  @HiveField(61)
+  bool? showBmiCard;
   // #538: whether the daily reminder is left out on a day that already has
   // food logged. Device-wide, like the reminder itself. Null means no, so an
   // existing install keeps its reminder every day. Fields 43 to 61 are used
@@ -341,6 +352,27 @@ class ConfigDBO extends HiveObject {
   // means off. Field 76 because open changes claim the ones up to it.
   @HiveField(76)
   bool? customTrackersEnabled;
+
+  // Opt-in export of logged meals and water to Health Connect / Apple Health
+  // (#103). Per-profile, like the import: each profile mirrors its own diary.
+  @HiveField(52)
+  bool? healthExportEnabled;
+  @HiveField(53)
+  DateTime? healthLastExportAt;
+  // Diary day (`yyyy-MM-dd`) → fingerprint of what this app last wrote to
+  // the store for it, with the absolute window it was written in; a day
+  // that still hashes the same in the same window is left alone. Device-wide, unlike the two
+  // above: the store is one person's, so the last profile to write a day
+  // owns it (its id is part of the fingerprint).
+  @HiveField(54)
+  Map<String, String>? healthExportedDays;
+
+  // #1716: the unit energy is shown in, an `EnergyUnit` index. Device-wide,
+  // like [usesKilojoules], which is written along with it. Null means it was
+  // never chosen since there are three units, so [usesKilojoules] decides.
+  // Field 79 because open changes claim 77 and 78.
+  @HiveField(79)
+  int? energyUnitIndex;
 
   ConfigDBO(
     this.hasAcceptedDisclaimer,
@@ -393,6 +425,7 @@ class ConfigDBO extends HiveObject {
     this.userProteinGoalGrams,
     this.userFatGoalGrams,
     this.weekdayKcalTargets,
+    this.showBmiCard,
     this.reminderSkipsLoggedDays,
     this.userNutrientGoals,
     this.shareRecentFoods,
@@ -400,8 +433,13 @@ class ConfigDBO extends HiveObject {
     this.customTrackersEnabled,
     this.autoExportFolder,
     this.autoExportState,
+    this.showEnergyAndMacros,
     this.dailyTotalsEnabled,
     this.dailyTotalsState,
+    this.healthExportEnabled,
+    this.healthLastExportAt,
+    this.healthExportedDays,
+    this.energyUnitIndex,
   });
 
   factory ConfigDBO.empty() =>

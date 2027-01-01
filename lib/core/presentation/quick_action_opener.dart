@@ -55,18 +55,19 @@ class QuickActionOpener {
 
     // A screen left open for yesterday or another meal would log there.
     bool isForNow(Route<dynamic> route) => switch (route.settings.arguments) {
-      AddMealScreenArguments(:final mealType, :final day) =>
+      AddMealScreenArguments(:final mealType, :final logTime) =>
         !scan &&
             mealType.getIntakeType() == meal &&
-            DateUtils.isSameDay(day, now),
+            DateUtils.isSameDay(logTime.value, now),
       ScannerScreenArguments(
         pickMode: false,
         :final intakeTypeEntity,
         :final day,
+        :final logTime,
       ) =>
         scan &&
             intakeTypeEntity == meal &&
-            DateUtils.isSameDay(day, now) &&
+            DateUtils.isSameDay(logTime?.value ?? day, now) &&
             _isShown<MobileScanner>(navigator),
       _ => false,
     };

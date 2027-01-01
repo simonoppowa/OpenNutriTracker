@@ -1,12 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:opennutritracker/core/utils/calc/macro_calc.dart';
-import 'package:opennutritracker/core/utils/calc/unit_calc.dart';
+import 'package:opennutritracker/core/utils/energy_unit.dart';
 import 'package:opennutritracker/core/utils/energy_unit_provider.dart';
 import 'package:opennutritracker/core/utils/number_with_unit_formatter.dart';
 import 'package:opennutritracker/core/utils/reload_diary_and_trends.dart';
 import 'package:opennutritracker/features/home/presentation/bloc/home_bloc.dart';
 import 'package:opennutritracker/features/settings/presentation/bloc/settings_bloc.dart';
+import 'package:opennutritracker/features/settings/presentation/widgets/macro_preset_buttons.dart';
 import 'package:opennutritracker/generated/l10n.dart';
 import 'package:provider/provider.dart';
 
@@ -300,6 +301,17 @@ class _MacroSplitDialogState extends State<MacroSplitDialog> {
     }
   }
 
+  /// Presets are authored to sum to 100, so they skip the rebalance pass.
+  void _applyPreset(int carbsPct, int proteinPct, int fatPct) {
+    _lastEditedMacro = null;
+    setState(() {
+      _carbsPct = carbsPct.toDouble();
+      _proteinPct = proteinPct.toDouble();
+      _fatPct = fatPct.toDouble();
+    });
+    _syncControllers();
+  }
+
   void _markLastEdited(_MacroField field) {
     // Guard against programmatic controller updates from _syncControllers.
     // (Assigning controller.text doesn't currently fire TextField.onChanged,
@@ -489,14 +501,11 @@ class _MacroSplitDialogState extends State<MacroSplitDialog> {
 
   List<Widget> _buildGramFields(BuildContext context, S s) {
     final theme = Theme.of(context);
-    final usesKj =
-        Provider.of<EnergyUnitProvider?>(
-          context,
-          listen: false,
-        )?.usesKilojoules ??
-        false;
+    final energyUnit =
+        Provider.of<EnergyUnitProvider?>(context, listen: false)?.energyUnit ??
+        EnergyUnit.kcal;
     String energy(double kcal) =>
-        (usesKj ? UnitCalc.kcalToKj(kcal) : kcal).round().toString();
+        energyUnit.fromKcal(kcal).round().toString();
     final grams = _grams;
     return [
       Text(s.macroGoalGramsExplanation, style: theme.textTheme.bodySmall),
@@ -556,7 +565,7 @@ class _MacroSplitDialogState extends State<MacroSplitDialog> {
           s.macroGoalGramsEnergySum(
             energy(MacroGramGoals.kcalOf(grams)),
             energy(_kcalGoal),
-            usesKj ? s.kjLabel : s.kcalLabel,
+            energyUnit.label(s),
           ),
           style: theme.textTheme.bodySmall,
         ),
@@ -648,6 +657,13 @@ class _MacroSplitDialogState extends State<MacroSplitDialog> {
                     Text(
                       '$totalPct% total',
                       style: Theme.of(context).textTheme.bodySmall,
+                    ),
+                    const SizedBox(height: 8),
+                    MacroPresetButtons(
+                      carbsPct: _carbsPct.round(),
+                      proteinPct: _proteinPct.round(),
+                      fatPct: _fatPct.round(),
+                      onSelected: _applyPreset,
                     ),
                     const SizedBox(height: 8),
                     _MacroRow(

@@ -119,15 +119,13 @@ void main() {
         tester.getSemantics(rowOf(name)),
         isSemantics(
           label: isOff
-              ? '$name\n${l10nEn.foodSourcesAlwaysEnabledLabel}'
+              ? '$name\n${l10nEn.foodSourcesOffSubtitle}'
               : name,
           hasToggledState: true,
           isToggled: true,
           hasEnabledState: true,
-          isEnabled: !isOff,
-          // The fixed Open Food Facts switch used to take over the tap of its
-          // info button.
-          hasTapAction: !isOff,
+          isEnabled: true,
+          hasTapAction: true,
         ),
         reason: 'switch of $name',
       );
@@ -215,19 +213,29 @@ void main() {
     expect(opened, hasLength(3));
   });
 
-  testWidgets('the fixed Open Food Facts row only opens its website', (
+  testWidgets('the Open Food Facts row switches and opens its website', (
     tester,
   ) async {
     await pumpScreen(tester);
-
-    await tester.tap(find.text(OFFConst.offSourceName));
-    await tester.pumpAndSettle();
-    expect(opened, isEmpty);
 
     await tester.tap(find.byTooltip(infoLabel(OFFConst.offSourceName)));
     await tester.pumpAndSettle();
     expect(opened, [OFFConst.offWebsiteUrl]);
     expect(addConfig.saved, isNull);
+
+    await tester.tap(find.text(OFFConst.offSourceName));
+    await tester.pumpAndSettle();
+    expect(addConfig.saved, {OFFConst.offSourceCode: false});
+    expect(opened, hasLength(1));
+  });
+
+  testWidgets('no translation still says that Open Food Facts is always on', (
+    tester,
+  ) async {
+    await pumpScreen(tester, locale: 'de');
+
+    expect(find.textContaining('immer aktiviert'), findsNothing);
+    expect(find.textContaining('only finds your own foods'), findsOneWidget);
   });
 
   testWidgets('says so when no app can open the website', (tester) async {

@@ -5,6 +5,7 @@ import 'package:opennutritracker/core/domain/entity/user_gender_entity.dart';
 import 'package:opennutritracker/core/domain/entity/user_pal_entity.dart';
 import 'package:opennutritracker/core/domain/entity/user_weight_goal_entity.dart';
 import 'package:opennutritracker/core/domain/entity/user_entity.dart';
+import 'package:opennutritracker/core/utils/energy_unit.dart';
 import 'package:opennutritracker/core/utils/energy_unit_provider.dart';
 import 'package:opennutritracker/features/onboarding/presentation/widgets/onboarding_overview_page_body.dart';
 import 'package:opennutritracker/features/settings/presentation/widgets/kcal_goal_info_screen.dart';
@@ -33,10 +34,11 @@ void main() {
   Future<void> pumpOverview(
     WidgetTester tester, {
     KcalGoalBreakdownEntity? breakdown,
+    EnergyUnit energyUnit = EnergyUnit.kcal,
   }) async {
     await tester.pumpWidget(
       ChangeNotifierProvider<EnergyUnitProvider>(
-        create: (_) => EnergyUnitProvider(usesKilojoules: false),
+        create: (_) => EnergyUnitProvider(energyUnit: energyUnit),
         child: MaterialApp(
           localizationsDelegates: const [S.delegate],
           supportedLocales: S.supportedLocales,
@@ -57,6 +59,16 @@ void main() {
     );
     await tester.pumpAndSettle();
   }
+
+  testWidgets('the goal is shown in Wh when the app is (#1716)', (
+    tester,
+  ) async {
+    await pumpOverview(tester, energyUnit: EnergyUnit.wh);
+
+    // 2000 kcal is 2324.4 Wh.
+    expect(find.text('2324'), findsOneWidget);
+    expect(find.text(l10nEn.onboardingWhPerDayLabel), findsOneWidget);
+  });
 
   testWidgets('shows the steps between maintenance energy and the goal', (
     tester,

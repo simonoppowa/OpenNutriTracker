@@ -36,7 +36,7 @@ class ScannerLoadedState extends ScannerState {
 class ScannerFailedState extends ScannerState {
   final ScannerFailedStateType type;
 
-  /// Read by the "keep for later" offer.
+  /// Read by the "keep for later" offer and the "create custom food" action.
   final bool usesImperialUnits;
 
   const ScannerFailedState(this.type, {this.usesImperialUnits = false});
@@ -52,6 +52,10 @@ class ScannerFailedState extends ScannerState {
 
 enum ScannerFailedStateType {
   productNotFound,
+
+  /// Not among the user's own foods, and Open Food Facts is switched off, so
+  /// nothing else was asked (#946).
+  offDisabled,
 
   /// The request never got an answer: no connection, or one too slow.
   offline,

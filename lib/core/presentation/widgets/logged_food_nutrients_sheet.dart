@@ -5,6 +5,7 @@ import 'package:opennutritracker/core/presentation/widgets/meal_value_unit_text.
 import 'package:opennutritracker/core/styles/app_palette.dart';
 import 'package:opennutritracker/core/styles/dimens.dart';
 import 'package:opennutritracker/core/utils/energy_display.dart';
+import 'package:opennutritracker/core/utils/energy_macros_visibility.dart';
 import 'package:opennutritracker/core/utils/locator.dart';
 import 'package:opennutritracker/features/add_meal/domain/entity/meal_entity.dart';
 import 'package:opennutritracker/features/meal_detail/presentation/widgets/meal_detail_nutriments_table.dart';
@@ -74,6 +75,7 @@ class _LoggedFoodNutrientsSheetState extends State<LoggedFoodNutrientsSheet> {
       color: palette.textMuted,
     );
     final brands = meal.brands?.trim() ?? '';
+    final showEnergy = showsEnergyAndMacros(context);
     return Semantics(
       identifier: 'logged-food-nutrients',
       container: true,
@@ -111,21 +113,26 @@ class _LoggedFoodNutrientsSheetState extends State<LoggedFoodNutrientsSheet> {
             Wrap(
               crossAxisAlignment: WrapCrossAlignment.end,
               children: [
-                Text(
-                  // A value the food lacks shows as missing, not as 0 (#1474).
-                  meal.nutriments.energyKcal100 == null
-                      ? missingNutrientPlaceholder
-                      : EnergyDisplay.formatWithUnit(context, intake.totalKcal),
-                  style: theme.textTheme.headlineSmall?.copyWith(
-                    fontWeight: FontWeight.w800,
+                if (showEnergy)
+                  Text(
+                    // A value the food lacks shows as missing, not as 0
+                    // (#1474).
+                    meal.nutriments.energyKcal100 == null
+                        ? missingNutrientPlaceholder
+                        : EnergyDisplay.formatWithUnit(
+                            context,
+                            intake.totalKcal,
+                          ),
+                    style: theme.textTheme.headlineSmall?.copyWith(
+                      fontWeight: FontWeight.w800,
+                    ),
                   ),
-                ),
                 MealValueUnitText(
                   value: intake.amount,
                   meal: meal,
                   usesImperialUnits: widget.usesImperialUnits,
                   textStyle: muted,
-                  prefix: ' / ',
+                  prefix: showEnergy ? ' / ' : '',
                 ),
               ],
             ),
@@ -139,10 +146,10 @@ class _LoggedFoodNutrientsSheetState extends State<LoggedFoodNutrientsSheet> {
             const SizedBox(height: Dimens.spacing16),
             MealInfoButton(
               url: meal.url,
-              source: meal.source,
+              source: meal.creditedSource,
               backendSource: meal.backendSource,
             ),
-            if (meal.source == MealSourceEntity.off) ...[
+            if (meal.creditedSource == MealSourceEntity.off) ...[
               const SizedBox(height: Dimens.spacing16),
               const OffDisclaimer(),
             ],

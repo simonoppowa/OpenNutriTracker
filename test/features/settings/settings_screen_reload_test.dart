@@ -8,6 +8,7 @@ import 'package:get_it/get_it.dart';
 import 'package:opennutritracker/core/domain/entity/app_theme_entity.dart';
 import 'package:opennutritracker/core/domain/entity/energy_equation_entity.dart';
 import 'package:opennutritracker/core/utils/ai_credential_storage.dart';
+import 'package:opennutritracker/core/utils/energy_unit.dart';
 import 'package:opennutritracker/core/utils/locator.dart';
 import 'package:opennutritracker/features/add_meal/domain/usecase/probe_ai_endpoint_usecase.dart';
 import 'package:opennutritracker/features/add_meal/domain/usecase/run_ai_endpoint_probe_usecase.dart';
@@ -222,7 +223,7 @@ void main() {
         false,
         AppThemeEntity.system,
         false,
-        usesKilojoules: true,
+        energyUnit: EnergyUnit.kJ,
       ),
     );
 
@@ -230,6 +231,25 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text(l10nEn.settingsKjGoalLabel), findsOneWidget);
+    expect(find.text(l10nEn.settingsKcalGoalLabel), findsNothing);
+  });
+
+  testWidgets('in Wh mode the rows name Wh (#1716)', (tester) async {
+    settingsBloc.push(
+      const SettingsLoadedState(
+        '1.0.0',
+        false,
+        AppThemeEntity.system,
+        false,
+        energyUnit: EnergyUnit.wh,
+      ),
+    );
+
+    await tester.pumpWidget(_app());
+    await tester.pumpAndSettle();
+
+    expect(find.text(l10nEn.settingsWhGoalLabel), findsOneWidget);
+    expect(find.text(l10nEn.energyUnitWhLabel), findsOneWidget);
     expect(find.text(l10nEn.settingsKcalGoalLabel), findsNothing);
   });
 

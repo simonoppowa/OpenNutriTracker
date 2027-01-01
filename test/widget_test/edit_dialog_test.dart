@@ -151,6 +151,82 @@ void main() {
     });
   }
 
+  group('what was left over', () {
+    String amountShown(WidgetTester tester) => tester
+        .widget<TextFormField>(find.byKey(EditDialog.amountFieldKey))
+        .controller!
+        .text;
+
+    /// Types [text] one key at a time, as a person does.
+    Future<void> typeLeftover(WidgetTester tester, String text) async {
+      for (var i = 1; i <= text.length; i++) {
+        await tester.enterText(
+          find.byKey(EditDialog.leftoverFieldKey),
+          text.substring(0, i),
+        );
+        await tester.pump();
+      }
+    }
+
+    testWidgets('a fraction takes that share off the amount', (tester) async {
+      await open(tester);
+
+      await tester.tap(find.text('⅓'));
+      await tester.pump();
+
+      expect(amountShown(tester), '200');
+      await tester.tap(find.text(l10nEn.dialogOKLabel));
+      await tester.pumpAndSettle();
+      expect((await result)?.amount, 200);
+    });
+
+    testWidgets('an amount is subtracted as it is typed', (tester) async {
+      await open(tester);
+
+      await typeLeftover(tester, '120');
+
+      expect(amountShown(tester), '180');
+      await tester.tap(find.text(l10nEn.dialogOKLabel));
+      await tester.pumpAndSettle();
+      expect((await result)?.amount, 180);
+    });
+
+    testWidgets('more than was logged, or a cleared field, takes nothing off', (
+      tester,
+    ) async {
+      await open(tester);
+
+      await typeLeftover(tester, '400');
+      expect(amountShown(tester), '300');
+
+      await typeLeftover(tester, '100');
+      expect(amountShown(tester), '200');
+      await tester.enterText(find.byKey(EditDialog.leftoverFieldKey), '');
+      await tester.pump();
+      expect(amountShown(tester), '300');
+    });
+
+    testWidgets('all of it is refused, as an amount of 0 is', (tester) async {
+      await open(tester);
+
+      await typeLeftover(tester, '300');
+      await tester.tap(find.text(l10nEn.dialogOKLabel));
+      await tester.pumpAndSettle();
+
+      expect(closed, isFalse);
+    });
+
+    testWidgets('is read in the unit shown', (tester) async {
+      await open(tester, imperial: true);
+
+      await typeLeftover(tester, '2');
+      await tester.tap(find.text(l10nEn.dialogOKLabel));
+      await tester.pumpAndSettle();
+
+      expect((await result)?.amount, closeTo(300 - 56.7, 0.01));
+    });
+  });
+
   testWidgets('Cancel returns nothing', (tester) async {
     await open(tester);
 

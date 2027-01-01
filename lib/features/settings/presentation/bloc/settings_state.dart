@@ -30,6 +30,8 @@ class SettingsLoadedState extends SettingsState {
   final BodyWeightUnit bodyWeightUnit;
   final bool showActivityTracking;
   final bool showMealMacros;
+  final bool showBmiCard;
+  final bool showEnergyAndMacros; // #1312
   final bool showMealKcalTargets; // #1642
   final bool notificationsEnabled;
   final int notificationHour;
@@ -39,7 +41,7 @@ class SettingsLoadedState extends SettingsState {
   final int offCacheCount;
   final int offCacheSizeBytes;
   final bool showMicronutrients; // #237
-  final bool usesKilojoules; // #177
+  final EnergyUnit energyUnit; // #177, #1716
   final int dayStartOffsetHours; // #139
   final int dayStartOffsetMinutes; // #139 follow-up
   final bool useMaterialYou; // #415
@@ -75,6 +77,8 @@ class SettingsLoadedState extends SettingsState {
     this.bodyWeightUnit = BodyWeightUnit.kg,
     this.showActivityTracking = true,
     this.showMealMacros = true,
+    this.showBmiCard = true,
+    this.showEnergyAndMacros = true,
     this.showMealKcalTargets = true,
     this.notificationsEnabled = false,
     this.notificationHour = 8,
@@ -84,7 +88,7 @@ class SettingsLoadedState extends SettingsState {
     this.offCacheCount = 0,
     this.offCacheSizeBytes = 0,
     this.showMicronutrients = false,
-    this.usesKilojoules = false,
+    this.energyUnit = EnergyUnit.kcal,
     this.dayStartOffsetHours = 0,
     this.dayStartOffsetMinutes = 0,
     this.useMaterialYou = true,
@@ -108,6 +112,8 @@ class SettingsLoadedState extends SettingsState {
         bodyWeightUnit,
         showActivityTracking,
         showMealMacros,
+        showBmiCard,
+        showEnergyAndMacros,
         showMealKcalTargets,
         notificationsEnabled,
         notificationHour,
@@ -117,7 +123,7 @@ class SettingsLoadedState extends SettingsState {
         offCacheCount,
         offCacheSizeBytes,
         showMicronutrients,
-        usesKilojoules,
+        energyUnit,
         dayStartOffsetHours,
         dayStartOffsetMinutes,
         useMaterialYou,
