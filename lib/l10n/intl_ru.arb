@@ -1420,7 +1420,6 @@
   "bulkAddPhotoFailedLabel": "Не удалось распознать фото. Проверьте соединение и попробуйте ещё раз.",
   "bulkAddPhotoNoCreditLabel": "Не удалось оплатить запрос: на Вашей учетной записи закончился баланс. Пополните у провайдера или введите позиции вручную.",
   "bulkAddPhotoNoFoodLabel": "Не удалось распознать еду на фото. Попробуйте другое фото или введите позиции вручную.",
-  "settingsHealthSyncSubtitle": "Импорт тренировок",
   "healthSyncAutoImportLabel": "Автоматически импортировать тренировки из {platform}",
   "@healthSyncAutoImportLabel": {
     "placeholders": {
@@ -1481,14 +1480,6 @@
   },
   "healthSyncDisclosureBodyFatAddendum": "OpenNutriTracker также сможет видеть последний отчет о проценте жира, который есть в {platform}. Этот процент жира будет использован, чтобы предложить эту долю.",
   "@healthSyncDisclosureBodyFatAddendum": {
-    "placeholders": {
-      "platform": {
-        "type": "String"
-      }
-    }
-  },
-  "healthSyncDisclosureFooter": "Ничего не записывается в {platform} и ничего никуда не отправляется — все остается на устройстве.\n\nВы можете отключить это в любое время, что остановит доступ к информации.",
-  "@healthSyncDisclosureFooter": {
     "placeholders": {
       "platform": {
         "type": "String"

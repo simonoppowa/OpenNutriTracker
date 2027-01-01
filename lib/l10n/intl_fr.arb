@@ -1702,7 +1702,6 @@
   "logTrayRemoveLabel": "Retirer de la liste",
   "logTrayEditAmountLabel": "Modifier la quantité",
   "logTrayLogFailedLabel": "Impossible d’enregistrer ces éléments. Réessayez.",
-  "settingsHealthSyncSubtitle": "Importer les entraînements",
   "healthSyncAutoImportLabel": "Importer automatiquement les entraînements depuis {platform}",
   "@healthSyncAutoImportLabel": {
     "placeholders": {
@@ -1773,14 +1772,6 @@
   },
   "healthSyncDisclosureBody": "OpenNutriTracker lira les données de vos entraînements terminés dans {platform} : type d’activité, date, heure, durée et dépense énergétique indiquée.\n\nLes entraînements apparaîtront dans votre journal sous forme d’activités que vous pourrez modifier ou supprimer. Vous choisirez la part de la dépense énergétique à ajouter à votre objectif calorique du jour.",
   "@healthSyncDisclosureBody": {
-    "placeholders": {
-      "platform": {
-        "type": "String"
-      }
-    }
-  },
-  "healthSyncDisclosureFooter": "OpenNutriTracker n’écrit rien dans {platform} et ne transmet aucune de ces données. Elles restent sur cet appareil.\n\nVous pouvez désactiver cette fonction à tout moment pour arrêter toute nouvelle lecture.",
-  "@healthSyncDisclosureFooter": {
     "placeholders": {
       "platform": {
         "type": "String"
