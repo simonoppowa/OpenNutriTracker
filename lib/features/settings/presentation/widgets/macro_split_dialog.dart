@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:opennutritracker/core/utils/calc/macro_calc.dart';
-import 'package:opennutritracker/core/utils/calc/unit_calc.dart';
+import 'package:opennutritracker/core/utils/energy_unit.dart';
 import 'package:opennutritracker/core/utils/energy_unit_provider.dart';
 import 'package:opennutritracker/core/utils/number_with_unit_formatter.dart';
 import 'package:opennutritracker/core/utils/reload_diary_and_trends.dart';
@@ -501,14 +501,11 @@ class _MacroSplitDialogState extends State<MacroSplitDialog> {
 
   List<Widget> _buildGramFields(BuildContext context, S s) {
     final theme = Theme.of(context);
-    final usesKj =
-        Provider.of<EnergyUnitProvider?>(
-          context,
-          listen: false,
-        )?.usesKilojoules ??
-        false;
+    final energyUnit =
+        Provider.of<EnergyUnitProvider?>(context, listen: false)?.energyUnit ??
+        EnergyUnit.kcal;
     String energy(double kcal) =>
-        (usesKj ? UnitCalc.kcalToKj(kcal) : kcal).round().toString();
+        energyUnit.fromKcal(kcal).round().toString();
     final grams = _grams;
     return [
       Text(s.macroGoalGramsExplanation, style: theme.textTheme.bodySmall),
@@ -568,7 +565,7 @@ class _MacroSplitDialogState extends State<MacroSplitDialog> {
           s.macroGoalGramsEnergySum(
             energy(MacroGramGoals.kcalOf(grams)),
             energy(_kcalGoal),
-            usesKj ? s.kjLabel : s.kcalLabel,
+            energyUnit.label(s),
           ),
           style: theme.textTheme.bodySmall,
         ),

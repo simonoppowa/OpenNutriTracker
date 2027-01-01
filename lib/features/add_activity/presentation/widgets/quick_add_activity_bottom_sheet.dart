@@ -6,7 +6,7 @@ import 'package:opennutritracker/core/domain/entity/user_activity_entity.dart';
 import 'package:opennutritracker/core/domain/usecase/log_user_activity_usecase.dart';
 import 'package:opennutritracker/core/styles/app_palette.dart';
 import 'package:opennutritracker/core/styles/dimens.dart';
-import 'package:opennutritracker/core/utils/calc/unit_calc.dart';
+import 'package:opennutritracker/core/utils/energy_unit.dart';
 import 'package:opennutritracker/core/utils/energy_unit_provider.dart';
 import 'package:opennutritracker/core/utils/id_generator.dart';
 import 'package:opennutritracker/core/utils/locator.dart';
@@ -87,9 +87,9 @@ class _QuickAddActivityBottomSheetState
       _notAddedMessage = null;
     });
 
-    final usesKj = context.read<EnergyUnitProvider>().usesKilojoules;
+    final energyUnit = context.read<EnergyUnitProvider>().energyUnit;
     final enteredEnergy = _parsed(_energyController)!;
-    final kcal = usesKj ? UnitCalc.kjToKcal(enteredEnergy) : enteredEnergy;
+    final kcal = energyUnit.toKcal(enteredEnergy);
     final duration = _parsed(_durationController) ?? 0;
     final name = _nameController.text.trim();
     // Resolved now: the sheet can be closed while the save runs.
@@ -167,7 +167,7 @@ class _QuickAddActivityBottomSheetState
 
   @override
   Widget build(BuildContext context) {
-    final usesKj = context.watch<EnergyUnitProvider>().usesKilojoules;
+    final energyUnit = context.watch<EnergyUnitProvider>().energyUnit;
     final s = S.of(context);
     final notAddedMessage = _notAddedMessage;
 
@@ -205,9 +205,11 @@ class _QuickAddActivityBottomSheetState
             _field(
               controller: _energyController,
               identifier: 'quick-add-activity-energy',
-              label: usesKj
-                  ? s.quickAddActivityEnergyLabelKj
-                  : s.quickAddActivityEnergyLabelKcal,
+              label: switch (energyUnit) {
+                EnergyUnit.kcal => s.quickAddActivityEnergyLabelKcal,
+                EnergyUnit.kJ => s.quickAddActivityEnergyLabelKj,
+                EnergyUnit.wh => s.quickAddActivityEnergyLabelWh,
+              },
               isRequired: true,
             ),
             _field(

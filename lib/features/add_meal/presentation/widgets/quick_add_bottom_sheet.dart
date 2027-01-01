@@ -12,7 +12,7 @@ import 'package:opennutritracker/core/domain/usecase/add_tracked_day_usecase.dar
 import 'package:opennutritracker/core/domain/usecase/get_kcal_goal_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_macro_goal_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_tracked_day_usecase.dart';
-import 'package:opennutritracker/core/utils/calc/unit_calc.dart';
+import 'package:opennutritracker/core/utils/energy_unit.dart';
 import 'package:opennutritracker/core/utils/energy_unit_provider.dart';
 import 'package:opennutritracker/core/utils/id_generator.dart';
 import 'package:opennutritracker/core/utils/locator.dart';
@@ -126,6 +126,10 @@ class _QuickAddBottomSheetState extends State<QuickAddBottomSheet> {
     ..._extraControllers.values,
   ];
 
+  /// The energy a shortcut filled in, and the text it filled in. The field
+  /// shows it with two decimals, which is not exact in kJ or Wh.
+  (String, double)? _prefilledEnergy;
+
   bool _saving = false;
 
   /// Why the last attempt stored nothing, shown above the button.
@@ -166,12 +170,13 @@ class _QuickAddBottomSheetState extends State<QuickAddBottomSheet> {
   }
 
   void _fillIn(QuickAddShortcutRequest prefill) {
-    final usesKj = context.read<EnergyUnitProvider>().usesKilojoules;
+    final energyUnit = context.read<EnergyUnitProvider>().energyUnit;
     final kcal = prefill.energyKcal;
     _titleController.text = prefill.name;
     _energyController.text = _fieldText(
-      kcal != null && usesKj ? UnitCalc.kcalToKj(kcal) : kcal,
+      kcal == null ? null : energyUnit.fromKcal(kcal),
     );
+    if (kcal != null) _prefilledEnergy = (_energyController.text, kcal);
     _carbsController.text = _fieldText(prefill.carbs);
     _fatController.text = _fieldText(prefill.fat);
     _proteinController.text = _fieldText(prefill.protein);
@@ -282,9 +287,12 @@ class _QuickAddBottomSheetState extends State<QuickAddBottomSheet> {
     final s = S.of(context);
     final mealTypeLabel = AddMealType(widget.intakeType).getTypeName(context);
 
-    final usesKj = context.read<EnergyUnitProvider>().usesKilojoules;
+    final energyUnit = context.read<EnergyUnitProvider>().energyUnit;
     final enteredEnergy = _parsed(_energyController)!;
-    final kcal = usesKj ? UnitCalc.kjToKcal(enteredEnergy) : enteredEnergy;
+    final kcal = switch (_prefilledEnergy) {
+      (final text, final exact) when text == _energyController.text => exact,
+      _ => energyUnit.toKcal(enteredEnergy),
+    };
     final carbs = _parsed(_carbsController);
     final fat = _parsed(_fatController);
     final protein = _parsed(_proteinController);
@@ -500,7 +508,7 @@ class _QuickAddBottomSheetState extends State<QuickAddBottomSheet> {
 
   @override
   Widget build(BuildContext context) {
-    final usesKj = context.watch<EnergyUnitProvider>().usesKilojoules;
+    final energyUnit = context.watch<EnergyUnitProvider>().energyUnit;
     final s = S.of(context);
     final hasTypedInput = _hasTypedInput;
 
@@ -523,7 +531,7 @@ class _QuickAddBottomSheetState extends State<QuickAddBottomSheet> {
           mainAxisSize: MainAxisSize.min,
           children: [
             _dragHandle(context),
-            Flexible(child: _form(context, s, usesKj)),
+            Flexible(child: _form(context, s, energyUnit)),
           ],
         ),
       ),
@@ -554,7 +562,7 @@ class _QuickAddBottomSheetState extends State<QuickAddBottomSheet> {
     );
   }
 
-  Widget _form(BuildContext context, S s, bool usesKj) {
+  Widget _form(BuildContext context, S s, EnergyUnit energyUnit) {
     final notAddedMessage = _notAddedMessage;
     return Padding(
       padding: EdgeInsets.only(bottom: sheetBottomInset(context)),
@@ -597,9 +605,11 @@ class _QuickAddBottomSheetState extends State<QuickAddBottomSheet> {
             _field(
               controller: _energyController,
               identifier: 'quick-add-energy',
-              label: usesKj
-                  ? s.quickAddEnergyLabelKj
-                  : s.quickAddEnergyLabelKcal,
+              label: switch (energyUnit) {
+                EnergyUnit.kcal => s.quickAddEnergyLabelKcal,
+                EnergyUnit.kJ => s.quickAddEnergyLabelKj,
+                EnergyUnit.wh => s.quickAddEnergyLabelWh,
+              },
               isRequired: true,
               numeric: true,
             ),

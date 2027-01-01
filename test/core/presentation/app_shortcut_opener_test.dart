@@ -23,6 +23,7 @@ import 'package:opennutritracker/core/domain/usecase/import_workouts_usecase.dar
 import 'package:opennutritracker/core/domain/usecase/switch_profile_usecase.dart';
 import 'package:opennutritracker/core/presentation/main_screen.dart';
 import 'package:opennutritracker/core/utils/ai_credential_storage.dart';
+import 'package:opennutritracker/core/utils/energy_unit.dart';
 import 'package:opennutritracker/core/utils/energy_unit_provider.dart';
 import 'package:opennutritracker/core/utils/locator.dart';
 import 'package:opennutritracker/core/utils/navigation_options.dart';
@@ -417,14 +418,14 @@ void main() {
   Future<NavigatorState> pumpApp(
     WidgetTester tester, {
     String route = NavigationOptions.mainRoute,
-    bool usesKilojoules = false,
+    EnergyUnit energyUnit = EnergyUnit.kcal,
   }) async {
     tester.view.physicalSize = const Size(1080, 2400);
     tester.view.devicePixelRatio = 2.625;
     addTearDown(tester.view.reset);
     await tester.pumpWidget(
       ChangeNotifierProvider(
-        create: (_) => EnergyUnitProvider(usesKilojoules: usesKilojoules),
+        create: (_) => EnergyUnitProvider(energyUnit: energyUnit),
         child: MaterialApp(
           localizationsDelegates: S.localizationsDelegates,
           supportedLocales: S.supportedLocales,
@@ -505,12 +506,45 @@ void main() {
 
   testWidgets('energy is shown in the unit the user chose', (tester) async {
     pending = [_bagel];
-    await pumpApp(tester, usesKilojoules: true);
+    await pumpApp(tester, energyUnit: EnergyUnit.kJ);
 
     expect(fieldText(tester, 'quick-add-energy'), '1464.4');
     await tester.tap(find.bySemanticsIdentifier('quick-add-submit'));
     await settle(tester);
     expect(addIntake.stored.single.totalKcal, closeTo(350, 0.01));
+  });
+
+  testWidgets('energy shown in Wh is stored exactly unless it is changed', (
+    tester,
+  ) async {
+    pending = [_bagel];
+    await pumpApp(tester, energyUnit: EnergyUnit.wh);
+
+    expect(fieldText(tester, 'quick-add-energy'), '406.78');
+    await tester.tap(find.bySemanticsIdentifier('quick-add-submit'));
+    await settle(tester);
+    expect(addIntake.stored.single.totalKcal, closeTo(350, 1e-9));
+  });
+
+  testWidgets('energy a shortcut filled in and the user changed in Wh is '
+      'stored as typed', (tester) async {
+    pending = [_bagel];
+    await pumpApp(tester, energyUnit: EnergyUnit.wh);
+
+    await tester.enterText(
+      find.descendant(
+        of: find.bySemanticsIdentifier('quick-add-energy'),
+        matching: find.byType(TextField),
+      ),
+      '500',
+    );
+    await tester.pump();
+    await tester.tap(find.bySemanticsIdentifier('quick-add-submit'));
+    await settle(tester);
+    expect(
+      addIntake.stored.single.totalKcal,
+      closeTo(1800 / 4.184, 1e-9),
+    );
   });
 
   testWidgets('values it cannot use are left empty, with a notice', (

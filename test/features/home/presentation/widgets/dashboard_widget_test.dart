@@ -1,3 +1,4 @@
+import 'package:animated_flip_counter/animated_flip_counter.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
@@ -7,6 +8,7 @@ import 'package:opennutritracker/core/domain/entity/intake_entity.dart';
 import 'package:opennutritracker/core/domain/entity/kcal_goal_breakdown_entity.dart';
 import 'package:opennutritracker/core/domain/usecase/get_kcal_goal_breakdown_usecase.dart';
 import 'package:opennutritracker/core/presentation/widgets/progress_ring.dart';
+import 'package:opennutritracker/core/utils/energy_unit.dart';
 import 'package:opennutritracker/core/utils/energy_unit_provider.dart';
 import 'package:opennutritracker/core/utils/locator.dart';
 import 'package:opennutritracker/features/home/presentation/screens/nutrient_contributions_screen.dart';
@@ -28,9 +30,9 @@ class _FakeBreakdownUsecase extends Fake implements GetKcalGoalBreakdownUsecase 
   Future<KcalGoalBreakdownEntity> getBreakdown() async => breakdown;
 }
 
-Widget _wrap(Widget child) {
+Widget _wrap(Widget child, {EnergyUnit unit = EnergyUnit.kcal}) {
   return ChangeNotifierProvider(
-    create: (_) => EnergyUnitProvider(usesKilojoules: false),
+    create: (_) => EnergyUnitProvider(energyUnit: unit),
     child: MaterialApp(
       localizationsDelegates: const [
         S.delegate,
@@ -80,6 +82,29 @@ void main() {
       intakes: intakes,
     );
   }
+
+  testWidgets('the figures are in Wh when the app is (#1716)', (tester) async {
+    // 300 kcal = 348.7 Wh, 2800 kcal = 3254.2 Wh, 200 kcal = 232.4 Wh.
+    for (final (left, label) in [
+      (300.0, l10nEn.energyLeftLabel),
+      (-300.0, l10nEn.energyTooMuchLabel),
+    ]) {
+      await tester.pumpWidget(
+        _wrap(dashboardWidget(totalKcalLeft: left), unit: EnergyUnit.wh),
+      );
+      await tester.pumpAndSettle();
+      expect(
+        tester
+            .widget<AnimatedFlipCounter>(find.byType(AnimatedFlipCounter).first)
+            .value,
+        349,
+      );
+      expect(find.text('Wh $label'), findsOneWidget);
+      expect(find.textContaining('3254'), findsOneWidget);
+      expect(find.textContaining('232'), findsOneWidget);
+      expect(find.textContaining('kcal'), findsNothing);
+    }
+  });
 
   testWidgets('names the weekday when the goal is its own target (#749)', (
     tester,

@@ -7,8 +7,8 @@ import 'package:opennutritracker/core/presentation/widgets/progress_ring.dart';
 import 'package:opennutritracker/core/styles/app_palette.dart';
 import 'package:opennutritracker/core/styles/day_spacing.dart';
 import 'package:opennutritracker/core/styles/dimens.dart';
-import 'package:opennutritracker/core/utils/calc/unit_calc.dart';
 import 'package:opennutritracker/core/utils/energy_macros_visibility.dart';
+import 'package:opennutritracker/core/utils/energy_unit.dart';
 import 'package:opennutritracker/core/utils/energy_unit_provider.dart';
 import 'package:opennutritracker/core/utils/weekday_name.dart';
 import 'package:opennutritracker/features/home/domain/entity/nutrient_contribution_entity.dart';
@@ -89,10 +89,11 @@ class _DashboardWidgetState extends State<DashboardWidget> {
 
     double kcalValue = 0;
     double gaugeValue = 0;
-    final usesKilojoules = context.watch<EnergyUnitProvider>().usesKilojoules;
-    String kcalLabelText = usesKilojoules
-        ? '${S.of(context).kjLabel} ${S.of(context).energyLeftLabel}'
-        : S.of(context).kcalLeftLabel;
+    final energyUnit = context.watch<EnergyUnitProvider>().energyUnit;
+    final unitLabel = energyUnit.label(S.of(context));
+    String kcalLabelText = energyUnit == EnergyUnit.kcal
+        ? S.of(context).kcalLeftLabel
+        : '$unitLabel ${S.of(context).energyLeftLabel}';
 
     if (widget.totalKcalLeft > widget.totalKcalDaily) {
       kcalValue = widget.totalKcalDaily;
@@ -100,21 +101,17 @@ class _DashboardWidgetState extends State<DashboardWidget> {
     } else if (widget.totalKcalLeft < 0) {
       kcalValue = widget.totalKcalLeft.abs();
       gaugeValue = 1;
-      kcalLabelText = usesKilojoules
-          ? '${S.of(context).kjLabel} ${S.of(context).energyTooMuchLabel}'
-          : S.of(context).kcalTooMuchLabel;
+      kcalLabelText = energyUnit == EnergyUnit.kcal
+          ? S.of(context).kcalTooMuchLabel
+          : '$unitLabel ${S.of(context).energyTooMuchLabel}';
     } else {
       kcalValue = widget.totalKcalLeft;
       gaugeValue =
           (widget.totalKcalDaily - widget.totalKcalLeft) / widget.totalKcalDaily;
     }
-    final displayValue = usesKilojoules ? UnitCalc.kcalToKj(kcalValue) : kcalValue;
-    final displaySupplied = usesKilojoules
-        ? UnitCalc.kcalToKj(widget.totalKcalSupplied)
-        : widget.totalKcalSupplied;
-    final displayBurned = usesKilojoules
-        ? UnitCalc.kcalToKj(widget.totalKcalBurned)
-        : widget.totalKcalBurned;
+    final displayValue = energyUnit.fromKcal(kcalValue);
+    final displaySupplied = energyUnit.fromKcal(widget.totalKcalSupplied);
+    final displayBurned = energyUnit.fromKcal(widget.totalKcalBurned);
     final stackMacros = MediaQuery.textScalerOf(context).scale(10) > 13;
     Widget fit(Widget tile) => stackMacros ? tile : Expanded(child: tile);
 

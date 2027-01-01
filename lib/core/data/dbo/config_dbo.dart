@@ -367,6 +367,13 @@ class ConfigDBO extends HiveObject {
   @HiveField(54)
   Map<String, String>? healthExportedDays;
 
+  // #1716: the unit energy is shown in, an `EnergyUnit` index. Device-wide,
+  // like [usesKilojoules], which is written along with it. Null means it was
+  // never chosen since there are three units, so [usesKilojoules] decides.
+  // Field 79 because open changes claim 77 and 78.
+  @HiveField(79)
+  int? energyUnitIndex;
+
   ConfigDBO(
     this.hasAcceptedDisclaimer,
     this.hasAcceptedPolicy,
@@ -432,6 +439,7 @@ class ConfigDBO extends HiveObject {
     this.healthExportEnabled,
     this.healthLastExportAt,
     this.healthExportedDays,
+    this.energyUnitIndex,
   });
 
   factory ConfigDBO.empty() =>

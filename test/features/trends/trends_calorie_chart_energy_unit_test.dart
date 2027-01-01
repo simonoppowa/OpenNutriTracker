@@ -10,6 +10,7 @@ import 'package:opennutritracker/core/domain/usecase/get_user_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_water_intake_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_weight_log_usecase.dart';
 import 'package:opennutritracker/core/utils/calc/unit_calc.dart';
+import 'package:opennutritracker/core/utils/energy_unit.dart';
 import 'package:opennutritracker/core/utils/energy_unit_provider.dart';
 import 'package:opennutritracker/core/utils/locator.dart';
 import 'package:opennutritracker/features/trends/presentation/bloc/trends_bloc.dart';
@@ -82,11 +83,11 @@ TrendsLoaded _loaded(List<TrackedDayEntity> days) {
 
 Future<LineChart> _pumpCaloriesChart(
   WidgetTester tester, {
-  required bool usesKilojoules,
+  required EnergyUnit energyUnit,
 }) async {
   await tester.pumpWidget(
     ChangeNotifierProvider(
-      create: (_) => EnergyUnitProvider(usesKilojoules: usesKilojoules),
+      create: (_) => EnergyUnitProvider(energyUnit: energyUnit),
       child: const MaterialApp(
         localizationsDelegates: [
           S.delegate,
@@ -124,7 +125,7 @@ void main() {
   testWidgets('kJ: today\'s point, tooltip and goal line are in kJ', (
     tester,
   ) async {
-    final chart = await _pumpCaloriesChart(tester, usesKilojoules: true);
+    final chart = await _pumpCaloriesChart(tester, energyUnit: EnergyUnit.kJ);
     final today = chart.data.lineBarsData.first.spots.last;
 
     expect(today.y, closeTo(UnitCalc.kcalToKj(_trackedKcal), 0.001));
@@ -135,10 +136,23 @@ void main() {
     );
   });
 
+  testWidgets('Wh: today\'s point and goal line are in Wh', (tester) async {
+    final chart = await _pumpCaloriesChart(tester, energyUnit: EnergyUnit.wh);
+
+    expect(
+      chart.data.lineBarsData.first.spots.last.y,
+      closeTo(UnitCalc.kcalToWh(_trackedKcal), 0.001),
+    );
+    expect(
+      chart.data.extraLinesData.horizontalLines.single.y,
+      closeTo(UnitCalc.kcalToWh(_goalKcal), 0.001),
+    );
+  });
+
   testWidgets('kcal: today\'s point, tooltip and goal line stay in kcal', (
     tester,
   ) async {
-    final chart = await _pumpCaloriesChart(tester, usesKilojoules: false);
+    final chart = await _pumpCaloriesChart(tester, energyUnit: EnergyUnit.kcal);
     final today = chart.data.lineBarsData.first.spots.last;
 
     expect(today.y, _trackedKcal);
@@ -173,7 +187,7 @@ void main() {
     });
 
     testWidgets('no goal line runs over it', (tester) async {
-      final chart = await _pumpCaloriesChart(tester, usesKilojoules: false);
+      final chart = await _pumpCaloriesChart(tester, energyUnit: EnergyUnit.kcal);
       expect(chart.data.extraLinesData.horizontalLines, isEmpty);
     });
 
@@ -182,7 +196,7 @@ void main() {
     ) async {
       tester.view.physicalSize = const Size(1080, 9000);
       addTearDown(tester.view.reset);
-      await _pumpCaloriesChart(tester, usesKilojoules: false);
+      await _pumpCaloriesChart(tester, energyUnit: EnergyUnit.kcal);
       await closeTrendsPage(tester);
       // Today alone.
       expect(find.text('${l10nEn.trendsBestStreakLabel} 1'), findsOneWidget);
@@ -213,7 +227,7 @@ void main() {
         ]),
       ),
     );
-    final chart = await _pumpCaloriesChart(tester, usesKilojoules: false);
+    final chart = await _pumpCaloriesChart(tester, energyUnit: EnergyUnit.kcal);
     expect(chart.data.extraLinesData.horizontalLines.single.y, _goalKcal);
   });
 }

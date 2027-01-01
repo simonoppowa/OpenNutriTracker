@@ -15,6 +15,7 @@ import 'package:opennutritracker/core/domain/usecase/get_recipe_by_id_usecase.da
 import 'package:opennutritracker/core/domain/usecase/save_recipe_usecase.dart';
 import 'package:opennutritracker/core/styles/app_palette.dart';
 import 'package:opennutritracker/core/styles/app_theme.dart';
+import 'package:opennutritracker/core/utils/energy_unit.dart';
 import 'package:opennutritracker/core/utils/energy_unit_provider.dart';
 import 'package:opennutritracker/core/utils/locator.dart';
 import 'package:opennutritracker/features/add_meal/domain/entity/meal_entity.dart';
@@ -122,7 +123,7 @@ void main() {
     WidgetTester tester,
     Widget screen,
     Object? arguments, {
-    bool kilojoules = false,
+    EnergyUnit energyUnit = EnergyUnit.kcal,
     Locale locale = const Locale('en'),
     double width = 1080,
     double textScale = 1,
@@ -134,7 +135,7 @@ void main() {
     addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
     await tester.pumpWidget(
       ChangeNotifierProvider<EnergyUnitProvider>(
-        create: (_) => EnergyUnitProvider(usesKilojoules: kilojoules),
+        create: (_) => EnergyUnitProvider(energyUnit: energyUnit),
         child: MaterialApp(
           theme: buildAppTheme(AppPalette.light),
           locale: locale,
@@ -158,12 +159,12 @@ void main() {
   Future<void> openBuilder(
     WidgetTester tester,
     List<RecipeIngredientEntity> ingredients, {
-    bool kilojoules = false,
+    EnergyUnit energyUnit = EnergyUnit.kcal,
   }) => pump(
     tester,
     const RecipeBuilderScreen(),
     RecipeBuilderArguments(existing: _recipe(ingredients)),
-    kilojoules: kilojoules,
+    energyUnit: energyUnit,
   );
 
   Future<void> openDetail(WidgetTester tester, RecipeEntity recipe) {
@@ -316,10 +317,18 @@ void main() {
     });
 
     testWidgets('energy is named in kJ for a kJ user', (tester) async {
-      await openBuilder(tester, [_pasta, _sauce], kilojoules: true);
+      await openBuilder(tester, [_pasta, _sauce], energyUnit: EnergyUnit.kJ);
 
       expect(inRow('sauce', l10nEn.energyInUnitLabel('kJ')), findsOneWidget);
       expect(inSummary(l10nEn.energyInUnitLabel('kJ')), findsOneWidget);
+      expect(find.textContaining('kcal'), findsNothing);
+    });
+
+    testWidgets('energy is shown in Wh for a Wh user', (tester) async {
+      await openBuilder(tester, [_pasta], energyUnit: EnergyUnit.wh);
+
+      // 350 kcal is 406.8 Wh.
+      expect(inSummary('407 Wh'), findsOneWidget);
       expect(find.textContaining('kcal'), findsNothing);
     });
 

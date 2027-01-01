@@ -3,6 +3,7 @@ import 'package:logging/logging.dart';
 import 'package:opennutritracker/core/data/dbo/app_theme_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/config_dbo.dart';
 import 'package:opennutritracker/core/utils/demo/demo_profile_name.dart';
+import 'package:opennutritracker/core/utils/energy_unit.dart';
 import 'package:opennutritracker/core/utils/extra_meal_name.dart';
 import 'package:opennutritracker/core/utils/hive_db_provider.dart';
 
@@ -440,8 +441,13 @@ class ConfigDataSource {
     await _update((c) => c.showMicronutrients = show);
   }
 
-  Future<void> setConfigUsesKilojoules(bool usesKilojoules) async {
-    await _update((c) => c.usesKilojoules = usesKilojoules);
+  /// Writes the older kJ switch as well, which is what an app version from
+  /// before the third unit reads. Wh is kcal there.
+  Future<void> setConfigEnergyUnit(EnergyUnit energyUnit) async {
+    await _update((c) {
+      c.energyUnitIndex = energyUnit.index;
+      c.usesKilojoules = energyUnit == EnergyUnit.kJ;
+    });
   }
 
   Future<void> setConfigDefaultToRawFoodUnits(bool value) async {

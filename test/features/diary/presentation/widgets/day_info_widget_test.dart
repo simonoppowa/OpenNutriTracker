@@ -10,6 +10,7 @@ import 'package:opennutritracker/core/domain/entity/intake_type_entity.dart';
 import 'package:opennutritracker/core/domain/entity/profile_entity.dart';
 import 'package:opennutritracker/core/domain/entity/tracked_day_entity.dart';
 import 'package:opennutritracker/core/domain/usecase/get_profiles_usecase.dart';
+import 'package:opennutritracker/core/utils/energy_unit.dart';
 import 'package:opennutritracker/core/utils/energy_unit_provider.dart';
 import 'package:opennutritracker/features/add_meal/domain/entity/meal_entity.dart';
 import 'package:opennutritracker/features/add_meal/domain/entity/meal_nutriments_entity.dart';
@@ -94,9 +95,10 @@ Future<void> _pumpOmadDay(
   DateTime? currentDay,
   TrackedDayEntity? trackedDay,
   Locale locale = const Locale('en'),
+  EnergyUnit energyUnit = EnergyUnit.kcal,
 }) async {
   await tester.pumpWidget(ChangeNotifierProvider<EnergyUnitProvider>(
-    create: (_) => EnergyUnitProvider(),
+    create: (_) => EnergyUnitProvider(energyUnit: energyUnit),
     child: MaterialApp(
       locale: locale,
       // The Global delegates also load the date symbols, as in `main.dart`.
@@ -227,6 +229,25 @@ void main() {
     expect(find.text(l10nEn.diaryNoGoalForDayLabel), findsOneWidget);
     expect(find.text('20 g'), findsOneWidget);
     expect(find.textContaining('/0'), findsNothing);
+  });
+
+  testWidgets('the day total and its goal are in Wh when the app is (#1716)',
+      (WidgetTester tester) async {
+    await _pumpOmadDay(
+      tester,
+      breakfastIntake: const [],
+      energyUnit: EnergyUnit.wh,
+      trackedDay: TrackedDayEntity(
+        day: DateTime(2026, 6, 15),
+        calorieGoal: 2000,
+        caloriesTracked: 200,
+      ),
+    );
+    await tester.pump(const Duration(seconds: 2));
+
+    // 200 kcal is 232.4 Wh, 2000 kcal is 2324.4 Wh.
+    expect(find.text('232/2324 Wh'), findsOneWidget);
+    expect(find.textContaining('kcal'), findsNothing);
   });
 
   // #1305: showing the entry is half the fix; it must also be deletable

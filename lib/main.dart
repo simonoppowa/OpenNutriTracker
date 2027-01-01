@@ -36,6 +36,7 @@ import 'package:opennutritracker/core/utils/startup_failure.dart';
 import 'package:opennutritracker/core/utils/navigation_options.dart';
 import 'package:opennutritracker/core/utils/compact_layout_provider.dart';
 import 'package:opennutritracker/core/utils/energy_macros_visibility.dart';
+import 'package:opennutritracker/core/utils/energy_unit.dart';
 import 'package:opennutritracker/core/utils/energy_unit_provider.dart';
 import 'package:opennutritracker/core/utils/locale_provider.dart';
 import 'package:opennutritracker/core/utils/theme_mode_provider.dart';
@@ -250,7 +251,7 @@ Future<void> _startApp() async {
   final hasAcceptedAnonymousData = await configRepo
       .getConfigHasAcceptedAnonymousData();
   final savedAppTheme = await configRepo.getConfigAppTheme();
-  final savedUsesKilojoules = config.usesKilojoules;
+  final savedEnergyUnit = config.energyUnit;
   final savedUseMaterialYou = config.useMaterialYou;
   final savedAccentColor = config.accentColor;
   final savedShowEnergyAndMacros = config.showEnergyAndMacros;
@@ -264,7 +265,7 @@ Future<void> _startApp() async {
       isUserInitialized,
       savedAppTheme,
       savedLocale,
-      savedUsesKilojoules,
+      savedEnergyUnit,
       savedUseMaterialYou,
       savedAccentColor,
       showEnergyAndMacros: savedShowEnergyAndMacros,
@@ -276,7 +277,7 @@ Future<void> _startApp() async {
       isUserInitialized,
       savedAppTheme,
       savedLocale,
-      savedUsesKilojoules,
+      savedEnergyUnit,
       savedUseMaterialYou,
       savedAccentColor,
       showEnergyAndMacros: savedShowEnergyAndMacros,
@@ -289,7 +290,7 @@ Future<void> _runAppWithSentryReporting(
   bool isUserInitialized,
   AppThemeEntity savedAppTheme,
   Locale? savedLocale,
-  bool savedUsesKilojoules,
+  EnergyUnit savedEnergyUnit,
   bool savedUseMaterialYou,
   int? savedAccentColor, {
   required bool showEnergyAndMacros,
@@ -301,7 +302,7 @@ Future<void> _runAppWithSentryReporting(
       isUserInitialized,
       savedAppTheme,
       savedLocale,
-      savedUsesKilojoules,
+      savedEnergyUnit,
       savedUseMaterialYou,
       savedAccentColor,
       showEnergyAndMacros: showEnergyAndMacros,
@@ -314,7 +315,7 @@ void runAppWithChangeNotifiers(
   bool userInitialized,
   AppThemeEntity savedAppTheme,
   Locale? savedLocale,
-  bool savedUsesKilojoules,
+  EnergyUnit savedEnergyUnit,
   bool savedUseMaterialYou,
   int? savedAccentColor, {
   // Required, so no caller can start the app with hidden figures showing.
@@ -339,7 +340,7 @@ void runAppWithChangeNotifiers(
         ),
       ),
       ChangeNotifierProvider(
-        create: (_) => EnergyUnitProvider(usesKilojoules: savedUsesKilojoules),
+        create: (_) => EnergyUnitProvider(energyUnit: savedEnergyUnit),
       ),
       ChangeNotifierProvider(
         create: (_) =>

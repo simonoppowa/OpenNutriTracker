@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:opennutritracker/core/domain/entity/physical_activity_entity.dart';
 import 'package:opennutritracker/core/domain/entity/user_activity_entity.dart';
 import 'package:opennutritracker/core/presentation/widgets/edit_activity_dialog.dart';
+import 'package:opennutritracker/core/utils/energy_unit.dart';
 import 'package:opennutritracker/core/utils/energy_unit_provider.dart';
 import 'package:opennutritracker/generated/l10n.dart';
 import 'package:provider/provider.dart';
@@ -42,13 +43,13 @@ class _Closed {
 Future<_Closed> _open(
   WidgetTester tester,
   UserActivityEntity activity, {
-  bool usesKilojoules = false,
+  EnergyUnit energyUnit = EnergyUnit.kcal,
   double textScale = 1,
 }) async {
   final closed = _Closed();
   await tester.pumpWidget(
     ChangeNotifierProvider(
-      create: (_) => EnergyUnitProvider(usesKilojoules: usesKilojoules),
+      create: (_) => EnergyUnitProvider(energyUnit: energyUnit),
       child: MaterialApp(
         localizationsDelegates: S.localizationsDelegates,
         supportedLocales: S.supportedLocales,
@@ -89,21 +90,22 @@ String _text(WidgetTester tester) =>
     tester.widget<TextField>(_field).controller!.text;
 
 void main() {
-  for (final (name, activity, kj, shown) in [
-    ('whole minutes', _ride(30), false, '30'),
-    ('12.5 minutes', _ride(12.5), false, '12.5'),
-    ('half a minute', _ride(0.5), false, '0.5'),
-    ('a second', _ride(1 / 60), false, '0.02'),
-    ('less than shown', _ride(0.004), false, '0'),
-    ('a long tail of minutes', _ride(37 + 1 / 3), false, '37.33'),
-    ('whole kcal', _custom(200), false, '200'),
-    ('150.75 kcal', _custom(150.75), false, '150.75'),
-    ('200 kcal as kJ', _custom(200), true, '836.8'),
-    ('1500 kJ typed before', _custom(1500 / 4.184), true, '1500'),
+  for (final (name, activity, unit, shown) in [
+    ('whole minutes', _ride(30), EnergyUnit.kcal, '30'),
+    ('12.5 minutes', _ride(12.5), EnergyUnit.kcal, '12.5'),
+    ('half a minute', _ride(0.5), EnergyUnit.kcal, '0.5'),
+    ('a second', _ride(1 / 60), EnergyUnit.kcal, '0.02'),
+    ('less than shown', _ride(0.004), EnergyUnit.kcal, '0'),
+    ('a long tail of minutes', _ride(37 + 1 / 3), EnergyUnit.kcal, '37.33'),
+    ('whole kcal', _custom(200), EnergyUnit.kcal, '200'),
+    ('150.75 kcal', _custom(150.75), EnergyUnit.kcal, '150.75'),
+    ('200 kcal as kJ', _custom(200), EnergyUnit.kJ, '836.8'),
+    ('200 kcal as Wh', _custom(200), EnergyUnit.wh, '232.44'),
+    ('1500 kJ typed before', _custom(1500 / 4.184), EnergyUnit.kJ, '1500'),
   ]) {
     testWidgets('$name: shows $shown, and OK without a change stores '
         'nothing', (tester) async {
-      final closed = await _open(tester, activity, usesKilojoules: kj);
+      final closed = await _open(tester, activity, energyUnit: unit);
       expect(_text(tester), shown);
 
       await _tapOk(tester);
@@ -125,14 +127,16 @@ void main() {
   });
 
   for (final typed in ['12.5', '12,5']) {
-    for (final (name, activity, kj, result) in [
-      ('minutes', _ride(30), false, 12.5),
-      ('minutes with kJ on', _ride(30), true, 12.5),
-      ('kcal', _custom(200), false, 12.5),
-      ('kJ', _custom(200), true, 12.5 / 4.184),
+    for (final (name, activity, unit, result) in [
+      ('minutes', _ride(30), EnergyUnit.kcal, 12.5),
+      ('minutes with kJ on', _ride(30), EnergyUnit.kJ, 12.5),
+      ('kcal', _custom(200), EnergyUnit.kcal, 12.5),
+      ('kJ', _custom(200), EnergyUnit.kJ, 12.5 / 4.184),
+      ('minutes with Wh on', _ride(30), EnergyUnit.wh, 12.5),
+      ('Wh', _custom(200), EnergyUnit.wh, 45 / 4.184),
     ]) {
       testWidgets('$typed is read as $name', (tester) async {
-        final closed = await _open(tester, activity, usesKilojoules: kj);
+        final closed = await _open(tester, activity, energyUnit: unit);
         await tester.enterText(_field, typed);
         await _tapOk(tester);
 
@@ -142,10 +146,11 @@ void main() {
     }
   }
 
-  for (final (name, activity, kj) in [
-    ('minutes', _ride(30), false),
-    ('kcal', _custom(200), false),
-    ('kJ', _custom(200), true),
+  for (final (name, activity, unit) in [
+    ('minutes', _ride(30), EnergyUnit.kcal),
+    ('kcal', _custom(200), EnergyUnit.kcal),
+    ('kJ', _custom(200), EnergyUnit.kJ),
+    ('Wh', _custom(200), EnergyUnit.wh),
   ]) {
     for (final (kind, typed, error) in [
       ('empty', '', _invalid),
@@ -157,7 +162,7 @@ void main() {
     ]) {
       testWidgets('$name, $kind: says so, stays open, and takes a corrected '
           'amount', (tester) async {
-        final closed = await _open(tester, activity, usesKilojoules: kj);
+        final closed = await _open(tester, activity, energyUnit: unit);
         await tester.enterText(_field, typed);
         await tester.pumpAndSettle();
         await _tapOk(tester);
@@ -172,7 +177,10 @@ void main() {
         await _tapOk(tester);
 
         expect(_dialog, findsNothing);
-        expect(closed.result, closeTo(kj ? 45 / 4.184 : 45, 1e-9));
+        expect(closed.result, closeTo(
+            activity.physicalActivityEntity.isCustom ? unit.toKcal(45) : 45,
+            1e-9,
+          ));
       });
     }
   }

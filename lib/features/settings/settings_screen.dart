@@ -24,6 +24,7 @@ import 'package:opennutritracker/core/utils/app_locale_sync.dart';
 import 'package:opennutritracker/core/utils/navigation_options.dart';
 import 'package:opennutritracker/core/utils/compact_layout_provider.dart';
 import 'package:opennutritracker/core/utils/energy_macros_visibility.dart';
+import 'package:opennutritracker/core/utils/energy_unit.dart';
 import 'package:opennutritracker/core/utils/energy_unit_provider.dart';
 import 'package:opennutritracker/core/utils/hive_db_provider.dart';
 import 'package:opennutritracker/core/utils/locator.dart';
@@ -302,11 +303,13 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     palette: palette,
                     icon: Icons.local_fire_department_rounded,
                     title: S.of(context).settingsEnergyUnitLabel,
-                    subtitle: state.usesKilojoules
-                        ? S.of(context).energyUnitKjLabel
-                        : S.of(context).energyUnitKcalLabel,
+                    subtitle: switch (state.energyUnit) {
+                      EnergyUnit.kcal => S.of(context).energyUnitKcalLabel,
+                      EnergyUnit.kJ => S.of(context).energyUnitKjLabel,
+                      EnergyUnit.wh => S.of(context).energyUnitWhLabel,
+                    },
                     onTap: () =>
-                        _showEnergyUnitDialog(context, state.usesKilojoules),
+                        _showEnergyUnitDialog(context, state.energyUnit),
                   ),
                   // #1126: opt out of the serving-first default so the
                   // meal-detail dropdown lands on the food unit (g, oz,
@@ -359,9 +362,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     identifier: 'settings-kcal-adjustment',
                     palette: palette,
                     icon: Icons.calculate_rounded,
-                    title: state.usesKilojoules
-                        ? S.of(context).settingsKjGoalLabel
-                        : S.of(context).settingsKcalGoalLabel,
+                    title: switch (state.energyUnit) {
+                      EnergyUnit.kcal => S.of(context).settingsKcalGoalLabel,
+                      EnergyUnit.kJ => S.of(context).settingsKjGoalLabel,
+                      EnergyUnit.wh => S.of(context).settingsWhGoalLabel,
+                    },
                     onTap: () => _showKcalAdjustmentDialog(
                       context,
                       state.energyEquation,
@@ -1192,12 +1197,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
     }
   }
 
-  // #177: Pick between kilocalories (default) and kilojoules for the
-  // energy display unit. Internal storage stays in kcal; this only
+  // #177, #1716: Pick between kilocalories (default), kilojoules and
+  // watt-hours for the energy display unit. Internal storage stays in kcal; this only
   // toggles how energy is rendered everywhere it appears.
   void _showEnergyUnitDialog(
     BuildContext context,
-    bool currentUsesKilojoules,
+    EnergyUnit currentEnergyUnit,
   ) async {
     // Looked up now: Settings may be gone once the choice is stored, and the
     // rest of the app still has to follow it.
@@ -1205,7 +1210,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
       context,
       listen: false,
     );
-    bool selectedUsesKilojoules = currentUsesKilojoules;
+    EnergyUnit selectedEnergyUnit = currentEnergyUnit;
     final shouldUpdate = await showDialog<bool?>(
       context: context,
       builder: (context) {
@@ -1218,23 +1223,27 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   BuildContext context,
                   void Function(void Function()) setState,
                 ) {
-                  return RadioGroup<bool>(
-                    groupValue: selectedUsesKilojoules,
+                  return RadioGroup<EnergyUnit>(
+                    groupValue: selectedEnergyUnit,
                     onChanged: (value) {
                       setState(() {
-                        selectedUsesKilojoules = value ?? false;
+                        selectedEnergyUnit = value ?? EnergyUnit.kcal;
                       });
                     },
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        RadioListTile<bool>(
+                        RadioListTile<EnergyUnit>(
                           title: Text(S.of(context).energyUnitKcalLabel),
-                          value: false,
+                          value: EnergyUnit.kcal,
                         ),
-                        RadioListTile<bool>(
+                        RadioListTile<EnergyUnit>(
                           title: Text(S.of(context).energyUnitKjLabel),
-                          value: true,
+                          value: EnergyUnit.kJ,
+                        ),
+                        RadioListTile<EnergyUnit>(
+                          title: Text(S.of(context).energyUnitWhLabel),
+                          value: EnergyUnit.wh,
                         ),
                       ],
                     ),
@@ -1255,10 +1264,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
       },
     );
     if (shouldUpdate == true) {
-      await _storeAndReload(
-        _settingsBloc.setUsesKilojoules(selectedUsesKilojoules),
-      );
-      energyUnitProvider.updateUsesKilojoules(selectedUsesKilojoules);
+      await _storeAndReload(_settingsBloc.setEnergyUnit(selectedEnergyUnit));
+      energyUnitProvider.updateEnergyUnit(selectedEnergyUnit);
     }
   }
 

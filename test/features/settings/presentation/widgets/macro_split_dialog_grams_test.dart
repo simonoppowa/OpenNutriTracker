@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:opennutritracker/core/utils/calc/macro_calc.dart';
+import 'package:opennutritracker/core/utils/energy_unit.dart';
 import 'package:opennutritracker/core/utils/energy_unit_provider.dart';
 import 'package:opennutritracker/core/utils/locator.dart';
 import 'package:opennutritracker/features/home/presentation/bloc/home_bloc.dart';
@@ -87,9 +88,9 @@ void main() {
   Future<void> open(
     WidgetTester tester,
     _FakeSettingsBloc bloc, {
-    bool usesKj = false,
+    EnergyUnit energyUnit = EnergyUnit.kcal,
   }) async {
-    final energy = EnergyUnitProvider(usesKilojoules: usesKj);
+    final energy = EnergyUnitProvider(energyUnit: energyUnit);
     await tester.pumpWidget(
       ChangeNotifierProvider<EnergyUnitProvider>.value(
         value: energy,
@@ -242,12 +243,29 @@ void main() {
         inGrams: true,
         grams: (carbs: 20, protein: 120, fat: 140),
       ),
-      usesKj: true,
+      energyUnit: EnergyUnit.kJ,
     );
 
     // 1820 kcal = 7615 kJ, 2000 kcal = 8368 kJ.
     expect(
       find.text(l10nEn.macroGoalGramsEnergySum('7615', '8368', 'kJ')),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('the energy line uses Wh when the app does', (tester) async {
+    await open(
+      tester,
+      _FakeSettingsBloc(
+        inGrams: true,
+        grams: (carbs: 20, protein: 120, fat: 140),
+      ),
+      energyUnit: EnergyUnit.wh,
+    );
+
+    // 1820 kcal = 2115 Wh, 2000 kcal = 2324 Wh.
+    expect(
+      find.text(l10nEn.macroGoalGramsEnergySum('2115', '2324', 'Wh')),
       findsOneWidget,
     );
   });

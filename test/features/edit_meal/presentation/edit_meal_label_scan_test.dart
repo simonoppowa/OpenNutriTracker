@@ -18,6 +18,7 @@ import 'package:opennutritracker/core/domain/entity/config_entity.dart';
 import 'package:opennutritracker/core/domain/entity/intake_type_entity.dart';
 import 'package:opennutritracker/core/domain/usecase/get_config_usecase.dart';
 import 'package:opennutritracker/core/utils/ai_credential_storage.dart';
+import 'package:opennutritracker/core/utils/energy_unit.dart';
 import 'package:opennutritracker/core/utils/energy_unit_provider.dart';
 import 'package:opennutritracker/features/add_meal/domain/entity/meal_entity.dart';
 import 'package:opennutritracker/features/add_meal/domain/entity/meal_nutriments_entity.dart';
@@ -94,7 +95,11 @@ void main() {
   );
 
   /// Opens the editor the way the custom meal list does (`editOnly`).
-  Future<void> pumpEditor(WidgetTester tester, MealEntity meal) async {
+  Future<void> pumpEditor(
+    WidgetTester tester,
+    MealEntity meal, {
+    EnergyUnit energyUnit = EnergyUnit.kcal,
+  }) async {
     dataSource.library.add(MealDBO.fromMealEntity(meal));
     tester.view.physicalSize = const Size(1080, 2400);
     tester.view.devicePixelRatio = 1.0;
@@ -102,7 +107,7 @@ void main() {
 
     await tester.pumpWidget(
       ChangeNotifierProvider<EnergyUnitProvider>(
-        create: (_) => EnergyUnitProvider(),
+        create: (_) => EnergyUnitProvider(energyUnit: energyUnit),
         child: MaterialApp(
           localizationsDelegates: const [S.delegate],
           supportedLocales: S.supportedLocales,
@@ -250,6 +255,19 @@ void main() {
 
     expect(saved.energyKcal100, 350);
     expect(saved.fat100, 8);
+  });
+
+  testWidgets('the energy of a label shows in the picked unit and saves in '
+      'kcal', (tester) async {
+    registerLabels(aiOn);
+    await pumpEditor(tester, meal(), energyUnit: EnergyUnit.wh);
+
+    readInto(tester, const NutritionLabelReading(per100: {'energyKcal': 350}));
+    await tester.pumpAndSettle();
+    final shown = tester.widget<TextField>(field(l10nEn.mealEnergyLabel));
+    expect(shown.controller!.text, '406.8');
+
+    expect((await save(tester)).energyKcal100, 350);
   });
 
   testWidgets('the totals of a serving without a weight are cleared', (
