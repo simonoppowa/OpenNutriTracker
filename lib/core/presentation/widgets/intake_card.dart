@@ -3,6 +3,8 @@ import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_cache_manager/flutter_cache_manager.dart';
 import 'package:intl/intl.dart';
+import 'package:opennutritracker/core/data/data_source/custom_meal_data_source.dart';
+import 'package:opennutritracker/core/data/data_source/recipe_data_source.dart';
 import 'package:opennutritracker/core/domain/entity/intake_entity.dart';
 import 'package:opennutritracker/core/presentation/widgets/ai_estimate_label.dart';
 import 'package:opennutritracker/core/presentation/widgets/app_card.dart';
@@ -475,7 +477,11 @@ class _Amount extends StatelessWidget {
 /// The leading thumbnail: a user photo, the remote OFF/FDC image, or a soft
 /// fallback chip — the food's emoji for an FDC base food, as in search
 /// (#1288), else a food icon — clipped to a rounded square.
-class _Thumbnail extends StatelessWidget {
+///
+/// The photo is the one the custom meal or recipe has now, also when it was
+/// added, replaced or removed after logging. The portion and the nutrition
+/// stay as logged.
+class _Thumbnail extends StatefulWidget {
   final IntakeEntity intake;
   final AppPalette palette;
   final double size;
@@ -487,20 +493,90 @@ class _Thumbnail extends StatelessWidget {
   });
 
   @override
-  Widget build(BuildContext context) {
+  State<_Thumbnail> createState() => _ThumbnailState();
+}
+
+class _ThumbnailState extends State<_Thumbnail> {
+  late Stream<void> _libraryChanges;
+
+  MealEntity get _meal => widget.intake.meal;
+
+  // The card is also shown where no library is set up, such as in tests.
+  CustomMealDataSource? get _customMeals =>
+      locator.isRegistered<CustomMealDataSource>()
+      ? locator<CustomMealDataSource>()
+      : null;
+
+  RecipeDataSource? get _recipes => locator.isRegistered<RecipeDataSource>()
+      ? locator<RecipeDataSource>()
+      : null;
+
+  @override
+  void initState() {
+    super.initState();
+    _watchLibrary();
+  }
+
+  @override
+  void didUpdateWidget(_Thumbnail oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.intake.meal.source != _meal.source) _watchLibrary();
+  }
+
+  void _watchLibrary() => _libraryChanges =
+      switch (_meal.source) {
+        MealSourceEntity.recipe => _recipes?.watch(),
+        MealSourceEntity.custom => _customMeals?.watch(),
+        _ => null,
+      } ??
+      const Stream.empty();
+
+  /// The photo in the library, or the logged one once the meal is deleted.
+  ({String? local, String? remote}) _photo() {
+    final logged = (local: _meal.localImagePath, remote: _meal.mainImageUrl);
+    switch (_meal.source) {
+      case MealSourceEntity.recipe:
+        final recipe = _meal.code == null
+            ? null
+            : _recipes?.getRecipeById(_meal.code!);
+        return recipe == null
+            ? logged
+            : (local: recipe.imagePath, remote: null);
+      case MealSourceEntity.custom:
+        final key = _meal.code ?? _meal.name;
+        if (key == null) return logged;
+        for (final saved in _customMeals?.getAllCustomMeals() ?? const []) {
+          if ((saved.code ?? saved.name) == key) {
+            return (local: saved.localImagePath, remote: saved.mainImageUrl);
+          }
+        }
+        return logged;
+      default:
+        return logged;
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => StreamBuilder<void>(
+    stream: _libraryChanges,
+    builder: (_, _) => _buildPhoto(),
+  );
+
+  Widget _buildPhoto() {
+    final photo = _photo();
     Widget content;
-    if (intake.meal.localImagePath != null) {
+    if (photo.local != null) {
       // A deleted photo shows the same placeholder as no photo, rather
       // than an empty square (#675).
       content = UserImage(
-        storedPath: intake.meal.localImagePath!,
+        storedPath: photo.local!,
         thumbnail: true,
         fallback: _fallback(),
       );
-    } else if (intake.meal.mainImageUrl != null) {
+    } else if (photo.remote != null) {
       content = CachedNetworkImage(
         cacheManager: locator<CacheManager>(),
-        imageUrl: intake.meal.mainImageUrl ?? "",
+        imageUrl: photo.remote!,
         fit: BoxFit.cover,
         errorWidget: (context, url, error) => _fallback(),
         placeholder: (context, url) => _fallback(),
@@ -511,8 +587,8 @@ class _Thumbnail extends StatelessWidget {
     return ClipRRect(
       borderRadius: BorderRadius.circular(Dimens.radiusS),
       child: SizedBox(
-        width: size,
-        height: size,
+        width: widget.size,
+        height: widget.size,
         child: content,
       ),
     );
@@ -521,11 +597,11 @@ class _Thumbnail extends StatelessWidget {
   Widget _fallback() {
     // Same rule as MealItemCard: only FDC base foods, whose head noun names
     // the food, get an emoji; branded OFF products keep the icon.
-    final emoji = intake.meal.source == MealSourceEntity.fdc
-        ? resolveFoodEmoji(intake.meal.name)
+    final emoji = _meal.source == MealSourceEntity.fdc
+        ? resolveFoodEmoji(_meal.name)
         : null;
     return Container(
-      color: palette.surfaceMuted,
+      color: widget.palette.surfaceMuted,
       alignment: Alignment.center,
       child: emoji != null
           ? ExcludeSemantics(
@@ -537,7 +613,11 @@ class _Thumbnail extends StatelessWidget {
                 textScaler: TextScaler.noScaling,
               ),
             )
-          : Icon(Icons.restaurant_rounded, color: palette.textMuted, size: 24),
+          : Icon(
+              Icons.restaurant_rounded,
+              color: widget.palette.textMuted,
+              size: 24,
+            ),
     );
   }
 }

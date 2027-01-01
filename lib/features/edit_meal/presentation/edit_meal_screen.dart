@@ -1178,9 +1178,13 @@ class _EditMealScreenState extends State<EditMealScreen> {
 
       // Persist custom meal template (#267). Skipped for one-off entries
       // (#249) when the user has turned off "Save for next time" — the
-      // intake itself is still logged below, but no template is kept.
+      // intake itself is still logged below, but no template is kept. A
+      // corrected database food is kept too, as a custom meal (#506); recipes
+      // have a library of their own. An AI estimate is not: as a custom meal
+      // it would no longer say that it is one (#1640).
       final shouldPersistTemplate =
-          _mealEntity.source == MealSourceEntity.custom &&
+          _mealEntity.source != MealSourceEntity.recipe &&
+          !_mealEntity.isAiEstimate &&
           (_editOnly || _saveForLater);
 
       final MealEntity newMealEntity;
@@ -1239,6 +1243,7 @@ class _EditMealScreenState extends State<EditMealScreen> {
           vitaminDText: _nutrientScaler.textOf(_vitaminDTextController),
           vitaminB12Text: _nutrientScaler.textOf(_vitaminB12TextController),
           countedInServings: weight == null,
+          asOwnFood: shouldPersistTemplate,
           barcodeOverride: rawBarcode,
           localImagePathOverride: _image.pathToSave(
             keepStored: !shouldPersistTemplate,
@@ -1438,6 +1443,7 @@ class _EditMealScreenState extends State<EditMealScreen> {
           vitaminDText: vitaminDText,
           vitaminB12Text: vitaminB12Text,
           countedInServings: countsServings,
+          asOwnFood: shouldPersistTemplate,
           barcodeOverride: rawBarcode,
           localImagePathOverride: _image.pathToSave(
             keepStored: !shouldPersistTemplate,

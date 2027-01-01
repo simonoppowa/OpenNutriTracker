@@ -1,5 +1,6 @@
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_cache_manager/flutter_cache_manager.dart';
 import 'package:logging/logging.dart';
@@ -55,6 +56,9 @@ class _MealDetailScreenState extends State<MealDetailScreen> {
 
   late MealDetailBloc _mealDetailBloc;
   final _scrollController = ScrollController();
+
+  /// How tall the sheet with the amount and Add is right now.
+  final _sheetHeight = ValueNotifier<double>(0);
 
   late MealEntity meal;
   late DateTime _day;
@@ -122,6 +126,7 @@ class _MealDetailScreenState extends State<MealDetailScreen> {
   void dispose() {
     _scrollController.removeListener(_handleScroll);
     _scrollController.dispose();
+    _sheetHeight.dispose();
     quantityTextController.dispose();
     super.dispose();
   }
@@ -511,7 +516,10 @@ class _MealDetailScreenState extends State<MealDetailScreen> {
           // leave Add behind the home indicator. Hand it the screen's insets
           // back: its surface still paints behind the indicator, its content
           // sits above it.
-          bottomSheet: MediaQuery(data: MediaQuery.of(context), child: sheet),
+          bottomSheet: MediaQuery(
+            data: MediaQuery.of(context),
+            child: _HeightReporter(height: _sheetHeight, child: sheet),
+          ),
         ),
       ),
     );
@@ -617,18 +625,15 @@ class _MealDetailScreenState extends State<MealDetailScreen> {
               child: ClipRRect(
                 borderRadius: BorderRadius.circular(80),
                 child: GestureDetector(
-                  // The full-screen viewer only loads remote images, so a
-                  // tap opens it for those alone.
-                  onTap: meal.localImagePath != null
-                      ? null
-                      : () {
-                          Navigator.of(context).pushNamed(
-                            NavigationOptions.imageFullScreenRoute,
-                            arguments: ImageFullScreenArguments(
-                              meal.mainImageUrl ?? "",
-                            ),
-                          );
-                        },
+                  onTap: () {
+                    Navigator.of(context).pushNamed(
+                      NavigationOptions.imageFullScreenRoute,
+                      arguments: ImageFullScreenArguments(
+                        meal.mainImageUrl ?? "",
+                        localImagePath: meal.localImagePath,
+                      ),
+                    );
+                  },
                   child: Hero(
                     tag: ImageFullScreen.fullScreenHeroTag,
                     // A recipe's or custom meal's own photo fills the slot
@@ -749,17 +754,22 @@ class _MealDetailScreenState extends State<MealDetailScreen> {
                   const SizedBox(height: 32.0),
                   MealInfoButton(
                     url: meal.url,
-                    source: meal.source,
+                    source: meal.creditedSource,
                     backendSource: meal.backendSource,
                   ),
                   FoodSourceAttribution(backendSource: meal.backendSource),
                   MealRefreshButton(meal: meal, bloc: _mealDetailBloc),
-                  meal.source == MealSourceEntity.off
+                  meal.creditedSource == MealSourceEntity.off
                       ? const Column(
                           children: [SizedBox(height: 32), OffDisclaimer()],
                         )
                       : const SizedBox(),
-                  const SizedBox(height: 200.0), // height added to scroll
+                  // Lets the page scroll clear of the sheet that covers its
+                  // end, however many chips and buttons that has.
+                  ValueListenableBuilder(
+                    valueListenable: _sheetHeight,
+                    builder: (_, height, _) => SizedBox(height: height),
+                  ),
                 ],
               ),
             ),
@@ -799,6 +809,33 @@ class _MealDetailScreenState extends State<MealDetailScreen> {
         curve: Curves.easeInOut,
       );
     }
+  }
+}
+
+/// Writes the laid-out height of [child] to [height].
+class _HeightReporter extends SingleChildRenderObjectWidget {
+  final ValueNotifier<double> height;
+
+  const _HeightReporter({required this.height, required Widget super.child});
+
+  @override
+  RenderObject createRenderObject(BuildContext context) =>
+      _RenderHeightReporter(height);
+}
+
+class _RenderHeightReporter extends RenderProxyBox {
+  final ValueNotifier<double> _height;
+
+  _RenderHeightReporter(this._height);
+
+  @override
+  void performLayout() {
+    super.performLayout();
+    if (size.height == _height.value) return;
+    // Not during layout: the listener rebuilds a widget.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (attached) _height.value = size.height;
+    });
   }
 }
 

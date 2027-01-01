@@ -373,11 +373,19 @@ class IntakeDataSource {
   /// for the reason in [getRecentlyAddedIntake]. Matched by source and code only, never by name: two foods can
   /// share a name, and a name is not a stable key. One pass over the box,
   /// without sorting or copying it.
+  ///
+  /// A custom food also matches the entries of the database food with its
+  /// code: it is that food, corrected (#506).
   IntakeDBO? getLatestIntakeOfMeal(MealSourceDBO source, String code) {
     IntakeDBO? latest;
     var latestDay = 0;
     for (final intake in _intakeBox.values) {
-      if (intake.meal.source != source || intake.meal.code != code) continue;
+      if (intake.meal.code != code) continue;
+      if (intake.meal.source != source &&
+          (source != MealSourceDBO.custom ||
+              intake.meal.source == MealSourceDBO.recipe)) {
+        continue;
+      }
       final day = _dayNumberOf(intake);
       if (latest == null || day >= latestDay) {
         latest = intake;

@@ -27,6 +27,10 @@ class RecentMealBloc extends Bloc<RecentMealEvent, RecentMealState> {
   /// running waits for that load rather than starting a second one.
   Future<_RecentSnapshot>? _snapshot;
 
+  /// Counts the loads and searches, so that one overtaken by a later one, such
+  /// as the reload on the way back from an edit, does not show its older list.
+  int _generation = 0;
+
   /// The add-meal Recently list: the foods this profile logged, less those
   /// it removed from the list (#1198).
   RecentMealBloc(
@@ -73,12 +77,13 @@ class RecentMealBloc extends Bloc<RecentMealEvent, RecentMealState> {
     String searchString,
     Emitter<RecentMealState> emit,
   ) async {
+    final run = ++_generation;
     // Only blank to the spinner when storage actually has to be read; an
     // in-memory filter is instant and would just flicker.
     if (_snapshot == null) emit(RecentMealLoadingState());
     try {
       final snapshot = await (_snapshot ??= _loadSnapshot());
-      if (emit.isDone) return;
+      if (emit.isDone || run != _generation) return;
       final matches = searchString.trim().isEmpty
           ? snapshot.meals
           : mealsMatchingSearch(snapshot.meals, searchString);
@@ -91,6 +96,7 @@ class RecentMealBloc extends Bloc<RecentMealEvent, RecentMealState> {
         ),
       );
     } catch (error) {
+      if (emit.isDone || run != _generation) return;
       log.severe(error);
       // Forget the failed read so Retry (or the next keystroke) tries again.
       _snapshot = null;

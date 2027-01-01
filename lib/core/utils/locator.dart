@@ -682,7 +682,7 @@ Future<void> initLocator({
     ),
   );
   locator.registerLazySingleton<GetIntakeUsecase>(
-    () => GetIntakeUsecase(locator(), locator(), locator()),
+    () => GetIntakeUsecase(locator(), locator(), locator(), locator()),
   );
   locator.registerLazySingleton<HideRecentMealUsecase>(
     () => HideRecentMealUsecase(locator(), locator()),
