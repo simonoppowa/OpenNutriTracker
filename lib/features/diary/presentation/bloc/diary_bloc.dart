@@ -86,11 +86,21 @@ class DiaryBloc extends Bloc<DiaryEvent, DiaryState> {
     }
 
     on<RefreshDiaryTrackersEvent>((event, emit) async {
-      final trackerCounts = await _trackerCounts();
-      // A load that is running, or that finished meanwhile, reads them itself.
-      final loaded = state;
-      if (loaded is DiaryLoadedState) {
-        emit(loaded.withTrackerCounts(trackerCounts));
+      try {
+        final trackerCounts = await _trackerCounts();
+        // A load that is running, or that finished meanwhile, reads them
+        // itself.
+        final loaded = state;
+        if (loaded is DiaryLoadedState) {
+          emit(loaded.withTrackerCounts(trackerCounts));
+        }
+      } catch (error, stackTrace) {
+        // The calendar stays as it is. During a profile switch the boxes
+        // cannot be read, and the load after it reads the new profile's.
+        Logger(
+          'DiaryBloc',
+        ).severe('Refreshing the custom trackers failed', error, stackTrace);
+        Sentry.captureException(error, stackTrace: stackTrace);
       }
     });
 
