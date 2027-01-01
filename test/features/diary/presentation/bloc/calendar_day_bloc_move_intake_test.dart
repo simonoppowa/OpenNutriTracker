@@ -3,6 +3,7 @@ import 'dart:typed_data';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hive_ce/hive.dart';
 import 'package:opennutritracker/core/data/data_source/config_data_source.dart';
+import 'package:opennutritracker/core/data/data_source/hidden_recent_data_source.dart';
 import 'package:opennutritracker/core/data/data_source/intake_data_source.dart';
 import 'package:opennutritracker/core/data/data_source/recipe_data_source.dart';
 import 'package:opennutritracker/core/data/data_source/tracked_day_data_source.dart';
@@ -47,6 +48,8 @@ class _KcalGoal extends Fake implements GetKcalGoalUsecase {
     UserEntity? userEntity,
     double? totalKcalActivitiesParam,
     double? kcalUserAdjustment,
+    DateTime? day,
+    bool applySchedule = true,
   }) async => 2100;
 }
 
@@ -153,6 +156,7 @@ void main() {
       GetIntakeUsecase(
         intakeRepository,
         RecipeRepository(RecipeDataSource(db)),
+        HiddenRecentDataSource(db),
       ),
       DeleteIntakeUsecase(intakeRepository),
       DeleteUserActivityUsecase(activityRepository, configRepository),
@@ -173,7 +177,7 @@ void main() {
 
   tearDown(() => bloc.close());
 
-  IntakeEntity stored() => IntakeEntity.fromIntakeDBO(intakeBox.values.single);
+  IntakeEntity entry() => IntakeEntity.fromIntakeDBO(intakeBox.values.single);
 
   Future<List<String>> listedOn(DateTime day) async {
     bloc.add(LoadCalendarDayEvent(day));
@@ -191,13 +195,14 @@ void main() {
     );
     final eaten = DateTime(2026, 12, 12, 20);
 
-    final movedTo = await bloc.updateIntakeItem('bar', {
+    final (:stored, :movedTo) = await bloc.updateIntakeItem('bar', {
       'amount': 40.0,
       'dateTime': eaten,
     }, the13th);
 
+    expect(stored, isTrue);
     expect(movedTo, DateTime(2026, 12, 12));
-    expect(stored().dateTime, eaten);
+    expect(entry().dateTime, eaten);
     expect(trackedDayBox.get('2026-12-13')!.caloriesTracked, closeTo(0, 1e-9));
     expect(
       trackedDayBox.get('2026-12-12')!.caloriesTracked,
@@ -210,11 +215,12 @@ void main() {
   test('a day that was never tracked gets a row with goals', () async {
     await intakeRepository.addIntake(_bar(DateTime(2026, 12, 13, 1)));
 
-    final movedTo = await bloc.updateIntakeItem('bar', {
+    final (:stored, :movedTo) = await bloc.updateIntakeItem('bar', {
       'amount': 40.0,
       'dateTime': DateTime(2026, 12, 10, 20),
     }, the13th);
 
+    expect(stored, isTrue);
     expect(movedTo, DateTime(2026, 12, 10));
     final the10th = trackedDayBox.get('2026-12-10')!;
     expect(the10th.caloriesTracked, closeTo(200, 1e-9));
@@ -229,13 +235,14 @@ void main() {
     await intakeRepository.addIntake(_bar(the13th));
     final withTime = DateTime(2026, 12, 13, 20);
 
-    final movedTo = await bloc.updateIntakeItem('bar', {
+    final (:stored, :movedTo) = await bloc.updateIntakeItem('bar', {
       'amount': 40.0,
       'dateTime': withTime,
     }, the13th);
 
+    expect(stored, isTrue);
     expect(movedTo, isNull);
-    expect(stored().dateTime, withTime);
+    expect(entry().dateTime, withTime);
     expect(trackedDayBox.get('2026-12-13')!.caloriesTracked, 200);
     expect(await listedOn(the13th), ['bar']);
   });
@@ -252,11 +259,12 @@ void main() {
       // 01:30 on the 13th is still the diary's 12th.
       final smallHours = DateTime(2026, 12, 13, 1, 30);
 
-      final movedTo = await bloc.updateIntakeItem('bar', {
+      final (:stored, :movedTo) = await bloc.updateIntakeItem('bar', {
         'amount': 40.0,
         'dateTime': smallHours,
       }, the13th);
 
+      expect(stored, isTrue);
       expect(movedTo, DateTime(2026, 12, 12));
       expect(
         trackedDayBox.get('2026-12-13')!.caloriesTracked,

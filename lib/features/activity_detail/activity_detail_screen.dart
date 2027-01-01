@@ -7,9 +7,11 @@ import 'package:opennutritracker/core/domain/entity/user_entity.dart';
 import 'package:opennutritracker/core/presentation/widgets/app_card.dart';
 import 'package:opennutritracker/core/styles/app_palette.dart';
 import 'package:opennutritracker/core/styles/dimens.dart';
-import 'package:opennutritracker/core/utils/calc/unit_calc.dart';
+import 'package:opennutritracker/core/utils/duration_display.dart';
 import 'package:opennutritracker/core/utils/energy_display.dart';
+import 'package:opennutritracker/core/utils/energy_macros_visibility.dart';
 import 'package:opennutritracker/core/utils/energy_unit_provider.dart';
+import 'package:opennutritracker/core/utils/extensions.dart';
 import 'package:opennutritracker/core/utils/locator.dart';
 import 'package:opennutritracker/core/utils/navigation_options.dart';
 import 'package:opennutritracker/core/utils/navigation_predicates.dart';
@@ -22,6 +24,7 @@ import 'package:opennutritracker/features/diary/presentation/bloc/diary_bloc.dar
 import 'package:opennutritracker/features/home/presentation/bloc/home_bloc.dart';
 import 'package:opennutritracker/generated/l10n.dart';
 import 'package:provider/provider.dart';
+import 'package:sentry_flutter/sentry_flutter.dart';
 
 class ActivityDetailScreen extends StatefulWidget {
   const ActivityDetailScreen({super.key});
@@ -41,6 +44,10 @@ class _ActivityDetailScreenState extends State<ActivityDetailScreen> {
   late TextEditingController quantityTextController;
 
   late ActivityDetailBloc _activityDetailBloc;
+
+  /// The energy a template filled in, and the text it filled in. The field
+  /// shows it rounded: read back, 300 kcal as 349 Wh would log 300.3 kcal.
+  (String, double)? _templateEnergy;
 
   late double totalQuantity;
   late double totalKcal;
@@ -77,30 +84,51 @@ class _ActivityDetailScreenState extends State<ActivityDetailScreen> {
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final palette = isDark ? AppPalette.dark : AppPalette.light;
-    return SafeArea(
-      child: Scaffold(
+    // Built here rather than inside the Builder below, so the frames of the
+    // keyboard animation reuse them instead of rebuilding the whole page.
+    final body = SafeArea(
+      top: false,
+      child: BlocBuilder<ActivityDetailBloc, ActivityDetailState>(
+        bloc: _activityDetailBloc,
+        builder: (context, state) {
+          if (state is ActivityDetailInitial) {
+            _activityDetailBloc.add(LoadActivityDetailEvent(activityEntity));
+            return getLoadingContent();
+          } else if (state is ActivityDetailLoadingState) {
+            return getLoadingContent();
+          } else if (state is ActivityDetailLoadedState) {
+            return getLoadedContent(state.totalKcalBurned, state.userEntity);
+          } else {
+            return const SizedBox();
+          }
+        },
+      ),
+    );
+    final sheet = ActivityDetailBottomSheet(
+      onAddButtonPressed: onAddButtonPressed,
+      quantityTextController: quantityTextController,
+      activityEntity: activityEntity,
+      activityDetailBloc: _activityDetailBloc,
+      onTemplateEnergy: (text, kcal) => _templateEnergy = (text, kcal),
+    );
+    // The Scaffold fills the screen so its canvas colour paints behind the
+    // status bar and the home indicator. A SafeArea around it left those
+    // insets unpainted, and they showed black. The pinned SliverAppBar clears
+    // the status bar, and the SafeArea on the body keeps the content clear of
+    // the side insets in landscape.
+    //
+    // The Builder takes the MediaQuery dependency the bottom sheet needs, so
+    // the insets of a moving keyboard do not rebuild this State.
+    return Builder(
+      builder: (context) => Scaffold(
         backgroundColor: palette.canvas,
-        body: BlocBuilder<ActivityDetailBloc, ActivityDetailState>(
-          bloc: _activityDetailBloc,
-          builder: (context, state) {
-            if (state is ActivityDetailInitial) {
-              _activityDetailBloc.add(LoadActivityDetailEvent(activityEntity));
-              return getLoadingContent();
-            } else if (state is ActivityDetailLoadingState) {
-              return getLoadingContent();
-            } else if (state is ActivityDetailLoadedState) {
-              return getLoadedContent(state.totalKcalBurned, state.userEntity);
-            } else {
-              return const SizedBox();
-            }
-          },
-        ),
-        bottomSheet: ActivityDetailBottomSheet(
-          onAddButtonPressed: onAddButtonPressed,
-          quantityTextController: quantityTextController,
-          activityEntity: activityEntity,
-          activityDetailBloc: _activityDetailBloc,
-        ),
+        body: body,
+        // Scaffold strips the bottom padding from the bottom sheet's
+        // MediaQuery, so the sheet's BottomSheetSafeArea would see none and
+        // leave Add behind the home indicator. Hand it the screen's insets
+        // back: its surface still paints behind the indicator, its content
+        // sits above it.
+        bottomSheet: MediaQuery(data: MediaQuery.of(context), child: sheet),
       ),
     );
   }
@@ -113,6 +141,7 @@ class _ActivityDetailScreenState extends State<ActivityDetailScreen> {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final palette = isDark ? AppPalette.dark : AppPalette.light;
     final accent = Theme.of(context).colorScheme.primary;
+    final showEnergy = showsEnergyAndMacros(context);
     final text = Theme.of(context).textTheme;
     return CustomScrollView(
       controller: _scrollController,
@@ -136,6 +165,10 @@ class _ActivityDetailScreenState extends State<ActivityDetailScreen> {
                   child: top > barsHeight - offset && top < barsHeight + offset
                       ? Text(
                           activityEntity.getName(context),
+                          // A named Custom activity re-opened from Recents
+                          // can carry a long user-typed name (#512).
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
                           style: Theme.of(context).textTheme.titleLarge
                               ?.copyWith(
                                 color: Theme.of(context).colorScheme.onSurface,
@@ -168,43 +201,47 @@ class _ActivityDetailScreenState extends State<ActivityDetailScreen> {
               padding: const EdgeInsets.all(Dimens.spacing16),
               child: Column(
                 children: [
-                  AppCard(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: Dimens.spacing20,
-                      vertical: Dimens.spacing16,
-                    ),
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      crossAxisAlignment: CrossAxisAlignment.baseline,
-                      textBaseline: TextBaseline.alphabetic,
-                      children: [
-                        // set Focus
-                        Text(
-                          // For Custom activities the user enters kcal/kJ directly,
-                          // so the leading tilde (which implies an estimate) is
-                          // dropped: the figure on screen is exactly what they
-                          // typed in.
-                          activityEntity.isCustom
-                              ? EnergyDisplay.formatWithUnit(context, totalKcal)
-                              : '~${EnergyDisplay.formatWithUnit(context, totalKcal)}',
-                          style: text.headlineSmall?.copyWith(
-                            fontWeight: FontWeight.w800,
-                            color: palette.textStrong,
-                          ),
-                        ),
-                        // For Custom activities the duration line would just
-                        // mirror the kcal figure, which is confusing — so we
-                        // hide it.
-                        if (!activityEntity.isCustom)
-                          Text(
-                            ' / ${totalQuantity.toInt()} ${S.of(context).minuteShortLabel}',
-                            style: text.titleMedium?.copyWith(
-                              color: palette.textMuted,
+                  // A Custom activity has only its energy to show here.
+                  if (showEnergy || !activityEntity.isCustom)
+                    AppCard(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: Dimens.spacing20,
+                        vertical: Dimens.spacing16,
+                      ),
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        crossAxisAlignment: CrossAxisAlignment.baseline,
+                        textBaseline: TextBaseline.alphabetic,
+                        children: [
+                          // set Focus
+                          if (showEnergy)
+                            Text(
+                              // For Custom activities the user enters kcal/kJ directly,
+                              // so the leading tilde (which implies an estimate) is
+                              // dropped: the figure on screen is exactly what they
+                              // typed in.
+                              activityEntity.isCustom
+                                  ? EnergyDisplay.formatWithUnit(context, totalKcal)
+                                  : '~${EnergyDisplay.formatWithUnit(context, totalKcal)}',
+                              style: text.headlineSmall?.copyWith(
+                                fontWeight: FontWeight.w800,
+                                color: palette.textStrong,
+                              ),
                             ),
-                          ),
-                      ],
+                          // For Custom activities the duration line would just
+                          // mirror the kcal figure, which is confusing — so we
+                          // hide it.
+                          if (!activityEntity.isCustom)
+                            Text(
+                              '${showEnergy ? ' / ' : ''}'
+                              '${formatMinutes(S.of(context), totalQuantity)}',
+                              style: text.titleMedium?.copyWith(
+                                color: palette.textMuted,
+                              ),
+                            ),
+                        ],
+                      ),
                     ),
-                  ),
                   const SizedBox(height: Dimens.spacing32),
                   // The Compendium attribution only makes sense for the
                   // built-in activities it actually sourced. Custom activities
@@ -221,15 +258,22 @@ class _ActivityDetailScreenState extends State<ActivityDetailScreen> {
   }
 
   /// For a Custom activity the typed value is read in whichever unit the
-  /// user is currently displaying (kcal or kJ) and converted back to kcal
+  /// user is currently displaying (kcal, kJ or Wh) and converted back to kcal
   /// before it reaches the bloc. Everything stored on UserActivityDBO
   /// stays in kcal regardless of the display setting, so toggling units
   /// later just re-renders the same underlying energy.
   double _convertTypedToKcal(double typed) {
     if (!activityEntity.isCustom) return typed;
-    final usesKj =
-        Provider.of<EnergyUnitProvider>(context, listen: false).usesKilojoules;
-    return usesKj ? UnitCalc.kjToKcal(typed) : typed;
+    if (_templateEnergy case (
+      final text,
+      final kcal,
+    ) when text == quantityTextController.text) {
+      return kcal;
+    }
+    return Provider.of<EnergyUnitProvider>(
+      context,
+      listen: false,
+    ).energyUnit.toKcal(typed);
   }
 
   void _onQuantityChanged() {
@@ -245,6 +289,8 @@ class _ActivityDetailScreenState extends State<ActivityDetailScreen> {
         activityEntity,
         quantityInKcal,
       );
+      // Too large to show; Add refuses it.
+      if (!newTotalKcal.isFinite) return;
       setState(() {
         totalQuantity = newQuantity;
         totalKcal = newTotalKcal;
@@ -265,51 +311,88 @@ class _ActivityDetailScreenState extends State<ActivityDetailScreen> {
 
   Future<void> onAddButtonPressed(
     BuildContext context, {
-    String? templateName,
+    String? customName,
     bool saveAsTemplate = false,
   }) async {
+    // Null for text that is no finite number, as on the food page (#209).
+    final typed = quantityTextController.text.toLenientDoubleOrNull();
     // The bloc treats `persistActivity`'s first argument as a kcal value
     // for Custom activities (and as minutes for compendium activities),
-    // so when the user typed in kJ we hand over the converted figure
+    // so when the user typed in kJ or Wh we hand over the converted figure
     // here rather than the raw text. Compendium activities pass through
     // unchanged.
-    String quantityForBloc = quantityTextController.text;
-    if (activityEntity.isCustom) {
-      try {
-        final typed = double.parse(quantityTextController.text);
-        final kcal = _convertTypedToKcal(typed);
-        quantityForBloc = kcal.toString();
-      } on FormatException catch (_) {
-        log.warning(
-          'Error while parsing on save: "${quantityTextController.text}"',
+    final quantity = typed == null ? 0.0 : _convertTypedToKcal(typed);
+    final state = _activityDetailBloc.state;
+    // Worked out from this very amount: [totalKcal] keeps the last one that
+    // could be shown.
+    final burnedKcal = state is ActivityDetailLoadedState
+        ? _activityDetailBloc.getTotalKcalBurned(
+            state.userEntity,
+            activityEntity,
+            quantity,
+          )
+        : totalKcal;
+    if (quantity <= 0 || !burnedKcal.isFinite) {
+      ScaffoldMessenger.of(context)
+        ..removeCurrentSnackBar()
+        ..showSnackBar(
+          SnackBar(content: Text(S.of(context).bulkAddRowQuantityTooSmall)),
         );
-      }
+      return;
     }
+    // #512: the name typed for a Custom activity labels the logged entry
+    // too, not only the optional template; a blank name keeps the
+    // generic "Custom activity" label.
+    final loggedActivity = activityEntity.withCustomName(customName);
     final persisted = _activityDetailBloc.persistActivity(
-      quantityForBloc,
-      totalKcal,
-      activityEntity,
+      quantity.toString(),
+      burnedKcal,
+      loggedActivity,
       _day,
     );
+
+    // The refreshes below only see the activity once it is stored. As on
+    // the food page, a write that failed or that a profile switch dropped
+    // says so and stays on the page, so the user can try again.
+    final messenger = ScaffoldMessenger.of(context);
+    final s = S.of(context);
+    String? message;
+    var stored = true;
+    try {
+      stored = await persisted;
+      if (!stored) message = s.infoIntakeProfileChangedLabel;
+    } catch (error, stackTrace) {
+      log.severe('Adding the activity failed', error, stackTrace);
+      // Caught here, it no longer reaches crash reports on its own.
+      Sentry.captureException(error, stackTrace: stackTrace);
+      stored = error is ActivityNotUndoneException;
+      message = stored
+          ? s.copyToProfileFailedSnackbar
+          : s.infoIntakeNotSavedLabel;
+    }
+    if (message != null) {
+      messenger
+        ..removeCurrentSnackBar()
+        ..showSnackBar(SnackBar(content: Text(message)));
+    }
+    if (!stored) return;
 
     // #70 follow-up: optionally remember the Custom activity as a
     // template the user can recall next time. The checkbox is off by
     // default so we only persist when the user has explicitly opted in
-    // and provided a name to find it by later.
+    // and there is a name to find it by later: the one just typed, or the
+    // one an entry re-logged from Recents already has.
+    // Only now that the activity is stored: a template replaces the saved
+    // one of the same name.
+    final templateName = customName ?? loggedActivity.customName;
     if (saveAsTemplate &&
         activityEntity.isCustom &&
         templateName != null &&
         templateName.isNotEmpty) {
       _activityDetailBloc.saveCustomActivityTemplate(
-        CustomActivityTemplateEntity(
-          name: templateName,
-          typicalKcal: totalKcal,
-        ),
+        CustomActivityTemplateEntity(name: templateName, typicalKcal: quantity),
       );
     }
-
-    // The refreshes below only see the activity once it is stored.
-    await persisted;
 
     // Refresh Home Page
     locator<HomeBloc>().add(const LoadItemsEvent());
@@ -318,7 +401,7 @@ class _ActivityDetailScreenState extends State<ActivityDetailScreen> {
     locator<DiaryBloc>().add(const LoadDiaryYearEvent());
     locator<CalendarDayBloc>().add(RefreshCalendarDayEvent());
 
-    if (!context.mounted) return;
+    if (message != null || !context.mounted) return;
     // Show snackbar and return to dashboard
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(content: Text(S.of(context).infoAddedActivityLabel)),

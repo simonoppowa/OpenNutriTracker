@@ -48,36 +48,31 @@ class MoveIntakeTotalsUsecase {
     return DateTime(day.year, day.month, day.day);
   }
 
-  /// Takes [before] off the row of [fromDay], the day it was listed under,
-  /// and counts [after] on the row of the day its new `dateTime` lists it
+  /// Counts [after] on the row of the day its new `dateTime` lists it under,
+  /// and takes [before] off the row of [fromDay], the day it was listed
   /// under. The two differ in amount too when the edit changed both.
   ///
   /// A day that has never been tracked gets its row first, as logging a
   /// food to it would have given it.
+  ///
+  /// When a write fails, the row of the new day is put back as it was. The
+  /// caller puts back [fromDay] and the entry, with
+  /// [AddTrackedDayUsecase.changeEntryOnDay].
   Future<void> move({
     required DateTime fromDay,
     required IntakeEntity before,
     required IntakeEntity after,
   }) async {
-    await _addTrackedDayUsecase.removeDayCaloriesTracked(
-      fromDay,
-      before.totalKcal,
-    );
-    await _addTrackedDayUsecase.removeDayMacrosTracked(
-      fromDay,
-      carbsTracked: before.totalCarbsGram,
-      fatTracked: before.totalFatsGram,
-      proteinTracked: before.totalProteinsGram,
-    );
-
     // A moment or a label: the tracked-day source resolves either to the
     // row of the day the Diary lists it under.
     final toDay = after.dateTime;
+    // Before the step below, which only puts back a row that exists.
     if (!await _addTrackedDayUsecase.hasTrackedDay(toDay)) {
       // No activities counted in: a day without a row has none logged, and
       // the default would add the ones burned today.
       final kcalGoal = await _getKcalGoalUsecase.getKcalGoal(
         totalKcalActivitiesParam: 0,
+        day: toDay,
       );
       await _addTrackedDayUsecase.addNewTrackedDayIfAbsent(
         toDay,
@@ -87,12 +82,24 @@ class MoveIntakeTotalsUsecase {
         await _getMacroGoalUsecase.getProteinsGoal(kcalGoal),
       );
     }
-    await _addTrackedDayUsecase.addDayCaloriesTracked(toDay, after.totalKcal);
-    await _addTrackedDayUsecase.addDayMacrosTracked(
-      toDay,
-      carbsTracked: after.totalCarbsGram,
-      fatTracked: after.totalFatsGram,
-      proteinTracked: after.totalProteinsGram,
-    );
+    await _addTrackedDayUsecase.changeEntryOnDay(toDay, () async {
+      await _addTrackedDayUsecase.addDayCaloriesTracked(toDay, after.totalKcal);
+      await _addTrackedDayUsecase.addDayMacrosTracked(
+        toDay,
+        carbsTracked: after.totalCarbsGram,
+        fatTracked: after.totalFatsGram,
+        proteinTracked: after.totalProteinsGram,
+      );
+      await _addTrackedDayUsecase.removeDayCaloriesTracked(
+        fromDay,
+        before.totalKcal,
+      );
+      await _addTrackedDayUsecase.removeDayMacrosTracked(
+        fromDay,
+        carbsTracked: before.totalCarbsGram,
+        fatTracked: before.totalFatsGram,
+        proteinTracked: before.totalProteinsGram,
+      );
+    });
   }
 }

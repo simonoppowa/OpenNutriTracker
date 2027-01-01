@@ -96,7 +96,8 @@ class _IntakeDateTimeFieldState extends State<IntakeDateTimeField> {
       firstDate: day.isBefore(first) ? day : first,
       lastDate: day.isAfter(last) ? day : last,
     );
-    if (picked == null || DateUtils.isSameDay(picked, day)) return;
+    // The field can have gone while the picker was open.
+    if (!mounted || picked == null || DateUtils.isSameDay(picked, day)) return;
     final value = widget.value;
     widget.onChanged(
       _hasTime
@@ -119,7 +120,7 @@ class _IntakeDateTimeFieldState extends State<IntakeDateTimeField> {
           ? TimeOfDay.fromDateTime(widget.value)
           : TimeOfDay.now(),
     );
-    if (picked == null) return;
+    if (!mounted || picked == null) return;
     widget.onChanged(
       DayBoundaryCalc.momentInLogicalDay(
         _day,

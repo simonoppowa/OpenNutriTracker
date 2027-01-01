@@ -21,8 +21,6 @@
       }
     }
   },
-  "foodSourcesAlwaysEnabledLabel": "Aina käytössä",
-  "foodSourcesHelpText": "Hakutulokset ovat peräisin näistä tietokannoista. Open Food Facts mahdollistaa tuotteen ja viivakoodin etsinnän ja ovat aina käytössä.",
   "machineTranslatedNameHint": "Nimi käännetty automaattisesti",
   "settingsFoodSourcesLabel": "Ruokatietokannat",
   "onboardingOtherOptionsSubtitle": "Personoi ohjelmaa - voit muuttaa kaiken myöhemmin asetuksista",
@@ -120,7 +118,6 @@
       }
     }
   },
-  "customMealsDeleteConfirmContent": "Kaikki tämän profiilin päiväkirjamerkinnät, jotka käyttävät tätä ateriaa, poistetaan.",
   "customMealsDeleteConfirmTitle": "Poistetaan mukautettu ateria?",
   "customMealsEmptyLabel": "Mukautettuja aterioita ei ole vielä tallennettu.",
   "dailyKcalAdjustmentLabel": "Päivittäinen Kcal-säätö:",

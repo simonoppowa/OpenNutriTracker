@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:get_it/get_it.dart';
 import 'package:hive_ce/hive.dart';
 import 'package:opennutritracker/core/data/data_source/config_data_source.dart';
+import 'package:opennutritracker/core/data/data_source/hidden_recent_data_source.dart';
 import 'package:opennutritracker/core/data/data_source/intake_data_source.dart';
 import 'package:opennutritracker/core/data/data_source/recipe_data_source.dart';
 import 'package:opennutritracker/core/data/data_source/tracked_day_data_source.dart';
@@ -166,6 +167,7 @@ void main() {
       GetIntakeUsecase(
         intakeRepository,
         RecipeRepository(RecipeDataSource(db)),
+        HiddenRecentDataSource(db),
       ),
       DeleteIntakeUsecase(intakeRepository),
       UpdateIntakeUsecase(intakeRepository),
@@ -194,19 +196,20 @@ void main() {
     await GetIt.instance.reset();
   });
 
-  IntakeEntity stored() => IntakeEntity.fromIntakeDBO(intakeBox.values.single);
+  IntakeEntity entry() => IntakeEntity.fromIntakeDBO(intakeBox.values.single);
 
   test('a new date moves the entry and its totals to that day', () async {
     final eaten = DateTime(2026, 12, 12, 20);
 
-    final movedTo = await bloc.updateIntakeItem('bar', {
+    final (:stored, :movedTo) = await bloc.updateIntakeItem('bar', {
       'amount': 40.0,
       'dateTime': eaten,
     });
 
+    expect(stored, isTrue);
     expect(movedTo, DateTime(2026, 12, 12));
-    expect(stored().dateTime, eaten);
-    expect(stored().amount, 40);
+    expect(entry().dateTime, eaten);
+    expect(entry().amount, 40);
     expect(trackedDayBox.get('2026-12-13')!.caloriesTracked, closeTo(0, 1e-9));
     expect(
       trackedDayBox.get('2026-12-12')!.caloriesTracked,
@@ -215,13 +218,14 @@ void main() {
   });
 
   test('a new date and amount arrive together', () async {
-    final movedTo = await bloc.updateIntakeItem('bar', {
+    final (:stored, :movedTo) = await bloc.updateIntakeItem('bar', {
       'amount': 60.0,
       'dateTime': DateTime(2026, 12, 12, 20),
     });
 
+    expect(stored, isTrue);
     expect(movedTo, DateTime(2026, 12, 12));
-    expect(stored().amount, 60);
+    expect(entry().amount, 60);
     expect(trackedDayBox.get('2026-12-13')!.caloriesTracked, closeTo(0, 1e-9));
     expect(
       trackedDayBox.get('2026-12-12')!.caloriesTracked,
@@ -232,22 +236,24 @@ void main() {
   test('a new time on the same day leaves the totals where they are', () async {
     final earlier = DateTime(2026, 12, 13, 0, 30);
 
-    final movedTo = await bloc.updateIntakeItem('bar', {
+    final (:stored, :movedTo) = await bloc.updateIntakeItem('bar', {
       'amount': 40.0,
       'dateTime': earlier,
     });
 
+    expect(stored, isTrue);
     expect(movedTo, isNull);
-    expect(stored().dateTime, earlier);
+    expect(entry().dateTime, earlier);
     expect(trackedDayBox.get('2026-12-13')!.caloriesTracked, 200);
     expect(trackedDayBox.get('2026-12-12')!.caloriesTracked, 1500);
   });
 
   test('an edit of the amount alone still adjusts today', () async {
-    final movedTo = await bloc.updateIntakeItem('bar', {'amount': 60.0});
+    final (:stored, :movedTo) = await bloc.updateIntakeItem('bar', {'amount': 60.0});
 
+    expect(stored, isTrue);
     expect(movedTo, isNull);
-    expect(stored().dateTime, _bar.dateTime);
+    expect(entry().dateTime, _bar.dateTime);
     expect(
       trackedDayBox.get('2026-12-13')!.caloriesTracked,
       closeTo(300, 1e-9),

@@ -3,7 +3,7 @@ import 'dart:convert';
 import 'package:http/http.dart' as http;
 import 'package:logging/logging.dart';
 import 'package:opennutritracker/features/add_meal/domain/meal_items_api.dart';
-import 'package:opennutritracker/features/add_meal/util/meal_text_parser.dart';
+import 'package:opennutritracker/features/add_meal/domain/meal_tool.dart';
 
 /// Asks an OpenAI model for food items, reached directly.
 ///
@@ -21,7 +21,7 @@ import 'package:opennutritracker/features/add_meal/util/meal_text_parser.dart';
 /// From GPT-5.4, tool calling is unsupported in Chat Completions with
 /// `reasoning: none`, so the alternative pays reasoning tokens on every meal
 /// line the user types. Settled in #681.
-class OpenAiMealItemsApi implements MealItemsApi {
+class OpenAiMealItemsApi with MealToolCalls {
   static final _log = Logger('OpenAiMealItemsApi');
 
   static const _endpoint = 'https://api.openai.com/v1/responses';
@@ -49,7 +49,8 @@ class OpenAiMealItemsApi implements MealItemsApi {
   });
 
   @override
-  Future<MealTextParseResult> requestItems({
+  Future<Object?> callTool({
+    required MealTool tool,
     required MealContent content,
     required String system,
   }) async {
@@ -67,9 +68,9 @@ class OpenAiMealItemsApi implements MealItemsApi {
           // Completions nests both inside a `function` object, and sending
           // that shape here is rejected.
           'type': 'function',
-          'name': mealItemsToolName,
-          'description': mealItemsToolDescription,
-          'parameters': mealItemsToolSchema,
+          'name': tool.name,
+          'description': tool.description,
+          'parameters': tool.schema,
           // **Explicit, and the whole reason this line exists.** Omitting
           // `strict` on Responses does not leave the schema alone — it
           // normalises it into strict mode, which requires every key in
@@ -88,7 +89,7 @@ class OpenAiMealItemsApi implements MealItemsApi {
           'strict': false,
         },
       ],
-      'tool_choice': {'type': 'function', 'name': mealItemsToolName},
+      'tool_choice': {'type': 'function', 'name': tool.name},
       // The app never leaves content on a provider's side that it can avoid
       // leaving. Responses stores by default, so this is not a no-op.
       'store': false,
@@ -118,7 +119,7 @@ class OpenAiMealItemsApi implements MealItemsApi {
       _log.warning('Interpreter call failed with ${response.statusCode}');
       throw MealInterpreterException(
         'provider returned ${response.statusCode}',
-        failure: _failureFor(response.statusCode, _errorFields(response.body)),
+        failure: _failureFor(response.statusCode, _errorFields(response)),
         statusCode: response.statusCode,
       );
     }
@@ -130,12 +131,7 @@ class OpenAiMealItemsApi implements MealItemsApi {
       throw const MealInterpreterException('malformed response');
     }
 
-    return validateParsedMealItems(
-      _itemsFrom(decoded),
-      // Only the typed path corroborates: a photograph states no units at
-      // all, and its own counts-only filter already drops them.
-      statedIn: content is MealTextContent ? content.text : null,
-    );
+    return _itemsFrom(decoded, tool);
   }
 
   /// Responses content. **Image before text**, matching the Anthropic client
@@ -146,12 +142,12 @@ class OpenAiMealItemsApi implements MealItemsApi {
         MealTextContent(:final text) => [
           {'type': 'input_text', 'text': text},
         ],
-        MealPhotoContent(:final mediaType, :final base64Data) => [
+        MealPhotoContent(:final mediaType, :final base64Data, :final note) => [
           {
             'type': 'input_image',
             'image_url': 'data:$mediaType;base64,$base64Data',
           },
-          {'type': 'input_text', 'text': mealPhotoContentPrompt},
+          {'type': 'input_text', 'text': mealPhotoContentText(note)},
         ],
       };
 
@@ -161,11 +157,14 @@ class OpenAiMealItemsApi implements MealItemsApi {
   /// summaries and any prose the model produced, so it has to be searched for
   /// rather than indexed. Its `arguments` is a JSON *string*, as on the
   /// OpenRouter path and unlike Anthropic's, which returns an object.
-  List<ParsedMealItem> _itemsFrom(Map<String, dynamic> decoded) {
+  Object? _itemsFrom(Map<String, dynamic> decoded, MealTool tool) {
     final output = decoded['output'];
     if (output is! List) {
       throw const MealInterpreterException('response has no output');
     }
+
+    final stoppedEarly = _stoppedEarly(decoded);
+    if (stoppedEarly != null && !output.any(_isWholeCall)) throw stoppedEarly;
 
     for (final entry in output) {
       if (entry is! Map || entry['type'] != 'function_call') continue;
@@ -174,7 +173,7 @@ class OpenAiMealItemsApi implements MealItemsApi {
       // should be impossible — but "impossible" here means parsing whatever
       // arrived as though it were a meal, and the cost of the check is a
       // line.
-      if (entry['name'] != mealItemsToolName) continue;
+      if (entry['name'] != tool.name) continue;
       final arguments = entry['arguments'];
       if (arguments is! String) {
         throw const MealInterpreterException('tool call has no arguments');
@@ -190,7 +189,15 @@ class OpenAiMealItemsApi implements MealItemsApi {
       if (parsed is! Map) {
         throw const MealInterpreterException('tool call is not an object');
       }
-      return mealItemsFromJson(parsed['items']);
+      return parsed['items'];
+    }
+
+    if (output.any(_isRefusal)) {
+      // About this request and not the model: another photo may well be read.
+      throw const MealInterpreterException(
+        'request refused by the model',
+        failure: MealInterpreterFailure.rejected,
+      );
     }
 
     // A forced tool call that came back as prose. Raising beats returning
@@ -211,6 +218,55 @@ class OpenAiMealItemsApi implements MealItemsApi {
     );
   }
 
+  /// Why the reply stopped before the model was done, or null for one that
+  /// was not `incomplete`.
+  ///
+  /// **Out of tokens, it says nothing about the model.** Reasoning counts
+  /// against [_maxOutputTokens], and OpenAI documents that it can use all of it
+  /// before any output. The same reason covers the context window.
+  ///
+  /// **Stopped by the content filter, it is this request that was refused.**
+  /// Any other reason, and one this app does not know, says nothing lasting.
+  /// https://developers.openai.com/api/docs/guides/reasoning
+  static MealInterpreterException? _stoppedEarly(Map<String, dynamic> decoded) {
+    if (decoded['status'] != 'incomplete') return null;
+    final details = decoded['incomplete_details'];
+    return switch (details is Map ? details['reason'] : null) {
+      'max_output_tokens' => const MealInterpreterException(
+        'reply cut off',
+        failure: MealInterpreterFailure.cutOff,
+      ),
+      'content_filter' => const MealInterpreterException(
+        'reply stopped by a content filter',
+        failure: MealInterpreterFailure.rejected,
+      ),
+      _ => const MealInterpreterException('reply is incomplete'),
+    };
+  }
+
+  /// Whether a tool call made it out whole before the reply stopped. One that
+  /// did not may still parse, with foods missing, so its own `status` counts
+  /// too. That field is optional.
+  static bool _isWholeCall(Object? entry) {
+    if (entry is! Map || entry['type'] != 'function_call') return false;
+    if (entry['status'] == 'incomplete') return false;
+    final arguments = entry['arguments'];
+    if (arguments is! String) return false;
+    try {
+      final parsed = jsonDecode(arguments);
+      return parsed is Map && parsed['items'] is List;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  /// A refusal is a part of an ordinary message, in a reply that completed.
+  static bool _isRefusal(Object? entry) {
+    final content = entry is Map ? entry['content'] : null;
+    return content is List &&
+        content.any((part) => part is Map && part['type'] == 'refusal');
+  }
+
   /// The provider's machine-readable error fields, or nulls.
   ///
   /// Only the codes — never the message. OpenAI's 401 body echoes the key in
@@ -223,9 +279,11 @@ class OpenAiMealItemsApi implements MealItemsApi {
   /// `error.type` can still be `insufficient_quota`"* — so `code` may carry
   /// something narrower than the state the app has to act on, and reading it
   /// alone would miss exactly the accounts whose cause is spelled out.
-  static ({String? code, String? type}) _errorFields(String body) {
+  static ({String? code, String? type}) _errorFields(http.Response response) {
     try {
-      final decoded = jsonDecode(body);
+      // Decoded in here because `Response.body` throws on bytes that do not
+      // match the charset the server claimed.
+      final decoded = jsonDecode(response.body);
       if (decoded is Map && decoded['error'] is Map) {
         final error = decoded['error'] as Map;
         return (
@@ -269,7 +327,10 @@ class OpenAiMealItemsApi implements MealItemsApi {
     int statusCode,
     ({String? code, String? type}) error,
   ) => switch (statusCode) {
-    401 || 403 => MealInterpreterFailure.auth,
+    401 => MealInterpreterFailure.auth,
+    // Documented first as "Country, region, or territory not supported",
+    // which a working key does not change (#1710).
+    403 => MealInterpreterFailure.forbidden,
     400 when error.code == 'model_not_found' =>
       MealInterpreterFailure.unsupported,
     400 || 422 => MealInterpreterFailure.rejected,

@@ -3,10 +3,13 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get_it/get_it.dart';
 import 'package:opennutritracker/core/data/data_source/remote_search_cache_data_source.dart';
+import 'package:opennutritracker/core/domain/entity/app_theme_entity.dart';
+import 'package:opennutritracker/core/domain/entity/config_entity.dart';
 import 'package:opennutritracker/core/domain/entity/intake_entity.dart';
 import 'package:opennutritracker/core/domain/entity/intake_type_entity.dart';
 import 'package:opennutritracker/core/domain/usecase/add_intake_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/add_tracked_day_usecase.dart';
+import 'package:opennutritracker/core/domain/usecase/get_config_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_intake_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_kcal_goal_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_macro_goal_usecase.dart';
@@ -53,6 +56,22 @@ class _NothingLoggedGetIntakeUsecase extends Fake implements GetIntakeUsecase {
     asked.add(day);
     return [];
   }
+
+  @override
+  Future<List<IntakeEntity>> getExtraMealIntakesByDay(
+    DateTime day, {
+    int dayStartOffsetHours = 0,
+    int dayStartOffsetMinutes = 0,
+  }) async {
+    asked.add(day);
+    return [];
+  }
+}
+
+class _DefaultConfig extends Fake implements GetConfigUsecase {
+  @override
+  Future<ConfigEntity> getConfig() async =>
+      const ConfigEntity(true, true, false, AppThemeEntity.system);
 }
 
 class _FakeHomeBloc extends Fake implements HomeBloc {
@@ -86,14 +105,17 @@ class _RecordingMealDetailBloc extends MealDetailBloc {
   final days = <DateTime>[];
 
   @override
-  Future<void> addIntake(
+  Future<bool> addIntake(
     BuildContext context,
     String unit,
     String amountText,
     IntakeTypeEntity type,
     MealEntity meal,
     DateTime day,
-  ) async => days.add(day);
+  ) async {
+    days.add(day);
+    return true;
+  }
 }
 
 final _bar = MealEntity(
@@ -120,7 +142,11 @@ final _bar = MealEntity(
 /// Opened at 01:04 on the 13th, for a bar eaten the evening before.
 final _openedAt = DateTime(2026, 12, 13, 1, 4);
 
-Widget _app(MealDetailBloc bloc, {LogTime? logTime}) => MaterialApp(
+Widget _app(
+  MealDetailBloc bloc, {
+  LogTime? logTime,
+  IntakeTypeEntity type = IntakeTypeEntity.snack,
+}) => MaterialApp(
   localizationsDelegates: const [
     S.delegate,
     GlobalMaterialLocalizations.delegate,
@@ -137,7 +163,7 @@ Widget _app(MealDetailBloc bloc, {LogTime? logTime}) => MaterialApp(
       product: _bar,
       day: _openedAt,
       logTime: logTime,
-      intakeTypeEntity: IntakeTypeEntity.snack,
+      intakeTypeEntity: type,
       quantityTextController: TextEditingController(text: '40'),
       mealDetailBloc: bloc,
       selectedUnit: 'g',
@@ -164,6 +190,7 @@ void main() {
     DayBoundaryCalc.clock = () => DateTime(2026, 12, 13, 1, 5);
     intakes = _NothingLoggedGetIntakeUsecase();
     GetIt.instance
+      ..registerFactory<GetConfigUsecase>(_DefaultConfig.new)
       ..registerSingleton<GetIntakeUsecase>(intakes)
       ..registerFactory<HomeBloc>(_FakeHomeBloc.new)
       ..registerFactory<DiaryBloc>(_FakeDiaryBloc.new)
@@ -207,7 +234,25 @@ void main() {
     final eaten = DateTime(2026, 12, 12, 1, 4);
     expect(bloc.days, [eaten]);
     // "Already added to this meal" is asked about the day it goes to.
-    expect(intakes.asked, [eaten]);
+    expect(intakes.asked, [DateTime(2026, 12, 12)]);
+  });
+
+  testWidgets('a day picked for an extra meal is asked about too', (
+    tester,
+  ) async {
+    final bloc = _RecordingMealDetailBloc();
+    addTearDown(bloc.close);
+    await tester.pumpWidget(
+      _app(bloc, type: IntakeTypeEntity.extra('Second breakfast')),
+    );
+    await tester.pumpAndSettle();
+
+    await _pickThe12th(tester);
+    await tester.tap(find.bySemanticsIdentifier('meal-detail-add'));
+    await tester.pumpAndSettle();
+
+    expect(intakes.asked, [DateTime(2026, 12, 12)]);
+    expect(bloc.days, [DateTime(2026, 12, 12, 1, 4)]);
   });
 
   testWidgets('the add-food screen\'s date and time is shown and changed', (

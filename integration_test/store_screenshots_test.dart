@@ -9,6 +9,7 @@ import 'package:opennutritracker/core/domain/usecase/add_config_usecase.dart';
 import 'package:opennutritracker/core/presentation/main_screen.dart';
 import 'package:opennutritracker/core/presentation/widgets/demo_mode_banner.dart';
 import 'package:opennutritracker/core/utils/demo/demo_seeder.dart';
+import 'package:opennutritracker/core/utils/energy_unit.dart';
 import 'package:opennutritracker/core/utils/locator.dart';
 import 'package:opennutritracker/core/utils/logger_config.dart';
 import 'package:opennutritracker/features/diary/diary_page.dart';
@@ -182,9 +183,11 @@ void main() {
         true,
         AppThemeEntity.light,
         const Locale('en'),
-        false, // kcal, not kJ
+        EnergyUnit.kcal,
         false, // Material You off — see _brandAccentIndex
         _brandAccentArgb,
+        showEnergyAndMacros: true,
+        compactLayout: false,
       );
       // "Give boot up to 30 seconds, then settle" belongs in pumpAndSettle's
       // *third* argument. The first is the interval between pumps, and under

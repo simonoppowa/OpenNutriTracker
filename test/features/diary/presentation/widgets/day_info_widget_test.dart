@@ -1,19 +1,33 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get_it/get_it.dart';
+import 'package:opennutritracker/core/data/data_source/custom_meal_data_source.dart';
+import 'package:opennutritracker/core/data/dbo/meal_dbo.dart';
+import 'package:opennutritracker/core/domain/entity/extra_meal_section.dart';
 import 'package:opennutritracker/core/domain/entity/intake_entity.dart';
 import 'package:opennutritracker/core/domain/entity/intake_type_entity.dart';
 import 'package:opennutritracker/core/domain/entity/profile_entity.dart';
+import 'package:opennutritracker/core/domain/entity/tracked_day_entity.dart';
 import 'package:opennutritracker/core/domain/usecase/get_profiles_usecase.dart';
+import 'package:opennutritracker/core/utils/energy_unit.dart';
 import 'package:opennutritracker/core/utils/energy_unit_provider.dart';
 import 'package:opennutritracker/features/add_meal/domain/entity/meal_entity.dart';
 import 'package:opennutritracker/features/add_meal/domain/entity/meal_nutriments_entity.dart';
+import 'package:opennutritracker/features/add_meal/presentation/add_meal_type.dart';
 import 'package:opennutritracker/features/diary/presentation/widgets/day_info_widget.dart';
 import 'package:opennutritracker/features/home/presentation/bloc/home_bloc.dart';
 import 'package:opennutritracker/features/meal_detail/presentation/bloc/meal_detail_bloc.dart';
 import 'package:opennutritracker/generated/l10n.dart';
 import 'package:provider/provider.dart';
 import '../../../../helpers/test_l10n.dart';
+
+class _EmptyLibrary extends Fake implements CustomMealDataSource {
+  @override
+  List<MealDBO> getAllCustomMeals() => [];
+  @override
+  Stream<void> watch() => const Stream.empty();
+}
 
 class _FakeMealDetailBloc extends Fake implements MealDetailBloc {}
 
@@ -75,20 +89,32 @@ Future<void> _pumpOmadDay(
   required List<IntakeEntity> breakfastIntake,
   void Function(IntakeEntity intake, DateTime day)? onDeleteIntake,
   void Function(IntakeEntity intake)? onCopyIntake,
+  void Function(IntakeEntity intake, AddMealType? meal)? onCopyIntakeTo,
+  List<ExtraMealSection> extraMeals = const [],
   // A past day unless a test says otherwise.
   DateTime? currentDay,
+  TrackedDayEntity? trackedDay,
+  Locale locale = const Locale('en'),
+  EnergyUnit energyUnit = EnergyUnit.kcal,
 }) async {
   await tester.pumpWidget(ChangeNotifierProvider<EnergyUnitProvider>(
-    create: (_) => EnergyUnitProvider(),
+    create: (_) => EnergyUnitProvider(energyUnit: energyUnit),
     child: MaterialApp(
-      localizationsDelegates: const [S.delegate],
+      locale: locale,
+      // The Global delegates also load the date symbols, as in `main.dart`.
+      localizationsDelegates: const [
+        S.delegate,
+        GlobalMaterialLocalizations.delegate,
+        GlobalWidgetsLocalizations.delegate,
+        GlobalCupertinoLocalizations.delegate,
+      ],
       supportedLocales: S.supportedLocales,
       home: Scaffold(
         body: SingleChildScrollView(
           child: DayInfoWidget(
             selectedDay: DateTime(2026, 6, 15),
             currentDay: currentDay ?? DateTime(2026, 6, 16),
-            trackedDayEntity: null,
+            trackedDayEntity: trackedDay,
             userActivities: const [],
             breakfastIntake: breakfastIntake,
             lunchIntake: const [],
@@ -97,9 +123,20 @@ Future<void> _pumpOmadDay(
             usesImperialUnits: false,
             showActivityTracking: false,
             onDeleteIntake: onDeleteIntake ?? (_, _) {},
+            onDeleteIntakes: (_, _, _) {},
             onDeleteActivity: (_, _) {},
-            onCopyIntake: (intake, _, _) => onCopyIntake?.call(intake),
+            onCopyIntake: (intake, _, meal) {
+              onCopyIntake?.call(intake);
+              onCopyIntakeTo?.call(intake, meal);
+            },
+            onCopyIntakes: (intakes, meal, _) {
+              for (final intake in intakes) {
+                onCopyIntakeTo?.call(intake, meal);
+              }
+            },
+            extraMeals: extraMeals,
             onCopyActivity: (_, _) {},
+            onCopyActivities: (_) {},
             breakfastSharePct: 0,
             lunchSharePct: 0,
             dinnerSharePct: 100,
@@ -115,6 +152,7 @@ Future<void> _pumpOmadDay(
 void main() {
   setUpAll(() {
     final locator = GetIt.instance;
+    locator.registerSingleton<CustomMealDataSource>(_EmptyLibrary());
     locator.registerFactory<MealDetailBloc>(_FakeMealDetailBloc.new);
     locator.registerFactory<HomeBloc>(_FakeHomeBloc.new);
     locator.registerFactory<GetProfilesUsecase>(
@@ -125,6 +163,26 @@ void main() {
   tearDownAll(() {
     GetIt.instance.reset();
   });
+
+  // The calendar above it follows the app language (#1442); the heading of the
+  // selected day stayed English in every language.
+  for (final (language, heading) in const [
+    ('en', 'Monday, June 15, 2026'),
+    ('de', 'Montag, 15. Juni 2026'),
+    ('fr', 'lundi 15 juin 2026'),
+    ('zh', '2026年6月15日星期一'),
+  ]) {
+    testWidgets('the date heading follows the app language: $language',
+        (WidgetTester tester) async {
+      await _pumpOmadDay(
+        tester,
+        breakfastIntake: const [],
+        locale: Locale(language),
+      );
+
+      expect(find.text(heading), findsOneWidget);
+    });
+  }
 
   // #1305: OMAD puts breakfast, lunch and snack at 0 %. Food that still lands
   // in breakfast must get a section, or it counts toward the day with no way
@@ -143,6 +201,53 @@ void main() {
     expect(find.text(l10nEn.dinnerLabel), findsOneWidget);
     expect(find.text(l10nEn.lunchLabel), findsNothing);
     expect(find.text(l10nEn.snackLabel), findsNothing);
+  });
+
+  // #1641: a day imported from another app has no goal: it is neither
+  // compared with one nor coloured as if it had missed it.
+  testWidgets('a day without a goal shows what was eaten, unrated',
+      (WidgetTester tester) async {
+    await _pumpOmadDay(
+      tester,
+      breakfastIntake: const [],
+      trackedDay: TrackedDayEntity(
+        day: DateTime(2026, 6, 15),
+        calorieGoal: 0,
+        caloriesTracked: 200,
+        carbsTracked: 20,
+        fatTracked: 10,
+        proteinTracked: 5,
+      ),
+    );
+    await tester.pump(const Duration(seconds: 2));
+
+    final kcal = tester.widget<Text>(find.text('200 kcal').first);
+    final context = tester.element(find.text('200 kcal').first);
+    final colors = Theme.of(context).colorScheme;
+    expect(kcal.style!.color, isNot(colors.onErrorContainer));
+    expect(kcal.style!.color, isNot(colors.onSecondaryContainer));
+    expect(find.text(l10nEn.diaryNoGoalForDayLabel), findsOneWidget);
+    expect(find.text('20 g'), findsOneWidget);
+    expect(find.textContaining('/0'), findsNothing);
+  });
+
+  testWidgets('the day total and its goal are in Wh when the app is (#1716)',
+      (WidgetTester tester) async {
+    await _pumpOmadDay(
+      tester,
+      breakfastIntake: const [],
+      energyUnit: EnergyUnit.wh,
+      trackedDay: TrackedDayEntity(
+        day: DateTime(2026, 6, 15),
+        calorieGoal: 2000,
+        caloriesTracked: 200,
+      ),
+    );
+    await tester.pump(const Duration(seconds: 2));
+
+    // 200 kcal is 232.4 Wh, 2000 kcal is 2324.4 Wh.
+    expect(find.text('232/2324 Wh'), findsOneWidget);
+    expect(find.textContaining('kcal'), findsNothing);
   });
 
   // #1305: showing the entry is half the fix; it must also be deletable
@@ -206,7 +311,8 @@ void main() {
       expect(copied, isEmpty);
     });
 
-    testWidgets('the section menu has no Copy', (WidgetTester tester) async {
+    testWidgets('the section menu has no Copy to today, but Copy to other '
+        'meal', (WidgetTester tester) async {
       await _pumpOmadDay(
         tester,
         breakfastIntake: const [],
@@ -216,6 +322,8 @@ void main() {
       await tester.tap(find.bySemanticsIdentifier('intake-section-menu'));
       await tester.pumpAndSettle();
       expect(find.text(l10nEn.dialogCopyLabel), findsNothing);
+      // #842: copying within the day stays on offer.
+      expect(find.text(l10nEn.copyToOtherMealLabel), findsOneWidget);
     });
   });
 
@@ -227,5 +335,157 @@ void main() {
     await tester.tap(find.bySemanticsIdentifier('intake-section-menu'));
     await tester.pumpAndSettle();
     expect(find.text(l10nEn.dialogCopyLabel), findsOneWidget);
+    // #842: and copying into another meal of that past day.
+    expect(find.text(l10nEn.copyToOtherMealLabel), findsOneWidget);
+  });
+
+  // #1689: a coloured day says in one tap why it does or does not count.
+  testWidgets('the day total explains its colour, for the day shown',
+      (WidgetTester tester) async {
+    final info = find.bySemanticsIdentifier('diary-day-rating-info');
+    await _pumpOmadDay(tester, breakfastIntake: const []);
+    expect(info, findsNothing);
+
+    Future<void> openOn(DateTime currentDay) async {
+      await _pumpOmadDay(
+        tester,
+        breakfastIntake: const [],
+        currentDay: currentDay,
+        trackedDay: TrackedDayEntity(
+          day: DateTime(2026, 6, 15),
+          calorieGoal: 2000,
+          caloriesTracked: 200,
+        ),
+      );
+      await tester.tap(info);
+      await tester.pumpAndSettle();
+      expect(
+        find.text(l10nEn.dayRatingBelow('200 kcal', '1800 kcal', '2000 kcal')),
+        findsOneWidget,
+      );
+      expect(find.text(l10nEn.dayRatingDiaryHint), findsNothing);
+    }
+
+    await openOn(DateTime(2026, 6, 16));
+    expect(find.text(l10nEn.dayRatingDayOpen), findsNothing);
+    await tester.tap(find.text(l10nEn.dialogOKLabel));
+    await tester.pumpAndSettle();
+
+    await openOn(DateTime(2026, 6, 15));
+    expect(find.text(l10nEn.dayRatingDayOpen), findsOneWidget);
+  });
+
+  group('extra meals (#1562)', () {
+    ExtraMealSection section(String name, [List<IntakeEntity>? intakes]) =>
+        ExtraMealSection(
+          IntakeTypeEntity.extra(name),
+          intakes ?? const [],
+        );
+
+    Finder menuOf(String title) => find.descendant(
+      of: find.ancestor(of: find.text(title), matching: find.byType(Row)),
+      matching: find.bySemanticsIdentifier('intake-section-menu'),
+    );
+
+    void tallScreen(WidgetTester tester) {
+      tester.view.physicalSize = const Size(800, 3000);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+    }
+
+    testWidgets('a section is shown with its entries, and an entry in it can '
+        'be deleted', (tester) async {
+      tallScreen(tester);
+      final toast = _intake(IntakeTypeEntity.extra('Supper'), 'Toast');
+      final deleted = <IntakeEntity>[];
+      await _pumpOmadDay(
+        tester,
+        breakfastIntake: const [],
+        extraMeals: [
+          section('Supper', [toast]),
+        ],
+        onDeleteIntake: (intake, _) => deleted.add(intake),
+      );
+      expect(find.text('Supper'), findsOneWidget);
+
+      await tester.longPress(find.text('Toast'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(l10nEn.dialogDeleteLabel.toUpperCase()));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(l10nEn.dialogOKLabel));
+      await tester.pumpAndSettle();
+
+      expect(deleted, [toast]);
+    });
+
+    testWidgets('a long name fits the section header on a narrow screen', (
+      tester,
+    ) async {
+      tester.view.physicalSize = const Size(320, 3000);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      final long = 'W' * 80;
+      await _pumpOmadDay(
+        tester,
+        breakfastIntake: const [],
+        extraMeals: [
+          section(long, [_intake(IntakeTypeEntity.extra(long), 'Toast')]),
+        ],
+      );
+
+      expect(find.text(long), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('a meal can be copied into an extra meal', (tester) async {
+      tallScreen(tester);
+      final copied = <(IntakeEntity, AddMealType?)>[];
+      await _pumpOmadDay(
+        tester,
+        breakfastIntake: const [],
+        extraMeals: [section('Supper')],
+        onCopyIntakeTo: (intake, meal) => copied.add((intake, meal)),
+      );
+
+      await tester.tap(menuOf(l10nEn.dinnerLabel).first);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(l10nEn.dialogCopyLabel));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byType(DropdownButton<AddMealType>));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Supper').last);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(l10nEn.dialogOKLabel));
+      await tester.pumpAndSettle();
+
+      expect(copied, [
+        (_dinner, AddMealType(IntakeTypeEntity.extra('Supper'))),
+      ]);
+    });
+
+    testWidgets('an entry in a meal that is off the list can be copied, to '
+        'that meal by default', (tester) async {
+      tallScreen(tester);
+      final removed = IntakeTypeEntity.extra('Removed');
+      final toast = _intake(removed, 'Toast');
+      final copied = <(IntakeEntity, AddMealType?)>[];
+      await _pumpOmadDay(
+        tester,
+        breakfastIntake: const [],
+        extraMeals: [
+          section('Removed', [toast]),
+        ],
+        onCopyIntakeTo: (intake, meal) => copied.add((intake, meal)),
+      );
+
+      await tester.longPress(find.text('Toast'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(l10nEn.dialogCopyLabel.toUpperCase()));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(l10nEn.dialogOKLabel));
+      await tester.pumpAndSettle();
+
+      expect(copied, [(toast, AddMealType(removed))]);
+    });
   });
 }

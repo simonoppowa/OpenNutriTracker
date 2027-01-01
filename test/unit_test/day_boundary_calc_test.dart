@@ -2,6 +2,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:opennutritracker/core/utils/calc/day_boundary_calc.dart';
 import 'package:opennutritracker/core/utils/extensions.dart';
 
+import '../helpers/dst.dart';
+
 void main() {
   group('DayBoundaryCalc.logicalDayOf', () {
     test('offset 0: midnight-exact rounds to the same wall-clock day', () {
@@ -454,8 +456,7 @@ void main() {
       // did not choose.
       //
       // Winter and month-end dates only: no zone moves its clocks on or
-      // next to them. Beside a clock change the boundary itself is an
-      // hour off (see the method), in whatever zone the suite runs in.
+      // next to them. The nights of a clock change have a test below.
       final labels = [
         the12th,
         DateTime.utc(2026, 12, 12),
@@ -482,6 +483,35 @@ void main() {
         }
       }
     });
+  });
+
+  group('DayBoundaryCalc.momentInLogicalDay in the night of a clock change', () {
+    for (final (night, hours) in [
+      (DateTime(2026, 3, 29), 23),
+      (DateTime(2026, 10, 25), 25),
+    ]) {
+      test('every time of day stays on the picked day (${night.month})', () {
+        for (final offset in const [0, 60, 120, 150, 180, 240]) {
+          for (final dayBefore in [1, 0]) {
+            final label = DateTime(night.year, night.month, night.day - dayBefore);
+            for (var minute = 0; minute < 24 * 60; minute += 10) {
+              final moment = DayBoundaryCalc.momentInLogicalDay(
+                label,
+                minute ~/ 60,
+                minute % 60,
+                offset,
+              );
+              expect(
+                DayBoundaryCalc.dayKeyOf(moment, offset),
+                label.toParsedDay(),
+                reason: '$label $minute min at $offset minutes: $moment',
+              );
+              expect(DayBoundaryCalc.isDayLabel(moment), isFalse);
+            }
+          }
+        }
+      }, skip: skipUnlessDayHas(night, hours, 'clock change'));
+    }
   });
 
   group('ConfigEntity-level clamping (via the minutes companion)', () {

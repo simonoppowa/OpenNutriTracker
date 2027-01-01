@@ -5,22 +5,29 @@ import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:logging/logging.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
+import 'package:opennutritracker/core/data/repository/kept_barcode_repository.dart';
 import 'package:opennutritracker/core/domain/entity/intake_type_entity.dart';
 import 'package:opennutritracker/core/presentation/scanner_orientation_mixin.dart';
 import 'package:opennutritracker/core/presentation/widgets/error_dialog.dart';
 import 'package:opennutritracker/core/styles/app_palette.dart';
 import 'package:opennutritracker/core/styles/dimens.dart';
+import 'package:opennutritracker/core/utils/barcode_validator.dart';
 import 'package:opennutritracker/core/utils/locator.dart';
 import 'package:opennutritracker/core/utils/navigation_options.dart';
 import 'package:opennutritracker/core/utils/shared_payload_router.dart';
+import 'package:opennutritracker/features/add_meal/domain/entity/meal_entity.dart';
 import 'package:opennutritracker/features/add_meal/presentation/log_time.dart';
 import 'package:opennutritracker/features/add_meal/presentation/log_tray.dart';
 import 'package:opennutritracker/features/add_meal/presentation/add_meal_type.dart';
+import 'package:opennutritracker/features/add_meal/presentation/widgets/create_custom_food_dialog.dart';
+import 'package:opennutritracker/features/edit_meal/presentation/edit_meal_screen.dart';
 import 'package:opennutritracker/features/home/presentation/screens/import_activity_scanner_screen.dart';
 import 'package:opennutritracker/features/home/presentation/screens/import_meal_scanner_screen.dart';
 import 'package:opennutritracker/features/meal_detail/meal_detail_screen.dart';
 import 'package:opennutritracker/features/recipes/presentation/screens/import_recipe_scanner_screen.dart';
 import 'package:opennutritracker/features/scanner/presentation/scanner_bloc.dart';
+import 'package:opennutritracker/features/scanner/presentation/widgets/keep_for_later_panel.dart';
+import 'package:opennutritracker/features/scanner/presentation/widgets/scanner_loading_view.dart';
 import 'package:opennutritracker/features/scanner/util/barcode_check_digit.dart';
 import 'package:opennutritracker/generated/l10n.dart';
 
@@ -50,6 +57,8 @@ class _ScannerScreenState extends State<ScannerScreen>
   // mismatch. The latch makes the post-load navigation idempotent.
   bool _navigatedAfterLoad = false;
 
+  final _keptAmountController = TextEditingController();
+
   late ScannerBloc _scannerBloc;
   // MobileScanner stops but doesn't dispose externally-owned controllers.
   late final MobileScannerController _cameraController;
@@ -66,6 +75,7 @@ class _ScannerScreenState extends State<ScannerScreen>
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     unawaited(_cameraController.dispose());
+    _keptAmountController.dispose();
     super.dispose();
   }
 
@@ -76,11 +86,22 @@ class _ScannerScreenState extends State<ScannerScreen>
       case AppLifecycleState.detached:
       case AppLifecycleState.hidden:
       case AppLifecycleState.paused:
-        unawaited(_cameraController.stop());
+        unawaited(_tryCamera(_cameraController.stop));
       case AppLifecycleState.resumed:
-        unawaited(_cameraController.start());
+        unawaited(_tryCamera(_cameraController.start));
       case AppLifecycleState.inactive:
         break;
+    }
+  }
+
+  /// For camera calls that nobody awaits. The controller throws when it is
+  /// used while the camera is still starting, for example when the app comes
+  /// back during a restart. The camera carries on, so there is nothing to show.
+  Future<void> _tryCamera(Future<void> Function() call) async {
+    try {
+      await call();
+    } on Exception catch (error, stackTrace) {
+      log.warning('The camera call failed', error, stackTrace);
     }
   }
 
@@ -120,14 +141,23 @@ class _ScannerScreenState extends State<ScannerScreen>
           return Scaffold(
             backgroundColor: palette.canvas,
             appBar: AppBar(backgroundColor: palette.canvas),
-            body: const Center(child: CircularProgressIndicator()),
+            body: ScannerLoadingView(
+              keepForLater: _pickMode
+                  ? null
+                  : KeepForLaterPanel(
+                      hint: S.of(context).keepForLaterSlowHint,
+                      amountController: _keptAmountController,
+                      usesImperialUnits: state.usesImperialUnits,
+                      onKeep: _keepForLater,
+                    ),
+            ),
           );
         } else if (state is ScannerLoadedState) {
           // Push new route after build
           if (!_navigatedAfterLoad) {
             _navigatedAfterLoad = true;
             Future.microtask(() {
-              if (!context.mounted) return;
+              if (!context.mounted || !_returnToScanner()) return;
               if (_pickMode) {
                 // Recipe ingredient picker — hand the loaded MealEntity back
                 // to whoever pushed us instead of routing into the meal-detail
@@ -135,6 +165,10 @@ class _ScannerScreenState extends State<ScannerScreen>
                 Navigator.of(context).pop(state.product);
                 return;
               }
+              // Typed while the lookup was still running.
+              final amount = KeepForLaterPanel.parseAmount(
+                _keptAmountController.text,
+              );
               Navigator.of(context).pushReplacementNamed(
                 NavigationOptions.mealDetailRoute,
                 arguments: MealDetailScreenArguments(
@@ -143,6 +177,9 @@ class _ScannerScreenState extends State<ScannerScreen>
                   _day!,
                   state.usesImperialUnits,
                   logTray: _logTray,
+                  typedAmount: amount == null
+                      ? null
+                      : (value: amount, inOunces: state.usesImperialUnits),
                   logTime: _logTime,
                 ),
               );
@@ -153,11 +190,34 @@ class _ScannerScreenState extends State<ScannerScreen>
             backgroundColor: palette.canvas,
             appBar: AppBar(backgroundColor: palette.canvas),
             body: Center(
-              child: ErrorDialog(
-                errorText: state.type == ScannerFailedStateType.productNotFound
-                    ? S.of(context).errorProductNotFound
-                    : S.of(context).errorFetchingProductData,
-                onRefreshPressed: _onRefreshButtonPressed,
+              child: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    ErrorDialog(
+                      errorText: switch (state.type) {
+                        ScannerFailedStateType.productNotFound =>
+                          S.of(context).errorProductNotFound,
+                        ScannerFailedStateType.offDisabled =>
+                          S.of(context).errorProductNotFoundOffDisabled,
+                        ScannerFailedStateType.offline =>
+                          S.of(context).scannerOfflineLabel,
+                        ScannerFailedStateType.error =>
+                          S.of(context).errorFetchingProductData,
+                      },
+                      onRefreshPressed: _onRefreshButtonPressed,
+                    ),
+                    if (_offersCustomFood(state.type))
+                      _createCustomFoodButton(state.usesImperialUnits),
+                    if (_keepHintFor(context, state.type) case final hint?)
+                      KeepForLaterPanel(
+                        hint: hint,
+                        amountController: _keptAmountController,
+                        usesImperialUnits: state.usesImperialUnits,
+                        onKeep: _keepForLater,
+                      ),
+                  ],
+                ),
               ),
             ),
           );
@@ -181,26 +241,34 @@ class _ScannerScreenState extends State<ScannerScreen>
           overflow: TextOverflow.ellipsis,
         ),
         actions: [
-          IconButton(
-            icon: ValueListenableBuilder(
-              valueListenable: _cameraController,
-              builder: (context, state, child) {
-                switch (state.torchState) {
-                  case TorchState.off || TorchState.unavailable:
-                    return Icon(
-                      Icons.flash_off_rounded,
-                      color: palette.textMuted,
-                    );
-                  case TorchState.on || TorchState.auto:
-                    return const Icon(Icons.flash_on_rounded);
-                }
-              },
-            ),
-            onPressed: () => _cameraController.toggleTorch(),
+          ValueListenableBuilder(
+            valueListenable: _cameraController,
+            builder: (context, state, child) {
+              final hasTorch =
+                  state.isRunning && state.torchState != TorchState.unavailable;
+              final isOn =
+                  state.torchState == TorchState.on ||
+                  state.torchState == TorchState.auto;
+              return IconButton(
+                icon: Icon(
+                  isOn ? Icons.flash_on_rounded : Icons.flash_off_rounded,
+                  // Null leaves a disabled button its own colour.
+                  color: isOn || !hasTorch ? null : palette.textMuted,
+                ),
+                onPressed: hasTorch
+                    ? () => _tryCamera(_cameraController.toggleTorch)
+                    : null,
+              );
+            },
           ),
-          IconButton(
-            icon: const Icon(Icons.flip_camera_android_rounded),
-            onPressed: () => _cameraController.switchCamera(),
+          ValueListenableBuilder(
+            valueListenable: _cameraController,
+            builder: (context, state, child) => IconButton(
+              icon: const Icon(Icons.flip_camera_android_rounded),
+              onPressed: state.isRunning
+                  ? () => _tryCamera(_cameraController.switchCamera)
+                  : null,
+            ),
           ),
           buildPortraitLockAction(context),
         ],
@@ -246,7 +314,14 @@ class _ScannerScreenState extends State<ScannerScreen>
             ),
           ),
           Padding(
-            padding: const EdgeInsets.all(Dimens.spacing16),
+            // The app draws edge to edge, so the button clears the
+            // navigation bar itself.
+            padding: EdgeInsets.fromLTRB(
+              Dimens.spacing16,
+              Dimens.spacing16,
+              Dimens.spacing16,
+              Dimens.spacing16 + MediaQuery.paddingOf(context).bottom,
+            ),
             child: Semantics(
               identifier: 'scanner-manual-entry-open',
               child: OutlinedButton.icon(
@@ -322,6 +397,20 @@ class _ScannerScreenState extends State<ScannerScreen>
     _scannerBloc.add(ScannerLoadProductEvent(barcode: submitted));
   }
 
+  /// Whether the scanner may still be left for what the camera found, with the
+  /// manual entry dialog closed if it lay on top: the camera also finds things
+  /// behind it, and pop and pushReplacement act on the top route.
+  ///
+  /// False once Back has left the scanner, which stays mounted while it slides
+  /// out.
+  bool _returnToScanner() {
+    if (!mounted) return false;
+    final scanner = ModalRoute.of(context);
+    if (scanner == null || !scanner.isActive) return false;
+    Navigator.of(context).popUntil((route) => route == scanner);
+    return true;
+  }
+
   void _routeToSharedImport(SharedPayloadKind kind, String code) {
     // Pick-mode skips shared-payload handling entirely (see onDetect), so
     // by the time we land here `_intakeTypeEntity` and `_day` were set from
@@ -330,7 +419,7 @@ class _ScannerScreenState extends State<ScannerScreen>
     final day = _day!;
     final navigator = Navigator.of(context);
     Future.microtask(() {
-      if (!mounted) return;
+      if (!_returnToScanner()) return;
       switch (kind) {
         case SharedPayloadKind.meal:
           navigator.pushReplacementNamed(
@@ -356,6 +445,47 @@ class _ScannerScreenState extends State<ScannerScreen>
     });
   }
 
+  /// What to say above the "keep for later" offer, or null for none. A
+  /// server error makes no offer: a retry is the answer to that. Neither
+  /// does pick mode, which has no day or meal to keep the barcode for.
+  String? _keepHintFor(BuildContext context, ScannerFailedStateType type) {
+    if (_pickMode) return null;
+    return switch (type) {
+      ScannerFailedStateType.productNotFound =>
+        S.of(context).keepForLaterNotFoundHint,
+      ScannerFailedStateType.offline => S.of(context).keepForLaterOfflineHint,
+      // Later would not find it either while the source is switched off.
+      ScannerFailedStateType.offDisabled ||
+      ScannerFailedStateType.error => null,
+    };
+  }
+
+  Future<void> _keepForLater(double? amount, bool amountInOunces) async {
+    // The lookup may still be running: from here on its answer must not
+    // open the detail screen over this one.
+    if (_navigatedAfterLoad) return;
+    _navigatedAfterLoad = true;
+    final messenger = ScaffoldMessenger.of(context);
+    final l10n = S.of(context);
+    try {
+      await locator<KeptBarcodeRepository>().keep(
+        barcode: _scannedBarcode!,
+        day: _day!,
+        intakeType: _intakeTypeEntity!,
+        amount: amount,
+        amountInOunces: amountInOunces,
+      );
+    } catch (error, stackTrace) {
+      log.severe('Could not keep a barcode', error, stackTrace);
+      messenger.showSnackBar(SnackBar(content: Text(l10n.keepForLaterFailed)));
+      // Rebuilt, so that an answer that came in meanwhile is used after all.
+      if (mounted) setState(() => _navigatedAfterLoad = false);
+      return;
+    }
+    messenger.showSnackBar(SnackBar(content: Text(l10n.keepForLaterSaved)));
+    if (mounted) Navigator.of(context).pop();
+  }
+
   void _onRefreshButtonPressed() {
     final barcode = _scannedBarcode;
     if (barcode != null) {
@@ -365,6 +495,62 @@ class _ScannerScreenState extends State<ScannerScreen>
         SnackBar(content: Text(S.of(context).errorFetchingProductData)),
       );
     }
+  }
+
+  /// Whether a failed scan can go on to a custom food: only where the lookup
+  /// answered that nothing has the code. Pick mode (the recipe ingredient
+  /// picker) offers none: the editor logs or saves the meal and never hands
+  /// it back to the picker.
+  bool _offersCustomFood(ScannerFailedStateType type) =>
+      !_pickMode &&
+      (type == ScannerFailedStateType.productNotFound ||
+          type == ScannerFailedStateType.offDisabled);
+
+  Widget _createCustomFoodButton(bool usesImperialUnits) => Padding(
+    padding: const EdgeInsets.fromLTRB(
+      Dimens.spacing24,
+      Dimens.spacing8,
+      Dimens.spacing24,
+      0,
+    ),
+    child: Semantics(
+      identifier: 'scanner-not-found-create-custom-food',
+      child: FilledButton.tonalIcon(
+        onPressed: () => _onCreateCustomFoodPressed(usesImperialUnits),
+        icon: const Icon(Icons.add_circle_outline),
+        label: Text(S.of(context).noResultsCreateCustomFood),
+      ),
+    ),
+  );
+
+  void _onCreateCustomFoodPressed(bool usesImperialUnits) {
+    showCreateCustomFoodDialog(
+      context,
+      onConfirm: () => _openEditMealScreen(usesImperialUnits),
+    );
+  }
+
+  /// Replaces the scanner with the custom-meal editor, the scanned barcode
+  /// in its Barcode field. Saved, the meal is what the next scan of that
+  /// code finds first (SearchProductByBarcodeUseCase).
+  void _openEditMealScreen(bool usesImperialUnits) {
+    final barcode = _scannedBarcode;
+    // The editor only shows a code shaped like a retail barcode; any other
+    // would be kept hidden on the meal, so it gets an internal id instead.
+    final code = barcode != null && isBarcodeFormatValid(barcode)
+        ? barcode
+        : null;
+    Navigator.of(context).pushReplacementNamed(
+      NavigationOptions.editMealRoute,
+      arguments: EditMealScreenArguments(
+        _day!,
+        MealEntity.empty(code: code),
+        _intakeTypeEntity!,
+        usesImperialUnits,
+        logTray: _logTray,
+        logTime: _logTime,
+      ),
+    );
   }
 }
 

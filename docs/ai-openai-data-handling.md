@@ -138,7 +138,8 @@ Verified in source, in
   `{webp, jpeg, png, gif}` (`_mediaTypes`).
 - `maxBytes` is `3 * 1024 * 1024`, and the comment records that *"a 1024 px
   WebP is 80–200 KB, so this never fires"*.
-- One request, no conversation history, no account, no profile.
+- One request, sent once more after a brief 429. No conversation history, no
+  account, no profile.
 
 ## A. Training
 

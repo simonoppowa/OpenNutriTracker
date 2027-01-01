@@ -2,6 +2,7 @@ import 'package:equatable/equatable.dart';
 import 'package:flutter/material.dart';
 import 'package:opennutritracker/core/data/dbo/physical_activity_dbo.dart';
 import 'package:opennutritracker/core/utils/custom_icons.dart';
+import 'package:opennutritracker/core/utils/energy_unit.dart';
 import 'package:opennutritracker/core/utils/energy_unit_provider.dart';
 import 'package:opennutritracker/generated/l10n.dart';
 import 'package:provider/provider.dart';
@@ -69,6 +70,24 @@ class PhysicalActivityEntity extends Equatable {
         const <String>[],
         PhysicalActivityTypeEntity.conditioningExercise,
       );
+
+  /// The entity to log when the user typed [name] on the Custom activity
+  /// screen (#512). A non-blank name becomes the label via [customNamed];
+  /// a blank or missing one keeps this entity as it is, so an unnamed
+  /// entry still reads "Custom activity" and one re-logged from Recents
+  /// keeps the name it already has. Compendium activities ignore it.
+  PhysicalActivityEntity withCustomName(String? name) {
+    final trimmed = name?.trim() ?? '';
+    if (!isCustom || trimmed.isEmpty) return this;
+    return PhysicalActivityEntity.customNamed(trimmed);
+  }
+
+  /// The name a Custom activity was given, or null for an unnamed one and
+  /// for every compendium activity.
+  String? get customName =>
+      isCustom && specificActivity.isNotEmpty && specificActivity != 'custom'
+      ? specificActivity
+      : null;
 
   @override
   List<Object?> get props => [code, specificActivity, description, mets];
@@ -323,14 +342,16 @@ class PhysicalActivityEntity extends Equatable {
     };
 
   /// The Custom activity's description mentions the energy unit by name,
-  /// so when the user reads in kJ (#177) we swap in the kJ-phrased
-  /// variant. Everywhere else the description is unit-agnostic.
+  /// so when the user reads in kJ (#177) or Wh (#1716) we swap in the
+  /// variant phrased for that unit. Everywhere else the description is unit-agnostic.
   static String _customActivityDescription(BuildContext context) {
-    final usesKj =
-        Provider.of<EnergyUnitProvider>(context, listen: false).usesKilojoules;
-    return usesKj
-        ? S.of(context).customActivityDescriptionKj
-        : S.of(context).customActivityDescription;
+    final energyUnit =
+        Provider.of<EnergyUnitProvider>(context, listen: false).energyUnit;
+    return switch (energyUnit) {
+      EnergyUnit.kcal => S.of(context).customActivityDescription,
+      EnergyUnit.kJ => S.of(context).customActivityDescriptionKj,
+      EnergyUnit.wh => S.of(context).customActivityDescriptionWh,
+    };
   }
 
   IconData getDisplayIcon() {

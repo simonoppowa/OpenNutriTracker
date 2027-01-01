@@ -253,6 +253,45 @@ void main() {
     });
   });
 
+  for (final (what, button) in [('date', _dateButton), ('time', _timeButton)]) {
+    testWidgets('a $what picked after the field has gone changes nothing', (
+      tester,
+    ) async {
+      final start = DateTime(2026, 12, 13, 1, 4);
+      final picked = <DateTime>[];
+      final shown = ValueNotifier(true);
+      addTearDown(shown.dispose);
+      await tester.pumpWidget(
+        MaterialApp(
+          localizationsDelegates: S.localizationsDelegates,
+          supportedLocales: S.supportedLocales,
+          home: Scaffold(
+            body: ValueListenableBuilder(
+              valueListenable: shown,
+              builder: (_, isShown, _) => isShown
+                  ? IntakeDateTimeField(
+                      value: start,
+                      onChanged: picked.add,
+                      identifierPrefix: 'test',
+                    )
+                  : const SizedBox(),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(button());
+      await tester.pumpAndSettle();
+      if (what == 'date') await tester.tap(find.text('10'));
+      shown.value = false;
+      await tester.pump();
+      await tester.tap(find.text('OK'));
+      await tester.pumpAndSettle();
+
+      expect(picked, isEmpty);
+    });
+  }
+
   group('with "Day starts at" 04:00', () {
     setUp(() {
       GetIt.instance.registerSingleton<GetConfigUsecase>(_DayStartsAt4());

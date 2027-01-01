@@ -43,6 +43,35 @@ class PalCalc {
     return palValue;
   }
 
+  /// The physical activity level (PAL) that turns a resting energy
+  /// expenditure into a daily one: TEE = REE x PAL. Used with Mifflin-St
+  /// Jeor (#1311), which only gives the resting part.
+  ///
+  /// Not the IOM PA coefficients of [getPAValueForFormula]: those are fitted
+  /// inside the IOM equation and mean nothing outside it.
+  ///
+  /// EFSA multiplies a predicted resting expenditure by these four values,
+  /// for "low active (sedentary), moderately active, active and very active
+  /// lifestyles", which map one to one, in order, on the app's four levels.
+  ///
+  /// EFSA NDA Panel (2013). Scientific Opinion on Dietary Reference Values
+  /// for energy. EFSA Journal 11(1):3005.
+  /// https://doi.org/10.2903/j.efsa.2013.3005
+  ///
+  /// See `docs/tdee-mifflin-st-jeor-verification.md`.
+  static double getRestingEnergyMultiplier(UserPALEntity pal) {
+    switch (pal) {
+      case UserPALEntity.sedentary:
+        return 1.4;
+      case UserPALEntity.lowActive:
+        return 1.6;
+      case UserPALEntity.active:
+        return 1.8;
+      case UserPALEntity.veryActive:
+        return 2.0;
+    }
+  }
+
   ///
   /// Returns the physical activity coefficient (PA) from the PAL value
   /// and the formula's gender reference based on IOM recommendation.

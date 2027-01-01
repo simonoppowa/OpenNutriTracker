@@ -17,6 +17,30 @@ class UnitCalc {
     return kj / kcalToKjFactor;
   }
 
+  /// 1 Wh is 3.6 kJ. Display-only, like [kcalToKjFactor] (#1716).
+  static const double kcalToWhFactor = kcalToKjFactor / 3.6;
+
+  static double kcalToWh(double kcal) {
+    return kcal * kcalToWhFactor;
+  }
+
+  static double whToKcal(double wh) {
+    return wh / kcalToWhFactor;
+  }
+
+  /// Salt as food labels state it: "salt = sodium × 2.5" (Regulation (EU)
+  /// No 1169/2011, Annex I, point 11). The molar masses give 2.54, which is
+  /// not what a label is calculated with.
+  static const double saltPerSodium = 2.5;
+
+  static double sodiumMgToSaltG(double sodiumMg) {
+    return sodiumMg * saltPerSodium / 1000;
+  }
+
+  static double saltGToSodiumMg(double saltG) {
+    return saltG * 1000 / saltPerSodium;
+  }
+
   static double cmToInches(double cm) {
     return cm / 2.54;
   }
