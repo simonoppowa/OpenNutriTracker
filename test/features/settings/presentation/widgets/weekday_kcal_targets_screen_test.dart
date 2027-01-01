@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:opennutritracker/core/domain/entity/kcal_schedule_entity.dart';
 import 'package:opennutritracker/core/domain/entity/user_entity.dart';
 import 'package:opennutritracker/core/presentation/widgets/low_kcal_warning_card.dart';
+import 'package:opennutritracker/core/utils/energy_unit.dart';
 import 'package:opennutritracker/core/utils/energy_unit_provider.dart';
 import 'package:opennutritracker/core/utils/locator.dart';
 import 'package:opennutritracker/features/home/presentation/bloc/home_bloc.dart';
@@ -75,7 +76,7 @@ void main() {
     Map<int, int> stored = const {},
     Map<String, int?> dates = const {},
     bool paused = false,
-    bool usesKilojoules = false,
+    EnergyUnit energyUnit = EnergyUnit.kcal,
     double textScale = 1,
     Locale locale = const Locale('en'),
   }) async {
@@ -91,7 +92,7 @@ void main() {
     );
     await tester.pumpWidget(
       ChangeNotifierProvider(
-        create: (_) => EnergyUnitProvider(usesKilojoules: usesKilojoules),
+        create: (_) => EnergyUnitProvider(energyUnit: energyUnit),
         child: MaterialApp(
           locale: locale,
           localizationsDelegates: const [
@@ -307,6 +308,42 @@ void main() {
       });
     });
 
+    // 2401 kcal is 10045.8 kJ and 2790.5 Wh. In Wh the range is rounded
+    // inwards, and its lower end reads back as 1501 kcal.
+    for (final (unit, kept, tooLow, range, min, minKcal) in [
+      (EnergyUnit.kcal, '2401', '1499', '1500 to 10000 kcal', '1500', 1500),
+      (EnergyUnit.kJ, '10046', '1500', '6276 to 41840 kJ', '6276', 1500),
+      (EnergyUnit.wh, '2790', '1500', '1744 to 11622 Wh', '1744', 1501),
+    ]) {
+      testWidgets('are read, limited and kept exact in ${unit.name}, also '
+          'when the targets are paused', (tester) async {
+        final bloc = await open(
+          tester,
+          dates: {'2026-12-24': 2401, '2026-12-25': null},
+          energyUnit: unit,
+        );
+        expect(textOf(tester, christmasEve), kept);
+
+        await tester.tap(pauseSwitch());
+        await tester.enterText(field('Fri, Dec 25, 2026'), tooLow);
+        await save(tester);
+        expect(bloc.savedSchedules, isEmpty);
+        expect(find.text('Enter $range, or leave it empty'), findsOneWidget);
+        expect(find.byType(LowKcalWarningCard), findsOneWidget);
+
+        await tester.enterText(field('Fri, Dec 25, 2026'), min);
+        // The warning is gone, which moves Save.
+        await tester.pumpAndSettle();
+        await save(tester);
+        expect(bloc.savedSchedules, [
+          KcalScheduleEntity(
+            dateTargets: {'2026-12-24': 2401, '2026-12-25': minKcal},
+            paused: true,
+          ),
+        ]);
+      });
+    }
+
     testWidgets('can be removed, also one with an entry that was refused', (
       tester,
     ) async {
@@ -422,7 +459,7 @@ void main() {
   testWidgets('reads and shows kJ, and keeps an untouched target exact', (
     tester,
   ) async {
-    final bloc = await open(tester, stored: {1: 2401}, usesKilojoules: true);
+    final bloc = await open(tester, stored: {1: 2401}, energyUnit: EnergyUnit.kJ);
     expect(textOf(tester, 'Monday'), '10046');
 
     await tester.enterText(field('Friday'), '10000');
@@ -435,7 +472,7 @@ void main() {
   testWidgets('gives the range in kJ, and accepts both of its ends', (
     tester,
   ) async {
-    final bloc = await open(tester, usesKilojoules: true);
+    final bloc = await open(tester, energyUnit: EnergyUnit.kJ);
     await tester.enterText(field('Friday'), '1500');
     await save(tester);
     expect(
@@ -448,6 +485,47 @@ void main() {
     await save(tester);
     expect(bloc.saved, [
       {5: 1500, 7: 10000},
+    ]);
+  });
+
+  // 2401 kcal is 2790.5 Wh, and 2791 Wh is 2401.4 kcal.
+  testWidgets('reads and shows Wh, and keeps an untouched target exact', (
+    tester,
+  ) async {
+    final bloc = await open(
+      tester,
+      stored: {1: 2401},
+      energyUnit: EnergyUnit.wh,
+    );
+    expect(textOf(tester, 'Monday'), '2790');
+    expect(find.text('Wh'), findsWidgets);
+
+    // 2500 / 1.16222 = 2151.05 kcal.
+    await tester.enterText(field('Friday'), '2500');
+    await save(tester);
+    expect(bloc.saved, [
+      {1: 2401, 5: 2151},
+    ]);
+  });
+
+  testWidgets('gives the range in Wh, and accepts both of its ends', (
+    tester,
+  ) async {
+    final bloc = await open(tester, energyUnit: EnergyUnit.wh);
+    // Enough as kcal, but 1500 Wh is only 1291 kcal.
+    await tester.enterText(field('Friday'), '1500');
+    await save(tester);
+    expect(bloc.saved, isEmpty);
+    expect(
+      find.text('Enter 1744 to 11622 Wh, or leave it empty'),
+      findsOneWidget,
+    );
+
+    await tester.enterText(field('Friday'), '1744');
+    await tester.enterText(field('Sunday'), '11622');
+    await save(tester);
+    expect(bloc.saved, [
+      {5: 1501, 7: 10000},
     ]);
   });
 

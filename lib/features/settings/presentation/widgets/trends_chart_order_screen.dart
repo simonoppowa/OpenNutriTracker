@@ -53,10 +53,10 @@ class _TrendsChartOrderScreenState extends State<TrendsChartOrderScreen> {
     locator<TrendsBloc>().add(const RefreshTrendsEvent());
   }
 
-  /// The heading each chart has on the Trends page.
+  /// The title of each chart's tile on the Trends page.
   String _labelFor(TrendsChart chart) => switch (chart) {
     TrendsChart.calories => S.of(context).trendsCaloriesLabel,
-    TrendsChart.macros => S.of(context).trendsDailyAverageLabel,
+    TrendsChart.macros => S.of(context).trendsMacrosLabel,
     TrendsChart.water => S.of(context).trendsWaterLabel,
     TrendsChart.weight => S.of(context).weightHistoryWeightLabel,
   };
@@ -85,7 +85,7 @@ class _TrendsChartOrderScreenState extends State<TrendsChartOrderScreen> {
                     vertical: 8.0,
                   ),
                   child: Text(
-                    s.settingsTrendsChartOrderHelp,
+                    s.settingsTrendsTileOrderHelp,
                     style: Theme.of(context).textTheme.bodySmall,
                   ),
                 ),

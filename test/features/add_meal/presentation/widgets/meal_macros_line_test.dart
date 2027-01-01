@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get_it/get_it.dart';
+import 'package:opennutritracker/core/utils/energy_unit.dart';
 import 'package:opennutritracker/core/utils/energy_unit_provider.dart';
 import 'package:opennutritracker/features/add_meal/domain/entity/meal_entity.dart';
 import 'package:opennutritracker/features/add_meal/domain/entity/meal_nutriments_entity.dart';
@@ -72,7 +73,7 @@ void main() {
     WidgetTester tester,
     Widget child, {
     double textScale = 1.0,
-    bool kilojoules = false,
+    EnergyUnit energyUnit = EnergyUnit.kcal,
     double width = 400,
   }) async {
     tester.view.physicalSize = Size(width, 900);
@@ -80,7 +81,7 @@ void main() {
     addTearDown(tester.view.reset);
     await tester.pumpWidget(
       ChangeNotifierProvider(
-        create: (_) => EnergyUnitProvider(usesKilojoules: kilojoules),
+        create: (_) => EnergyUnitProvider(energyUnit: energyUnit),
         child: MaterialApp(
           localizationsDelegates: const [
             S.delegate,
@@ -241,10 +242,20 @@ void main() {
       await pump(
         tester,
         MealMacrosLine(meal: _meal(nutriments: _nutriments(kcal: 100))),
-        kilojoules: true,
+        energyUnit: EnergyUnit.kJ,
       );
 
       expect(find.text('100 g/ml · 418 kJ'), findsOneWidget);
+    });
+
+    testWidgets('energy follows the Wh setting', (tester) async {
+      await pump(
+        tester,
+        MealMacrosLine(meal: _meal(nutriments: _nutriments(kcal: 100))),
+        energyUnit: EnergyUnit.wh,
+      );
+
+      expect(find.text('100 g/ml · 116 Wh'), findsOneWidget);
     });
 
     testWidgets('screen readers hear whole words, not letters', (tester) async {

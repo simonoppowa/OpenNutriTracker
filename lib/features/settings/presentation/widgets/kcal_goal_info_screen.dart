@@ -511,7 +511,7 @@ class _SummaryCard extends StatelessWidget {
     final theme = Theme.of(context);
     final unit = EnergyDisplay.unitLabel(context);
     final summary = breakdown.summary(
-      kilojoules: context.watch<EnergyUnitProvider>().usesKilojoules,
+      context.watch<EnergyUnitProvider>().energyUnit,
     );
     final hasGoalRow = summary.rows.any(
       (row) => row.term == KcalGoalSummaryTerm.weightGoal,

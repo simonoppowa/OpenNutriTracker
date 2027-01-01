@@ -9,7 +9,7 @@ import 'package:opennutritracker/core/utils/calc/calorie_goal_calc.dart';
 import 'package:opennutritracker/core/utils/calc/macro_calc.dart';
 import 'package:opennutritracker/core/utils/calc/pal_calc.dart';
 import 'package:opennutritracker/core/utils/calc/tdee_calc.dart';
-import 'package:opennutritracker/core/utils/calc/unit_calc.dart';
+import 'package:opennutritracker/core/utils/energy_unit.dart';
 
 /// Snapshot of every variable and intermediate result that goes into the
 /// daily kcal goal, for the transparency screen ("How your calorie goal is
@@ -143,7 +143,7 @@ class KcalGoalBreakdownEntity extends Equatable {
       tdeeMaleReferenceKcal != null && tdeeFemaleReferenceKcal != null;
 
   /// The short "how today's target is built" summary (#1308), in whole
-  /// display units (kJ when [kilojoules] is set, kcal otherwise).
+  /// units of [energyUnit].
   ///
   /// The rows add up to [KcalGoalSummary.total] exactly, and the total is
   /// [totalKcalGoal] rounded the way every other screen rounds it. Rounding
@@ -160,9 +160,8 @@ class KcalGoalBreakdownEntity extends Equatable {
   /// [scheduledKcalTarget] replaces the first three terms with a single row,
   /// as it does in the calculation (#749). So does a fixed daily goal (#671)
   /// on a day without a target. The activity row stays.
-  KcalGoalSummary summary({bool kilojoules = false}) {
-    int toUnit(double kcal) =>
-        (kilojoules ? UnitCalc.kcalToKj(kcal) : kcal).round();
+  KcalGoalSummary summary([EnergyUnit energyUnit = EnergyUnit.kcal]) {
+    int toUnit(double kcal) => energyUnit.fromKcal(kcal).round();
 
     final scheduled = scheduledKcalTarget;
     final fixed = fixedKcalGoal;

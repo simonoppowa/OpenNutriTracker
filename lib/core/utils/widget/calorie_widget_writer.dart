@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:home_widget/home_widget.dart';
 import 'package:opennutritracker/core/utils/widget/calorie_widget_labels.dart';
+import 'package:opennutritracker/core/utils/widget/calorie_widget_nutrients.dart';
 import 'package:opennutritracker/core/utils/widget/calorie_widget_snapshot.dart';
 import 'package:opennutritracker/core/utils/widget/streak_widget_snapshot.dart';
 import 'package:opennutritracker/core/utils/widget/water_widget_snapshot.dart';
@@ -153,6 +154,9 @@ class HomeWidgetCalorieStore implements CalorieWidgetStore {
       consumedKcal: (stored?['consumed'] as int?) ?? 0,
       goalKcal: (stored?['goal'] as int?) ?? 0,
       figuresHidden: language?['figuresHidden'] == true,
+      macros: CalorieWidgetMacros.fromJson(stored?['macros']),
+      water: CalorieWidgetWater.fromJson(stored?['water']),
+      nutrients: CalorieWidgetNutrient.listFromJson(stored?['nutrients']),
     );
     await _save({
       CalorieWidgetLabels.storageKey: labels.encodeLanguage(),
@@ -197,10 +201,27 @@ class HomeWidgetCalorieStore implements CalorieWidgetStore {
         appGroupId: group,
       );
     }
+    await _reload(
+      iOSName: CalorieWidgetSnapshot.iosWidgetKind,
+      qualifiedAndroidName: CalorieWidgetSnapshot.androidWidgetQualifiedName,
+    );
+    if (defaultTargetPlatform != TargetPlatform.iOS) return;
+    for (final kind in [
+      CalorieWidgetSnapshot.nutritionRowIosWidgetKind,
+      CalorieWidgetSnapshot.macrosSmallIosWidgetKind,
+      CalorieWidgetSnapshot.waterSmallIosWidgetKind,
+    ]) {
+      await _reload(iOSName: kind);
+    }
+  }
+
+  /// Each widget is reloaded on its own, so one that cannot be reached
+  /// does not stop the next.
+  Future<void> _reload({String? iOSName, String? qualifiedAndroidName}) async {
     try {
       await HomeWidget.updateWidget(
-        iOSName: CalorieWidgetSnapshot.iosWidgetKind,
-        qualifiedAndroidName: CalorieWidgetSnapshot.androidWidgetQualifiedName,
+        iOSName: iOSName,
+        qualifiedAndroidName: qualifiedAndroidName,
       );
     } on MissingPluginException {
       // Tests and platforms without the plugin skip the reload.

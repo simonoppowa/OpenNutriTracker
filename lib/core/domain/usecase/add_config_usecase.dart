@@ -5,6 +5,7 @@ import 'package:opennutritracker/core/domain/entity/config_entity.dart';
 import 'package:opennutritracker/core/domain/entity/energy_equation_entity.dart';
 import 'package:opennutritracker/core/domain/entity/kcal_schedule_entity.dart';
 import 'package:opennutritracker/core/domain/entity/trends_chart.dart';
+import 'package:opennutritracker/core/utils/energy_unit.dart';
 
 class AddConfigUsecase {
   final ConfigRepository _configRepository;
@@ -129,8 +130,8 @@ class AddConfigUsecase {
     await _configRepository.setConfigShowMicronutrients(show);
   }
 
-  Future<void> setConfigUsesKilojoules(bool usesKilojoules) async {
-    await _configRepository.setConfigUsesKilojoules(usesKilojoules);
+  Future<void> setConfigEnergyUnit(EnergyUnit energyUnit) async {
+    await _configRepository.setConfigEnergyUnit(energyUnit);
   }
 
   Future<void> setConfigDefaultToRawFoodUnits(bool value) async {
@@ -200,5 +201,9 @@ class AddConfigUsecase {
 
   Future<void> setConfigHealthWorkoutKcalMultiplier(double multiplier) async {
     await _configRepository.setConfigHealthWorkoutKcalMultiplier(multiplier);
+  }
+
+  Future<void> setConfigHealthExportEnabled(bool enabled) async {
+    await _configRepository.setConfigHealthExportEnabled(enabled);
   }
 }

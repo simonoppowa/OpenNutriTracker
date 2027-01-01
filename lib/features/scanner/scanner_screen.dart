@@ -11,11 +11,16 @@ import 'package:opennutritracker/core/presentation/scanner_orientation_mixin.dar
 import 'package:opennutritracker/core/presentation/widgets/error_dialog.dart';
 import 'package:opennutritracker/core/styles/app_palette.dart';
 import 'package:opennutritracker/core/styles/dimens.dart';
+import 'package:opennutritracker/core/utils/barcode_validator.dart';
 import 'package:opennutritracker/core/utils/locator.dart';
 import 'package:opennutritracker/core/utils/navigation_options.dart';
 import 'package:opennutritracker/core/utils/shared_payload_router.dart';
+import 'package:opennutritracker/features/add_meal/domain/entity/meal_entity.dart';
+import 'package:opennutritracker/features/add_meal/presentation/log_time.dart';
 import 'package:opennutritracker/features/add_meal/presentation/log_tray.dart';
 import 'package:opennutritracker/features/add_meal/presentation/add_meal_type.dart';
+import 'package:opennutritracker/features/add_meal/presentation/widgets/create_custom_food_dialog.dart';
+import 'package:opennutritracker/features/edit_meal/presentation/edit_meal_screen.dart';
 import 'package:opennutritracker/features/home/presentation/screens/import_activity_scanner_screen.dart';
 import 'package:opennutritracker/features/home/presentation/screens/import_meal_scanner_screen.dart';
 import 'package:opennutritracker/features/meal_detail/meal_detail_screen.dart';
@@ -40,6 +45,7 @@ class _ScannerScreenState extends State<ScannerScreen>
   String? _scannedBarcode;
   IntakeTypeEntity? _intakeTypeEntity;
   LogTray? _logTray;
+  LogTime? _logTime;
   DateTime? _day;
   bool _pickMode = false;
   // BlocBuilder can rebuild for [ScannerLoadedState] more than once before
@@ -104,7 +110,8 @@ class _ScannerScreenState extends State<ScannerScreen>
     final args =
         ModalRoute.of(context)?.settings.arguments as ScannerScreenArguments;
     _intakeTypeEntity = args.intakeTypeEntity;
-    _day = args.day;
+    _logTime = args.logTime;
+    _day = args.logTime?.value ?? args.day;
     _logTray = args.logTray;
     _pickMode = args.pickMode;
     if (args.initialBarcode != null && _scannedBarcode == null) {
@@ -173,6 +180,7 @@ class _ScannerScreenState extends State<ScannerScreen>
                   typedAmount: amount == null
                       ? null
                       : (value: amount, inOunces: state.usesImperialUnits),
+                  logTime: _logTime,
                 ),
               );
             });
@@ -199,6 +207,8 @@ class _ScannerScreenState extends State<ScannerScreen>
                       },
                       onRefreshPressed: _onRefreshButtonPressed,
                     ),
+                    if (_offersCustomFood(state.type))
+                      _createCustomFoodButton(state.usesImperialUnits),
                     if (_keepHintFor(context, state.type) case final hint?)
                       KeepForLaterPanel(
                         hint: hint,
@@ -486,6 +496,62 @@ class _ScannerScreenState extends State<ScannerScreen>
       );
     }
   }
+
+  /// Whether a failed scan can go on to a custom food: only where the lookup
+  /// answered that nothing has the code. Pick mode (the recipe ingredient
+  /// picker) offers none: the editor logs or saves the meal and never hands
+  /// it back to the picker.
+  bool _offersCustomFood(ScannerFailedStateType type) =>
+      !_pickMode &&
+      (type == ScannerFailedStateType.productNotFound ||
+          type == ScannerFailedStateType.offDisabled);
+
+  Widget _createCustomFoodButton(bool usesImperialUnits) => Padding(
+    padding: const EdgeInsets.fromLTRB(
+      Dimens.spacing24,
+      Dimens.spacing8,
+      Dimens.spacing24,
+      0,
+    ),
+    child: Semantics(
+      identifier: 'scanner-not-found-create-custom-food',
+      child: FilledButton.tonalIcon(
+        onPressed: () => _onCreateCustomFoodPressed(usesImperialUnits),
+        icon: const Icon(Icons.add_circle_outline),
+        label: Text(S.of(context).noResultsCreateCustomFood),
+      ),
+    ),
+  );
+
+  void _onCreateCustomFoodPressed(bool usesImperialUnits) {
+    showCreateCustomFoodDialog(
+      context,
+      onConfirm: () => _openEditMealScreen(usesImperialUnits),
+    );
+  }
+
+  /// Replaces the scanner with the custom-meal editor, the scanned barcode
+  /// in its Barcode field. Saved, the meal is what the next scan of that
+  /// code finds first (SearchProductByBarcodeUseCase).
+  void _openEditMealScreen(bool usesImperialUnits) {
+    final barcode = _scannedBarcode;
+    // The editor only shows a code shaped like a retail barcode; any other
+    // would be kept hidden on the meal, so it gets an internal id instead.
+    final code = barcode != null && isBarcodeFormatValid(barcode)
+        ? barcode
+        : null;
+    Navigator.of(context).pushReplacementNamed(
+      NavigationOptions.editMealRoute,
+      arguments: EditMealScreenArguments(
+        _day!,
+        MealEntity.empty(code: code),
+        _intakeTypeEntity!,
+        usesImperialUnits,
+        logTray: _logTray,
+        logTime: _logTime,
+      ),
+    );
+  }
 }
 
 class ScannerScreenArguments {
@@ -504,11 +570,16 @@ class ScannerScreenArguments {
   /// scan opens so that it adds there instead of logging.
   final LogTray? logTray;
 
+  /// The add-food screen's date and time, passed on to the detail screen a
+  /// scan opens, where it takes the place of [day].
+  final LogTime? logTime;
+
   ScannerScreenArguments(
     DateTime forDay,
     IntakeTypeEntity forIntakeType, {
     this.initialBarcode,
     this.logTray,
+    this.logTime,
   })  : day = forDay,
         intakeTypeEntity = forIntakeType,
         pickMode = false;
@@ -519,6 +590,7 @@ class ScannerScreenArguments {
   ScannerScreenArguments.pick({this.initialBarcode})
       : day = null,
         logTray = null,
+        logTime = null,
         intakeTypeEntity = null,
         pickMode = true;
 }

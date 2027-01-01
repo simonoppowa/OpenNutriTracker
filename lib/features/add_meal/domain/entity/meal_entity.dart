@@ -96,7 +96,8 @@ class MealEntity extends Equatable {
 
   /// Backend food_source.code ('fdc_sr_legacy', 'bls', 'indb'...) for
   /// meals from the Supabase backend, null for OFF/custom/recipe meals
-  /// and legacy cached entries. Persisted so the UI can name the actual
+  /// and legacy cached entries. A custom meal corrected from a backend food
+  /// keeps it, see [creditedSource]. Persisted so the UI can name the actual
   /// database a food came from (see SPConst.foodSourceDisplayNames) even
   /// though [source] groups them all under [MealSourceEntity.fdc].
   final String? backendSource;
@@ -214,6 +215,21 @@ class MealEntity extends Equatable {
 
   /// Both units of a counted estimate.
   static const _countedEstimateUnit = 'gml';
+
+  /// The database to credit on the food's page. A food corrected and saved is
+  /// the user's own ([MealSourceEntity.custom]), but the rest of its record
+  /// still comes from that database, whose licence asks for the credit. Only
+  /// such a food has a [backendSource] or a [url]; one made from scratch or
+  /// imported has neither.
+  MealSourceEntity get creditedSource {
+    if (source != MealSourceEntity.custom) return source;
+    if (backendSource != null) return MealSourceEntity.fdc;
+    final host = Uri.tryParse(url ?? '')?.host ?? '';
+    if (host.isEmpty) return source;
+    return host.endsWith('openfoodfacts.org')
+        ? MealSourceEntity.off
+        : MealSourceEntity.fdc;
+  }
 
   bool get isLiquid => liquidUnits.contains(mealUnit);
 

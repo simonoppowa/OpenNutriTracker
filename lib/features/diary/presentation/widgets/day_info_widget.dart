@@ -16,7 +16,6 @@ import 'package:opennutritracker/core/presentation/widgets/empty_hint.dart';
 import 'package:opennutritracker/core/presentation/widgets/delete_dialog.dart';
 import 'package:opennutritracker/core/styles/day_spacing.dart';
 import 'package:opennutritracker/core/styles/dimens.dart';
-import 'package:opennutritracker/core/utils/calc/unit_calc.dart';
 import 'package:opennutritracker/core/utils/custom_icons.dart';
 import 'package:opennutritracker/core/utils/energy_macros_visibility.dart';
 import 'package:opennutritracker/core/utils/energy_unit_provider.dart';
@@ -530,17 +529,12 @@ class _DayInfoWidgetState extends State<DayInfoWidget> {
   String _getCaloriesTrackedDisplayString(
       BuildContext context, TrackedDayEntity trackedDay) {
     final actualKcal = _allIntakes.fold(0.0, (sum, i) => sum + i.totalKcal);
-    final usesKilojoules =
-        context.watch<EnergyUnitProvider>().usesKilojoules;
+    final energyUnit = context.watch<EnergyUnitProvider>().energyUnit;
     final clampedKcal = actualKcal < 0 ? 0.0 : actualKcal;
-    final displayActual = usesKilojoules
-        ? UnitCalc.kcalToKj(clampedKcal).round()
-        : clampedKcal.round();
-    final unit = usesKilojoules ? S.of(context).kjLabel : S.of(context).kcalLabel;
+    final displayActual = energyUnit.fromKcal(clampedKcal).round();
+    final unit = energyUnit.label(S.of(context));
     if (!trackedDay.hasGoal) return '$displayActual $unit';
-    final displayGoal = usesKilojoules
-        ? UnitCalc.kcalToKj(trackedDay.calorieGoal).round()
-        : trackedDay.calorieGoal.round();
+    final displayGoal = energyUnit.fromKcal(trackedDay.calorieGoal).round();
     return '$displayActual/$displayGoal $unit';
   }
 

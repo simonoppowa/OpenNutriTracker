@@ -10,6 +10,10 @@ class OFFConst {
   static const offSourceCode = "off";
 
   static const offWebsiteUrl = "https://world.openfoodfacts.org/";
+
+  /// The page of the product with [code].
+  static String productPageUrl(String code) =>
+      Uri.parse(offWebsiteUrl).resolve('product/$code').toString();
   static const _offBaseUrl = "world.openfoodfacts.org";
   static const _offProductSearchTag = "/api/v2/product";
 
@@ -67,6 +71,7 @@ class OFFConst {
   static const _offProductNameUKTag = "product_name_uk";
   static const _offProductNameHUTag = "product_name_hu";
   static const _offProductNameESTag = "product_name_es";
+  static const _offProductNameRUTag = "product_name_ru";
   static const _offLocalizedProductNameTags = [
     _offProductNameCSTag,
     _offProductNameITTag,
@@ -75,6 +80,7 @@ class OFFConst {
     _offProductNameUKTag,
     _offProductNameHUTag,
     _offProductNameESTag,
+    _offProductNameRUTag,
   ];
   static const _offCodeTag = "code";
   static const _offBrandsTag = "brands";
