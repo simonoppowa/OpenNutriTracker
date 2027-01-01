@@ -149,6 +149,12 @@ No account, no sign-in, no analytics, no ads. Your profile, diary, activities, w
 
 **Whoever runs the server at that address receives what is sent**, and the app cannot tell who that is. If the server is yours and forwards nothing, no third party receives anything, and this is the one row you can falsify yourself: your server's access log settles it, where no user can ever settle a claim about a vendor's retention. If the address is a company's hosted API, such as `https://api.mistral.ai`, that company is a third party and its own terms apply. Google's Gemini API is the only such address whose operator the app names before you agree: that is the Google row above. Either way the data does not stay put. It leaves the device, to the address you named, and the app will not send it in the clear to anything that is not a private address.
 
+**The same rule covers an automatic export to your own server**, if you turn on **Settings → Automatic export → Export to Nextcloud or WebDAV**. It is off by default and set per profile. The app does not encrypt the file, so whoever runs the server can read it:
+
+| Destination | When | What is sent |
+| :-- | :-- | :-- |
+| **The address you entered, and nothing else** | When you test and turn it on, when you press *Export now*, and after changes to your diary | Your user name and app password, and the JSON export with its photos. Nothing read from Apple Health or Health Connect is in it. [The full description](docs/automatic-export-webdav.md) |
+
 **The same rule covers your daily totals**, if you turn on **Settings → Send daily totals** and enter an address. It is off by default, separate from the AI features, and set per profile:
 
 | Destination | When | What is sent |

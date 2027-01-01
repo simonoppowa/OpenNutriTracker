@@ -305,6 +305,15 @@ class ConfigDBO extends HiveObject {
   // it. Per-profile and not in the backup, like the folder.
   @HiveField(72)
   Map<String, String>? autoExportState;
+  // #585: the same pair for the automatic export to a WebDAV server, which is
+  // on or off by itself. Per-profile and not in the backup either. This is
+  // only a random handle: address, user name and password are in the platform
+  // keystore (`WebDavConnectionStorage`). Field 100 because open changes claim
+  // the ones up to it.
+  @HiveField(100)
+  String? autoExportServer;
+  @HiveField(101)
+  Map<String, String>? autoExportServerState;
   // #1312: whether calories, carbs and fat are shown. Null means shown, as
   // before the field existed. Device-wide like the other view toggles, so it
   // is absent from the personal-field overlay in
@@ -433,6 +442,8 @@ class ConfigDBO extends HiveObject {
     this.customTrackersEnabled,
     this.autoExportFolder,
     this.autoExportState,
+    this.autoExportServer,
+    this.autoExportServerState,
     this.showEnergyAndMacros,
     this.dailyTotalsEnabled,
     this.dailyTotalsState,

@@ -44,6 +44,7 @@ import 'package:opennutritracker/features/trends/presentation/bloc/trends_bloc.d
 import 'package:opennutritracker/features/settings/domain/auto_export_service.dart';
 import 'package:opennutritracker/features/settings/presentation/widgets/auto_export_screen.dart';
 import 'package:opennutritracker/features/settings/domain/daily_totals_service.dart';
+import 'package:opennutritracker/features/settings/domain/server_export_service.dart';
 import 'package:opennutritracker/features/settings/presentation/widgets/daily_totals_screen.dart';
 import 'package:opennutritracker/features/settings/presentation/widgets/export_import_dialog.dart';
 import 'package:opennutritracker/features/settings/presentation/widgets/import_custom_food_data_dialog.dart';
@@ -777,9 +778,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     title: S.of(context).exportImportAppDataLabel,
                     onTap: () => _showExportImportDialog(context),
                   ),
-                  if (AutoExportService.isSupported)
+                  if (ServerExportService.isSupported)
                     AutoExportTile(
-                      service: locator<AutoExportService>(),
+                      service: AutoExportService.isSupported
+                          ? locator<AutoExportService>()
+                          : null,
+                      server: locator<ServerExportService>(),
                       palette: palette,
                     ),
                   DailyTotalsTile(

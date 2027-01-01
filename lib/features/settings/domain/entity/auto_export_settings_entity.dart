@@ -20,6 +20,29 @@ enum AutoExportError {
   /// Any other failure while writing.
   writeFailed('write_failed'),
 
+  // From here on only for a server (#585).
+
+  /// The server did not take the login, or it is no longer on this device.
+  /// Not tried again by itself: servers lock out who keeps failing.
+  loginRefused('login_refused'),
+
+  /// The server wants another kind of login than a name and a password.
+  loginNotSupported('login_not_supported'),
+  unreachable('unreachable'),
+  timeout('timeout'),
+  certificate('certificate'),
+
+  /// `http` to an address that is not private.
+  insecureDestination('insecure_destination'),
+  redirected('redirected'),
+
+  /// Something answered, but not the way WebDAV does.
+  notWebDav('not_web_dav'),
+
+  /// The server takes no file of this size.
+  fileTooLarge('file_too_large'),
+  serverError('server_error'),
+
   /// The export could not be built, or its outcome could not be stored.
   exportFailed('export_failed');
 
@@ -35,7 +58,8 @@ enum AutoExportError {
   );
 }
 
-/// One profile's automatic export (#1356): the folder, and how it is doing.
+/// One profile's automatic export (#1356) to one target: the folder, and how
+/// it is doing.
 class AutoExportSettingsEntity extends Equatable {
   /// The folder's URI; null while the export is off.
   final String? folder;

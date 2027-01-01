@@ -20,6 +20,34 @@ import 'package:opennutritracker/features/settings/domain/auto_export_file_write
 import 'package:opennutritracker/features/settings/domain/entity/auto_export_settings_entity.dart';
 import 'package:synchronized/synchronized.dart';
 
+/// Where an automatic export writes to. Each target has its own pair of
+/// settings in the profile's config, so each is on or off by itself.
+enum AutoExportTarget {
+  /// A folder on the device (#1356).
+  folder,
+
+  /// A folder on the user's own WebDAV server (#585).
+  server;
+
+  /// What [AutoExportFolder] knows the place by; null while this is off.
+  String? folderIn(ConfigDBO config) => switch (this) {
+    folder => config.autoExportFolder,
+    server => config.autoExportServer,
+  };
+
+  AutoExportSettingsEntity read(ConfigDBO config) =>
+      AutoExportSettingsEntity.fromStored(folderIn(config), switch (this) {
+        folder => config.autoExportState,
+        server => config.autoExportServerState,
+      });
+
+  Future<void> store(ConfigDataSource config, AutoExportSettingsEntity next) =>
+      switch (this) {
+        folder => config.setAutoExport(next.folder, next.toStoredState()),
+        server => config.setAutoExportServer(next.folder, next.toStoredState()),
+      };
+}
+
 /// Keeps an up-to-date export of the active profile in the folder that
 /// profile picked, for Syncthing or a similar tool to copy (#1356). One way
 /// only: nothing in the folder is ever read back into the app.
@@ -57,6 +85,7 @@ class AutoExportService extends ChangeNotifier {
 
   /// The JSON bundle of Settings → Export for the active profile.
   final Future<Archive> Function() _assembleArchive;
+  final AutoExportTarget target;
   final Duration quietPeriod;
 
   /// One export at a time. Never taken while holding the tracked-day lock.
@@ -84,6 +113,7 @@ class AutoExportService extends ChangeNotifier {
     this._profiles,
     this._folder,
     this._assembleArchive, {
+    this.target = AutoExportTarget.folder,
     this.quietPeriod = const Duration(seconds: 15),
   }) : _writer = AutoExportFileWriter(_folder);
 
@@ -130,13 +160,7 @@ class AutoExportService extends ChangeNotifier {
     }
   });
 
-  AutoExportSettingsEntity _read() {
-    final config = _config.getConfigNow();
-    return AutoExportSettingsEntity.fromStored(
-      config.autoExportFolder,
-      config.autoExportState,
-    );
-  }
+  AutoExportSettingsEntity _read() => target.read(_config.getConfigNow());
 
   /// Stores a change to [profileId]'s export, unless another profile has
   /// become the active one.
@@ -148,7 +172,7 @@ class AutoExportService extends ChangeNotifier {
     final current = _read();
     final next = change(current);
     if (next != current) {
-      await _config.setAutoExport(next.folder, next.toStoredState());
+      await target.store(_config, next);
     }
     _settings = next;
     notifyListeners();
@@ -161,24 +185,36 @@ class AutoExportService extends ChangeNotifier {
   Future<void> chooseFolder() async {
     final profileId = _hive.activeProfileId;
     final picked = await _folder.pick();
-    if (picked == null) return;
+    if (picked != null && await use(profileId, picked)) await exportNow();
+  }
 
+  /// Exports to [picked] from here on. False when that did not happen,
+  /// because [profileId] is no longer the active profile or [isWanted] says
+  /// no at the moment of storing it.
+  @protected
+  Future<bool> use(
+    String profileId,
+    ({String folder, String name}) picked, {
+    bool Function()? isWanted,
+  }) async {
     final previous = _settings.folder;
     await _save(
       profileId,
-      (current) => AutoExportSettingsEntity(
-        folder: picked.folder,
-        folderName: picked.name,
-        fileName: current.fileName ?? _newFileName(),
-        pending: true,
-      ),
+      (current) => isWanted?.call() ?? true
+          ? AutoExportSettingsEntity(
+              folder: picked.folder,
+              folderName: picked.name,
+              fileName: current.fileName ?? _newFileName(),
+              pending: true,
+            )
+          : current,
     );
+    if (_settings.folder != picked.folder) return false;
     if (previous != null && previous != picked.folder) {
       _releaseWhenIdle(previous);
     }
-    if (_settings.folder != picked.folder) return;
     _zone.run(_watch);
-    await exportNow();
+    return true;
   }
 
   /// Exports without waiting for a change, even if the content is the same:
@@ -269,7 +305,8 @@ class AutoExportService extends ChangeNotifier {
     final wasOpen = Hive.isBoxOpen(name);
     final box = await _hive.openScopedBox<ConfigDBO>(base, profile.boxSuffix);
     try {
-      return box.values.firstOrNull?.autoExportFolder;
+      final config = box.values.firstOrNull;
+      return config == null ? null : target.folderIn(config);
     } finally {
       if (!wasOpen) {
         await _hive.closeScopedBox<ConfigDBO>(base, profile.boxSuffix);
@@ -327,6 +364,8 @@ class AutoExportService extends ChangeNotifier {
     _config.getConfigNow().toJson()
       ..remove('autoExportFolder')
       ..remove('autoExportState')
+      ..remove('autoExportServer')
+      ..remove('autoExportServerState')
       ..remove('healthLastImportAt')
       ..remove('healthExportEnabled')
       ..remove('healthLastExportAt')
@@ -384,6 +423,8 @@ class AutoExportService extends ChangeNotifier {
       final settings = _read();
       final name = settings.fileName;
       if (!settings.isEnabled || name == null) return;
+      // The same login would only be refused again.
+      if (!force && settings.lastError == AutoExportError.loginRefused) return;
       folder = settings.folder;
       final failedBefore = settings.lastError != null;
       // Cheap next to building the export, which a folder that is still

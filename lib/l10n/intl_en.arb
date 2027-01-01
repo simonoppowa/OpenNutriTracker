@@ -681,6 +681,43 @@
   "autoExportErrorUnsupportedFolder": "Files in this folder cannot be replaced safely. Choose a folder on the device storage.",
   "autoExportErrorWriteFailed": "The file could not be saved. The app tries again after your next change.",
   "autoExportErrorExportFailed": "The export could not be created. The app tries again after your next change.",
+  "autoExportRestoreNote": "To get your diary back from this file, copy or download it to your device and open it with Settings → Export / Import App Data → Import. The app never does this by itself.",
+  "autoExportToFolderLabel": "Export to a folder",
+  "autoExportServerLabel": "Export to Nextcloud or WebDAV",
+  "autoExportServerDescription": "Keeps one up-to-date export of your diary in a folder on your own server. It is a .zip file like the JSON export, but without workouts imported from Apple Health or Health Connect, which never leave this device.",
+  "autoExportServerDataNote": "Every export sends the whole file, recipe photos included, also over mobile data.",
+  "autoExportServerAddressHelper": "The WebDAV address of a folder that already exists. In Nextcloud you find the address under Files → Files settings → WebDAV. Add the name of the folder at the end.",
+  "autoExportServerAddressLoginLabel": "Leave out the user name and password here. They have their own fields.",
+  "autoExportServerUserLabel": "User name",
+  "autoExportServerUserInvalidLabel": "Enter your user name, without a colon.",
+  "autoExportServerPasswordLabel": "App password",
+  "autoExportServerPasswordHelper": "In Nextcloud you create one under Personal settings → Security. You can revoke it there at any time without changing your own password.",
+  "autoExportServerPasswordKeepHelper": "A password is saved. Leave this empty to keep it. It is not used for a different server or user.",
+  "autoExportServerPasswordInvalidLabel": "Enter the app password.",
+  "autoExportServerStorageNote": "The address, the user name and the password are kept in the secure storage of this device. Turning this off, resetting the profile or deleting it removes them. The file stays on the server.",
+  "autoExportServerTestAction": "Test and turn on",
+  "autoExportServerTestingLabel": "Testing the connection…",
+  "autoExportServerConfirmTitle": "Send your export to {host}?",
+  "@autoExportServerConfirmTitle": {
+    "placeholders": {
+      "host": {
+        "type": "String"
+      }
+    }
+  },
+  "autoExportServerConfirmBody": "The app does not encrypt the file. Whoever runs this server can read your meals, activities, weight history, recipes and photos, and so can anyone else with access to the folder.",
+  "autoExportServerConfirmTestNote": "The app first checks the connection with a small test file, which it deletes again. If that works, it sends the export now and after each change.",
+  "autoExportServerPlaintextNote": "This address is plain HTTP, so the connection is not encrypted: others in the same network can read the file and the password. In another network, a different device can have the same address and would receive them.",
+  "autoExportServerSaveFailed": "The address could not be saved.",
+  "autoExportServerTurnOffFailed": "The export is off, but the saved password could not be removed from this device. Revoke the app password on the server, or turn the export on and off again.",
+  "autoExportServerErrorLogin": "The server did not accept the user name or app password, or they are no longer on this device. Enter them again. Until then, the app does not try again by itself.",
+  "autoExportServerErrorLoginKind": "The server does not accept a user name and password in the way this app sends them (Basic authentication).",
+  "autoExportServerErrorAccess": "The server does not allow this user to save files in the folder.",
+  "autoExportServerErrorFolderMissing": "There is no folder at this address. Check the address, or create the folder on the server.",
+  "autoExportServerErrorFull": "The server has no free storage for the file.",
+  "autoExportServerErrorNoRename": "The server cannot rename files, so the last export could not be replaced safely.",
+  "autoExportServerErrorNotWebDav": "No WebDAV server answered at this address. Enter the full WebDAV address, not the address of the website.",
+  "autoExportServerErrorTooLarge": "The server does not accept a file of this size. Its upload limit has to be raised.",
   "exportSavedAsLabel": "Export saved as {fileName}",
   "@exportSavedAsLabel": {
     "description": "Shown after an export, with the name the file was saved under. Android can save it under a new name such as 'opennutritracker-export (1).zip' when the folder already has an export.",

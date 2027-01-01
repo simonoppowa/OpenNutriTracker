@@ -97,6 +97,7 @@ void main() {
     bool widgetsFail = false,
     Future<void> Function(ProfileEntity profile)? stopAutoExport,
     Future<void> Function(ProfileEntity profile)? forgetDailyTotals,
+    Future<void> Function(ProfileEntity profile)? forgetExportServer,
   }) => DeleteProfileUsecase(
     _FakeProfileRepository(profiles, log),
     provider,
@@ -104,6 +105,7 @@ void main() {
     calorieWidgetStore: _FakeWidgetStore(log, fails: widgetsFail),
     stopAutoExport: stopAutoExport,
     forgetDailyTotals: forgetDailyTotals,
+    forgetExportServer: forgetExportServer,
     clearHealthExport: (id) async {
       log.add('clear $id');
       await whileClearing?.call();
@@ -154,6 +156,17 @@ void main() {
     await expectLater(
       usecase(
         forgetDailyTotals: (_) async => throw StateError('no keystore'),
+      ).deleteProfile(profiles.first),
+      throwsStateError,
+    );
+    expect(log, isEmpty);
+    expect(profiles, hasLength(2));
+  });
+
+  test('a server login that cannot be removed does so too (#585)', () async {
+    await expectLater(
+      usecase(
+        forgetExportServer: (_) async => throw StateError('no keystore'),
       ).deleteProfile(profiles.first),
       throwsStateError,
     );
