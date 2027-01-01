@@ -21,6 +21,15 @@ const _validUnits = {'g', 'ml', 'g/ml', 'oz', 'fl.oz', 'serving'};
 /// ._applyInitialSelection` already uses.
 class ParsedMealItem {
   final String query;
+
+  /// The same food in the user's own words, where [query] is not in them:
+  /// "huevos" beside "eggs". Null when there is only the one name.
+  ///
+  /// Where the food database is searched by English names a model writes
+  /// [query] in English (`appLanguageNote`), and the user's own foods are not
+  /// saved under that. So their own foods are looked up by this one as well,
+  /// and a food nothing was found for is called by it ([nameForUser]).
+  final String? userQuery;
   final double? quantity;
   final String? unit;
 
@@ -33,10 +42,9 @@ class ParsedMealItem {
   /// photograph above all, where nobody wrote "slices" for anything to match.
   ///
   /// Nothing numeric arrives with it. The grams still come from the portion
-  /// the key resolves to, which came from the food database, so "every number
-  /// is cited" is untouched — the model names, the data measures. A key that
-  /// matches nothing is ignored, which is a far weaker failure than a wrong
-  /// number. #864.
+  /// the key resolves to, which came from the food database — the model
+  /// names, the data measures. A key that matches nothing is ignored, which
+  /// is a far weaker failure than a wrong number. #864.
   final String? portion;
 
   /// True when [quantity] came out of a weight or volume the typed line does
@@ -49,15 +57,20 @@ class ParsedMealItem {
 
   const ParsedMealItem({
     required this.query,
+    this.userQuery,
     this.quantity,
     this.unit,
     this.portion,
     this.unitUnconfirmed = false,
   });
 
+  /// What to call this food in front of the user.
+  String get nameForUser => userQuery ?? query;
+
   @override
   String toString() =>
-      'ParsedMealItem(query: $query, quantity: $quantity, unit: $unit, '
+      'ParsedMealItem(query: $query, userQuery: $userQuery, '
+      'quantity: $quantity, unit: $unit, '
       'portion: $portion, unitUnconfirmed: $unitUnconfirmed)';
 }
 
@@ -311,6 +324,7 @@ MealTextParseResult validateParsedMealItems(
     items.add(
       ParsedMealItem(
         query: query,
+        userQuery: _secondName(candidate.userQuery, query),
         quantity: quantity,
         unit: keptUnit,
         portion: candidate.portion,
@@ -320,6 +334,14 @@ MealTextParseResult validateParsedMealItems(
   }
 
   return MealTextParseResult(items: items, errors: errors);
+}
+
+/// [name] as a second name beside [query], or null when it is not a food name
+/// or says the same. Dropped rather than rejected: the food has its [query].
+String? _secondName(String? name, String query) {
+  final trimmed = name?.trim();
+  if (!FoodNameValidator.isValid(trimmed)) return null;
+  return trimmed!.toLowerCase() == query.toLowerCase() ? null : trimmed;
 }
 
 /// A comma with a digit immediately before it *and* immediately after it

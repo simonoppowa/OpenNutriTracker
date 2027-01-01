@@ -5,10 +5,12 @@ import android.content.ComponentName
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
+import androidx.core.content.IntentCompat
 
 /**
- * Receives a file another app opens with OpenNutriTracker ("Open with"), hands
- * it to [OpenedFileInbox] and brings the app to the front (#621).
+ * Receives a file another app opens with OpenNutriTracker ("Open with"), or a
+ * file or text it shares (#587), hands it to [OpenedFileInbox] and brings the
+ * app to the front (#621).
  *
  * An activity of its own rather than an intent filter on [MainActivity],
  * because a file manager usually starts the target inside its own task. There
@@ -23,22 +25,54 @@ import android.os.Bundle
 class OpenFileActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        val uri = intent.data
         // A recreated activity or one restored from Recents carries the old
         // intent: that file was already handled.
         val isRepeat = savedInstanceState != null ||
             intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0
-        if (isRepeat || intent.action != Intent.ACTION_VIEW || uri == null || !isForeignContent(uri)) {
+        if (isRepeat || !receive()) {
             finish()
             return
         }
 
-        OpenedFileInbox.receive(applicationContext, uri) { finish() }
         startActivity(
             Intent.makeMainActivity(ComponentName(this, MainActivity::class.java))
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED),
         )
     }
+
+    /** Hands what the intent brings to the inbox. False when it brings nothing. */
+    private fun receive(): Boolean {
+        val uri = when (intent.action) {
+            Intent.ACTION_VIEW -> intent.data
+            Intent.ACTION_SEND -> sharedFile()
+            else -> null
+        }
+        if (uri != null) {
+            if (!isForeignContent(uri)) return false
+            OpenedFileInbox.receive(applicationContext, uri) { finish() }
+            return true
+        }
+        if (intent.action != Intent.ACTION_SEND) return false
+        val text = sharedText() ?: return false
+        OpenedFileInbox.receiveText(applicationContext, text) { finish() }
+        return true
+    }
+
+    private fun sharedFile(): Uri? =
+        try {
+            IntentCompat.getParcelableExtra(intent, Intent.EXTRA_STREAM, Uri::class.java)
+        } catch (e: RuntimeException) {
+            // Extras another app put together may not unpack here.
+            null
+        }
+
+    /** A CharSequence: some apps share styled text, which is not a String. */
+    private fun sharedText(): String? =
+        try {
+            intent.getCharSequenceExtra(Intent.EXTRA_TEXT)?.toString()?.takeIf { it.isNotBlank() }
+        } catch (e: RuntimeException) {
+            null
+        }
 
     /**
      * Only `content://`, and not from a provider of this app: those are

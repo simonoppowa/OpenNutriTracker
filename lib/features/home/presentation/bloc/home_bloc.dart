@@ -10,6 +10,8 @@ import 'package:opennutritracker/core/domain/entity/config_entity.dart';
 import 'package:opennutritracker/core/domain/entity/extra_meal_section.dart';
 import 'package:opennutritracker/core/domain/entity/intake_entity.dart';
 import 'package:opennutritracker/core/domain/entity/intake_type_entity.dart';
+import 'package:opennutritracker/core/domain/entity/tracked_day_entity.dart';
+import 'package:opennutritracker/core/domain/entity/user_entity.dart';
 import 'package:opennutritracker/core/domain/entity/user_gender_entity.dart';
 import 'package:opennutritracker/core/domain/entity/user_activity_entity.dart';
 import 'package:opennutritracker/core/domain/entity/water_intake_entity.dart';
@@ -18,6 +20,7 @@ import 'package:opennutritracker/core/domain/usecase/add_tracked_day_usecase.dar
 import 'package:opennutritracker/core/domain/usecase/add_water_intake_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/delete_water_intake_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_water_intake_usecase.dart';
+import 'package:opennutritracker/core/domain/usecase/move_intake_totals_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/delete_intake_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/delete_intakes_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/delete_user_activity_usecase.dart';
@@ -35,6 +38,7 @@ import 'package:opennutritracker/core/utils/calc/calendar_day_calc.dart';
 import 'package:opennutritracker/core/utils/calc/calorie_goal_calc.dart';
 import 'package:opennutritracker/core/utils/calc/day_boundary_calc.dart';
 import 'package:opennutritracker/core/utils/widget/calorie_widget_labels.dart';
+import 'package:opennutritracker/core/utils/widget/calorie_widget_nutrients.dart';
 import 'package:opennutritracker/core/utils/widget/calorie_widget_snapshot.dart';
 import 'package:opennutritracker/core/utils/widget/calorie_widget_writer.dart';
 import 'package:opennutritracker/core/utils/widget/streak_widget_snapshot.dart';
@@ -71,6 +75,10 @@ class HomeBloc extends Bloc<HomeEvent, HomeState> {
 
   /// Left out where a test deletes no section.
   final DeleteIntakesUsecase? _deleteIntakesUsecase;
+
+  /// Moves an entry's totals to another day when an edit changes its date.
+  /// Left out where a test only edits amounts.
+  final MoveIntakeTotalsUsecase? _moveIntakeTotals;
 
   DateTime currentDay = DateTime.now();
 
@@ -109,9 +117,11 @@ class HomeBloc extends Bloc<HomeEvent, HomeState> {
     CalorieWidgetStore? calorieWidgetStore,
     GetTrackedDayUsecase? getTrackedDayUsecase,
     DeleteIntakesUsecase? deleteIntakes,
+    MoveIntakeTotalsUsecase? moveIntakeTotals,
   }) : _calorieWidgetStore = calorieWidgetStore ?? HomeWidgetCalorieStore(),
        _getTrackedDayUsecase = getTrackedDayUsecase,
        _deleteIntakesUsecase = deleteIntakes,
+       _moveIntakeTotals = moveIntakeTotals,
        super(HomeInitial()) {
     Future<void> loadItems(int load, Emitter<HomeState> emit) async {
       final loadedOn = ProfileStamp.now();
@@ -323,6 +333,7 @@ class HomeBloc extends Bloc<HomeEvent, HomeState> {
         logicalDay: loadDay,
         offsetMinutes: configData.dayStartOffsetTotalMinutes,
         generation: widgetGeneration,
+        hidden: !configData.showEnergyAndMacros,
       );
       await _publishWaterWidget(
         WaterWidgetSnapshot.fromHome(
@@ -344,6 +355,7 @@ class HomeBloc extends Bloc<HomeEvent, HomeState> {
         offsetMinutes: configData.dayStartOffsetTotalMinutes,
         logicalDay: loadDay,
         generation: widgetGeneration,
+        figuresHidden: !configData.showEnergyAndMacros,
         // Cut, not rounded, like the dashboard's figures, so that the two
         // never show a different gram.
         macros: CalorieWidgetMacros(
@@ -353,6 +365,19 @@ class HomeBloc extends Bloc<HomeEvent, HomeState> {
           carbsGoalG: totalCarbsGoal.toInt(),
           fatsIntakeG: totalFatsIntake.toInt(),
           fatsGoalG: totalFatsGoal.toInt(),
+        ),
+        water: CalorieWidgetWater(intakeMl: totalWaterMl, goalMl: waterGoalMl),
+        nutrients: await _widgetNutrients(
+          intakes: [
+            ...breakfastIntakeList,
+            ...lunchIntakeList,
+            ...dinnerIntakeList,
+            ...snackIntakeList,
+            ...extraMealIntakes,
+          ],
+          visibility: configData.nutrientPanelVisibility,
+          user: user,
+          day: loadDay,
         ),
         showsActivityTracking: showActivityTracking,
       );
@@ -381,8 +406,17 @@ class HomeBloc extends Bloc<HomeEvent, HomeState> {
     required DateTime logicalDay,
     required int offsetMinutes,
     required int generation,
+    required bool hidden,
   }) async {
     try {
+      if (hidden) {
+        await _calorieWidgetStore.writeStreak(
+          const StreakWidgetSnapshot.hidden(),
+          CalorieWidgetLabels.appStrings(),
+          generation: generation,
+        );
+        return;
+      }
       final trackedDays = await _getTrackedDayUsecase?.getTrackedDaysByRange(
         DateTime(2000),
         DateTime(logicalDay.year, logicalDay.month, logicalDay.day, 23, 59, 59),
@@ -443,14 +477,46 @@ class HomeBloc extends Bloc<HomeEvent, HomeState> {
     }
   }
 
+  /// The panel nutrients for the widget, from the intakes this load has
+  /// already read. The one extra read is the day's tracked row, for the
+  /// person's own nutrient goals. If it fails the goals fall back to the
+  /// references, and if the sums fail the widget gets no nutrients; the
+  /// ring, macros and water are written either way.
+  Future<List<CalorieWidgetNutrient>> _widgetNutrients({
+    required List<IntakeEntity> intakes,
+    required Map<String, bool> visibility,
+    required UserEntity user,
+    required DateTime day,
+  }) async {
+    try {
+      TrackedDayEntity? trackedDay;
+      try {
+        trackedDay = await _getTrackedDayUsecase?.getTrackedDay(day);
+      } catch (_) {
+        trackedDay = null;
+      }
+      return CalorieWidgetNutrients.forDay(
+        intakes: intakes,
+        visibility: visibility,
+        user: user,
+        trackedDay: trackedDay,
+      );
+    } catch (_) {
+      return const [];
+    }
+  }
+
   Future<void> _publishCalorieWidget({
     required double consumedKcal,
     required double goalKcal,
     required int offsetMinutes,
     required DateTime logicalDay,
     required int generation,
+    required bool figuresHidden,
     required bool showsActivityTracking,
     CalorieWidgetMacros? macros,
+    CalorieWidgetWater? water,
+    List<CalorieWidgetNutrient> nutrients = const [],
   }) async {
     final snapshot = CalorieWidgetSnapshot.fromHome(
       consumedKcal: consumedKcal,
@@ -458,6 +524,9 @@ class HomeBloc extends Bloc<HomeEvent, HomeState> {
       offsetMinutes: offsetMinutes,
       logicalDay: logicalDay,
       macros: macros,
+      figuresHidden: figuresHidden,
+      water: water,
+      nutrients: nutrients,
       showsActivityTracking: showsActivityTracking,
     );
     try {
@@ -501,14 +570,21 @@ class HomeBloc extends Bloc<HomeEvent, HomeState> {
   // caller does not report them as done: a profile switch overtook them, or
   // the entry to edit is gone.
 
-  Future<bool> updateIntakeItem(
+  /// Applies [fields] — `amount`, `unit`, `dateTime` — to the entry and keeps
+  /// the day totals in step. `movedTo` is the day the edit moved the entry
+  /// to, or null when it stayed on its day.
+  Future<({bool stored, DateTime? movedTo})> updateIntakeItem(
     String intakeId,
     Map<String, dynamic> fields,
   ) async {
-    if (!showsActiveProfile) return false;
+    assert(
+      _moveIntakeTotals != null || !fields.containsKey('dateTime'),
+      'Without it, the totals stay on the day the entry left',
+    );
+    if (!showsActiveProfile) return (stored: false, movedTo: null);
     // The day, the entry and its row under one lock, so no boundary move
     // or reconciliation lands between them (#1317).
-    final dateTime = await _changeEntry(
+    final updated = await _changeEntry(
       intakeId: intakeId,
       () async {
         final stored = await _getIntakeUsecase.getIntakeById(intakeId);
@@ -523,13 +599,27 @@ class HomeBloc extends Bloc<HomeEvent, HomeState> {
           fields,
         );
         if (newIntakeObject == null) return null;
-        await _updateIntakeTotals(dateTime, oldIntakeObject, newIntakeObject);
-        return dateTime;
+        final movedTo = await _moveIntakeTotals?.dayMovedTo(
+          oldIntakeObject,
+          newIntakeObject,
+        );
+        if (movedTo != null) {
+          // A new date or time lists the entry under another day: its
+          // totals leave this day's row for that day's.
+          await _moveIntakeTotals!.move(
+            fromDay: dateTime,
+            before: oldIntakeObject,
+            after: newIntakeObject,
+          );
+        } else {
+          await _updateIntakeTotals(dateTime, oldIntakeObject, newIntakeObject);
+        }
+        return (day: dateTime, movedTo: movedTo);
       },
     );
-    if (dateTime == null) return false;
-    _updateDiaryPage(dateTime);
-    return true;
+    if (updated == null) return (stored: false, movedTo: null);
+    _updateDiaryPage(updated.day);
+    return (stored: true, movedTo: updated.movedTo);
   }
 
   Future<void> _updateIntakeTotals(

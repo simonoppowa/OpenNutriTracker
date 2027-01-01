@@ -6,6 +6,7 @@ import 'package:opennutritracker/core/domain/entity/body_weight_unit_entity.dart
 import 'package:opennutritracker/core/domain/entity/config_entity.dart';
 import 'package:opennutritracker/core/domain/entity/energy_equation_entity.dart';
 import 'package:opennutritracker/core/domain/entity/trends_chart.dart';
+import 'package:opennutritracker/core/utils/energy_unit.dart';
 
 class ConfigRepository {
   final ConfigDataSource _configDataSource;
@@ -104,6 +105,14 @@ class ConfigRepository {
 
   Future<void> setConfigShowMealMacros(bool show) async {
     await _configDataSource.setConfigShowMealMacros(show);
+  }
+
+  Future<void> setConfigShowBmiCard(bool show) async {
+    await _configDataSource.setConfigShowBmiCard(show);
+  }
+
+  Future<void> setConfigShowEnergyAndMacros(bool show) async {
+    await _configDataSource.setConfigShowEnergyAndMacros(show);
   }
 
   Future<void> setConfigShowMealKcalTargets(bool show) async {
@@ -206,8 +215,8 @@ class ConfigRepository {
     await _configDataSource.setConfigShowMicronutrients(show);
   }
 
-  Future<void> setConfigUsesKilojoules(bool usesKilojoules) async {
-    await _configDataSource.setConfigUsesKilojoules(usesKilojoules);
+  Future<void> setConfigEnergyUnit(EnergyUnit energyUnit) async {
+    await _configDataSource.setConfigEnergyUnit(energyUnit);
   }
 
   Future<void> setConfigDefaultToRawFoodUnits(bool value) async {
@@ -302,6 +311,27 @@ class ConfigRepository {
 
   Future<void> setConfigHealthLastImportAt(DateTime? importedAt) async {
     await _configDataSource.setConfigHealthLastImportAt(importedAt);
+  }
+
+  Future<void> setConfigHealthExportEnabled(bool enabled) async {
+    await _configDataSource.setConfigHealthExportEnabled(enabled);
+  }
+
+  Future<void> setConfigHealthLastExportAt(DateTime? exportedAt) async {
+    await _configDataSource.setConfigHealthLastExportAt(exportedAt);
+  }
+
+  Future<void> setConfigHealthExportedDay(
+    String day,
+    String? fingerprint,
+  ) async {
+    await _configDataSource.setConfigHealthExportedDay(day, fingerprint);
+  }
+
+  Future<void> setConfigHealthExportedDays(
+    Map<String, String> fingerprints,
+  ) async {
+    await _configDataSource.setConfigHealthExportedDays(fingerprints);
   }
 
   Future<void> addConfigHealthDeletedWorkout(

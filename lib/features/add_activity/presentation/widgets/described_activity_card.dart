@@ -5,6 +5,7 @@ import 'package:opennutritracker/core/presentation/widgets/app_card.dart';
 import 'package:opennutritracker/core/styles/app_palette.dart';
 import 'package:opennutritracker/core/styles/dimens.dart';
 import 'package:opennutritracker/core/utils/energy_display.dart';
+import 'package:opennutritracker/core/utils/energy_macros_visibility.dart';
 import 'package:opennutritracker/features/add_activity/domain/usecase/log_described_activities_usecase.dart';
 import 'package:opennutritracker/features/add_activity/presentation/bloc/describe_activity_bloc.dart';
 import 'package:opennutritracker/features/add_activity/util/activity_matcher.dart';
@@ -80,7 +81,11 @@ class _DescribedActivityCardState extends State<DescribedActivityCard> {
         : AppPalette.light;
     final kcal = widget.burnedKcal;
     final energy = Text(
-      kcal == null ? '–' : EnergyDisplay.formatWithUnit(context, kcal),
+      !showsEnergyAndMacros(context)
+          ? ''
+          : kcal == null
+          ? '–'
+          : EnergyDisplay.formatWithUnit(context, kcal),
       style: theme.textTheme.labelLarge?.copyWith(color: palette.textStrong),
     );
 

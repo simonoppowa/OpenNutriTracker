@@ -3,11 +3,14 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get_it/get_it.dart';
+import 'package:opennutritracker/core/data/data_source/health/health_service.dart';
+import 'package:opennutritracker/core/data/repository/health_export_repository.dart';
 import 'package:opennutritracker/core/data/repository/health_import_repository.dart';
 import 'package:opennutritracker/core/domain/entity/app_theme_entity.dart';
 import 'package:opennutritracker/core/domain/entity/config_entity.dart';
 import 'package:opennutritracker/core/domain/entity/user_entity.dart';
 import 'package:opennutritracker/core/domain/entity/workout_import_report.dart';
+import 'package:opennutritracker/core/domain/usecase/export_diary_to_health_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_config_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_user_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/import_workouts_usecase.dart';
@@ -27,6 +30,7 @@ import '../../../../helpers/test_l10n.dart';
 class _FakeSettingsBloc extends Fake implements SettingsBloc {
   final List<bool> importEnabledCalls = [];
   final List<double> multiplierCalls = [];
+  final List<bool> exportEnabledCalls = [];
 
   @override
   Future<void> setHealthImportEnabled(bool enabled) async {
@@ -36,6 +40,11 @@ class _FakeSettingsBloc extends Fake implements SettingsBloc {
   @override
   Future<void> setHealthWorkoutKcalMultiplier(double multiplier) async {
     multiplierCalls.add(multiplier);
+  }
+
+  @override
+  Future<void> setHealthExportEnabled(bool enabled) async {
+    exportEnabledCalls.add(enabled);
   }
 }
 
@@ -84,6 +93,45 @@ class _FakeHealthImportRepository extends Fake
 
   @override
   Future<double?> getLatestBodyFatPercent() async => bodyFatPercent;
+}
+
+class _FakeHealthExportRepository extends Fake
+    implements HealthExportRepository {
+  bool granted = true;
+  int requestPermissionsCalls = 0;
+
+  @override
+  Future<bool> requestPermissions() async {
+    requestPermissionsCalls++;
+    return granted;
+  }
+}
+
+class _FakeExportDiaryToHealthUsecase extends Fake
+    implements ExportDiaryToHealthUsecase {
+  int exportNowCalls = 0;
+  Object? error;
+
+  /// What the switch had stored each time the recent days were put down to
+  /// be written again.
+  final List<List<bool>> rewrites = [];
+  final _FakeSettingsBloc settingsBloc;
+  Object? rewriteError;
+
+  _FakeExportDiaryToHealthUsecase(this.settingsBloc);
+
+  @override
+  Future<void> rewriteRecentDays() async {
+    rewrites.add([...settingsBloc.exportEnabledCalls]);
+    if (rewriteError case final error?) throw error;
+  }
+
+  @override
+  Future<int> exportNow() async {
+    exportNowCalls++;
+    if (error case final error?) throw error;
+    return 0;
+  }
 }
 
 class _FakeImportWorkoutsUsecase extends Fake implements ImportWorkoutsUsecase {
@@ -150,11 +198,18 @@ Finder _byIdentifier(String identifier) => find.byWidgetPredicate(
   (widget) => widget is Semantics && widget.properties.identifier == identifier,
 );
 
+final _importSwitch = find.descendant(
+  of: _byIdentifier('health-sync-auto-import'),
+  matching: find.byType(SwitchListTile),
+);
+
 void main() {
   late _FakeSettingsBloc settingsBloc;
   late _FakeGetConfigUsecase getConfigUsecase;
   late _FakeHealthImportRepository healthImportRepository;
   late _FakeImportWorkoutsUsecase importWorkoutsUsecase;
+  late _FakeHealthExportRepository healthExportRepository;
+  late _FakeExportDiaryToHealthUsecase exportUsecase;
 
   final user = UserEntityFixtures.youngSedentaryMaleWantingToMaintainWeight;
 
@@ -170,11 +225,15 @@ void main() {
     getConfigUsecase = _FakeGetConfigUsecase();
     healthImportRepository = _FakeHealthImportRepository();
     importWorkoutsUsecase = _FakeImportWorkoutsUsecase();
+    healthExportRepository = _FakeHealthExportRepository();
+    exportUsecase = _FakeExportDiaryToHealthUsecase(settingsBloc);
 
     locator.registerSingleton<SettingsBloc>(settingsBloc);
     locator.registerSingleton<GetConfigUsecase>(getConfigUsecase);
     locator.registerSingleton<HealthImportRepository>(healthImportRepository);
     locator.registerSingleton<ImportWorkoutsUsecase>(importWorkoutsUsecase);
+    locator.registerSingleton<HealthExportRepository>(healthExportRepository);
+    locator.registerSingleton<ExportDiaryToHealthUsecase>(exportUsecase);
     locator.registerSingleton<GetUserUsecase>(_FakeGetUserUsecase(user));
   });
 
@@ -187,6 +246,7 @@ void main() {
   void storeConfig({
     required bool healthImportEnabled,
     double? healthWorkoutKcalMultiplier,
+    bool healthExportEnabled = false,
   }) {
     getConfigUsecase.config = ConfigEntity(
       true,
@@ -195,6 +255,7 @@ void main() {
       AppThemeEntity.system,
       healthImportEnabled: healthImportEnabled,
       healthWorkoutKcalMultiplier: healthWorkoutKcalMultiplier,
+      healthExportEnabled: healthExportEnabled,
     );
   }
 
@@ -227,10 +288,7 @@ void main() {
 
     await pumpScreen(tester);
 
-    expect(
-      tester.widget<SwitchListTile>(find.byType(SwitchListTile)).value,
-      isFalse,
-    );
+    expect(tester.widget<SwitchListTile>(_importSwitch).value, isFalse);
     // A null onChanged is what makes a Slider unusable, so it is the honest
     // assertion for "disabled while import is off".
     expect(tester.widget<Slider>(find.byType(Slider)).onChanged, isNull);
@@ -253,10 +311,7 @@ void main() {
     expect(healthImportRepository.requestPermissionsCalls, 1);
     expect(settingsBloc.importEnabledCalls, [true]);
     expect(settingsBloc.multiplierCalls, [suggestedMultiplier]);
-    expect(
-      tester.widget<SwitchListTile>(find.byType(SwitchListTile)).value,
-      isTrue,
-    );
+    expect(tester.widget<SwitchListTile>(_importSwitch).value, isTrue);
     expect(
       tester.widget<Slider>(find.byType(Slider)).value,
       suggestedMultiplier,
@@ -275,10 +330,7 @@ void main() {
     await pumpScreen(tester);
     await optIn(tester);
 
-    expect(
-      tester.widget<SwitchListTile>(find.byType(SwitchListTile)).value,
-      isFalse,
-    );
+    expect(tester.widget<SwitchListTile>(_importSwitch).value, isFalse);
     expect(settingsBloc.importEnabledCalls, isEmpty);
     expect(importWorkoutsUsecase.importNowCalls, 0);
     expect(
@@ -625,10 +677,7 @@ void main() {
     expect(healthImportRepository.requestPermissionsCalls, 0);
     expect(settingsBloc.importEnabledCalls, isEmpty);
     expect(importWorkoutsUsecase.importNowCalls, 0);
-    expect(
-      tester.widget<SwitchListTile>(find.byType(SwitchListTile)).value,
-      isFalse,
-    );
+    expect(tester.widget<SwitchListTile>(_importSwitch).value, isFalse);
   });
 
   // A dialog that a stray tap could dismiss into a permission prompt would not
@@ -676,7 +725,7 @@ void main() {
     final addendum = l10nEn.healthSyncDisclosureBodyFatAddendum(
       healthPlatformName,
     );
-    final footer = l10nEn.healthSyncDisclosureFooter(healthPlatformName);
+    final footer = l10nEn.healthSyncImportDisclosureFooter(healthPlatformName);
     final withoutBodyFat = [base, footer].join('\n\n');
     final withBodyFat = [base, addendum, footer].join('\n\n');
 
@@ -692,12 +741,19 @@ void main() {
         );
       });
 
-      test('$platform: says nothing is written back', () {
+      test('$platform: says what is read is not written back', () {
         expect(
           body.toLowerCase(),
           contains('written back'),
           reason: 'read-only access is a disclosure element, not a detail',
         );
+      });
+
+      test('$platform: does not deny the export its own switch offers', () {
+        // The app does write to the store once that is on, so the promise
+        // may only cover what the import reads.
+        expect(body.toLowerCase(), isNot(contains('nothing is written back')));
+        expect(body, contains('only if you turn on their export separately'));
       });
 
       test('$platform: says nothing leaves the device', () {
@@ -778,6 +834,168 @@ void main() {
         findsNothing,
         reason: 'the body-fat paragraph must not survive the gate here',
       );
+    });
+  });
+
+  group('the export disclosure covers what it has to cover', () {
+    final body = l10nEn.healthSyncExportDisclosureBody(healthPlatformName);
+    final footer = l10nEn.healthSyncExportDisclosureFooter(healthPlatformName);
+
+    test('does not promise that what is written stays on this device', () {
+      // Apple Health can sync over iCloud, and another app may read it.
+      expect('$body $footer', isNot(contains('on this device')));
+      expect(footer, contains('apps you allow to read nutrition there'));
+      expect(footer, contains('its own backup or sync'));
+    });
+
+    test('says that a second profile replaces the entries of the first', () {
+      expect(body, contains('more than one profile'));
+      expect(body, contains('only the entries of the profile that exported'));
+    });
+
+    test('says how it ends, and what is left then', () {
+      expect(footer, contains('turn this off at any time'));
+      expect(footer, contains('Entries already written stay'));
+    });
+
+    testWidgets('and the dialog shows both parts', (tester) async {
+      storeConfig(healthImportEnabled: false);
+      await pumpScreen(tester);
+      await tester.tap(_byIdentifier('health-sync-export'));
+      await tester.pumpAndSettle();
+
+      expect(find.textContaining(body), findsOneWidget);
+      expect(find.textContaining(footer), findsOneWidget);
+    });
+  });
+
+  group('nutrition export', () {
+    final exportSwitch = find.descendant(
+      of: _byIdentifier('health-sync-export'),
+      matching: find.byType(SwitchListTile),
+    );
+
+    Future<void> optIn(WidgetTester tester, {required bool confirm}) async {
+      await tester.tap(exportSwitch);
+      await tester.pumpAndSettle();
+      expect(find.byType(HealthDisclosureDialog), findsOneWidget);
+      await tester.tap(
+        find.text(
+          confirm
+              ? l10nEn.healthSyncDisclosureContinueAction
+              : l10nEn.dialogCancelLabel,
+        ),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('a declined disclosure asks the platform for nothing', (
+      tester,
+    ) async {
+      storeConfig(healthImportEnabled: false);
+
+      await pumpScreen(tester);
+      await optIn(tester, confirm: false);
+
+      expect(healthExportRepository.requestPermissionsCalls, 0);
+      expect(settingsBloc.exportEnabledCalls, isEmpty);
+      expect(tester.widget<SwitchListTile>(exportSwitch).value, isFalse);
+    });
+
+    testWidgets('opting in asks for write access, saves, and exports', (
+      tester,
+    ) async {
+      storeConfig(healthImportEnabled: false);
+
+      await pumpScreen(tester);
+      await optIn(tester, confirm: true);
+
+      expect(healthExportRepository.requestPermissionsCalls, 1);
+      expect(settingsBloc.exportEnabledCalls, [true]);
+      expect(exportUsecase.exportNowCalls, 1);
+      expect(tester.widget<SwitchListTile>(exportSwitch).value, isTrue);
+      // Before the export is on, so that no pass in between takes the days
+      // for written.
+      expect(exportUsecase.rewrites, [isEmpty]);
+    });
+
+    testWidgets('the export stays off when the recent days cannot be put down '
+        'to be written again', (tester) async {
+      storeConfig(healthImportEnabled: false);
+      exportUsecase.rewriteError = StateError('box is closed');
+
+      await pumpScreen(tester);
+      await optIn(tester, confirm: true);
+
+      expect(settingsBloc.exportEnabledCalls, isEmpty);
+      expect(exportUsecase.exportNowCalls, 0);
+      expect(tester.widget<SwitchListTile>(exportSwitch).value, isFalse);
+      expect(
+        find.text(l10nEn.healthSyncExportFailedLabel(healthPlatformName)),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('a denied permission leaves export off and says so', (
+      tester,
+    ) async {
+      storeConfig(healthImportEnabled: false);
+      healthExportRepository.granted = false;
+
+      await pumpScreen(tester);
+      await optIn(tester, confirm: true);
+
+      expect(settingsBloc.exportEnabledCalls, isEmpty);
+      expect(exportUsecase.exportNowCalls, 0);
+      expect(
+        find.text(
+          l10nEn.healthSyncExportPermissionDeniedLabel(healthPlatformName),
+        ),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('export can be switched off while the store is unavailable, '
+        'but not on', (tester) async {
+      healthImportRepository.available = false;
+      storeConfig(healthImportEnabled: false, healthExportEnabled: true);
+
+      await pumpScreen(tester);
+      await tester.tap(exportSwitch);
+      await tester.pumpAndSettle();
+
+      expect(settingsBloc.exportEnabledCalls, [false]);
+      expect(find.byType(HealthDisclosureDialog), findsNothing);
+      final off = tester.widget<SwitchListTile>(exportSwitch);
+      expect(off.value, isFalse);
+      expect(off.onChanged, isNull);
+    });
+
+    testWidgets('Export now tells a missing grant from any other failure', (
+      tester,
+    ) async {
+      final denied = l10nEn.healthSyncExportPermissionDeniedLabel(
+        healthPlatformName,
+      );
+      final failed = l10nEn.healthSyncExportFailedLabel(healthPlatformName);
+      storeConfig(healthImportEnabled: false, healthExportEnabled: true);
+      await pumpScreen(tester);
+
+      exportUsecase.error = const HealthExportPermissionException();
+      await tester.tap(_byIdentifier('health-sync-export-now'));
+      await tester.pumpAndSettle();
+      expect(find.text(denied), findsOneWidget);
+      expect(find.text(failed), findsNothing);
+      ScaffoldMessenger.of(
+        tester.element(find.byType(ListView)),
+      ).removeCurrentSnackBar();
+      await tester.pumpAndSettle();
+
+      exportUsecase.error = StateError('rate limited');
+      await tester.tap(_byIdentifier('health-sync-export-now'));
+      await tester.pumpAndSettle();
+      expect(find.text(failed), findsOneWidget);
+      expect(find.text(denied), findsNothing);
     });
   });
 }

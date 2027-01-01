@@ -113,7 +113,7 @@ class _BreakableDeleteProfile extends DeleteProfileUsecase {
   bool broken = false;
 
   @override
-  Future<void> deleteProfile(ProfileEntity profile) async =>
+  Future<bool> deleteProfile(ProfileEntity profile) async =>
       broken ? throw StateError('box is locked') : super.deleteProfile(profile);
 }
 

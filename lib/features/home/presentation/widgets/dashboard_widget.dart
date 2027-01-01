@@ -1,14 +1,18 @@
 import 'package:animated_flip_counter/animated_flip_counter.dart';
 import 'package:auto_size_text/auto_size_text.dart';
 import 'package:flutter/material.dart';
+import 'package:opennutritracker/core/domain/entity/intake_entity.dart';
 import 'package:opennutritracker/core/presentation/widgets/app_card.dart';
 import 'package:opennutritracker/core/presentation/widgets/progress_ring.dart';
 import 'package:opennutritracker/core/styles/app_palette.dart';
 import 'package:opennutritracker/core/styles/day_spacing.dart';
 import 'package:opennutritracker/core/styles/dimens.dart';
-import 'package:opennutritracker/core/utils/calc/unit_calc.dart';
+import 'package:opennutritracker/core/utils/energy_macros_visibility.dart';
+import 'package:opennutritracker/core/utils/energy_unit.dart';
 import 'package:opennutritracker/core/utils/energy_unit_provider.dart';
 import 'package:opennutritracker/core/utils/weekday_name.dart';
+import 'package:opennutritracker/features/home/domain/entity/nutrient_contribution_entity.dart';
+import 'package:opennutritracker/features/home/presentation/screens/nutrient_contributions_screen.dart';
 import 'package:opennutritracker/features/settings/presentation/widgets/kcal_goal_info_screen.dart';
 import 'package:opennutritracker/generated/l10n.dart';
 import 'package:provider/provider.dart';
@@ -27,6 +31,12 @@ class DashboardWidget extends StatefulWidget {
 
   /// The ISO weekday whose own target [totalKcalDaily] is, or null (#749).
   final int? kcalTargetWeekday;
+  /// The day's logged foods, which a macro tile breaks its total into
+  /// (#1266).
+  final List<IntakeEntity> intakes;
+
+  /// For a food's details, opened from a macro's contributions.
+  final bool usesImperialUnits;
 
   const DashboardWidget({
     super.key,
@@ -41,6 +51,8 @@ class DashboardWidget extends StatefulWidget {
     required this.totalFatsGoal,
     required this.totalProteinsGoal,
     this.kcalTargetWeekday,
+    this.intakes = const [],
+    this.usesImperialUnits = false,
   });
 
   @override
@@ -56,14 +68,32 @@ class _DashboardWidgetState extends State<DashboardWidget> {
     );
   }
 
+  void _openNutrientContributions(MacroNutrient nutrient, double total, double goal) {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => NutrientContributionsScreen(
+          nutrient: nutrient,
+          intakes: widget.intakes,
+          total: total,
+          goal: goal,
+          day: DateTime.now(),
+          usesImperialUnits: widget.usesImperialUnits,
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
+    if (!showsEnergyAndMacros(context)) return _buildProteinOnly(context);
+
     double kcalValue = 0;
     double gaugeValue = 0;
-    final usesKilojoules = context.watch<EnergyUnitProvider>().usesKilojoules;
-    String kcalLabelText = usesKilojoules
-        ? '${S.of(context).kjLabel} ${S.of(context).energyLeftLabel}'
-        : S.of(context).kcalLeftLabel;
+    final energyUnit = context.watch<EnergyUnitProvider>().energyUnit;
+    final unitLabel = energyUnit.label(S.of(context));
+    String kcalLabelText = energyUnit == EnergyUnit.kcal
+        ? S.of(context).kcalLeftLabel
+        : '$unitLabel ${S.of(context).energyLeftLabel}';
 
     if (widget.totalKcalLeft > widget.totalKcalDaily) {
       kcalValue = widget.totalKcalDaily;
@@ -71,21 +101,17 @@ class _DashboardWidgetState extends State<DashboardWidget> {
     } else if (widget.totalKcalLeft < 0) {
       kcalValue = widget.totalKcalLeft.abs();
       gaugeValue = 1;
-      kcalLabelText = usesKilojoules
-          ? '${S.of(context).kjLabel} ${S.of(context).energyTooMuchLabel}'
-          : S.of(context).kcalTooMuchLabel;
+      kcalLabelText = energyUnit == EnergyUnit.kcal
+          ? S.of(context).kcalTooMuchLabel
+          : '$unitLabel ${S.of(context).energyTooMuchLabel}';
     } else {
       kcalValue = widget.totalKcalLeft;
       gaugeValue =
           (widget.totalKcalDaily - widget.totalKcalLeft) / widget.totalKcalDaily;
     }
-    final displayValue = usesKilojoules ? UnitCalc.kcalToKj(kcalValue) : kcalValue;
-    final displaySupplied = usesKilojoules
-        ? UnitCalc.kcalToKj(widget.totalKcalSupplied)
-        : widget.totalKcalSupplied;
-    final displayBurned = usesKilojoules
-        ? UnitCalc.kcalToKj(widget.totalKcalBurned)
-        : widget.totalKcalBurned;
+    final displayValue = energyUnit.fromKcal(kcalValue);
+    final displaySupplied = energyUnit.fromKcal(widget.totalKcalSupplied);
+    final displayBurned = energyUnit.fromKcal(widget.totalKcalBurned);
     final stackMacros = MediaQuery.textScalerOf(context).scale(10) > 13;
     Widget fit(Widget tile) => stackMacros ? tile : Expanded(child: tile);
 
@@ -260,6 +286,8 @@ class _DashboardWidgetState extends State<DashboardWidget> {
                   goal: widget.totalCarbsGoal,
                   color: palette.carbs,
                   palette: palette,
+                  identifier: 'home-macro-carbs',
+                  onTap: () => _openNutrientContributions(MacroNutrient.carbs, widget.totalCarbsIntake, widget.totalCarbsGoal),
                 ),
               ),
               const SizedBox(width: Dimens.spacing12, height: Dimens.spacing12),
@@ -270,6 +298,8 @@ class _DashboardWidgetState extends State<DashboardWidget> {
                   goal: widget.totalFatsGoal,
                   color: palette.fat,
                   palette: palette,
+                  identifier: 'home-macro-fat',
+                  onTap: () => _openNutrientContributions(MacroNutrient.fat, widget.totalFatsIntake, widget.totalFatsGoal),
                 ),
               ),
               const SizedBox(width: Dimens.spacing12, height: Dimens.spacing12),
@@ -280,11 +310,37 @@ class _DashboardWidgetState extends State<DashboardWidget> {
                   goal: widget.totalProteinsGoal,
                   color: palette.protein,
                   palette: palette,
+                  identifier: 'home-macro-protein',
+                  onTap: () => _openNutrientContributions(MacroNutrient.protein, widget.totalProteinsIntake, widget.totalProteinsGoal),
                 ),
               ),
             ],
           ),
         ],
+      ),
+    );
+  }
+
+  /// What is left of the dashboard while calories, carbs and fat are hidden
+  /// (#1312): the protein tile over the full width, with no empty gauge.
+  Widget _buildProteinOnly(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final palette = isDark ? AppPalette.dark : AppPalette.light;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(
+        Dimens.spacing16,
+        Dimens.spacing8,
+        Dimens.spacing16,
+        Dimens.spacing4,
+      ),
+      child: _MacroTile(
+        label: S.of(context).proteinLabel,
+        intake: widget.totalProteinsIntake,
+        goal: widget.totalProteinsGoal,
+        color: palette.protein,
+        palette: palette,
+        identifier: 'home-macro-protein',
+        onTap: () => _openNutrientContributions(MacroNutrient.protein, widget.totalProteinsIntake, widget.totalProteinsGoal),
       ),
     );
   }
@@ -332,6 +388,8 @@ class _MacroTile extends StatelessWidget {
   final double goal;
   final Color color;
   final AppPalette palette;
+  final String identifier;
+  final VoidCallback onTap;
 
   const _MacroTile({
     required this.label,
@@ -339,6 +397,8 @@ class _MacroTile extends StatelessWidget {
     required this.goal,
     required this.color,
     required this.palette,
+    required this.identifier,
+    required this.onTap,
   });
 
   @override
@@ -346,7 +406,12 @@ class _MacroTile extends StatelessWidget {
     final textTheme = Theme.of(context).textTheme;
     final spacing = DaySpacing.of(context);
     final pct = (goal <= 0) ? 0.0 : (intake / goal).clamp(0.0, 1.0);
-    return AppCard(
+    return Semantics(
+      identifier: identifier,
+      hint: S.of(context).nutrientContributionsHint,
+      button: true,
+      child: AppCard(
+      onTap: onTap,
       borderRadius: Dimens.radiusM,
       padding: EdgeInsets.symmetric(
         horizontal: Dimens.spacing16,
@@ -404,6 +469,7 @@ class _MacroTile extends StatelessWidget {
             ],
           ),
         ],
+      ),
       ),
     );
   }

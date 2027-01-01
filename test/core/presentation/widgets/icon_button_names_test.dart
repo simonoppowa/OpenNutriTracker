@@ -60,7 +60,7 @@ class _Profiles extends Fake
   ProfileEntity? getActiveProfile() => profiles.first;
 
   @override
-  Future<void> deleteProfile(ProfileEntity profile) async =>
+  Future<bool> deleteProfile(ProfileEntity profile) async =>
       profiles.remove(profile);
 }
 
@@ -338,7 +338,7 @@ void main() {
         ),
       ),
     );
-    expect(named('How your BMI is calculated'), findsOne);
+    expect(named('BMI formula and WHO category'), findsOne);
     expect(named('View sources'), findsOne);
     await expectAllNamed(tester);
   });

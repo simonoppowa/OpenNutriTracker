@@ -238,8 +238,9 @@ class _FakeActivityDetailBloc extends Fake implements ActivityDetailBloc {
     String quantityText,
     double totalKcalBurned,
     PhysicalActivityEntity activityEntity,
-    DateTime day,
-  ) async {
+    DateTime day, {
+    double? sourceReportedKcal,
+  }) async {
     final written = await withTrackedDayLockOnProfile(() async {
       await gate?.future;
       if (activityEntity.code == failOn) throw StateError('disk full');

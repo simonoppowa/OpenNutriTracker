@@ -267,7 +267,8 @@ void main() {
     'an edit completes only once the entry and its row are written',
     () async {
       await writeBehindLock(
-        () => bloc.updateIntakeItem('toast', {'amount': 150.0}),
+        () async =>
+            (await bloc.updateIntakeItem('toast', {'amount': 150.0})).stored,
       );
 
       expect(trackedDayBox.get('2026-10-05')!.caloriesTracked, 300);
@@ -330,7 +331,8 @@ void main() {
   }
 
   test('an edit of an entry that is gone does not count as stored', () async {
-    expect(await bloc.updateIntakeItem('gone', {'amount': 150.0}), isFalse);
+    final result = await bloc.updateIntakeItem('gone', {'amount': 150.0});
+    expect(result, (stored: false, movedTo: null));
     expect(trackedDayBox.get('2026-10-05')!.caloriesTracked, 200);
   });
 

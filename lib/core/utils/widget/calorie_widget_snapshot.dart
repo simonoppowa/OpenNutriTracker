@@ -1,7 +1,9 @@
 import 'dart:convert';
+import 'dart:math' as math;
 
 import 'package:opennutritracker/core/utils/calc/day_boundary_calc.dart';
 import 'package:opennutritracker/core/utils/widget/calorie_widget_labels.dart';
+import 'package:opennutritracker/core/utils/widget/calorie_widget_nutrients.dart';
 
 /// The macro rows the widget shows under the ring, in grams. Grams are
 /// what the home screen itself displays, and the macro goals already
@@ -15,6 +17,10 @@ class CalorieWidgetMacros {
   final int fatsIntakeG;
   final int fatsGoalG;
 
+  /// True for the protein alone, while carbs and fat are hidden (#1312).
+  /// Their figures are zero here and are not written.
+  final bool proteinOnly;
+
   const CalorieWidgetMacros({
     required this.proteinIntakeG,
     required this.proteinGoalG,
@@ -22,14 +28,30 @@ class CalorieWidgetMacros {
     required this.carbsGoalG,
     required this.fatsIntakeG,
     required this.fatsGoalG,
-  });
+  }) : proteinOnly = false;
+
+  const CalorieWidgetMacros.protein({
+    required this.proteinIntakeG,
+    required this.proteinGoalG,
+  }) : carbsIntakeG = 0,
+       carbsGoalG = 0,
+       fatsIntakeG = 0,
+       fatsGoalG = 0,
+       proteinOnly = true;
+
+  CalorieWidgetMacros withoutCarbsAndFat() => CalorieWidgetMacros.protein(
+    proteinIntakeG: proteinIntakeG,
+    proteinGoalG: proteinGoalG,
+  );
 
   /// One value is one write ([CalorieWidgetSnapshot.storageKey]), so a
-  /// reader either sees all three rows or none of them.
+  /// reader either sees all the rows or none of them.
   Map<String, Object> toJson() => {
     'protein': {'g': proteinIntakeG, 'goalG': proteinGoalG},
-    'carbs': {'g': carbsIntakeG, 'goalG': carbsGoalG},
-    'fat': {'g': fatsIntakeG, 'goalG': fatsGoalG},
+    if (!proteinOnly) ...{
+      'carbs': {'g': carbsIntakeG, 'goalG': carbsGoalG},
+      'fat': {'g': fatsIntakeG, 'goalG': fatsGoalG},
+    },
   };
 
   /// Reads the shape [toJson] wrote; older snapshots without a `macros`
@@ -44,7 +66,14 @@ class CalorieWidgetMacros {
     final protein = row('protein');
     final carbs = row('carbs');
     final fat = row('fat');
-    if (protein == null || carbs == null || fat == null) return null;
+    if (protein == null) return null;
+    if (value['carbs'] == null && value['fat'] == null) {
+      return CalorieWidgetMacros.protein(
+        proteinIntakeG: _nonNegative(protein['g']),
+        proteinGoalG: _nonNegative(protein['goalG']),
+      );
+    }
+    if (carbs == null || fat == null) return null;
     return CalorieWidgetMacros(
       proteinIntakeG: _nonNegative(protein['g']),
       proteinGoalG: _nonNegative(protein['goalG']),
@@ -69,7 +98,8 @@ class CalorieWidgetMacros {
       other.carbsIntakeG == carbsIntakeG &&
       other.carbsGoalG == carbsGoalG &&
       other.fatsIntakeG == fatsIntakeG &&
-      other.fatsGoalG == fatsGoalG;
+      other.fatsGoalG == fatsGoalG &&
+      other.proteinOnly == proteinOnly;
 
   @override
   int get hashCode => Object.hash(
@@ -79,7 +109,44 @@ class CalorieWidgetMacros {
         carbsGoalG,
         fatsIntakeG,
         fatsGoalG,
+        proteinOnly,
       );
+}
+
+/// Today's water for the one-row widget, in millilitres. Millilitres are
+/// what the app stores. The in-app fluid-ounce preference is not applied
+/// here, just as the kilojoule preference is not applied to the calories.
+class CalorieWidgetWater {
+  final int intakeMl;
+  final int goalMl;
+
+  const CalorieWidgetWater({required this.intakeMl, required this.goalMl});
+
+  Map<String, Object> toJson() => {'ml': intakeMl, 'goalMl': goalMl};
+
+  /// Reads the shape [toJson] wrote. A snapshot from an older app has no
+  /// `water` key and reads as null, as does anything that is not a map of
+  /// two numbers.
+  static CalorieWidgetWater? fromJson(Object? value) {
+    if (value is! Map<String, Object?>) return null;
+    final intake = value['ml'];
+    final goal = value['goalMl'];
+    if (intake is! num || goal is! num) return null;
+    if (!intake.isFinite || !goal.isFinite) return null;
+    return CalorieWidgetWater(
+      intakeMl: math.max(intake.round(), 0),
+      goalMl: math.max(goal.round(), 0),
+    );
+  }
+
+  @override
+  bool operator ==(Object other) =>
+      other is CalorieWidgetWater &&
+      other.intakeMl == intakeMl &&
+      other.goalMl == goalMl;
+
+  @override
+  int get hashCode => Object.hash(intakeMl, goalMl);
 }
 
 class CalorieWidgetSnapshot {
@@ -95,6 +162,16 @@ class CalorieWidgetSnapshot {
   static const developAppGroupId =
       'group.com.opennutritracker.ont.opennutritracker.develop';
   static const iosWidgetKind = 'CalorieProgressWidget';
+
+  /// The one-row calories, macros and water widget (iOS, medium size).
+  /// It reads the same [storageKey] value as the ring widget.
+  static const nutritionRowIosWidgetKind = 'NutritionRowWidget';
+
+  /// The small macros widget and the small water widget (iOS, 2x2). Both
+  /// read the same [storageKey] value as the other widgets.
+  static const macrosSmallIosWidgetKind = 'MacrosSmallWidget';
+  static const waterSmallIosWidgetKind = 'WaterSmallWidget';
+
   /// The Android `AppWidgetProvider`, as its fully qualified source class
   /// name. The plugin's `androidName` would resolve against the running
   /// application id instead, which carries the develop flavour's `.develop`
@@ -109,15 +186,31 @@ class CalorieWidgetSnapshot {
   /// never a mix of the two.
   static const storageKey = 'ont_calorie_snapshot';
 
+  /// Whether there are calorie figures: false without a calorie goal and
+  /// while [figuresHidden].
   final bool hasData;
   final String dayId;
   final int offsetMinutes;
   final int consumedKcal;
   final int goalKcal;
 
-  /// Null when Home had no macro figures, or when the snapshot was
-  /// decoded from an older write.
+  /// Null when Home had no macro figures or no calorie goal. The protein
+  /// alone while [figuresHidden].
   final CalorieWidgetMacros? macros;
+
+  /// True while the user hides calories, carbs and fat (#1312). None of
+  /// those is written then, so nothing hidden is left in the shared storage
+  /// and the calorie widget shows its placeholder. Protein, water and the
+  /// nutrients are not hidden and are written, see `showsEnergyAndMacros`.
+  final bool figuresHidden;
+
+  /// Null when Home had no water figures, or when the water goal is zero or
+  /// less. Does not depend on [hasData].
+  final CalorieWidgetWater? water;
+
+  /// The panel nutrients the person has not hidden, for the nutrient
+  /// widget. Does not depend on [hasData].
+  final List<CalorieWidgetNutrient> nutrients;
 
   /// False while activity tracking is off in Settings, which takes the
   /// activity button off the Android widget (#832).
@@ -130,6 +223,9 @@ class CalorieWidgetSnapshot {
     required this.consumedKcal,
     required this.goalKcal,
     this.macros,
+    this.figuresHidden = false,
+    this.water,
+    this.nutrients = const [],
     this.showsActivityTracking = true,
   });
 
@@ -148,6 +244,9 @@ class CalorieWidgetSnapshot {
     required double goalKcal,
     required int offsetMinutes,
     CalorieWidgetMacros? macros,
+    bool figuresHidden = false,
+    CalorieWidgetWater? water,
+    List<CalorieWidgetNutrient> nutrients = const [],
     bool showsActivityTracking = true,
     DateTime? logicalDay,
     DateTime? now,
@@ -157,14 +256,21 @@ class CalorieWidgetSnapshot {
         logicalDay ??
         DayBoundaryCalc.logicalDayOfMinutes(now ?? DateTime.now(), offset);
     final goal = goalKcal.round();
-    final hasData = goal > 0;
+    final hasData = goal > 0 && !figuresHidden;
     return CalorieWidgetSnapshot(
       hasData: hasData,
       dayId: formatDayId(day),
       offsetMinutes: offset,
       consumedKcal: hasData ? consumedKcal.round() : 0,
       goalKcal: hasData ? goal : 0,
-      macros: hasData ? macros : null,
+      macros: hasData
+          ? macros
+          : figuresHidden
+          ? macros?.withoutCarbsAndFat()
+          : null,
+      figuresHidden: figuresHidden,
+      water: water != null && water.goalMl > 0 ? water : null,
+      nutrients: nutrients,
       showsActivityTracking: showsActivityTracking,
     );
   }
@@ -200,6 +306,9 @@ class CalorieWidgetSnapshot {
     // Omitted rather than null, so older readers (the iOS extension
     // today) decode the same snapshot without knowing about it.
     if (macros != null) 'macros': macros!.toJson(),
+    if (water != null) 'water': water!.toJson(),
+    if (nutrients.isNotEmpty)
+      'nutrients': [for (final nutrient in nutrients) nutrient.toJson()],
     // Only when off: a snapshot of an older version has no such key.
     if (!showsActivityTracking) 'activityTracking': false,
   };

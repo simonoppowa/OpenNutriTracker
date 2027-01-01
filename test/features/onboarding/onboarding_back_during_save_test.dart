@@ -125,10 +125,11 @@ class _FakeDeleteProfile extends Fake implements DeleteProfileUsecase {
   final _Profiles _profiles;
 
   @override
-  Future<void> deleteProfile(ProfileEntity profile) async {
+  Future<bool> deleteProfile(ProfileEntity profile) async {
     _profiles.activeId = 'finished';
     await Future<void>.delayed(_step * 3);
     _profiles.all.removeWhere((other) => other.id == profile.id);
+    return true;
   }
 }
 
@@ -149,9 +150,10 @@ class _FakeDeleteAll extends Fake implements DeleteAllUserDataUsecase {
   final _Profiles _profiles;
 
   @override
-  Future<void> clearActiveProfile() async {
+  Future<bool> clearActiveProfile() async {
     await Future<void>.delayed(_step * 2);
     _profiles.wiped.add(_profiles.activeId);
+    return true;
   }
 }
 

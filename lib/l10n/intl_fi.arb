@@ -21,8 +21,6 @@
       }
     }
   },
-  "foodSourcesAlwaysEnabledLabel": "Aina käytössä",
-  "foodSourcesHelpText": "Hakutulokset ovat peräisin näistä tietokannoista. Open Food Facts mahdollistaa tuotteen ja viivakoodin etsinnän ja ovat aina käytössä.",
   "machineTranslatedNameHint": "Nimi käännetty automaattisesti",
   "settingsFoodSourcesLabel": "Ruokatietokannat",
   "onboardingOtherOptionsSubtitle": "Personoi ohjelmaa - voit muuttaa kaiken myöhemmin asetuksista",
