@@ -149,6 +149,9 @@ class AddConfigUsecase {
     await _configRepository.setConfigWeekdayKcalTargets(targets);
   }
 
+  Future<void> setConfigBodyFatTargetPercent(double? percent) =>
+      _configRepository.setConfigBodyFatTargetPercent(percent);
+
   Future<void> setConfigExtraMeals(List<String> names) =>
       _configRepository.setConfigExtraMeals(names);
 

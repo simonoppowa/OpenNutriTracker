@@ -190,6 +190,7 @@ class TrendsBloc extends Bloc<TrendsEvent, TrendsState> {
           weight: weight,
           daysBeforeWindow: daysBeforeWindow,
           bodyFat: bodyFat,
+          bodyFatTarget: config.bodyFatTargetPercent,
           bodyWeightUnit: config.bodyWeightUnit,
           targetWeightKg: user.targetWeightKg,
           waterByDay: waterByDay,

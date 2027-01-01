@@ -1,10 +1,7 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 import 'package:opennutritracker/core/domain/entity/body_fat_log_entity.dart';
-import 'package:opennutritracker/core/utils/bounds/ranges_const.dart';
-import 'package:opennutritracker/core/utils/extensions.dart';
-import 'package:opennutritracker/features/profile/presentation/utils/profile_display_format.dart';
+import 'package:opennutritracker/features/profile/presentation/widgets/body_fat_percent_field.dart';
 import 'package:opennutritracker/generated/l10n.dart';
 
 /// Asks for a body fat percentage and pops it as a [BodyFatLogEntity], or
@@ -20,9 +17,6 @@ class BodyFatEntryDialog extends StatefulWidget {
 }
 
 class _BodyFatEntryDialogState extends State<BodyFatEntryDialog> {
-  /// Up to three digits and one decimal, with either decimal mark.
-  static final _input = RegExp(r'^\d{0,3}([.,]\d?)?$');
-
   final _controller = TextEditingController();
   late DateTime _day;
   bool _showError = false;
@@ -38,11 +32,9 @@ class _BodyFatEntryDialogState extends State<BodyFatEntryDialog> {
     super.didChangeDependencies();
     final existing = widget.existing;
     if (existing != null && _controller.text.isEmpty) {
-      final text = formatBodyFatNumber(existing.percent, _localeTag);
-      // Selected, so typing replaces the old value.
-      _controller.value = TextEditingValue(
-        text: text,
-        selection: TextSelection(baseOffset: 0, extentOffset: text.length),
+      _controller.value = BodyFatPercentField.prefilled(
+        existing.percent,
+        _localeTag,
       );
     }
   }
@@ -66,8 +58,8 @@ class _BodyFatEntryDialogState extends State<BodyFatEntryDialog> {
   }
 
   void _submit() {
-    final percent = _controller.text.toLenientDoubleOrNull();
-    if (percent == null || !Ranges.isValidBodyFatPercent(percent)) {
+    final percent = BodyFatPercentField.parse(_controller.text);
+    if (percent == null) {
       setState(() => _showError = true);
       return;
     }
@@ -98,38 +90,14 @@ class _BodyFatEntryDialogState extends State<BodyFatEntryDialog> {
                 onTap: isEdit ? null : _pickDay,
               ),
             ),
-            Semantics(
+            BodyFatPercentField(
               identifier: 'body-fat-input',
-              child: TextField(
-                controller: _controller,
-                autofocus: true,
-                keyboardType: const TextInputType.numberWithOptions(
-                  decimal: true,
-                ),
-                inputFormatters: [
-                  // Refuses the keystroke that does not fit.
-                  // `FilteringTextInputFormatter` would empty the field.
-                  TextInputFormatter.withFunction(
-                    (oldValue, newValue) =>
-                        _input.hasMatch(newValue.text) ? newValue : oldValue,
-                  ),
-                ],
-                decoration: InputDecoration(
-                  labelText: s.bodyFatLabel,
-                  suffixText: '%',
-                  errorMaxLines: 3,
-                  errorText: _showError
-                      ? s.bodyFatRangeError(
-                          Ranges.minBodyFatPercent.toInt(),
-                          Ranges.maxBodyFatPercent.toInt(),
-                        )
-                      : null,
-                ),
-                onChanged: (_) {
-                  if (_showError) setState(() => _showError = false);
-                },
-                onSubmitted: (_) => _submit(),
-              ),
+              controller: _controller,
+              showError: _showError,
+              onChanged: () {
+                if (_showError) setState(() => _showError = false);
+              },
+              onSubmitted: _submit,
             ),
           ],
         ),

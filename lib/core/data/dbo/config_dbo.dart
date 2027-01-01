@@ -374,6 +374,13 @@ class ConfigDBO extends HiveObject {
   @HiveField(79)
   int? energyUnitIndex;
 
+  // #1287: the body fat percentage (0..100) this profile typed in as its
+  // target. Shown next to the body fat log and on its chart, and read by
+  // nothing else. Per profile, like the log (`ConfigDataSource._readMerged`).
+  // Null means none. Field 104 because open changes claim the ones up to it.
+  @HiveField(104)
+  double? bodyFatTargetPercent;
+
   ConfigDBO(
     this.hasAcceptedDisclaimer,
     this.hasAcceptedPolicy,
@@ -440,6 +447,7 @@ class ConfigDBO extends HiveObject {
     this.healthLastExportAt,
     this.healthExportedDays,
     this.energyUnitIndex,
+    this.bodyFatTargetPercent,
   });
 
   factory ConfigDBO.empty() =>

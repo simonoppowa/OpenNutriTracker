@@ -4,6 +4,7 @@ import 'package:opennutritracker/core/domain/entity/body_fat_log_entity.dart';
 import 'package:opennutritracker/core/presentation/widgets/app_card.dart';
 import 'package:opennutritracker/core/styles/dimens.dart';
 import 'package:opennutritracker/core/utils/navigation_options.dart';
+import 'package:opennutritracker/features/profile/presentation/widgets/body_fat_target_summary.dart';
 import 'package:opennutritracker/features/profile/presentation/widgets/body_fat_trend_chart.dart';
 import 'package:opennutritracker/generated/l10n.dart';
 
@@ -12,11 +13,13 @@ import 'package:opennutritracker/generated/l10n.dart';
 class BodyFatCard extends StatelessWidget {
   final List<BodyFatLogEntity> entries;
   final int rangeDays;
+  final double? target;
 
   const BodyFatCard({
     super.key,
     required this.entries,
     required this.rangeDays,
+    this.target,
   });
 
   @override
@@ -51,7 +54,13 @@ class BodyFatCard extends StatelessWidget {
               ),
             ],
           ),
-          BodyFatTrendChart(entries: entries, windowDays: rangeDays),
+          BodyFatTrendChart(
+            entries: entries,
+            windowDays: rangeDays,
+            target: target,
+          ),
+          if (target case final target?)
+            BodyFatTargetSummary(entries: entries, target: target),
         ],
       ),
     );

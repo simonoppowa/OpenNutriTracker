@@ -175,6 +175,9 @@ class ConfigRepository {
     await _configDataSource.setConfigWeekdayKcalTargets(targets);
   }
 
+  Future<void> setConfigBodyFatTargetPercent(double? percent) =>
+      _configDataSource.setConfigBodyFatTargetPercent(percent);
+
   Future<void> setNotificationsEnabled(bool enabled) async {
     await _configDataSource.setNotificationsEnabled(enabled);
   }

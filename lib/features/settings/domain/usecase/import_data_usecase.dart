@@ -521,6 +521,9 @@ class ImportDataUsecase {
         if (goalSettings.extraMeals.isNotEmpty) {
           await _configRepository.addConfigExtraMeals(goalSettings.extraMeals);
         }
+        if (goalSettings.bodyFatTarget case (:final percent)) {
+          await _configRepository.setConfigBodyFatTargetPercent(percent);
+        }
       }
       // Last: a restore that fails takes the archive's rows for not stored.
       await _trackedDayRepository.addAllTrackedDays(trackedDays);

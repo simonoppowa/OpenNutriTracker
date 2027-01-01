@@ -498,6 +498,8 @@ keeps its own goals. Those older builds ignore the file when they meet it.
     "1": 2400,                      //   to 7 = Sunday, 500..10000; a weekday that
     "6": 2800                       //   is not listed uses the normal goal
   },
+  "bodyFatTargetPercent": 18.5,     // the user's own body fat target in percent,
+                                    //   3..75; null = none
   "extraMeals": ["Supper"]          // names of the extra meals, only when there are any
 }
 ```
@@ -542,6 +544,13 @@ from an older build doesn't have them, so the device keeps its own values. A
 `null` still restores the default, which is no weekly goal and the taper off.
 Both are stored with the body profile, so importing into a profile that has
 none yet skips them, and exporting such a profile leaves the keys out.
+
+`bodyFatTargetPercent`
+([#1287](https://github.com/simonoppowa/OpenNutriTracker/issues/1287)) also
+came without a version bump, and a missing key means the same as for those
+two: the device keeps its own target. A `null` removes it. The app only shows
+this number next to the readings in
+[`body_fat_log.json`](#body_fat_logjson); it is not part of any calculation.
 
 Only goals that belong to a profile are in the file:
 

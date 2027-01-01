@@ -4,9 +4,11 @@ import 'dart:typed_data';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hive_ce/hive.dart';
 import 'package:opennutritracker/core/data/data_source/body_fat_log_data_source.dart';
+import 'package:opennutritracker/core/data/data_source/config_data_source.dart';
 import 'package:opennutritracker/core/data/dbo/body_fat_log_dbo.dart';
 import 'package:opennutritracker/core/data/repository/body_fat_log_repository.dart';
 import 'package:opennutritracker/core/domain/entity/body_fat_log_entity.dart';
+import 'package:opennutritracker/core/domain/entity/config_entity.dart';
 import 'package:opennutritracker/core/utils/hive_db_provider.dart';
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
 import 'package:plugin_platform_interface/plugin_platform_interface.dart';
@@ -86,6 +88,62 @@ void main() {
     await db.deleteProfileBoxes('b');
     await db.switchProfile('b', 'b');
     expect(await repository.getAllEntries(), isEmpty);
+  });
+
+  group('the target', () {
+    late ConfigDataSource config;
+
+    setUp(() async {
+      config = ConfigDataSource(db);
+      await config.initializeConfig();
+    });
+
+    double? target() =>
+        ConfigEntity.fromConfigDBO(config.getConfigNow()).bodyFatTargetPercent;
+
+    test('is none at first, and can be set, changed and removed', () async {
+      expect(target(), isNull);
+      await config.setConfigBodyFatTargetPercent(18.5);
+      expect(target(), 18.5);
+      await config.setConfigBodyFatTargetPercent(17);
+      // Another setting saved later keeps it.
+      await config.setConfigDailyWaterGoalMl(2000);
+      expect(target(), 17);
+      await config.setConfigBodyFatTargetPercent(null);
+      expect(target(), isNull);
+    });
+
+    test('is still there after the boxes were closed', () async {
+      await config.setConfigBodyFatTargetPercent(18.5);
+      await db.switchProfile('b', 'b');
+      await db.switchProfile('a', '');
+      expect(target(), 18.5);
+    });
+
+    test('belongs to its profile and goes with it', () async {
+      await config.setConfigBodyFatTargetPercent(18.5);
+
+      // A profile without a config of its own must not read the other's.
+      await db.switchProfile('b', 'b');
+      expect(target(), isNull);
+      await config.initializeConfig();
+      expect(target(), isNull);
+      await config.setConfigBodyFatTargetPercent(30);
+
+      await db.switchProfile('a', '');
+      expect(target(), 18.5);
+
+      await db.deleteProfileBoxes('b');
+      await db.switchProfile('b', 'b');
+      expect(target(), isNull);
+    });
+
+    for (final damaged in [double.nan, double.infinity, -5.0, 0.185, 185.0]) {
+      test('stored as $damaged reads as none', () async {
+        await config.setConfigBodyFatTargetPercent(damaged);
+        expect(target(), isNull);
+      });
+    }
   });
 
   group('a backup row', () {

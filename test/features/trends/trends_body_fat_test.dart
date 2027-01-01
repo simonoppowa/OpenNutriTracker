@@ -50,8 +50,9 @@ class _User extends Fake implements GetUserUsecase {
 
 class _Config extends Fake implements GetConfigUsecase {
   final int dayStartOffsetHours;
+  final double? bodyFatTarget;
 
-  _Config({this.dayStartOffsetHours = 0});
+  _Config({this.dayStartOffsetHours = 0, this.bodyFatTarget});
 
   @override
   Future<ConfigEntity> getConfig() async => ConfigEntity(
@@ -60,6 +61,7 @@ class _Config extends Fake implements GetConfigUsecase {
     false,
     AppThemeEntity.system,
     dayStartOffsetHours: dayStartOffsetHours,
+    bodyFatTargetPercent: bodyFatTarget,
   );
 }
 
@@ -92,14 +94,18 @@ void main() {
   tearDown(() async => locator.reset());
 
   // Built inside each test, so its streams run on that test's clock.
-  TrendsBloc buildBloc({int dayStartOffsetHours = 0}) => TrendsBloc(
-    _NoTrackedDays(),
-    _NoWeight(),
-    _User(),
-    _Config(dayStartOffsetHours: dayStartOffsetHours),
-    _NoWater(),
-    getBodyFatLogUsecase: bodyFat,
-  );
+  TrendsBloc buildBloc({int dayStartOffsetHours = 0, double? target}) =>
+      TrendsBloc(
+        _NoTrackedDays(),
+        _NoWeight(),
+        _User(),
+        _Config(
+          dayStartOffsetHours: dayStartOffsetHours,
+          bodyFatTarget: target,
+        ),
+        _NoWater(),
+        getBodyFatLogUsecase: bodyFat,
+      );
 
   Future<void> pump(WidgetTester tester) async {
     // The list is lazy; a tall surface builds every card.
@@ -160,6 +166,32 @@ void main() {
     await tester.tap(find.bySemanticsIdentifier('trends-body-fat-history'));
     await tester.pumpAndSettle();
     expect(find.text('history opened'), findsOneWidget);
+  });
+
+  testWidgets('a target shows on the card, and on its own brings nothing to '
+      'Trends', (tester) async {
+    final bloc = buildBloc(target: 18);
+    locator.registerSingleton<TrendsBloc>(bloc);
+    await pump(tester);
+    expect(trendsTile('body-fat'), findsNothing);
+    expect(find.textContaining('Target'), findsNothing);
+
+    bodyFat.entries = [_reading(0, 22), _reading(3, 23)];
+    bloc.add(const RefreshTrendsEvent());
+    await tester.pumpAndSettle();
+    await openTrendsTile(tester, 'body-fat');
+
+    final card = find.byType(BodyFatCard);
+    final chart = tester.widget<LineChart>(
+      find.descendant(of: card, matching: find.byType(LineChart)),
+    );
+    expect(chart.data.extraLinesData.horizontalLines.single.y, 18);
+    for (final text in ['Latest reading: 22%', 'Target: 18%']) {
+      expect(
+        find.descendant(of: card, matching: find.text(text)),
+        findsOneWidget,
+      );
+    }
   });
 
   // Readings are dated by the wall clock, like weigh-ins, so the chart ends a

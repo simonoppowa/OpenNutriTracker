@@ -31,7 +31,7 @@ import 'package:opennutritracker/core/utils/hive_db_provider.dart';
   ///   is the automatic export, whose folder belongs to one profile (#1356),
   ///   and whether the profile sends its daily totals to an address of its
   ///   own (#1674). The choice to share recent foods is here too, which each
-  ///   profile makes for itself (#1250).
+  ///   profile makes for itself (#1250), and the body fat target (#1287).
 ///
 /// Reads merge the two — shared fields from the app box, personal fields
 /// from the active profile's box. Writes store a detached copy of the merged
@@ -93,6 +93,7 @@ class ConfigDataSource {
       merged.shareRecentFoods = profile.shareRecentFoods;
       merged.dailyTotalsEnabled = profile.dailyTotalsEnabled;
       merged.dailyTotalsState = profile.dailyTotalsState;
+      merged.bodyFatTargetPercent = profile.bodyFatTargetPercent;
     } else {
       // Explicitly clear personal fields so they don't leak from the
       // app box after a profile reset. A fresh profile therefore reads as
@@ -128,6 +129,7 @@ class ConfigDataSource {
       merged.shareRecentFoods = null;
       merged.dailyTotalsEnabled = null;
       merged.dailyTotalsState = null;
+      merged.bodyFatTargetPercent = null;
     }
     return merged;
   }
@@ -587,6 +589,12 @@ class ConfigDataSource {
   /// turns the schedule off.
   Future<void> setConfigWeekdayKcalTargets(Map<int, int> targets) async {
     await _update((c) => c.weekdayKcalTargets = Map<int, int>.from(targets));
+  }
+
+  /// Sets the active profile's body fat target (#1287), or removes it with
+  /// null.
+  Future<void> setConfigBodyFatTargetPercent(double? percent) async {
+    await _update((c) => c.bodyFatTargetPercent = percent);
   }
 
   /// Replaces every per-profile goal at once, as a restore from a backup
