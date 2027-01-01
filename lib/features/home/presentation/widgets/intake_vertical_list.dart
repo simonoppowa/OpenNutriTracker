@@ -12,6 +12,7 @@ import 'package:opennutritracker/core/presentation/widgets/copy_dialog.dart';
 import 'package:opennutritracker/core/presentation/widgets/copy_to_meal_dialog.dart';
 import 'package:opennutritracker/core/presentation/widgets/copy_to_profile_sheet.dart';
 import 'package:opennutritracker/core/presentation/widgets/delete_all_dialog.dart';
+import 'package:opennutritracker/core/presentation/widgets/delete_dialog.dart';
 import 'package:opennutritracker/core/presentation/widgets/intake_card.dart';
 import 'package:opennutritracker/core/presentation/widgets/placeholder_card.dart';
 import 'package:opennutritracker/core/presentation/widgets/share_qr_dialog.dart';
@@ -544,6 +545,7 @@ class _IntakeVerticalListState extends State<IntakeVerticalList> {
                       onItemTapped: widget.onItemTappedCallback == null
                           ? null
                           : _onItemTapped,
+                      onDelete: () => _confirmDeleteIntake(intakeEntity),
                       onShare: () => _shareIntakes(
                         [intakeEntity],
                         title: S.of(context).shareFoodLabel,
@@ -600,6 +602,20 @@ class _IntakeVerticalListState extends State<IntakeVerticalList> {
         ],
       ),
     );
+  }
+
+  Future<void> _confirmDeleteIntake(IntakeEntity intake) async {
+    // The menu can outlive this list.
+    if (!mounted) return;
+    // The day and the profile the entry is listed under: both can change
+    // while the question is open.
+    final onDeleteIntakes = widget.onDeleteIntakeCallback;
+    final startedOn = ProfileStamp.now();
+    final shouldDelete = await showDialog<bool>(
+      context: context,
+      builder: (_) => const DeleteDialog(),
+    );
+    if (shouldDelete == true) onDeleteIntakes([intake], startedOn);
   }
 
   Future<void> _shareIntakes(

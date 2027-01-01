@@ -5,8 +5,8 @@ import 'package:opennutritracker/core/presentation/widgets/low_kcal_warning_card
 import 'package:opennutritracker/core/styles/dimens.dart';
 import 'package:opennutritracker/core/utils/bounds/ranges_const.dart';
 import 'package:opennutritracker/core/utils/calc/calorie_goal_calc.dart';
-import 'package:opennutritracker/core/utils/calc/unit_calc.dart';
 import 'package:opennutritracker/core/utils/energy_display.dart';
+import 'package:opennutritracker/core/utils/energy_unit.dart';
 import 'package:opennutritracker/core/utils/energy_unit_provider.dart';
 import 'package:opennutritracker/core/utils/reload_diary_and_trends.dart';
 import 'package:opennutritracker/core/utils/weekday_name.dart';
@@ -47,7 +47,7 @@ class _WeekdayKcalTargetsScreenState extends State<WeekdayKcalTargetsScreen> {
   };
 
   /// What the untouched fields stand for. Their text can be a rounded kJ
-  /// figure, so it is never read back (#1371).
+  /// or Wh figure, so it is never read back (#1371).
   Map<int, int> _targets = {};
   final _editedDays = <int>{};
   final _invalidDays = <int>{};
@@ -57,8 +57,8 @@ class _WeekdayKcalTargetsScreenState extends State<WeekdayKcalTargetsScreen> {
   bool _loaded = false;
   bool _saving = false;
 
-  bool get _usesKj =>
-      Provider.of<EnergyUnitProvider>(context, listen: false).usesKilojoules;
+  EnergyUnit get _energyUnit =>
+      Provider.of<EnergyUnitProvider>(context, listen: false).energyUnit;
 
   @override
   void initState() {
@@ -102,7 +102,7 @@ class _WeekdayKcalTargetsScreenState extends State<WeekdayKcalTargetsScreen> {
     });
   }
 
-  double _display(double kcal) => _usesKj ? UnitCalc.kcalToKj(kcal) : kcal;
+  double _display(double kcal) => _energyUnit.fromKcal(kcal);
 
   void _clearAll() {
     setState(() {
@@ -133,7 +133,7 @@ class _WeekdayKcalTargetsScreenState extends State<WeekdayKcalTargetsScreen> {
       final entered = int.tryParse(text)?.toDouble();
       final kcal = entered == null
           ? null
-          : (_usesKj ? UnitCalc.kjToKcal(entered) : entered).round();
+          : _energyUnit.toKcal(entered).round();
       if (kcal == null ||
           kcal < _minKcal ||
           kcal > Ranges.maxWeekdayKcalTarget) {

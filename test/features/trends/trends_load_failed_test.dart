@@ -215,7 +215,7 @@ void main() {
     expect(streak(1), findsWidgets);
 
     config.fails = true;
-    await tester.tap(find.text('90d'));
+    await tester.tap(find.text('3M'));
     await settle(tester);
     expectError();
     expect(find.text('day streak'), findsNothing);
@@ -230,7 +230,7 @@ void main() {
     tester,
   ) async {
     await pumpPage(tester);
-    await tester.tap(find.text('30d'));
+    await tester.tap(find.text('1M'));
     await settle(tester);
 
     config.fails = true;

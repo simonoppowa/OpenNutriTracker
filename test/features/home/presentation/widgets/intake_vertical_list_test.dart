@@ -5,6 +5,8 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get_it/get_it.dart';
+import 'package:opennutritracker/core/data/data_source/custom_meal_data_source.dart';
+import 'package:opennutritracker/core/data/dbo/meal_dbo.dart';
 import 'package:opennutritracker/core/data/data_source/recipe_data_source.dart';
 import 'package:opennutritracker/core/data/dbo/recipe_dbo.dart';
 import 'package:opennutritracker/core/domain/entity/recipe_entity.dart';
@@ -100,6 +102,13 @@ class _SingleProfileGetProfilesUsecase implements GetProfilesUsecase {
   ProfileEntity? getActiveProfile() => _profile;
 }
 
+class _EmptyLibrary extends Fake implements CustomMealDataSource {
+  @override
+  List<MealDBO> getAllCustomMeals() => [];
+  @override
+  Stream<void> watch() => const Stream.empty();
+}
+
 /// Splitting a recipe has its own test (#1264).
 class _NoSplit extends Fake implements SplitRecipeIntakeUsecase {
   @override
@@ -107,6 +116,8 @@ class _NoSplit extends Fake implements SplitRecipeIntakeUsecase {
 }
 
 class _RecipeDataSource extends Fake implements RecipeDataSource {
+  @override
+  Stream<void> watch() => const Stream.empty();
   final _recipes = <String, RecipeDBO>{};
 
   @override
@@ -170,8 +181,10 @@ Widget _wrapWithMaterial(Widget child) {
 void main() {
   setUpAll(() {
     final locator = GetIt.instance;
+    locator.registerSingleton<CustomMealDataSource>(_EmptyLibrary());
+    locator.registerSingleton<RecipeDataSource>(_RecipeDataSource());
     locator.registerSingleton<RecipeRepository>(
-      RecipeRepository(_RecipeDataSource()),
+      RecipeRepository(locator<RecipeDataSource>()),
     );
     locator.registerSingleton<SplitRecipeIntakeUsecase>(_NoSplit());
     locator.registerFactory<MealDetailBloc>(_FakeMealDetailBloc.new);
@@ -207,6 +220,196 @@ void main() {
 
   String headerKcalOnly() => '200 ${l10nEn.kcalLabel}';
 
+  testWidgets(
+    'food menu cancels safely then deletes only the selected intake',
+    (tester) async {
+      final selected = _buildIntake(
+        id: 'selected',
+        name: 'Selected food',
+        amount: 60,
+        kcal100: 200,
+        carbs100: 20,
+        fat100: 10,
+        protein100: 5,
+      );
+      final deleted = <IntakeEntity>[];
+      await tester.pumpWidget(
+        _wrapWithMaterial(
+          IntakeVerticalList(
+            day: DateTime(2026, 1, 1),
+            title: 'Breakfast',
+            listIcon: Icons.bakery_dining_outlined,
+            addMealType: AddMealType.breakfastType,
+            intakeList: [intakes.single, selected],
+            usesImperialUnits: false,
+            onDeleteIntakeCallback: (intakes, _) => deleted.addAll(intakes),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      Future<void> openDelete() async {
+        await tester.tap(
+          find.descendant(
+            of: find.byKey(const ValueKey('selected')),
+            matching: find.byIcon(Icons.more_vert_rounded),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(find.text(l10nEn.shareFoodLabel), findsOneWidget);
+        expect(find.text('Delete'), findsOneWidget);
+        await tester.tap(find.text('Delete'));
+        await tester.pumpAndSettle();
+        expect(find.text(l10nEn.deleteTimeDialogTitle), findsOneWidget);
+      }
+
+      await openDelete();
+      expect(deleted, isEmpty);
+      await tester.tap(find.text(l10nEn.dialogCancelLabel));
+      await tester.pumpAndSettle();
+      expect(deleted, isEmpty);
+      expect(find.text('Test Meal'), findsOneWidget);
+      expect(find.text('Selected food'), findsOneWidget);
+
+      await openDelete();
+      await tester.tap(find.text(l10nEn.dialogOKLabel));
+      await tester.pumpAndSettle();
+      expect(deleted, [selected]);
+    },
+  );
+
+  testWidgets('the profile a menu delete is for is taken before the question', (
+    tester,
+  ) async {
+    ProfileStamp? stamp;
+    await tester.pumpWidget(
+      _wrapWithMaterial(
+        IntakeVerticalList(
+          day: DateTime(2026, 1, 1),
+          title: 'Breakfast',
+          listIcon: Icons.bakery_dining_outlined,
+          addMealType: AddMealType.breakfastType,
+          intakeList: intakes,
+          usesImperialUnits: false,
+          onDeleteIntakeCallback: (_, startedOn) => stamp = startedOn,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(
+      find.descendant(
+        of: find.byKey(const ValueKey('test-intake')),
+        matching: find.byIcon(Icons.more_vert_rounded),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Delete'));
+    await tester.pumpAndSettle();
+    await withProfileSwitchLock(() async {});
+    await tester.tap(find.text(l10nEn.dialogOKLabel));
+    await tester.pumpAndSettle();
+    expect(stamp!.isCurrent, isFalse);
+  });
+
+  testWidgets('retained food delete popup ignores a disposed intake list', (
+    tester,
+  ) async {
+    var showList = true;
+    late StateSetter setHostState;
+    final deleted = <IntakeEntity>[];
+    await tester.pumpWidget(
+      _wrapWithMaterial(
+        StatefulBuilder(
+          builder: (context, setState) {
+            setHostState = setState;
+            return showList
+                ? IntakeVerticalList(
+                    day: DateTime(2026, 1, 1),
+                    title: 'Breakfast',
+                    listIcon: Icons.bakery_dining_outlined,
+                    addMealType: AddMealType.breakfastType,
+                    intakeList: intakes,
+                    usesImperialUnits: false,
+                    onDeleteIntakeCallback: (intakes, _) => deleted.addAll(intakes),
+                  )
+                : const SizedBox.shrink();
+          },
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final listState = tester.state(find.byType(IntakeVerticalList));
+    final navigator = tester.state(find.byType(Navigator));
+
+    await tester.tap(
+      find.descendant(
+        of: find.byKey(const ValueKey('test-intake')),
+        matching: find.byIcon(Icons.more_vert_rounded),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Delete'), findsOneWidget);
+
+    setHostState(() => showList = false);
+    await tester.pumpAndSettle();
+    expect(listState.mounted, isFalse);
+    expect(find.byType(IntakeVerticalList), findsNothing);
+    expect(tester.state(find.byType(Navigator)), same(navigator));
+    expect(find.text('Delete'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+
+    await tester.tap(find.text('Delete'));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    expect(find.byType(AlertDialog), findsNothing);
+    expect(find.text(l10nEn.deleteTimeDialogTitle), findsNothing);
+    expect(deleted, isEmpty);
+  });
+
+  testWidgets('row taps and section sharing still use existing paths', (
+    tester,
+  ) async {
+    final sibling = _buildIntake(
+      id: 'sibling',
+      name: 'Sibling food',
+      amount: 50,
+      kcal100: 200,
+      carbs100: 20,
+      fat100: 10,
+      protein100: 5,
+    );
+    final tapped = <IntakeEntity>[];
+    await tester.pumpWidget(
+      _wrapWithMaterial(
+        IntakeVerticalList(
+          day: DateTime(2026, 1, 1),
+          title: 'Breakfast',
+          listIcon: Icons.bakery_dining_outlined,
+          addMealType: AddMealType.breakfastType,
+          intakeList: [intakes.single, sibling],
+          usesImperialUnits: false,
+          onDeleteIntakeCallback: (_, _) {},
+          onItemTappedCallback: (_, intake, _) => tapped.add(intake),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Sibling food'));
+    expect(tapped, [sibling]);
+    await tester.tap(find.bySemanticsIdentifier('intake-section-menu'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(l10nEn.shareMealLabel));
+    await tester.pumpAndSettle();
+    final dialog = tester.widget<ShareQrDialog>(find.byType(ShareQrDialog));
+    final payload = SharedMealPayload.fromJsonString(dialog.code);
+    expect(payload.items.map((item) => item.name), [
+      'Test Meal',
+      'Sibling food',
+    ]);
+    expect(payload.items.map((item) => item.amount), [100, 50]);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('sharing one food exports only its logged portion', (
     tester,
   ) async {
@@ -241,11 +444,12 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Share food'));
+    expect(find.text('Delete'), findsOneWidget);
+    await tester.tap(find.text(l10nEn.shareFoodLabel));
     await tester.pumpAndSettle();
 
     final dialog = tester.widget<ShareQrDialog>(find.byType(ShareQrDialog));
-    expect(dialog.title, 'Share food');
+    expect(dialog.title, l10nEn.shareFoodLabel);
     final shared = SharedMealPayload.fromJsonString(dialog.code);
     expect(shared.totalCount, 1);
     expect(shared.items.single.name, 'Selected food');

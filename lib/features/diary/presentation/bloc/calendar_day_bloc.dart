@@ -17,6 +17,7 @@ import 'package:opennutritracker/core/domain/usecase/get_config_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_intake_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_tracked_day_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_user_activity_usecase.dart';
+import 'package:opennutritracker/core/domain/usecase/move_intake_totals_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/update_intake_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/update_user_activity_usecase.dart';
 import 'package:opennutritracker/core/utils/locator.dart';
@@ -45,6 +46,10 @@ class CalendarDayBloc extends Bloc<CalendarDayEvent, CalendarDayState> {
   /// Left out where a test deletes no section.
   final DeleteIntakesUsecase? _deleteIntakesUsecase;
 
+  /// Moves an entry's totals to another day when an edit changes its date.
+  /// Left out where a test only edits amounts.
+  final MoveIntakeTotalsUsecase? _moveIntakeTotals;
+
   DateTime? _currentDay;
 
   /// Counts the loads, of any day: only the latest may show its result.
@@ -70,7 +75,9 @@ class CalendarDayBloc extends Bloc<CalendarDayEvent, CalendarDayState> {
     this._getConfigUsecase,
     this._addConfigUsecase, {
     DeleteIntakesUsecase? deleteIntakes,
+    MoveIntakeTotalsUsecase? moveIntakeTotals,
   }) : _deleteIntakesUsecase = deleteIntakes,
+       _moveIntakeTotals = moveIntakeTotals,
        super(CalendarDayInitial()) {
     on<LoadCalendarDayEvent>((event, emit) async {
       emit(CalendarDayLoading());
@@ -345,15 +352,23 @@ class CalendarDayBloc extends Bloc<CalendarDayEvent, CalendarDayState> {
     return result ?? (deleted: 0, left: intakes.length);
   }
 
-  Future<bool> updateIntakeItem(
+  /// Applies [fields] — `amount`, `unit`, `dateTime` — to the entry listed
+  /// under [day] and keeps the day totals in step. `movedTo` is the day the
+  /// edit moved the entry to, or null when it stayed on [day]; `stored` is
+  /// false when a profile switch overtook it and nothing was changed.
+  Future<({bool stored, DateTime? movedTo})> updateIntakeItem(
     String intakeId,
     Map<String, dynamic> fields,
     DateTime day,
   ) async {
-    if (!showsActiveProfile) return false;
+    assert(
+      _moveIntakeTotals != null || !fields.containsKey('dateTime'),
+      'Without it, the totals stay on the day the entry left',
+    );
+    if (!showsActiveProfile) return (stored: false, movedTo: null);
     day = _dateLabel(day);
     // The entry and its row together (#1317).
-    final stored = await _changeEntry(intakeId: intakeId, day, () async {
+    final result = await _changeEntry(intakeId: intakeId, day, () async {
       final oldIntake = await _getIntakeUsecase.getIntakeById(intakeId);
       assert(oldIntake != null);
       final newIntake = await _updateIntakeUsecase.updateIntake(
@@ -361,7 +376,19 @@ class CalendarDayBloc extends Bloc<CalendarDayEvent, CalendarDayState> {
         fields,
       );
       assert(newIntake != null);
-      if (oldIntake!.amount > newIntake!.amount) {
+      final movedTo = await _moveIntakeTotals?.dayMovedTo(
+        oldIntake!,
+        newIntake!,
+      );
+      if (movedTo != null) {
+        // A new date or time lists the entry under another day: its
+        // totals leave this day's row for that day's.
+        await _moveIntakeTotals!.move(
+          fromDay: day,
+          before: oldIntake!,
+          after: newIntake!,
+        );
+      } else if (oldIntake!.amount > newIntake!.amount) {
         await _addTrackedDayUsecase.removeDayCaloriesTracked(
           day,
           oldIntake.totalKcal - newIntake.totalKcal,
@@ -386,9 +413,9 @@ class CalendarDayBloc extends Bloc<CalendarDayEvent, CalendarDayState> {
               newIntake.totalProteinsGram - oldIntake.totalProteinsGram,
         );
       }
-      return true;
+      return (stored: true, movedTo: movedTo);
     });
-    return stored ?? false;
+    return result ?? (stored: false, movedTo: null);
   }
 
   Future<bool> deleteUserActivityItem(

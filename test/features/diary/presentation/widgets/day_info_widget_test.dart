@@ -2,12 +2,15 @@ import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get_it/get_it.dart';
+import 'package:opennutritracker/core/data/data_source/custom_meal_data_source.dart';
+import 'package:opennutritracker/core/data/dbo/meal_dbo.dart';
 import 'package:opennutritracker/core/domain/entity/extra_meal_section.dart';
 import 'package:opennutritracker/core/domain/entity/intake_entity.dart';
 import 'package:opennutritracker/core/domain/entity/intake_type_entity.dart';
 import 'package:opennutritracker/core/domain/entity/profile_entity.dart';
 import 'package:opennutritracker/core/domain/entity/tracked_day_entity.dart';
 import 'package:opennutritracker/core/domain/usecase/get_profiles_usecase.dart';
+import 'package:opennutritracker/core/utils/energy_unit.dart';
 import 'package:opennutritracker/core/utils/energy_unit_provider.dart';
 import 'package:opennutritracker/features/add_meal/domain/entity/meal_entity.dart';
 import 'package:opennutritracker/features/add_meal/domain/entity/meal_nutriments_entity.dart';
@@ -19,6 +22,13 @@ import 'package:opennutritracker/features/home/presentation/widgets/intake_verti
 import 'package:opennutritracker/generated/l10n.dart';
 import 'package:provider/provider.dart';
 import '../../../../helpers/test_l10n.dart';
+
+class _EmptyLibrary extends Fake implements CustomMealDataSource {
+  @override
+  List<MealDBO> getAllCustomMeals() => [];
+  @override
+  Stream<void> watch() => const Stream.empty();
+}
 
 class _FakeMealDetailBloc extends Fake implements MealDetailBloc {}
 
@@ -87,9 +97,10 @@ Future<void> _pumpOmadDay(
   DateTime? currentDay,
   TrackedDayEntity? trackedDay,
   Locale locale = const Locale('en'),
+  EnergyUnit energyUnit = EnergyUnit.kcal,
 }) async {
   await tester.pumpWidget(ChangeNotifierProvider<EnergyUnitProvider>(
-    create: (_) => EnergyUnitProvider(),
+    create: (_) => EnergyUnitProvider(energyUnit: energyUnit),
     child: MaterialApp(
       locale: locale,
       // The Global delegates also load the date symbols, as in `main.dart`.
@@ -144,6 +155,7 @@ Future<void> _pumpOmadDay(
 void main() {
   setUpAll(() {
     final locator = GetIt.instance;
+    locator.registerSingleton<CustomMealDataSource>(_EmptyLibrary());
     locator.registerFactory<MealDetailBloc>(_FakeMealDetailBloc.new);
     locator.registerFactory<HomeBloc>(_FakeHomeBloc.new);
     locator.registerFactory<GetProfilesUsecase>(
@@ -220,6 +232,25 @@ void main() {
     expect(find.text(l10nEn.diaryNoGoalForDayLabel), findsOneWidget);
     expect(find.text('20 g'), findsOneWidget);
     expect(find.textContaining('/0'), findsNothing);
+  });
+
+  testWidgets('the day total and its goal are in Wh when the app is (#1716)',
+      (WidgetTester tester) async {
+    await _pumpOmadDay(
+      tester,
+      breakfastIntake: const [],
+      energyUnit: EnergyUnit.wh,
+      trackedDay: TrackedDayEntity(
+        day: DateTime(2026, 6, 15),
+        calorieGoal: 2000,
+        caloriesTracked: 200,
+      ),
+    );
+    await tester.pump(const Duration(seconds: 2));
+
+    // 200 kcal is 232.4 Wh, 2000 kcal is 2324.4 Wh.
+    expect(find.text('232/2324 Wh'), findsOneWidget);
+    expect(find.textContaining('kcal'), findsNothing);
   });
 
   // #1305: showing the entry is half the fix; it must also be deletable

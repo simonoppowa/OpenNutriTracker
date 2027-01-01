@@ -22,6 +22,7 @@ import 'package:opennutritracker/core/presentation/widgets/delete_dialog.dart';
 import 'package:opennutritracker/core/presentation/widgets/disclaimer_dialog.dart';
 import 'package:opennutritracker/core/presentation/widgets/try_entry_change.dart';
 import 'package:opennutritracker/core/domain/usecase/import_workouts_usecase.dart';
+import 'package:opennutritracker/core/domain/usecase/export_diary_to_health_usecase.dart';
 import 'package:opennutritracker/core/utils/locator.dart';
 import 'package:opennutritracker/core/utils/tracked_day_lock.dart';
 import 'package:opennutritracker/features/add_meal/presentation/add_meal_type.dart';
@@ -66,6 +67,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     // from here rather than from bootstrap so a launch import reaches the
     // same diary refresh a resume import does.
     unawaited(_importHealthWorkouts());
+    unawaited(locator<ExportDiaryToHealthUsecase>().exportIfDue());
     super.initState();
   }
 
@@ -145,6 +147,12 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       log.info('App resumed');
       _refreshPageOnDayChange();
       unawaited(_importHealthWorkouts());
+    }
+    // On pause too, so a meal logged just before switching to the health app
+    // is there when it opens.
+    if (state == AppLifecycleState.resumed ||
+        state == AppLifecycleState.paused) {
+      unawaited(locator<ExportDiaryToHealthUsecase>().exportIfDue());
     }
     super.didChangeAppLifecycleState(state);
   }
@@ -240,6 +248,11 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                 totalCarbsGoal: totalCarbsGoal,
                 totalFatsGoal: totalFatsGoal,
                 totalProteinsGoal: totalProteinsGoal,
+                intakes: [
+                  for (final type in mealsOfDay)
+                    ...?(usualMeals[type]?.intakes ?? extraMealIntakes[type]),
+                ],
+                usesImperialUnits: usesImperialUnits,
               ),
               quickLog: Padding(
                 padding: const EdgeInsets.fromLTRB(
@@ -535,15 +548,17 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     }
     if (!mounted) return;
     if (edit != null) {
-      final stored = await tryEntryChange(
-        this.context,
-        () async =>
-            startedOn.isCurrent &&
-            await _homeBloc.updateIntakeItem(
-              intakeEntity.id,
-              edit.fieldsFor(intakeEntity),
-            ),
-      );
+      // A new date can move the entry to another day; the bloc says which.
+      DateTime? movedTo;
+      final stored = await tryEntryChange(this.context, () async {
+        if (!startedOn.isCurrent) return false;
+        final result = await _homeBloc.updateIntakeItem(
+          intakeEntity.id,
+          edit.fieldsFor(intakeEntity),
+        );
+        movedTo = result.movedTo;
+        return result.stored;
+      });
       _homeBloc.add(const LoadItemsEvent());
       if (stored != null && context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -551,7 +566,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
             S.of(context),
             stored: stored,
             startedOn: startedOn,
-            done: S.of(context).itemUpdatedSnackbar,
+            done: intakeEditedMessage(context, movedTo),
           ),
         );
       }

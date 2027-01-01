@@ -19,6 +19,7 @@ import 'package:opennutritracker/core/domain/usecase/get_tracked_day_usecase.dar
 import 'package:opennutritracker/core/domain/usecase/set_day_boundary_usecase.dart';
 import 'package:opennutritracker/core/styles/accent_colors.dart';
 import 'package:opennutritracker/core/utils/ai_credential_storage.dart';
+import 'package:opennutritracker/core/utils/energy_unit.dart';
 import 'package:opennutritracker/core/utils/energy_unit_provider.dart';
 import 'package:opennutritracker/core/utils/locator.dart';
 import 'package:opennutritracker/core/utils/theme_mode_provider.dart';
@@ -336,7 +337,19 @@ void main() {
       l10nEn.settingsEnergyUnitLabel,
       from: l10nEn.energyUnitKcalLabel,
       to: l10nEn.energyUnitKjLabel,
-      expectApplied: (changed) => expect(energyUnit.usesKilojoules, changed),
+      expectApplied: (changed) => expect(
+        energyUnit.energyUnit,
+        changed ? EnergyUnit.kJ : EnergyUnit.kcal,
+      ),
+    ),
+    'energy unit, Wh': choice(
+      l10nEn.settingsEnergyUnitLabel,
+      from: l10nEn.energyUnitKcalLabel,
+      to: l10nEn.energyUnitWhLabel,
+      expectApplied: (changed) => expect(
+        energyUnit.energyUnit,
+        changed ? EnergyUnit.wh : EnergyUnit.kcal,
+      ),
     ),
     // The row does not say which theme is set.
     'theme': (
@@ -484,7 +497,7 @@ void main() {
       if (name == 'theme') {
         expect(theme.appTheme, AppThemeEntity.dark);
       } else {
-        expect(energyUnit.usesKilojoules, isTrue);
+        expect(energyUnit.energyUnit, EnergyUnit.kJ);
       }
     });
   }

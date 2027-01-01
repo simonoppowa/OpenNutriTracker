@@ -14,8 +14,6 @@
       }
     }
   },
-  "foodSourcesAlwaysEnabledLabel": "Mindig engedélyezve",
-  "foodSourcesHelpText": "A keresési eredmények ezekből az élelmiszer-adatbázisokból származnak. Az Open Food Facts biztosítja a termék- és vonalkód-keresés működését, és mindig engedélyezve van.",
   "machineTranslatedNameHint": "A név automatikusan lefordítva",
   "measureUnitBar": "{count, plural, one{bar} other{bars}}",
   "@measureUnitBar": {
@@ -1276,17 +1274,6 @@
     }
   },
   "onboardingGoalSuggestedBadge": "Javasolt",
-  "onboardingGoalSuggestionBmi": "Az Ön BMI-értéke {bmi} — WHO: {status}.",
-  "@onboardingGoalSuggestionBmi": {
-    "placeholders": {
-      "bmi": {
-        "type": "String"
-      },
-      "status": {
-        "type": "String"
-      }
-    }
-  },
   "onboardingGoalSuggestionTarget": "A megadott célsúly alapján.",
   "onboardingHealthyRangeLabel": "A(z) {height} értékre vonatkozó egészséges tartomány: {range}",
   "@onboardingHealthyRangeLabel": {
@@ -1497,7 +1484,6 @@
   "bulkAddPhotoUnsupportedLabel": "Ez a modell nem tudja beolvasni a fényképeket. Válasszon egy másikat a Beállítások menüben, vagy írja be az elemeket helyette.",
   "bulkAddPhotoNoCreditLabel": "A kérés nem teljesíthető: a szolgáltatói fiókjának egyenlege elfogyott. Töltse fel az egyenlegét a szolgáltatónál, vagy írja be manuálisan az elemeket.",
   "bulkAddPhotoNoFoodLabel": "Ezen a fotón nem található étel. Próbálkozzon egy másik fotóval, vagy írja be inkább az ételek nevét.",
-  "settingsHealthSyncSubtitle": "Edzések importálása",
   "healthSyncAutoImportLabel": "Edzések automatikus importálása innen: {platform}",
   "@healthSyncAutoImportLabel": {
     "placeholders": {
@@ -1560,14 +1546,6 @@
   },
   "healthSyncDisclosureBodyFatAddendum": "Az OpenNutriTracker beolvassa a(z) {platform} által tárolt legfrissebb testzsírszázalék-adatot is. A testzsírszázalék-adatot arra használja, hogy javaslatot tegyen arra, milyennek kellene lennie ennek az aránynak.",
   "@healthSyncDisclosureBodyFatAddendum": {
-    "placeholders": {
-      "platform": {
-        "type": "String"
-      }
-    }
-  },
-  "healthSyncDisclosureFooter": "A(z) {platform} felé semmilyen adat nem kerül visszaküldésre, és az adatok közül semmi sem kerül továbbításra — mind az eszközön maradnak.\n\nEzt a funkciót bármikor kikapcsolhatja, és ezzel megakadályozza a további adatolvasást.",
-  "@healthSyncDisclosureFooter": {
     "placeholders": {
       "platform": {
         "type": "String"

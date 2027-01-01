@@ -33,6 +33,7 @@ import 'package:opennutritracker/core/domain/usecase/add_water_intake_usecase.da
 import 'package:opennutritracker/core/domain/usecase/delete_intake_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/delete_user_activity_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/delete_water_intake_usecase.dart';
+import 'package:opennutritracker/core/domain/usecase/export_diary_to_health_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_config_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_intake_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_kcal_goal_usecase.dart';
@@ -63,6 +64,7 @@ import 'package:opennutritracker/features/diary/presentation/bloc/diary_bloc.dar
 import 'package:opennutritracker/features/fasting/presentation/bloc/fasting_bloc.dart';
 import 'package:opennutritracker/features/home/home_page.dart';
 import 'package:opennutritracker/features/home/presentation/bloc/home_bloc.dart';
+import 'package:opennutritracker/features/home/presentation/widgets/dashboard_widget.dart';
 import 'package:opennutritracker/features/home/presentation/widgets/intake_vertical_list.dart';
 import 'package:opennutritracker/features/meal_detail/presentation/bloc/meal_detail_bloc.dart';
 import 'package:opennutritracker/generated/l10n.dart';
@@ -73,6 +75,7 @@ import '../../helpers/fake_hive_db_provider.dart';
 import '../../helpers/fake_kept_barcodes.dart';
 import '../../helpers/hive_test_setup.dart';
 import '../../helpers/meals.dart';
+import '../../helpers/no_health_export.dart';
 import '../../helpers/test_l10n.dart';
 
 class _User extends Fake implements GetUserUsecase {
@@ -306,6 +309,7 @@ void main() {
       ..registerSingleton<DiaryBloc>(_NoDiary())
       ..registerFactory<FastingBloc>(_NoFasting.new)
       ..registerSingleton<ImportWorkoutsUsecase>(_NoWorkouts())
+      ..registerSingleton<ExportDiaryToHealthUsecase>(NoHealthExport())
       ..registerSingleton<GetProfilesUsecase>(_OneProfile())
       ..registerSingleton<KeptBarcodeRepository>(FakeKeptBarcodeRepository());
   });
@@ -518,6 +522,8 @@ void main() {
       ]);
       // Off the list, but with an entry today.
       await log('Toast', IntakeTypeEntity.extra('Supper'));
+      await log('Soup', IntakeTypeEntity.lunch);
+      await log('Apple', IntakeTypeEntity.extra('Second breakfast'));
       await loadHome();
     });
 
@@ -554,8 +560,16 @@ void main() {
     );
     expect(find.text(l10nEn.homeFirstMealHint), findsNothing);
 
-    // "Copy to other meal" (#842) offers them in the same order. Only Supper
-    // has an entry, so only its menu can copy.
+    // The foods behind a macro (#1266) name their meals in the same order.
+    expect(
+      tester
+          .widget<DashboardWidget>(find.byType(DashboardWidget))
+          .intakes
+          .map((intake) => intake.meal.name),
+      ['Apple', 'Soup', 'Toast'],
+    );
+
+    // "Copy to other meal" (#842) offers them in the same order.
     await tester.tap(find.byTooltip(l10nEn.sectionOptionsLabel('Supper')));
     await tester.pumpAndSettle();
     await tester.tap(find.text(l10nEn.copyToOtherMealLabel));

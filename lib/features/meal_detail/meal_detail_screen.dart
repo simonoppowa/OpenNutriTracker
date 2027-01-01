@@ -1,5 +1,6 @@
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_cache_manager/flutter_cache_manager.dart';
 import 'package:logging/logging.dart';
@@ -21,6 +22,7 @@ import 'package:opennutritracker/core/utils/locator.dart';
 import 'package:opennutritracker/core/utils/demo/unsplash_attribution.dart';
 import 'package:opennutritracker/core/utils/navigation_options.dart';
 import 'package:opennutritracker/core/utils/user_image_storage.dart';
+import 'package:opennutritracker/features/add_meal/presentation/log_time.dart';
 import 'package:opennutritracker/features/add_meal/presentation/log_tray.dart';
 import 'package:opennutritracker/features/add_meal/domain/entity/meal_entity.dart';
 import 'package:opennutritracker/features/add_meal/presentation/widgets/favourite_toggle_button.dart';
@@ -56,8 +58,20 @@ class _MealDetailScreenState extends State<MealDetailScreen> {
   late MealDetailBloc _mealDetailBloc;
   final _scrollController = ScrollController();
 
+  /// How tall the sheet with the amount and Add is right now.
+  final _sheetHeight = ValueNotifier<double>(0);
+
   late MealEntity meal;
-  late DateTime _day;
+
+  /// When the food was eaten, which the sheet's date and time chips change.
+  /// The add-food screen's own when this screen was opened from it, so a
+  /// food sent to its list is logged with the time picked here; otherwise
+  /// one of this screen's, starting from the day it was opened for.
+  late LogTime _logTime;
+
+  /// The [LogTime] this screen was handed, to hand on; null when
+  /// [_logTime] is its own.
+  LogTime? _sharedLogTime;
   late IntakeTypeEntity intakeTypeEntity;
 
   final quantityTextController = TextEditingController();
@@ -120,11 +134,21 @@ class _MealDetailScreenState extends State<MealDetailScreen> {
 
   @override
   void dispose() {
+    if (_argumentsRead) {
+      _logTime.removeListener(_onLogTimeChanged);
+      // Its own only; the add-food screen's outlives this screen.
+      if (_sharedLogTime == null) _logTime.dispose();
+    }
     _scrollController.removeListener(_handleScroll);
     _scrollController.dispose();
+    _sheetHeight.dispose();
     quantityTextController.dispose();
     super.dispose();
   }
+
+  /// The banner counts the food against the day it will be logged to.
+  void _onLogTimeChanged() =>
+      _mealDetailBloc.add(LoadDailyTotalsEvent(_logTime.value));
 
   void _handleScroll() {
     final show = _scrollController.offset >= _collapseScrollThreshold - 4;
@@ -168,7 +192,9 @@ class _MealDetailScreenState extends State<MealDetailScreen> {
           ModalRoute.of(context)?.settings.arguments
               as MealDetailScreenArguments;
       meal = args.mealEntity;
-      _day = args.day;
+      _sharedLogTime = args.logTime;
+      _logTime = args.logTime ?? LogTime(args.day);
+      _logTime.addListener(_onLogTimeChanged);
       intakeTypeEntity = args.intakeTypeEntity;
       _usesImperialUnits = args.usesImperialUnits;
       _logTray = args.logTray;
@@ -192,7 +218,7 @@ class _MealDetailScreenState extends State<MealDetailScreen> {
       if (_editingTrayItem == null) _loadLastIntake();
     }
 
-    _mealDetailBloc.add(LoadDailyTotalsEvent(_day));
+    _mealDetailBloc.add(LoadDailyTotalsEvent(_logTime.value));
 
     _applyInitialSelection();
 
@@ -471,7 +497,8 @@ class _MealDetailScreenState extends State<MealDetailScreen> {
       builder: (context, selectedUnit) {
         return MealDetailBottomSheet(
           product: meal,
-          day: _day,
+          day: _logTime.value,
+          logTime: _logTime,
           intakeTypeEntity: intakeTypeEntity,
           selectedUnit: selectedUnit,
           usesImperialUnits: _usesImperialUnits,
@@ -511,7 +538,10 @@ class _MealDetailScreenState extends State<MealDetailScreen> {
           // leave Add behind the home indicator. Hand it the screen's insets
           // back: its surface still paints behind the indicator, its content
           // sits above it.
-          bottomSheet: MediaQuery(data: MediaQuery.of(context), child: sheet),
+          bottomSheet: MediaQuery(
+            data: MediaQuery.of(context),
+            child: _HeightReporter(height: _sheetHeight, child: sheet),
+          ),
         ),
       ),
     );
@@ -594,13 +624,14 @@ class _MealDetailScreenState extends State<MealDetailScreen> {
                         Navigator.of(context).pushNamed(
                           NavigationOptions.editMealRoute,
                           arguments: EditMealScreenArguments(
-                            _day,
+                            _logTime.value,
                             meal,
                             intakeTypeEntity,
                             _usesImperialUnits,
                             logTray: _logTray,
                             editingTrayItem: _editingTrayItem,
                             keptBarcode: _keptBarcode,
+                            logTime: _sharedLogTime,
                           ),
                         );
                       },
@@ -617,18 +648,15 @@ class _MealDetailScreenState extends State<MealDetailScreen> {
               child: ClipRRect(
                 borderRadius: BorderRadius.circular(80),
                 child: GestureDetector(
-                  // The full-screen viewer only loads remote images, so a
-                  // tap opens it for those alone.
-                  onTap: meal.localImagePath != null
-                      ? null
-                      : () {
-                          Navigator.of(context).pushNamed(
-                            NavigationOptions.imageFullScreenRoute,
-                            arguments: ImageFullScreenArguments(
-                              meal.mainImageUrl ?? "",
-                            ),
-                          );
-                        },
+                  onTap: () {
+                    Navigator.of(context).pushNamed(
+                      NavigationOptions.imageFullScreenRoute,
+                      arguments: ImageFullScreenArguments(
+                        meal.mainImageUrl ?? "",
+                        localImagePath: meal.localImagePath,
+                      ),
+                    );
+                  },
                   child: Hero(
                     tag: ImageFullScreen.fullScreenHeroTag,
                     // A recipe's or custom meal's own photo fills the slot
@@ -749,17 +777,22 @@ class _MealDetailScreenState extends State<MealDetailScreen> {
                   const SizedBox(height: 32.0),
                   MealInfoButton(
                     url: meal.url,
-                    source: meal.source,
+                    source: meal.creditedSource,
                     backendSource: meal.backendSource,
                   ),
                   FoodSourceAttribution(backendSource: meal.backendSource),
                   MealRefreshButton(meal: meal, bloc: _mealDetailBloc),
-                  meal.source == MealSourceEntity.off
+                  meal.creditedSource == MealSourceEntity.off
                       ? const Column(
                           children: [SizedBox(height: 32), OffDisclaimer()],
                         )
                       : const SizedBox(),
-                  const SizedBox(height: 200.0), // height added to scroll
+                  // Lets the page scroll clear of the sheet that covers its
+                  // end, however many chips and buttons that has.
+                  ValueListenableBuilder(
+                    valueListenable: _sheetHeight,
+                    builder: (_, height, _) => SizedBox(height: height),
+                  ),
                 ],
               ),
             ),
@@ -802,6 +835,33 @@ class _MealDetailScreenState extends State<MealDetailScreen> {
   }
 }
 
+/// Writes the laid-out height of [child] to [height].
+class _HeightReporter extends SingleChildRenderObjectWidget {
+  final ValueNotifier<double> height;
+
+  const _HeightReporter({required this.height, required Widget super.child});
+
+  @override
+  RenderObject createRenderObject(BuildContext context) =>
+      _RenderHeightReporter(height);
+}
+
+class _RenderHeightReporter extends RenderProxyBox {
+  final ValueNotifier<double> _height;
+
+  _RenderHeightReporter(this._height);
+
+  @override
+  void performLayout() {
+    super.performLayout();
+    if (size.height == _height.value) return;
+    // Not during layout: the listener rebuilds a widget.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (attached) _height.value = size.height;
+    });
+  }
+}
+
 class MealDetailScreenArguments {
   final MealEntity mealEntity;
   final IntakeTypeEntity intakeTypeEntity;
@@ -826,6 +886,10 @@ class MealDetailScreenArguments {
   /// it.
   final TypedAmount? typedAmount;
 
+  /// The add-food screen's date and time, when the screen was opened from
+  /// it. Takes the place of [day], and a change made here shows there.
+  final LogTime? logTime;
+
   MealDetailScreenArguments(
     this.mealEntity,
     this.intakeTypeEntity,
@@ -835,6 +899,7 @@ class MealDetailScreenArguments {
     this.editingTrayItem,
     this.keptBarcode,
     this.typedAmount,
+    this.logTime,
   });
 }
 

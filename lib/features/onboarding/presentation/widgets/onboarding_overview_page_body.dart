@@ -2,9 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:opennutritracker/core/domain/entity/kcal_goal_breakdown_entity.dart';
 import 'package:opennutritracker/core/presentation/sources_screen.dart';
 import 'package:opennutritracker/core/presentation/widgets/low_kcal_warning_card.dart';
-import 'package:opennutritracker/core/utils/calc/unit_calc.dart';
 import 'package:opennutritracker/core/utils/energy_display.dart';
 import 'package:opennutritracker/core/utils/energy_macros_visibility.dart';
+import 'package:opennutritracker/core/utils/energy_unit.dart';
 import 'package:opennutritracker/core/utils/energy_unit_provider.dart';
 import 'package:opennutritracker/features/settings/presentation/widgets/kcal_goal_info_screen.dart';
 import 'package:opennutritracker/generated/l10n.dart';
@@ -40,15 +40,17 @@ class OnboardingOverviewPageBody extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     // #177: Stored calorie goal is always in kcal; only the displayed
-    // number and unit-suffix change when the user prefers kJ.
-    final usesKilojoules = context.watch<EnergyUnitProvider>().usesKilojoules;
+    // number and unit-suffix change with the user's energy unit.
+    final energyUnit = context.watch<EnergyUnitProvider>().energyUnit;
     final parsedKcalGoal = double.tryParse(calorieGoalDayString) ?? 0;
-    final displayGoalString = usesKilojoules
-        ? UnitCalc.kcalToKj(parsedKcalGoal).round().toString()
-        : calorieGoalDayString;
-    final perDayLabel = usesKilojoules
-        ? S.of(context).onboardingKjPerDayLabel
-        : S.of(context).onboardingKcalPerDayLabel;
+    final displayGoalString = energyUnit == EnergyUnit.kcal
+        ? calorieGoalDayString
+        : energyUnit.fromKcal(parsedKcalGoal).round().toString();
+    final perDayLabel = switch (energyUnit) {
+      EnergyUnit.kcal => S.of(context).onboardingKcalPerDayLabel,
+      EnergyUnit.kJ => S.of(context).onboardingKjPerDayLabel,
+      EnergyUnit.wh => S.of(context).onboardingWhPerDayLabel,
+    };
     // Onboarding also runs for a second profile, when the figures may already
     // be hidden on this device (#1312).
     final showEnergyAndMacros = showsEnergyAndMacros(context);

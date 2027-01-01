@@ -5,6 +5,7 @@ import 'package:get_it/get_it.dart';
 import 'package:opennutritracker/core/domain/entity/intake_type_entity.dart';
 import 'package:opennutritracker/core/utils/navigation_options.dart';
 import 'package:opennutritracker/features/add_meal/domain/entity/meal_entity.dart';
+import 'package:opennutritracker/features/add_meal/presentation/log_time.dart';
 import 'package:opennutritracker/features/edit_meal/presentation/bloc/edit_meal_bloc.dart';
 import 'package:opennutritracker/features/edit_meal/presentation/edit_meal_screen.dart';
 import 'package:opennutritracker/features/scanner/data/product_not_found_exception.dart';
@@ -151,6 +152,32 @@ void main() {
     expect(args.intakeTypeEntity, IntakeTypeEntity.lunch);
     expect(args.usesImperialUnits, isTrue);
     expect(args.editOnly, isFalse);
+  });
+
+  testWidgets('the custom food goes to the day picked on the add-food '
+      'screen', (tester) async {
+    await registerBloc(ProductNotFoundException());
+    final logTime = LogTime(DateTime(2026, 5, 19, 20));
+    addTearDown(logTime.dispose);
+    final editMealArgs = <Object?>[];
+    await openScanner(
+      tester,
+      ScannerScreenArguments(
+        DateTime(2026, 5, 21),
+        IntakeTypeEntity.lunch,
+        initialBarcode: barcode,
+        logTime: logTime,
+      ),
+      editMealArgs: editMealArgs,
+    );
+    await tester.tap(find.text(l10nEn.noResultsCreateCustomFood));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(l10nEn.buttonYesLabel));
+    await tester.pumpAndSettle();
+
+    final args = editMealArgs.single as EditMealScreenArguments;
+    expect(args.day, DateTime(2026, 5, 19, 20));
+    expect(args.logTime, same(logTime));
   });
 
   testWidgets('cancelling the confirmation stays on the scanner', (

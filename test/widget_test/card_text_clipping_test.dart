@@ -21,6 +21,8 @@ import 'package:opennutritracker/features/trends/presentation/trends_page.dart';
 import 'package:opennutritracker/generated/l10n.dart';
 import 'package:provider/provider.dart';
 
+import '../helpers/trends_tiles.dart';
+
 // #589: text in the Home macro tiles and the Trends cards lost its first
 // glyph ("Calories" -> "alories", "89/79 g" -> "39/79 g"). The cause was
 // AppCard's rounded clip sitting on the padded content box instead of the
@@ -325,9 +327,23 @@ void main() {
 
         final s = lookupS(c.locale);
         _expectOnOneLine(tester, s.trendsCaloriesLabel);
-        _expectOnOneLine(tester, s.trendsDailyAverageLabel);
+        _expectOnOneLine(tester, s.trendsMacrosLabel);
         _expectOnOneLine(tester, s.trendsWaterLabel);
+
+        Future<void> open(String metric) async {
+          await openTrendsTile(tester, metric);
+          expect(tester.takeException(), isNull);
+          _expectNoTextCutByRoundedClip(tester, find.byType(ListView));
+        }
+
+        await open('calories');
+        _expectOnOneLine(tester, s.trendsDailyAverageLabel);
+        await closeTrendsPage(tester);
+        await open('water');
         _expectOnOneLine(tester, s.waterChipLabel(waterMl, waterMl));
+        await closeTrendsPage(tester);
+        await open('macros');
+        _expectOnOneLine(tester, s.trendsDailyAverageLabel);
         expect(
           find.text('${macro.toInt()} / ${macro.toInt()} g'),
           findsNWidgets(3),

@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:opennutritracker/core/styles/app_palette.dart';
 import 'package:opennutritracker/core/styles/dimens.dart';
-import 'package:opennutritracker/core/utils/calc/unit_calc.dart';
 import 'package:opennutritracker/core/utils/energy_macros_visibility.dart';
+import 'package:opennutritracker/core/utils/energy_unit.dart';
 import 'package:opennutritracker/core/utils/energy_unit_provider.dart';
 import 'package:opennutritracker/features/add_meal/domain/entity/meal_entity.dart';
 import 'package:opennutritracker/generated/l10n.dart';
@@ -41,7 +41,8 @@ class MealMacrosLine extends StatelessWidget {
     final s = S.of(context);
     // Nullable so a row pumped without the app's provider (tests, the
     // add-item sheet's previews) reads kcal instead of throwing.
-    final useKj = context.watch<EnergyUnitProvider?>()?.usesKilojoules ?? false;
+    final energyUnit =
+        context.watch<EnergyUnitProvider?>()?.energyUnit ?? EnergyUnit.kcal;
     // The values of a food counted in servings are those of one serving, and
     // the 100 they are stored under is no weight (#1751).
     final basis = meal.isCountedInServings
@@ -49,8 +50,7 @@ class MealMacrosLine extends StatelessWidget {
         : '100 ${s.gramMilliliterUnit}';
     final energy = kcal == null
         ? null
-        : '${(useKj ? UnitCalc.kcalToKj(kcal) : kcal).round()} '
-              '${useKj ? s.kjLabel : s.kcalLabel}';
+        : '${energyUnit.fromKcal(kcal).round()} ${energyUnit.label(s)}';
 
     final shown = [
       basis,
