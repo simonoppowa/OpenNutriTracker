@@ -20,6 +20,7 @@ import 'package:opennutritracker/core/data/dbo/recipe_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/tracked_day_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/user_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/waist_log_dbo.dart';
+import 'package:opennutritracker/core/data/dbo/hip_log_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/water_intake_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/weight_log_dbo.dart';
 import 'package:opennutritracker/core/utils/hive_box_recovery.dart';
@@ -35,10 +36,10 @@ import 'package:synchronized/synchronized.dart';
 /// app-wide settings (theme, language, units, notifications, ...), and the
 /// reusable content libraries (custom meals, recipes, activity templates).
 /// The **per-profile** ones are each profile's own private data — the meal,
-/// activity, weight, body fat, waist, water and fasting logs, tracked-day
-/// totals, the user's body stats, their favourites, the barcodes they kept to
-/// look up later, their custom trackers, and the personal nutrition goals in
-/// ConfigBox.
+/// activity, weight, body fat, waist, hip, water and fasting logs,
+/// tracked-day totals, the user's body stats, their favourites, the barcodes
+/// they kept to look up later, their custom trackers, and the personal
+/// nutrition goals in ConfigBox.
 ///
 /// Per-profile boxes are named by appending the active profile's
 /// `boxSuffix`. The first profile carries an empty suffix, so it resolves
@@ -67,6 +68,8 @@ class HiveDBProvider extends ChangeNotifier {
   static const weightLogBoxName = 'WeightLogBox';
   // #1629: waist measurements, one per day.
   static const waistLogBoxName = 'WaistLogBox';
+  // #1629: hip measurements, one per day.
+  static const hipLogBoxName = 'HipLogBox';
   // #1287: body fat readings, one per day.
   static const bodyFatLogBoxName = 'BodyFatLogBox';
   // #32: per-entry water intake log keyed by uuid; one row per sip so the
@@ -118,6 +121,7 @@ class HiveDBProvider extends ChangeNotifier {
     trackedDayBoxName,
     weightLogBoxName,
     waistLogBoxName,
+    hipLogBoxName,
     bodyFatLogBoxName,
     waterIntakeBoxName,
     fastingBoxName,
@@ -162,6 +166,7 @@ class HiveDBProvider extends ChangeNotifier {
   Box<TrackedDayDBO>? _trackedDayBox;
   Box<WeightLogDBO>? _weightLogBox;
   Box<WaistLogDBO>? _waistLogBox;
+  Box<HipLogDBO>? _hipLogBox;
   Box<BodyFatLogDBO>? _bodyFatLogBox;
   Box<WaterIntakeDBO>? _waterIntakeBox;
   Box<FastingSessionDBO>? _fastingBox;
@@ -209,6 +214,7 @@ class HiveDBProvider extends ChangeNotifier {
       _requireBox(_weightLogBox, weightLogBoxName);
   Box<WaistLogDBO> get waistLogBox =>
       _requireBox(_waistLogBox, waistLogBoxName);
+  Box<HipLogDBO> get hipLogBox => _requireBox(_hipLogBox, hipLogBoxName);
   Box<BodyFatLogDBO> get bodyFatLogBox =>
       _requireBox(_bodyFatLogBox, bodyFatLogBoxName);
   Box<WaterIntakeDBO> get waterIntakeBox =>
@@ -364,6 +370,7 @@ class HiveDBProvider extends ChangeNotifier {
       boxNameFor(weightLogBoxName, suffix),
     );
     _waistLogBox = await _openEncryptedBox(boxNameFor(waistLogBoxName, suffix));
+    _hipLogBox = await _openEncryptedBox(boxNameFor(hipLogBoxName, suffix));
     _bodyFatLogBox = await _openEncryptedBox(
       boxNameFor(bodyFatLogBoxName, suffix),
     );
@@ -400,6 +407,7 @@ class HiveDBProvider extends ChangeNotifier {
       if (_trackedDayBox != null) _trackedDayBox!.close(),
       if (_weightLogBox != null) _weightLogBox!.close(),
       if (_waistLogBox != null) _waistLogBox!.close(),
+      if (_hipLogBox != null) _hipLogBox!.close(),
       if (_bodyFatLogBox != null) _bodyFatLogBox!.close(),
       if (_waterIntakeBox != null) _waterIntakeBox!.close(),
       if (_fastingBox != null) _fastingBox!.close(),
@@ -417,6 +425,7 @@ class HiveDBProvider extends ChangeNotifier {
     _trackedDayBox = null;
     _weightLogBox = null;
     _waistLogBox = null;
+    _hipLogBox = null;
     _bodyFatLogBox = null;
     _waterIntakeBox = null;
     _fastingBox = null;

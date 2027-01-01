@@ -22,6 +22,7 @@ class NavigationOptions {
   static const recipeImportReviewRoute = "recipeImportReview";
   static const weightHistoryRoute = "weightHistory";
   static const waistHistoryRoute = "waistHistory";
+  static const hipHistoryRoute = "hipHistory";
   static const bodyFatHistoryRoute = "bodyFatHistory";
   static const manageCustomTrackersRoute = "manageCustomTrackers";
   static const fastingRoute = "fasting";

@@ -291,6 +291,7 @@ class AutoExportService extends ChangeNotifier {
       _hive.trackedDayBox,
       _hive.weightLogBox,
       _hive.waistLogBox,
+      _hive.hipLogBox,
       _hive.bodyFatLogBox,
       _hive.favouriteMealBox,
       _hive.recipeBox,

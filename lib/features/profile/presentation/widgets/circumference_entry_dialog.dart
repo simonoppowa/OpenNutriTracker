@@ -1,33 +1,44 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
-import 'package:opennutritracker/core/domain/entity/waist_log_entity.dart';
-import 'package:opennutritracker/core/utils/bounds/ranges_const.dart';
 import 'package:opennutritracker/core/utils/calc/unit_calc.dart';
 import 'package:opennutritracker/core/utils/extensions.dart';
 import 'package:opennutritracker/features/profile/presentation/utils/profile_display_format.dart';
 import 'package:opennutritracker/generated/l10n.dart';
 
-/// Asks for a waist circumference and pops it as a [WaistLogEntity], or null
-/// when dismissed. With an [existing] measurement it edits that day's value
+/// A body circumference measured on [day], in cm whatever the app shows.
+typedef Circumference = ({DateTime day, double cm});
+
+/// Asks for a circumference of [minCm] to [maxCm] and pops it, or null when
+/// dismissed. With an [existing] measurement it edits that day's value
 /// and the day stays as it is; otherwise the day is today or a past one.
-class WaistEntryDialog extends StatefulWidget {
-  final WaistLogEntity? existing;
+class CircumferenceEntryDialog extends StatefulWidget {
+  /// Starts the accessibility identifiers, such as "waist" in `waist-input`.
+  final String identifier;
+  final String fieldLabel;
+  final double minCm;
+  final double maxCm;
+  final Circumference? existing;
 
   /// Whether the value is typed in inches rather than cm.
   final bool usesImperialUnits;
 
-  const WaistEntryDialog({
+  const CircumferenceEntryDialog({
     super.key,
+    required this.identifier,
+    required this.fieldLabel,
+    required this.minCm,
+    required this.maxCm,
     this.existing,
     required this.usesImperialUnits,
   });
 
   @override
-  State<WaistEntryDialog> createState() => _WaistEntryDialogState();
+  State<CircumferenceEntryDialog> createState() =>
+      _CircumferenceEntryDialogState();
 }
 
-class _WaistEntryDialogState extends State<WaistEntryDialog> {
+class _CircumferenceEntryDialogState extends State<CircumferenceEntryDialog> {
   /// Up to three digits and one decimal, with either decimal mark.
   static final _input = RegExp(r'^\d{0,3}([.,]\d?)?$');
 
@@ -49,8 +60,8 @@ class _WaistEntryDialogState extends State<WaistEntryDialog> {
     super.didChangeDependencies();
     final existing = widget.existing;
     if (existing != null && _prefilled == null) {
-      final text = formatWaistNumber(
-        existing.waistCm,
+      final text = formatCircumferenceNumber(
+        existing.cm,
         widget.usesImperialUnits,
         _localeTag,
       );
@@ -84,7 +95,7 @@ class _WaistEntryDialogState extends State<WaistEntryDialog> {
   /// The typed value in cm, or null when it is no number.
   double? _typedCm() {
     // Left as it was, an inch value must not come back as its rounded text.
-    if (_controller.text == _prefilled) return widget.existing!.waistCm;
+    if (_controller.text == _prefilled) return widget.existing!.cm;
     final value = _controller.text.toLenientDoubleOrNull();
     if (value == null || !widget.usesImperialUnits) return value;
     return UnitCalc.inchesToCm(value).roundToPrecision(2);
@@ -92,21 +103,21 @@ class _WaistEntryDialogState extends State<WaistEntryDialog> {
 
   void _submit() {
     final cm = _typedCm();
-    if (cm == null || !Ranges.isValidWaistCm(cm)) {
+    if (cm == null || cm < widget.minCm || cm > widget.maxCm) {
       setState(() => _showError = true);
       return;
     }
-    Navigator.of(context).pop(WaistLogEntity(day: _day, waistCm: cm));
+    Navigator.of(context).pop((day: _day, cm: cm));
   }
 
   String _rangeError(S s) {
     // Rounded inwards, so both numbers shown are accepted.
     final (min, max) = widget.usesImperialUnits
         ? (
-            UnitCalc.cmToInches(Ranges.minWaistCm).ceil(),
-            UnitCalc.cmToInches(Ranges.maxWaistCm).floor(),
+            UnitCalc.cmToInches(widget.minCm).ceil(),
+            UnitCalc.cmToInches(widget.maxCm).floor(),
           )
-        : (Ranges.minWaistCm.toInt(), Ranges.maxWaistCm.toInt());
+        : (widget.minCm.toInt(), widget.maxCm.toInt());
     return s.waistRangeError(min, max, _unit(s));
   }
 
@@ -123,7 +134,7 @@ class _WaistEntryDialogState extends State<WaistEntryDialog> {
           mainAxisSize: MainAxisSize.min,
           children: [
             Semantics(
-              identifier: 'waist-date',
+              identifier: '${widget.identifier}-date',
               child: ListTile(
                 contentPadding: EdgeInsets.zero,
                 leading: const Icon(Icons.event_outlined),
@@ -137,7 +148,7 @@ class _WaistEntryDialogState extends State<WaistEntryDialog> {
               ),
             ),
             Semantics(
-              identifier: 'waist-input',
+              identifier: '${widget.identifier}-input',
               child: TextField(
                 controller: _controller,
                 autofocus: true,
@@ -153,7 +164,7 @@ class _WaistEntryDialogState extends State<WaistEntryDialog> {
                   ),
                 ],
                 decoration: InputDecoration(
-                  labelText: s.waistLabel,
+                  labelText: widget.fieldLabel,
                   suffixText: _unit(s),
                   errorMaxLines: 3,
                   errorText: _showError ? _rangeError(s) : null,

@@ -30,10 +30,7 @@ class WaistLogDBO extends HiveObject {
   /// rejects the file instead of storing a row the history cannot show.
   factory WaistLogDBO.fromJson(Map<String, dynamic> json) {
     final dbo = _$WaistLogDBOFromJson(json);
-    // `DateTime.parse` rolls 2026-02-31 over to March, hence the comparison.
-    if (DateTime.tryParse(dbo.day)?.toParsedDay() != dbo.day) {
-      throw FormatException('Not a yyyy-MM-dd day', dbo.day);
-    }
+    dbo.day.requireCalendarDay();
     if (!Ranges.isValidWaistCm(dbo.waistCm)) {
       throw FormatException('Not a waist circumference in cm', dbo.waistCm);
     }

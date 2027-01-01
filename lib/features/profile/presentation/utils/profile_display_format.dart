@@ -53,13 +53,18 @@ String formatBodyWeight(
   }
 }
 
-/// A waist circumference as a bare number in cm or inches, with at most one
+/// A body circumference as a bare number in cm or inches, with at most one
 /// decimal in the decimal mark of [localeTag]: "82.5" or "82,5".
-String formatWaistNumber(double cm, bool imperial, String localeTag) =>
+String formatCircumferenceNumber(double cm, bool imperial, String localeTag) =>
     NumberFormat(
       '0.#',
       localeTag,
     ).format(imperial ? UnitCalc.cmToInches(cm) : cm);
+
+/// A ratio of two body measurements with two decimals, in the decimal mark of
+/// [localeTag]: "0.48" or "0,48".
+String formatBodyRatio(double ratio, String localeTag) =>
+    NumberFormat('0.00', localeTag).format(ratio);
 
 /// A body fat percentage (0..100) with at most one decimal, in the decimal
 /// mark of [localeTag]: "22.5" or "22,5".

@@ -17,6 +17,7 @@ import 'package:opennutritracker/core/data/dbo/recipe_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/tracked_day_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/user_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/waist_log_dbo.dart';
+import 'package:opennutritracker/core/data/dbo/hip_log_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/water_intake_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/weight_log_dbo.dart';
 import 'package:opennutritracker/core/utils/hive_db_provider.dart';
@@ -39,6 +40,7 @@ class FakeHiveDBProvider extends HiveDBProvider {
   final Box<CustomActivityTemplateDBO>? _customActivityTemplateBox;
   final Box<WeightLogDBO>? _weightLogBox;
   final Box<WaistLogDBO>? _waistLogBox;
+  final Box<HipLogDBO>? _hipLogBox;
   final Box<BodyFatLogDBO>? _bodyFatLogBox;
   final Box<WaterIntakeDBO>? _waterIntakeBox;
   final Box<FastingSessionDBO>? _fastingBox;
@@ -73,6 +75,7 @@ class FakeHiveDBProvider extends HiveDBProvider {
     Box<CustomActivityTemplateDBO>? customActivityTemplateBox,
     Box<WeightLogDBO>? weightLogBox,
     Box<WaistLogDBO>? waistLogBox,
+    Box<HipLogDBO>? hipLogBox,
     Box<BodyFatLogDBO>? bodyFatLogBox,
     Box<WaterIntakeDBO>? waterIntakeBox,
     Box<FastingSessionDBO>? fastingBox,
@@ -95,6 +98,7 @@ class FakeHiveDBProvider extends HiveDBProvider {
         _customActivityTemplateBox = customActivityTemplateBox,
         _weightLogBox = weightLogBox,
         _waistLogBox = waistLogBox,
+        _hipLogBox = hipLogBox,
         _bodyFatLogBox = bodyFatLogBox,
         _waterIntakeBox = waterIntakeBox,
         _fastingBox = fastingBox,
@@ -138,6 +142,8 @@ class FakeHiveDBProvider extends HiveDBProvider {
   Box<WeightLogDBO> get weightLogBox => _require(_weightLogBox);
   @override
   Box<WaistLogDBO> get waistLogBox => _require(_waistLogBox);
+  @override
+  Box<HipLogDBO> get hipLogBox => _require(_hipLogBox);
   @override
   Box<BodyFatLogDBO> get bodyFatLogBox => _require(_bodyFatLogBox);
   @override

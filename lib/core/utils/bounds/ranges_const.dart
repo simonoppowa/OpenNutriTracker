@@ -42,6 +42,14 @@ class Ranges {
 
   static bool isValidWaistCm(double cm) => cm >= minWaistCm && cm <= maxWaistCm;
 
+  /// The same for a typed hip circumference (#1629). The lower bound is higher
+  /// than for the waist, because hips are wider: at 40, a usual "42" typed in
+  /// inches while the app shows cm would go through.
+  static const double minHipCm = 50;
+  static const double maxHipCm = 300;
+
+  static bool isValidHipCm(double cm) => cm >= minHipCm && cm <= maxHipCm;
+
   /// Bounds for a typed body fat percentage (#1287). They catch typing
   /// errors and say nothing about health: a forgotten decimal mark ("225"
   /// for 22.5) lands above them, a misplaced one ("2.25") below. They sit at

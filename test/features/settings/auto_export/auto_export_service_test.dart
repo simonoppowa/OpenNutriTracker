@@ -13,6 +13,7 @@ import 'package:opennutritracker/core/data/dbo/user_gender_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/user_pal_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/user_weight_goal_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/waist_log_dbo.dart';
+import 'package:opennutritracker/core/data/dbo/hip_log_dbo.dart';
 import 'package:opennutritracker/core/data/repository/profile_repository.dart';
 import 'package:opennutritracker/core/domain/usecase/delete_profile_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/switch_profile_usecase.dart';
@@ -210,6 +211,10 @@ void main() {
       'waist': () => db.waistLogBox.put(
         '2026-10-04',
         WaistLogDBO(day: '2026-10-04', waistCm: 82.5),
+      ),
+      'hip': () => db.hipLogBox.put(
+        '2026-10-04',
+        HipLogDBO(day: '2026-10-04', hipCm: 98.5),
       ),
       'body fat': () => db.bodyFatLogBox.put(
         '2026-10-04',

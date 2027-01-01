@@ -16,6 +16,7 @@ import 'package:opennutritracker/core/data/dbo/meal_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/recipe_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/tracked_day_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/waist_log_dbo.dart';
+import 'package:opennutritracker/core/data/dbo/hip_log_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/weight_log_dbo.dart';
 import 'package:opennutritracker/core/data/repository/body_fat_log_repository.dart';
 import 'package:opennutritracker/core/data/repository/config_repository.dart';
@@ -28,6 +29,7 @@ import 'package:opennutritracker/core/data/repository/tracked_day_repository.dar
 import 'package:opennutritracker/core/data/repository/user_activity_repository.dart';
 import 'package:opennutritracker/core/data/repository/user_repository.dart';
 import 'package:opennutritracker/core/data/repository/waist_log_repository.dart';
+import 'package:opennutritracker/core/data/repository/hip_log_repository.dart';
 import 'package:opennutritracker/core/data/repository/weight_log_repository.dart';
 import 'package:opennutritracker/core/utils/csv_data_exporter.dart';
 import 'package:opennutritracker/core/utils/extensions.dart';
@@ -92,6 +94,10 @@ class ImportDataUsecase {
   /// that does throws, rather than losing them.
   final WaistLogRepository? _waistLogRepository;
 
+  /// Null only in tests whose zips hold no hip measurements: importing one
+  /// that does throws, rather than losing them.
+  final HipLogRepository? _hipLogRepository;
+
   /// Null only in tests whose zips hold no custom trackers, as above.
   final CustomTrackerRepository? _customTrackerRepository;
 
@@ -113,6 +119,7 @@ class ImportDataUsecase {
     RestoreTrackedDays? restoreTrackedDays,
     CustomMealDataSource? customMealDataSource,
     WaistLogRepository? waistLogRepository,
+    HipLogRepository? hipLogRepository,
     BodyFatLogRepository? bodyFatLogRepository,
     CustomTrackerRepository? customTrackerRepository,
   }) : _userRepository = userRepository,
@@ -120,15 +127,16 @@ class ImportDataUsecase {
        _restoreTrackedDays = restoreTrackedDays,
        _customMealDataSource = customMealDataSource,
        _waistLogRepository = waistLogRepository,
+       _hipLogRepository = hipLogRepository,
        _bodyFatLogRepository = bodyFatLogRepository,
        _customTrackerRepository = customTrackerRepository;
 
   /// Imports user activity, intake, tracked day, and (optionally) recipe,
-  /// custom meal, weight log, body fat log, waist log, Custom activity
+  /// custom meal, weight log, body fat log, waist log, hip log, Custom activity
   /// template, goal settings, favourites and custom tracker data from a zip
   /// file containing JSON files. Every file but the activity, intake and
-  /// tracked day ones is treated as optional
-  /// so zips exported by older versions still import.
+  /// tracked day ones is treated as optional so zips exported by older
+  /// versions still import.
   ///
   /// Returns true when the import completed. Throws an
   /// [ExportImportFailure] whose reason says what went wrong — including
@@ -218,6 +226,16 @@ class ImportDataUsecase {
     final waistLogRepository = _waistLogRepository;
     if (waistLogRepository == null && (waistLogDBOs ?? []).isNotEmpty) {
       throw StateError('No log to import the waist measurements into');
+    }
+
+    // The hip log (#1629), absent from zips written before it existed.
+    final hipLogFile = archive.findFile(HipLogRepository.backupFileName);
+    final hipLogDBOs = hipLogFile == null
+        ? null
+        : _decodeJsonList(hipLogFile, HipLogDBO.fromJson);
+    final hipLogRepository = _hipLogRepository;
+    if (hipLogRepository == null && (hipLogDBOs ?? []).isNotEmpty) {
+      throw StateError('No log to import the hip measurements into');
     }
 
     // The body fat log (#1287), absent from zips written before it existed.
@@ -332,6 +350,9 @@ class ImportDataUsecase {
       if (waistLogDBOs != null) {
         await waistLogRepository?.addAllEntriesDBO(waistLogDBOs);
       }
+      if (hipLogDBOs != null) {
+        await hipLogRepository?.addAllEntriesDBO(hipLogDBOs);
+      }
       if (bodyFatLogDBOs != null) {
         await _bodyFatLogRepository?.addAllEntriesDBO(bodyFatLogDBOs);
       }
@@ -376,12 +397,11 @@ class ImportDataUsecase {
   /// Symmetric CSV counterpart to [importData]. Reads a zip produced by
   /// `ExportDataUsecase.exportData(format: ExportFormat.csv)` and feeds
   /// each CSV through the matching `parse...FromCsv` helper on
-  /// [CsvDataExporter]. Recipes, custom meals, photos, the weight and
-  /// waist logs and Custom activity templates are intentionally not handled
-  /// here — CSV export omits them by design (nested or binary shapes don't
-  /// flatten cleanly), so a CSV-only round trip does not restore them. A user
-  /// who needs them in their backup should choose the JSON format
-  /// instead.
+  /// [CsvDataExporter]. Recipes, custom meals, photos, the weight,
+  /// waist and hip logs and Custom activity templates are intentionally not
+  /// handled here — CSV export omits them by design (nested or binary shapes
+  /// don't flatten cleanly), so a CSV-only round trip does not restore them. A
+  /// user who needs them in their backup should choose the JSON format instead.
   Future<bool> importDataCsv({
     String userActivityCsvFileName = 'user_activity.csv',
     String userIntakeCsvFileName = 'user_intake.csv',

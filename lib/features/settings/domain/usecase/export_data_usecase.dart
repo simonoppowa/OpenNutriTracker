@@ -22,6 +22,7 @@ import 'package:opennutritracker/core/data/repository/tracked_day_repository.dar
 import 'package:opennutritracker/core/data/repository/user_activity_repository.dart';
 import 'package:opennutritracker/core/data/repository/user_repository.dart';
 import 'package:opennutritracker/core/data/repository/waist_log_repository.dart';
+import 'package:opennutritracker/core/data/repository/hip_log_repository.dart';
 import 'package:opennutritracker/core/data/repository/weight_log_repository.dart';
 import 'package:opennutritracker/core/domain/entity/config_entity.dart';
 import 'package:opennutritracker/core/utils/calc/day_boundary_calc.dart';
@@ -91,6 +92,9 @@ class ExportDataUsecase {
   /// Null only in tests that do not look at the waist log.
   final WaistLogRepository? _waistLogRepository;
 
+  /// Null only in tests that do not look at the hip log.
+  final HipLogRepository? _hipLogRepository;
+
   /// Null only in tests that do not look at the body fat log.
   final BodyFatLogRepository? _bodyFatLogRepository;
 
@@ -113,24 +117,26 @@ class ExportDataUsecase {
     this._favouriteMealRepository, {
     UserRepository? userRepository,
     WaistLogRepository? waistLogRepository,
+    HipLogRepository? hipLogRepository,
     CustomTrackerRepository? customTrackerRepository,
     SaveExportFile saveFile = _saveWithFilePicker,
     BodyFatLogRepository? bodyFatLogRepository,
   }) : _userRepository = userRepository,
        _waistLogRepository = waistLogRepository,
+       _hipLogRepository = hipLogRepository,
        _bodyFatLogRepository = bodyFatLogRepository,
        _customTrackerRepository = customTrackerRepository,
        _saveFile = saveFile;
 
   /// Exports user activity, intake, tracked day, recipe, custom meal,
-  /// weight-log, body-fat-log, waist-log, Custom activity template,
+  /// weight-log, body-fat-log, waist-log, hip-log, Custom activity template,
   /// favourites and custom tracker data, plus the profile's goal settings, to
   /// a zip at a user-specified location, in the [format] the user picked.
   ///
   /// JSON export contains JSON files only and is what the app re-imports
   /// from. CSV export contains CSV files only and is intended for
   /// opening in a spreadsheet — recipes, custom meals, photos, the weight
-  /// body fat and waist logs, Custom activity templates, goal settings,
+  /// body fat, waist and hip logs, Custom activity templates, goal settings,
   /// favourites and custom trackers are omitted from CSV because their shape
   /// doesn't flatten cleanly. A user who wants both can run the export twice.
   /// See `docs/export-format.md` for the schema.
@@ -488,6 +494,22 @@ class ExportDataUsecase {
               WaistLogRepository.backupFileName,
               waistLogBytes.length,
               waistLogBytes,
+            ),
+          );
+        }
+
+        // Hip-log dataset (#1629)
+        final hipLogRepository = _hipLogRepository;
+        if (hipLogRepository != null) {
+          final fullHipLog = await hipLogRepository.getAllEntriesDBO();
+          final hipLogBytes = utf8.encode(
+            jsonEncode(fullHipLog.map((entry) => entry.toJson()).toList()),
+          );
+          archive.addFile(
+            ArchiveFile(
+              HipLogRepository.backupFileName,
+              hipLogBytes.length,
+              hipLogBytes,
             ),
           );
         }

@@ -309,11 +309,12 @@ Named routes are defined in `NavigationOptions` and registered in `main.dart`. T
 | `CustomMealBox` | `MealDBO` | User-saved custom meals (search index for the food picker) |
 | `RecipeBox` | `RecipeDBO` | User-saved recipes with photo, brand, ingredients |
 | `CachedOffMealBox` | `MealDBO` | Open Food Facts response cache for offline / slow-connection use |
-| `CachedOffMealTimestampsBox` | `int` | Cache freshness timestamps for the OFF cache |
+| `CachedOffMealTimestampsBox` | `int` | Freshness timestamps for the OFF cache |
 | `CustomActivityTemplateBox` | `CustomActivityTemplateDBO` | Reusable templates for custom-kcal activities |
 | `WeightLogBox` | `WeightLogDBO` | Weight history points for the profile trend chart |
 | `BodyFatLogBox` | `BodyFatLogDBO` | Optional body fat readings, one per day |
 | `WaistLogBox` | `WaistLogDBO` | Optional waist measurements, one per day |
+| `HipLogBox` | `HipLogDBO` | The same for the hips |
 | `WaterIntakeBox` | `WaterIntakeDBO` | Water log entries powering the home chip |
 | `FastingBox` | `FastingSessionDBO` | Fasting sessions (current and historical) for the timer |
 | `FavouriteMealBox` | `FavouriteMealDBO` | Starred foods and meals for the add-food Favourites tab |
@@ -322,7 +323,7 @@ Named routes are defined in `NavigationOptions` and registered in `main.dart`. T
 | `CustomTrackerBox` | `CustomTrackerDBO` | The user's own trackers: name and icon |
 | `CustomTrackerEventBox` | `CustomTrackerEventDBO` | One entry per tap on a custom tracker |
 
-When adding a new `@HiveType`, assign a unique `typeId`. Check all existing DBOs to avoid collisions — IDs are currently scattered across 0–42.
+A new `@HiveType` needs a unique `typeId`: check all DBOs, IDs are scattered across 0–55.
 
 ### Food data sources
 

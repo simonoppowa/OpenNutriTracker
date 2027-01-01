@@ -23,6 +23,7 @@ import 'package:opennutritracker/core/data/data_source/tracked_day_data_source.d
 import 'package:opennutritracker/core/data/data_source/user_activity_data_source.dart';
 import 'package:opennutritracker/core/data/data_source/user_data_source.dart';
 import 'package:opennutritracker/core/data/data_source/waist_log_data_source.dart';
+import 'package:opennutritracker/core/data/data_source/hip_log_data_source.dart';
 import 'package:opennutritracker/core/data/data_source/water_intake_data_source.dart';
 import 'package:opennutritracker/core/data/data_source/weight_log_data_source.dart';
 import 'package:opennutritracker/core/data/repository/body_fat_log_repository.dart';
@@ -42,6 +43,7 @@ import 'package:opennutritracker/core/data/repository/tracked_day_repository.dar
 import 'package:opennutritracker/core/data/repository/user_activity_repository.dart';
 import 'package:opennutritracker/core/data/repository/user_repository.dart';
 import 'package:opennutritracker/core/data/repository/waist_log_repository.dart';
+import 'package:opennutritracker/core/data/repository/hip_log_repository.dart';
 import 'package:opennutritracker/core/data/repository/water_intake_repository.dart';
 import 'package:opennutritracker/core/data/repository/weight_log_repository.dart';
 import 'package:opennutritracker/core/domain/usecase/add_config_usecase.dart';
@@ -53,6 +55,7 @@ import 'package:opennutritracker/core/domain/usecase/add_user_activities_usecase
 import 'package:opennutritracker/core/domain/usecase/add_user_activity_usercase.dart';
 import 'package:opennutritracker/core/domain/usecase/add_user_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/add_waist_log_usecase.dart';
+import 'package:opennutritracker/core/domain/usecase/add_hip_log_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/add_water_intake_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/add_body_fat_log_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/add_weight_log_usecase.dart';
@@ -72,6 +75,7 @@ import 'package:opennutritracker/core/domain/usecase/merge_custom_meals_usecase.
 import 'package:opennutritracker/core/domain/usecase/other_profile_diaries_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/delete_user_activity_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/delete_waist_log_usecase.dart';
+import 'package:opennutritracker/core/domain/usecase/delete_hip_log_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/delete_water_intake_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/delete_weight_log_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/export_diary_to_health_usecase.dart';
@@ -96,6 +100,7 @@ import 'package:opennutritracker/core/domain/usecase/get_tracked_day_usecase.dar
 import 'package:opennutritracker/core/domain/usecase/get_user_activity_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_user_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_waist_log_usecase.dart';
+import 'package:opennutritracker/core/domain/usecase/get_hip_log_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_water_intake_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_weight_log_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/import_workouts_usecase.dart';
@@ -365,6 +370,7 @@ Future<void> initLocator({
       locator(),
       locator(),
       getWaistLogUsecase: locator(),
+      getHipLogUsecase: locator(),
     ),
   );
   locator.registerLazySingleton<RecipesBloc>(() => RecipesBloc(locator()));
@@ -795,6 +801,15 @@ Future<void> initLocator({
   locator.registerLazySingleton<DeleteWaistLogUsecase>(
     () => DeleteWaistLogUsecase(locator()),
   );
+  locator.registerLazySingleton<GetHipLogUsecase>(
+    () => GetHipLogUsecase(locator()),
+  );
+  locator.registerLazySingleton<AddHipLogUsecase>(
+    () => AddHipLogUsecase(locator()),
+  );
+  locator.registerLazySingleton<DeleteHipLogUsecase>(
+    () => DeleteHipLogUsecase(locator()),
+  );
   locator.registerLazySingleton<GetBodyFatLogUsecase>(
     () => GetBodyFatLogUsecase(locator()),
   );
@@ -865,6 +880,7 @@ Future<void> initLocator({
       locator(),
       userRepository: locator(),
       waistLogRepository: locator(),
+      hipLogRepository: locator(),
       bodyFatLogRepository: locator(),
       customTrackerRepository: locator(),
     ),
@@ -914,6 +930,7 @@ Future<void> initLocator({
       userRepository: locator(),
       customMealDataSource: locator(),
       waistLogRepository: locator(),
+      hipLogRepository: locator(),
       customTrackerRepository: locator(),
       restoreTrackedDays:
           (
@@ -1020,6 +1037,9 @@ Future<void> initLocator({
   locator.registerLazySingleton<WaistLogRepository>(
     () => WaistLogRepository(locator()),
   );
+  locator.registerLazySingleton<HipLogRepository>(
+    () => HipLogRepository(locator()),
+  );
   locator.registerLazySingleton<FavouriteMealRepository>(
     () => FavouriteMealRepository(locator(), locator(), locator()),
   );
@@ -1093,6 +1113,9 @@ Future<void> initLocator({
   );
   locator.registerLazySingleton<WaistLogDataSource>(
     () => WaistLogDataSource(hiveDBProvider),
+  );
+  locator.registerLazySingleton<HipLogDataSource>(
+    () => HipLogDataSource(hiveDBProvider),
   );
   locator.registerLazySingleton<FavouriteMealDataSource>(
     () => FavouriteMealDataSource(hiveDBProvider),

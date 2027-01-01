@@ -142,6 +142,7 @@ void main() {
     await pump(tester);
 
     expect(find.text(l10nEn.waistNoEntries), findsOneWidget);
+    expect(find.text(l10nEn.hipRatioNote), findsNothing);
     expect(find.byType(LineChart), findsNothing);
   });
 
