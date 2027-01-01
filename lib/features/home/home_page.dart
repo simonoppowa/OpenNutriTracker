@@ -25,6 +25,7 @@ import 'package:opennutritracker/core/domain/usecase/import_workouts_usecase.dar
 import 'package:opennutritracker/core/domain/usecase/export_diary_to_health_usecase.dart';
 import 'package:opennutritracker/core/utils/locator.dart';
 import 'package:opennutritracker/core/utils/tracked_day_lock.dart';
+import 'package:opennutritracker/core/utils/widget/calorie_widget_nutrients.dart';
 import 'package:opennutritracker/features/add_meal/presentation/add_meal_type.dart';
 import 'package:opennutritracker/features/diary/presentation/bloc/calendar_day_bloc.dart';
 import 'package:opennutritracker/features/diary/presentation/bloc/diary_bloc.dart';
@@ -111,6 +112,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
             state.totalCarbsGoal,
             state.totalFatsGoal,
             state.totalProteinsGoal,
+            state.highlights,
             state.breakfastIntakeList,
             state.lunchIntakeList,
             state.dinnerIntakeList,
@@ -176,6 +178,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     double totalCarbsGoal,
     double totalFatsGoal,
     double totalProteinsGoal,
+    List<CalorieWidgetNutrient> highlights,
     List<IntakeEntity> breakfastIntakeList,
     List<IntakeEntity> lunchIntakeList,
     List<IntakeEntity> dinnerIntakeList,
@@ -222,6 +225,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                 totalCarbsGoal: totalCarbsGoal,
                 totalFatsGoal: totalFatsGoal,
                 totalProteinsGoal: totalProteinsGoal,
+                highlights: highlights,
                 intakes: [
                   ...breakfastIntakeList,
                   ...lunchIntakeList,

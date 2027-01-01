@@ -10,6 +10,7 @@ import 'package:opennutritracker/core/domain/entity/config_entity.dart';
 import 'package:opennutritracker/core/domain/entity/extra_meal_section.dart';
 import 'package:opennutritracker/core/domain/entity/intake_entity.dart';
 import 'package:opennutritracker/core/domain/entity/intake_type_entity.dart';
+import 'package:opennutritracker/core/domain/entity/shown_nutrients.dart';
 import 'package:opennutritracker/core/domain/entity/tracked_day_entity.dart';
 import 'package:opennutritracker/core/domain/entity/user_entity.dart';
 import 'package:opennutritracker/core/domain/entity/user_gender_entity.dart';
@@ -43,6 +44,7 @@ import 'package:opennutritracker/core/utils/widget/calorie_widget_snapshot.dart'
 import 'package:opennutritracker/core/utils/widget/calorie_widget_writer.dart';
 import 'package:opennutritracker/core/utils/widget/streak_widget_snapshot.dart';
 import 'package:opennutritracker/core/utils/widget/water_widget_snapshot.dart';
+import 'package:opennutritracker/core/utils/highlighted_nutrients.dart';
 import 'package:opennutritracker/core/utils/locator.dart';
 import 'package:opennutritracker/core/utils/reload_diary_and_trends.dart';
 import 'package:opennutritracker/core/utils/tracked_day_lock.dart';
@@ -275,6 +277,23 @@ class HomeBloc extends Bloc<HomeEvent, HomeState> {
         totalKcalGoal,
       );
 
+      final shown = configData.shownNutrients;
+      final dayIntakes = [
+        ...breakfastIntakeList,
+        ...lunchIntakeList,
+        ...dinnerIntakeList,
+        ...snackIntakeList,
+        ...extraMealIntakes,
+      ];
+      final highlights = shown.highlights.isEmpty
+          ? const <CalorieWidgetNutrient>[]
+          : highlightTotals(
+              shown.highlights,
+              intakes: dayIntakes,
+              user: user,
+              trackedDay: await _trackedDay(loadDay),
+            );
+
       if (load != _latestLoad) return;
       _loadedOn = loadedOn;
       emit(
@@ -294,6 +313,7 @@ class HomeBloc extends Bloc<HomeEvent, HomeState> {
           totalFatsGoal: totalFatsGoal,
           totalProteinsGoal: totalProteinsGoal,
           totalProteinsIntake: totalProteinsIntake,
+          highlights: highlights,
           breakfastIntakeList: breakfastIntakeList,
           lunchIntakeList: lunchIntakeList,
           dinnerIntakeList: dinnerIntakeList,
@@ -333,7 +353,7 @@ class HomeBloc extends Bloc<HomeEvent, HomeState> {
         logicalDay: loadDay,
         offsetMinutes: configData.dayStartOffsetTotalMinutes,
         generation: widgetGeneration,
-        hidden: !configData.showEnergyAndMacros,
+        hidden: !shown.energy,
       );
       await _publishWaterWidget(
         WaterWidgetSnapshot.fromHome(
@@ -355,7 +375,7 @@ class HomeBloc extends Bloc<HomeEvent, HomeState> {
         offsetMinutes: configData.dayStartOffsetTotalMinutes,
         logicalDay: loadDay,
         generation: widgetGeneration,
-        figuresHidden: !configData.showEnergyAndMacros,
+        shown: shown,
         macros: CalorieWidgetMacros(
           proteinIntakeG: totalProteinsIntake.round(),
           proteinGoalG: totalProteinsGoal.round(),
@@ -366,13 +386,7 @@ class HomeBloc extends Bloc<HomeEvent, HomeState> {
         ),
         water: CalorieWidgetWater(intakeMl: totalWaterMl, goalMl: waterGoalMl),
         nutrients: await _widgetNutrients(
-          intakes: [
-            ...breakfastIntakeList,
-            ...lunchIntakeList,
-            ...dinnerIntakeList,
-            ...snackIntakeList,
-            ...extraMealIntakes,
-          ],
+          intakes: dayIntakes,
           visibility: configData.nutrientPanelVisibility,
           user: user,
           day: loadDay,
@@ -486,12 +500,7 @@ class HomeBloc extends Bloc<HomeEvent, HomeState> {
     required DateTime day,
   }) async {
     try {
-      TrackedDayEntity? trackedDay;
-      try {
-        trackedDay = await _getTrackedDayUsecase?.getTrackedDay(day);
-      } catch (_) {
-        trackedDay = null;
-      }
+      final trackedDay = await _trackedDay(day);
       return CalorieWidgetNutrients.forDay(
         intakes: intakes,
         visibility: visibility,
@@ -503,13 +512,23 @@ class HomeBloc extends Bloc<HomeEvent, HomeState> {
     }
   }
 
+  /// Null when there is none or it cannot be read: the goals are the
+  /// references then.
+  Future<TrackedDayEntity?> _trackedDay(DateTime day) async {
+    try {
+      return await _getTrackedDayUsecase?.getTrackedDay(day);
+    } catch (_) {
+      return null;
+    }
+  }
+
   Future<void> _publishCalorieWidget({
     required double consumedKcal,
     required double goalKcal,
     required int offsetMinutes,
     required DateTime logicalDay,
     required int generation,
-    required bool figuresHidden,
+    required ShownNutrients shown,
     CalorieWidgetMacros? macros,
     CalorieWidgetWater? water,
     List<CalorieWidgetNutrient> nutrients = const [],
@@ -520,7 +539,7 @@ class HomeBloc extends Bloc<HomeEvent, HomeState> {
       offsetMinutes: offsetMinutes,
       logicalDay: logicalDay,
       macros: macros,
-      figuresHidden: figuresHidden,
+      shown: shown,
       water: water,
       nutrients: nutrients,
     );

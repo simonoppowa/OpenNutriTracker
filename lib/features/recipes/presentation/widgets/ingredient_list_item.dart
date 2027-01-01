@@ -77,7 +77,7 @@ class IngredientListItem extends StatelessWidget {
                     ),
                     const SizedBox(height: 2),
                     Text(
-                      showsEnergyAndMacros(context)
+                      shownNutrients(context).energy
                           ? '$amountText · $energyText'
                           : amountText,
                       maxLines: 2,

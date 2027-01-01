@@ -12,8 +12,10 @@ import 'package:opennutritracker/core/data/dbo/recipe_dbo.dart';
 import 'package:opennutritracker/core/domain/entity/recipe_entity.dart';
 import 'package:opennutritracker/core/domain/entity/recipe_ingredient_entity.dart';
 import 'package:opennutritracker/core/data/repository/recipe_repository.dart';
+import 'package:opennutritracker/core/domain/entity/shown_nutrients.dart';
 import 'package:opennutritracker/core/presentation/widgets/placeholder_card.dart';
 import 'package:opennutritracker/core/presentation/widgets/share_qr_dialog.dart';
+import 'package:opennutritracker/core/utils/energy_macros_visibility.dart';
 import 'package:opennutritracker/features/home/domain/entity/shared_meal_payload.dart';
 import 'package:opennutritracker/core/domain/entity/intake_entity.dart';
 import 'package:opennutritracker/core/domain/entity/intake_type_entity.dart';
@@ -40,6 +42,7 @@ import 'package:opennutritracker/features/home/presentation/widgets/intake_verti
 import 'package:opennutritracker/features/meal_detail/presentation/bloc/meal_detail_bloc.dart';
 import 'package:opennutritracker/generated/l10n.dart';
 import 'package:provider/provider.dart';
+import '../../../../helpers/shown_text.dart';
 import '../../../../helpers/test_l10n.dart';
 
 /// What "Copy to other meal" asked the bloc to copy (#842).
@@ -676,6 +679,59 @@ void main() {
       expect(find.text(headerWithMacros()), findsOneWidget);
     },
   );
+
+  for (final (shown, words) in [
+    (const ShownNutrients(carbs: false), ['kcal', 'fat', 'protein']),
+    (const ShownNutrients(protein: false), ['kcal', 'carbs', 'fat']),
+    (
+      const ShownNutrients(carbs: false, fat: false, protein: false),
+      ['kcal'],
+    ),
+    (const ShownNutrients(energy: false, fat: false), ['carbs', 'protein']),
+    (ShownNutrients.read(const [], showEnergyAndMacros: true), <String>[]),
+  ]) {
+    testWidgets('the header says ${words.join(', ')} when only that is shown, '
+        'on screen and to a screen reader (#1312)', (tester) async {
+      final semantics = tester.ensureSemantics();
+      await tester.pumpWidget(
+        ChangeNotifierProvider(
+          create: (_) => EnergyMacrosVisibilityProvider.of(shown),
+          child: _wrapWithMaterial(
+            IntakeVerticalList(
+              day: DateTime(2026, 1, 1),
+              title: 'Breakfast',
+              listIcon: Icons.bakery_dining_outlined,
+              addMealType: AddMealType.breakfastType,
+              intakeList: intakes,
+              usesImperialUnits: false,
+              showMealMacros: true,
+              onDeleteIntakeCallback: (_, _) {},
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+
+      final said = shownStrings(tester).join('\n');
+      for (final (word, short) in [
+        ('kcal', null),
+        ('carbs', l10nEn.carbsLabelShort),
+        ('fat', l10nEn.fatLabelShort),
+        ('protein', l10nEn.proteinLabelShort),
+      ]) {
+        final expected = words.contains(word);
+        expect(said.contains(word), expected, reason: '$word in $said');
+        if (short != null) {
+          expect(
+            RegExp('\\d $short\\b').hasMatch(said),
+            expected && shown.energy,
+            reason: '$short in $said',
+          );
+        }
+      }
+      semantics.dispose();
+    });
+  }
 
   testWidgets(
     'shows only kcal when showMealMacros is false',

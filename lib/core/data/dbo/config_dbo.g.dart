@@ -76,6 +76,7 @@ class ConfigDBOAdapter extends TypeAdapter<ConfigDBO> {
         autoExportFolder: fields[71] as String?,
         autoExportState: (fields[72] as Map?)?.cast<String, String>(),
         showEnergyAndMacros: fields[64] as bool?,
+        shownNutrients: (fields[97] as List?)?.cast<dynamic>(),
         dailyTotalsEnabled: fields[74] as bool?,
         dailyTotalsState: (fields[75] as Map?)?.cast<String, String>(),
         healthExportEnabled: fields[52] as bool?,
@@ -91,7 +92,7 @@ class ConfigDBOAdapter extends TypeAdapter<ConfigDBO> {
   @override
   void write(BinaryWriter writer, ConfigDBO obj) {
     writer
-      ..writeByte(68)
+      ..writeByte(69)
       ..writeByte(0)
       ..write(obj.hasAcceptedDisclaimer)
       ..writeByte(1)
@@ -227,7 +228,9 @@ class ConfigDBOAdapter extends TypeAdapter<ConfigDBO> {
       ..writeByte(76)
       ..write(obj.customTrackersEnabled)
       ..writeByte(79)
-      ..write(obj.energyUnitIndex);
+      ..write(obj.energyUnitIndex)
+      ..writeByte(97)
+      ..write(obj.shownNutrients);
   }
 
   @override
@@ -333,6 +336,7 @@ ConfigDBO _$ConfigDBOFromJson(Map<String, dynamic> json) =>
         autoExportState: (json['autoExportState'] as Map<String, dynamic>?)
             ?.map((k, e) => MapEntry(k, e as String)),
         showEnergyAndMacros: json['showEnergyAndMacros'] as bool?,
+        shownNutrients: json['shownNutrients'] as List<dynamic>?,
         dailyTotalsEnabled: json['dailyTotalsEnabled'] as bool?,
         dailyTotalsState: (json['dailyTotalsState'] as Map<String, dynamic>?)
             ?.map((k, e) => MapEntry(k, e as String)),
@@ -413,6 +417,7 @@ Map<String, dynamic> _$ConfigDBOToJson(ConfigDBO instance) => <String, dynamic>{
   'autoExportFolder': instance.autoExportFolder,
   'autoExportState': instance.autoExportState,
   'showEnergyAndMacros': instance.showEnergyAndMacros,
+  'shownNutrients': instance.shownNutrients,
   'dailyTotalsEnabled': instance.dailyTotalsEnabled,
   'dailyTotalsState': instance.dailyTotalsState,
   'showBmiCard': instance.showBmiCard,

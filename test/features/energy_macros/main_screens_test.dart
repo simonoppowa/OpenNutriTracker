@@ -12,6 +12,7 @@ import 'package:opennutritracker/core/domain/entity/intake_entity.dart';
 import 'package:opennutritracker/core/domain/entity/intake_type_entity.dart';
 import 'package:opennutritracker/core/domain/entity/logged_day_entity.dart';
 import 'package:opennutritracker/core/domain/entity/physical_activity_entity.dart';
+import 'package:opennutritracker/core/domain/entity/shown_nutrients.dart';
 import 'package:opennutritracker/core/domain/entity/tracked_day_entity.dart';
 import 'package:opennutritracker/core/domain/entity/user_activity_entity.dart';
 import 'package:opennutritracker/core/domain/entity/user_entity.dart';
@@ -29,8 +30,11 @@ import 'package:opennutritracker/core/domain/usecase/get_water_intake_usecase.da
 import 'package:opennutritracker/core/domain/usecase/get_weight_log_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/import_workouts_usecase.dart';
 import 'package:opennutritracker/core/presentation/widgets/day_rating_info_button.dart';
+import 'package:opennutritracker/core/presentation/widgets/macro_nutriments_widget.dart';
 import 'package:opennutritracker/core/utils/energy_macros_visibility.dart';
+import 'package:opennutritracker/core/utils/energy_unit.dart';
 import 'package:opennutritracker/core/utils/extensions.dart';
+import 'package:opennutritracker/core/utils/widget/calorie_widget_nutrients.dart';
 import 'package:opennutritracker/features/activity_detail/activity_detail_screen.dart';
 import 'package:opennutritracker/features/activity_detail/presentation/bloc/activity_detail_bloc.dart';
 import 'package:opennutritracker/features/add_meal/data/repository/products_repository.dart';
@@ -40,12 +44,14 @@ import 'package:opennutritracker/features/add_meal/presentation/bloc/favourite_t
 import 'package:opennutritracker/features/diary/diary_page.dart';
 import 'package:opennutritracker/features/diary/presentation/bloc/calendar_day_bloc.dart';
 import 'package:opennutritracker/features/diary/presentation/bloc/diary_bloc.dart';
+import 'package:opennutritracker/features/diary/presentation/widgets/daily_nutrient_panel.dart';
 import 'package:opennutritracker/features/diary/presentation/widgets/diary_sort_type.dart';
 import 'package:opennutritracker/features/fasting/presentation/bloc/fasting_bloc.dart';
 import 'package:opennutritracker/features/home/home_page.dart';
 import 'package:opennutritracker/features/home/presentation/bloc/home_bloc.dart';
 import 'package:opennutritracker/features/meal_detail/meal_detail_screen.dart';
 import 'package:opennutritracker/features/meal_detail/presentation/bloc/meal_detail_bloc.dart';
+import 'package:opennutritracker/features/meal_detail/presentation/widgets/meal_detail_macro_nutrients.dart';
 import 'package:opennutritracker/features/trends/domain/entity/trends_nutrient.dart';
 import 'package:opennutritracker/features/trends/presentation/bloc/trends_bloc.dart';
 import 'package:opennutritracker/features/trends/presentation/trends_page.dart';
@@ -118,7 +124,7 @@ final _trackedDay = TrackedDayEntity(
 );
 
 /// A goal under the recommended floor, so the safety card shows as well.
-final _homeState = HomeLoadedState(
+HomeLoadedState _homeState() => HomeLoadedState(
   showDisclaimerDialog: false,
   totalKcalDaily: 1111,
   totalKcalLeft: -443,
@@ -151,13 +157,18 @@ final _homeState = HomeLoadedState(
   waterMlToday: 750,
   waterGoalMl: 2000,
   waterIntakes: const [],
+  // What Home holds while these are put at a glance.
+  highlights: const [
+    CalorieWidgetNutrient(id: 'fiber', consumed: 18, goal: 30, unit: 'g'),
+    CalorieWidgetNutrient(id: 'saturated_fat', consumed: 14, goal: 20, unit: 'g'),
+  ],
 );
 
 class _HomeBloc extends Fake implements HomeBloc {
   @override
   DateTime currentDay = _today;
   @override
-  HomeState get state => _homeState;
+  HomeState get state => _homeState();
   @override
   Stream<HomeState> get stream => const Stream.empty();
   @override
@@ -386,9 +397,12 @@ void main() {
   Future<void> pump(
     WidgetTester tester,
     Widget screen, {
-    required bool? shown,
+    bool? shown,
     bool usesKilojoules = false,
+    EnergyUnit? energyUnit,
     EnergyMacrosVisibilityProvider? visibility,
+    ShownNutrients? nutrients,
+    TextScaler? textScaler,
   }) async {
     // Tall enough that every list builds all of its rows.
     tester.view.physicalSize = const Size(1080, 6000);
@@ -399,7 +413,10 @@ void main() {
         screen,
         shown: shown,
         usesKilojoules: usesKilojoules,
+        energyUnit: energyUnit,
         visibility: visibility,
+        nutrients: nutrients,
+        textScaler: textScaler,
       ),
     );
     await settle(tester);
@@ -479,11 +496,11 @@ void main() {
       await pump(tester, screen(), shown: null, visibility: visibility);
       final before = shownStrings(tester);
 
-      visibility.update(false);
+      visibility.update(const ShownNutrients.ofSwitch(false));
       await settle(tester);
       expectNoEnergyOrMacros(tester, allowed: allowed);
 
-      visibility.update(true);
+      visibility.update(const ShownNutrients());
       await settle(tester);
       expect(shownStrings(tester), before);
     });
@@ -517,7 +534,7 @@ void main() {
       await openTrendsTile(tester, metric);
       expectEnergyOrMacros(tester);
 
-      visibility.update(false);
+      visibility.update(const ShownNutrients.ofSwitch(false));
       await settle(tester);
       expectNoEnergyOrMacros(
         tester,
@@ -614,4 +631,209 @@ void main() {
       expect(find.textContaining('321'), shown ? findsWidgets : findsNothing);
     });
   }
+
+  group('a choice for each nutrient', () {
+    /// What gives each of them away on these screens. Totals, goals and the
+    /// food's own value, without those that another one shares.
+    final traces = {
+      ShownNutrients.energyKey: RegExp(
+        r'(?<![\d.,])(777|1554|1,554|1111|1,111|555|321|'
+        r'3251|3,251|4648|4,648|903|1292|1,292)(?!\d)|'
+        r'\b(kcal|kJ|Wh)\b|(?<!in )\bcalories\b(?! goal)',
+        caseSensitive: false,
+      ),
+      ShownNutrients.carbsKey: RegExp(
+        r'(?<!\d)(176|333)(?!\d)|\bcarb',
+        caseSensitive: false,
+      ),
+      ShownNutrients.fatKey: RegExp(
+        r'(?<!\d)(44|66)(?!\d)|(?<!saturated )\bfat\b',
+        caseSensitive: false,
+      ),
+      ShownNutrients.proteinKey: RegExp(
+        r'(?<!\d)99(?!\d)|\bprotein',
+        caseSensitive: false,
+      ),
+    };
+
+    Iterable<String> traced(WidgetTester tester, String key) =>
+        shownStrings(tester)
+            .map((s) => allowed.fold(s, (rest, a) => rest.replaceAll(a, '')))
+            .where(traces[key]!.hasMatch);
+
+    for (final name in ['Home', 'Diary', 'Trends', 'food detail']) {
+      for (final hidden in ShownNutrients.macroKeys) {
+        for (final unit in EnergyUnit.values) {
+          testWidgets('$name in ${unit.name} without $hidden says all but '
+              'that', (tester) async {
+            await pump(
+              tester,
+              screens[name]!(),
+              energyUnit: unit,
+              nutrients: const ShownNutrients().withKey(hidden, shown: false),
+            );
+
+            for (final key in ShownNutrients.macroKeys) {
+              expect(
+                traced(tester, key),
+                key == hidden ? isEmpty : isNotEmpty,
+                reason: key,
+              );
+            }
+            expect(tester.takeException(), isNull);
+          });
+        }
+      }
+
+      testWidgets('$name says none of them when nothing is chosen', (
+        tester,
+      ) async {
+        await pump(
+          tester,
+          screens[name]!(),
+          nutrients: ShownNutrients.read(const [], showEnergyAndMacros: true),
+        );
+
+        for (final key in ShownNutrients.macroKeys) {
+          expect(traced(tester, key), isEmpty, reason: key);
+        }
+        expect(tester.takeException(), isNull);
+      });
+    }
+
+    for (final metric in ['calories', 'macros']) {
+      for (final hidden in ShownNutrients.macroKeys.skip(1)) {
+        testWidgets('the Trends page of $metric without $hidden does not say '
+            'it', (tester) async {
+          await pump(
+            tester,
+            screens['Trends']!(),
+            nutrients: const ShownNutrients().withKey(hidden, shown: false),
+          );
+          await openTrendsTile(tester, metric);
+          for (final key in ShownNutrients.macroKeys.skip(1)) {
+            expect(
+              traced(tester, key),
+              key == hidden ? isEmpty : isNotEmpty,
+              reason: key,
+            );
+          }
+        });
+      }
+    }
+
+    testWidgets('Trends has no macros tile without a macro', (tester) async {
+      await pump(
+        tester,
+        screens['Trends']!(),
+        nutrients: const ShownNutrients(
+          carbs: false,
+          fat: false,
+          protein: false,
+        ),
+      );
+      expect(trendsTile('macros'), findsNothing);
+      expect(trendsTile('calories'), findsOneWidget);
+    });
+
+    for (final scale in [1.0, 2.0, 3.0]) {
+      testWidgets('everything fits on Home, in the Diary and in a food at '
+          'text size $scale', (tester) async {
+        final all = ShownNutrients(
+          highlights: NutrientPanelKeys.all.toSet(),
+        );
+        for (final name in ['Home', 'Diary', 'food detail']) {
+          await tester.pumpWidget(const SizedBox());
+          await pump(
+            tester,
+            screens[name]!(),
+            nutrients: all,
+            textScaler: TextScaler.linear(scale),
+          );
+          expect(tester.takeException(), isNull, reason: name);
+          expect(shownStrings(tester).join(), contains(l10nEn.fiberLabel));
+        }
+      });
+    }
+
+    testWidgets('Home adds a tile for each nutrient at a glance, with its '
+        'name, amount and goal for a screen reader', (tester) async {
+      final semantics = tester.ensureSemantics();
+      await pump(
+        tester,
+        screens['Home']!(),
+        nutrients: const ShownNutrients(highlights: {'saturated_fat', 'fiber'}),
+      );
+
+      for (final (key, label) in [
+        ('fiber', 'fiber\n18/30 g'),
+        ('saturated_fat', 'saturated fat\n14/20 g limit'),
+      ]) {
+        final node = find.semantics.byPredicate(
+          (node) => node.identifier == 'home-nutrient-$key',
+        );
+        expect(node.evaluate().single.getSemanticsData().label, label);
+      }
+      semantics.dispose();
+    });
+
+    testWidgets('a nutrient at a glance is not on Home, in the Diary card or '
+        'on top of a food unless chosen', (tester) async {
+      await pump(tester, screens['Home']!(), nutrients: const ShownNutrients());
+      expect(find.textContaining('18/30'), findsNothing);
+      await tester.pumpWidget(const SizedBox());
+      await pump(tester, screens['Diary']!(), nutrients: const ShownNutrients());
+      expect(
+        find.descendant(
+          of: find.byType(MacroNutrientsView),
+          matching: find.text(l10nEn.fiberLabel),
+        ),
+        findsNothing,
+      );
+      await tester.pumpWidget(const SizedBox());
+      await pump(
+        tester,
+        screens['food detail']!(),
+        nutrients: const ShownNutrients(),
+      );
+      expect(
+        find.byType(MealDetailMacroNutrients),
+        findsNWidgets(3),
+      );
+    });
+
+    testWidgets('the Diary adds a ring, and a food says its amount', (
+      tester,
+    ) async {
+      const nutrients = ShownNutrients(
+        energy: false,
+        carbs: false,
+        fat: false,
+        protein: false,
+        highlights: {'fiber', 'calcium'},
+      );
+      await pump(tester, screens['Diary']!(), nutrients: nutrients);
+      // Two foods of 100 g with 9 g each.
+      expect(
+        find.descendant(
+          of: find.byType(MacroNutrientsView),
+          matching: find.textContaining(RegExp(r'^18/\d+ g$')),
+        ),
+        findsOneWidget,
+      );
+
+      await tester.pumpWidget(const SizedBox());
+      await pump(tester, screens['food detail']!(), nutrients: nutrients);
+      final headline = tester
+          .widgetList<MealDetailMacroNutrients>(
+            find.byType(MealDetailMacroNutrients),
+          )
+          .map((w) => (w.typeString, w.value, w.unit));
+      expect(headline, [
+        (l10nEn.fiberLabel, 9, 'g'),
+        // The food does not say, which is not the same as none.
+        (l10nEn.calciumLabel, null, 'mg'),
+      ]);
+    });
+  });
 }

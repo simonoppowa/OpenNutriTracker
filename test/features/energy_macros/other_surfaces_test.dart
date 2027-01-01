@@ -2,7 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:opennutritracker/core/domain/entity/app_theme_entity.dart';
 import 'package:opennutritracker/core/domain/entity/config_entity.dart';
+import 'package:opennutritracker/core/domain/entity/shown_nutrients.dart';
 import 'package:opennutritracker/core/domain/usecase/get_config_usecase.dart';
+import 'package:opennutritracker/core/utils/energy_unit.dart';
 import 'package:opennutritracker/core/utils/locator.dart';
 import 'package:opennutritracker/core/domain/entity/intake_entity.dart';
 import 'package:opennutritracker/core/domain/entity/intake_type_entity.dart';
@@ -124,8 +126,10 @@ void main() {
   Future<void> pump(
     WidgetTester tester,
     Widget child, {
-    required bool? shown,
+    bool? shown,
     bool usesKilojoules = false,
+    EnergyUnit? energyUnit,
+    ShownNutrients? nutrients,
   }) async {
     tester.view.physicalSize = const Size(1080, 3000);
     tester.view.devicePixelRatio = 1;
@@ -137,6 +141,8 @@ void main() {
         Scaffold(body: SingleChildScrollView(child: child)),
         shown: shown,
         usesKilojoules: usesKilojoules,
+        energyUnit: energyUnit,
+        nutrients: nutrients,
       ),
     );
     await tester.pumpAndSettle();
@@ -256,6 +262,71 @@ void main() {
         expect(tester.takeException(), isNull);
       });
     }
+  });
+
+  group('a choice for each nutrient', () {
+    final traces = {
+      ShownNutrients.energyKey: RegExp(
+        r'(?<![\d.,])(777|1111|1,111|321|903|1292|1,292|373)(?!\d)|'
+        r'\b(kcal|kJ|Wh|calories?)\b',
+        caseSensitive: false,
+      ),
+      ShownNutrients.carbsKey: RegExp(
+        r'(?<!\d)(88|333)(?!\d)|\bcarb|\bC\b',
+        caseSensitive: false,
+      ),
+      ShownNutrients.fatKey: RegExp(
+        r'(?<!\d)(44|66)(?!\d)|(?<!saturated )\bfat\b|\bF\b',
+        caseSensitive: false,
+      ),
+      ShownNutrients.proteinKey: RegExp(
+        r'(?<!\d)(11|99)(?!\d)|\bprotein|\bP\b',
+        caseSensitive: false,
+      ),
+    };
+    Set<String> said(WidgetTester tester) => {
+      for (final MapEntry(:key, :value) in traces.entries)
+        if (shownStrings(tester).any(value.hasMatch)) key,
+    };
+
+    surfaces.forEach((name, build) {
+      for (final unit in EnergyUnit.values) {
+        testWidgets('$name in ${unit.name} leaves out what is hidden and '
+            'nothing else', (tester) async {
+          await pump(
+            tester,
+            build(),
+            energyUnit: unit,
+            nutrients: const ShownNutrients(),
+          );
+          final all = said(tester);
+          expect(all, isNotEmpty);
+
+          for (final hidden in ShownNutrients.macroKeys) {
+            await pump(
+              tester,
+              build(),
+              energyUnit: unit,
+              nutrients: const ShownNutrients().withKey(hidden, shown: false),
+            );
+            expect(said(tester), all.difference({hidden}), reason: hidden);
+            expect(tester.takeException(), isNull);
+          }
+
+          await pump(
+            tester,
+            build(),
+            energyUnit: unit,
+            nutrients: ShownNutrients.read(
+              const [],
+              showEnergyAndMacros: true,
+            ),
+          );
+          expect(said(tester), isEmpty);
+          expect(tester.takeException(), isNull);
+        });
+      }
+    });
   });
 
   group('the calendar', () {

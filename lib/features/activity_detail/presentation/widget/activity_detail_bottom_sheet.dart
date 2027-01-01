@@ -121,7 +121,7 @@ class _ActivityDetailBottomSheetState extends State<ActivityDetailBottomSheet> {
                       return ListTile(
                         leading: const Icon(Icons.bookmark_rounded),
                         title: Text(template.name),
-                        subtitle: showsEnergyAndMacros(listContext)
+                        subtitle: shownNutrients(listContext).energy
                             ? Text('${tileValue.toInt()} $tileUnit')
                             : null,
                         onTap: () =>

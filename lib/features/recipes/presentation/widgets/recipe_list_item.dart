@@ -80,7 +80,7 @@ class RecipeListItem extends StatelessWidget {
                     Text(
                       [
                         S.of(context).recipeIngredientCountLabel(ingredientCount),
-                        if (showsEnergyAndMacros(context))
+                        if (shownNutrients(context).energy)
                           EnergyDisplay.formatWithUnit(context, totalKcal),
                       ].join(' · '),
                       maxLines: 1,

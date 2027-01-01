@@ -100,7 +100,7 @@ class ActivityCard extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(width: Dimens.spacing8),
-                if (showsEnergyAndMacros(context))
+                if (shownNutrients(context).energy)
                   Text(
                     "🔥${EnergyDisplay.formatWithUnit(context, activityEntity.burnedKcal)}",
                     style: textTheme.labelMedium?.copyWith(

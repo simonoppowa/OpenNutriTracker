@@ -312,6 +312,14 @@ class ConfigDBO extends HiveObject {
   // `goal_settings.json`. Field 64 because open changes claim 43 to 63.
   @HiveField(64)
   bool? showEnergyAndMacros;
+  // #1312: the nutrients to show, as `ShownNutrients` reads and writes them.
+  // Null means none was ever chosen, and then [showEnergyAndMacros] decides,
+  // so an install that had it off keeps hiding. An empty list shows none.
+  // Both are written together from now on. The element type is open so that
+  // a damaged entry cannot make the whole config unreadable. Device-wide like
+  // [showEnergyAndMacros], and not in the backup either.
+  @HiveField(97)
+  List<dynamic>? shownNutrients;
   // #1674, #1293: whether this profile sends the totals of a day to an
   // address the user entered. Null means off, which is every profile that
   // predates the field. Per-profile, so one profile's totals never go where
@@ -434,6 +442,7 @@ class ConfigDBO extends HiveObject {
     this.autoExportFolder,
     this.autoExportState,
     this.showEnergyAndMacros,
+    this.shownNutrients,
     this.dailyTotalsEnabled,
     this.dailyTotalsState,
     this.healthExportEnabled,

@@ -5,6 +5,7 @@ import 'package:opennutritracker/core/domain/entity/app_theme_entity.dart';
 import 'package:opennutritracker/core/domain/entity/body_weight_unit_entity.dart';
 import 'package:opennutritracker/core/domain/entity/config_entity.dart';
 import 'package:opennutritracker/core/domain/entity/energy_equation_entity.dart';
+import 'package:opennutritracker/core/domain/entity/shown_nutrients.dart';
 import 'package:opennutritracker/core/domain/entity/trends_chart.dart';
 import 'package:opennutritracker/core/utils/energy_unit.dart';
 
@@ -111,8 +112,8 @@ class ConfigRepository {
     await _configDataSource.setConfigShowBmiCard(show);
   }
 
-  Future<void> setConfigShowEnergyAndMacros(bool show) async {
-    await _configDataSource.setConfigShowEnergyAndMacros(show);
+  Future<void> setConfigShownNutrients(ShownNutrients shown) async {
+    await _configDataSource.setConfigShownNutrients(shown);
   }
 
   Future<void> setConfigShowMealKcalTargets(bool show) async {

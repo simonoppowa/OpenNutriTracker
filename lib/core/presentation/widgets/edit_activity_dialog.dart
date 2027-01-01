@@ -78,7 +78,7 @@ class _EditActivityDialogState extends State<EditActivityDialog> {
     // A Custom activity stores nothing but its energy. While that is hidden
     // the field starts empty: a new value can be typed, and OK without one
     // changes nothing (#1312).
-    final hidesStoredValue = _isCustom && !showsEnergyAndMacros(context);
+    final hidesStoredValue = _isCustom && !shownNutrients(context).energy;
     // For Custom activities the dialog respects the user's Energy unit
     // setting (#177): the displayed value, suffix, and the parsed
     // result handed back to the caller all stay in the unit the user

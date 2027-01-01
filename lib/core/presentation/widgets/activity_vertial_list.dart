@@ -88,7 +88,7 @@ class _ActivityVerticalListState extends State<ActivityVerticalList> {
               const SizedBox(width: Dimens.spacing8),
               // Shown only once something is logged, like the meal headers.
               if (widget.userActivityList.isNotEmpty &&
-                  showsEnergyAndMacros(context))
+                  shownNutrients(context).energy)
                 Text(
                   EnergyDisplay.formatWithUnit(context, _totalKcalBurned),
                   maxLines: 1,

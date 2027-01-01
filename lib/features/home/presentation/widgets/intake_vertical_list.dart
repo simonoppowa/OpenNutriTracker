@@ -207,16 +207,31 @@ class _IntakeVerticalListState extends State<IntakeVerticalList> {
   bool get _hasMealKcalTarget =>
       widget.mealKcalTarget != null && widget.mealKcalTarget! > 0;
 
-  bool get _shouldShowHeaderSummary => showsEnergyAndMacros(context)
-      ? widget.intakeList.isNotEmpty || _hasMealKcalTarget
-      : widget.showMealMacros && widget.intakeList.isNotEmpty;
+  bool get _shouldShowHeaderSummary {
+    final shown = shownNutrients(context);
+    return shown.energy
+        ? widget.intakeList.isNotEmpty || _hasMealKcalTarget
+        : shown.showsAnyMacro &&
+              widget.showMealMacros &&
+              widget.intakeList.isNotEmpty;
+  }
+
+  /// The meal's macros that are shown, in words: "20 g carbs".
+  List<String> _macrosInWords(BuildContext context) {
+    final s = S.of(context);
+    final shown = shownNutrients(context);
+    return [
+      if (shown.carbs) '${totalCarbsGram.toInt()} ${s.gramUnit} ${s.carbsLabel}',
+      if (shown.fat) '${totalFatsGram.toInt()} ${s.gramUnit} ${s.fatLabel}',
+      if (shown.protein)
+        '${totalProteinsGram.toInt()} ${s.gramUnit} ${s.proteinLabel}',
+    ];
+  }
 
   String _buildHeaderSummary(BuildContext context) {
-    if (!showsEnergyAndMacros(context)) {
-      // Spelled out: a lone "20 p" would not say what it counts (#1312).
-      return '${totalProteinsGram.toInt()} ${S.of(context).gramUnit} '
-          '${S.of(context).proteinLabel}';
-    }
+    final shown = shownNutrients(context);
+    // Spelled out: a lone "20 p" would not say what it counts (#1312).
+    if (!shown.energy) return _macrosInWords(context).join('\n');
     final consumed = EnergyDisplay.formatValue(context, totalKcal);
     final kcalLine = _hasMealKcalTarget
         ? S.of(context).diaryMealEnergyConsumedOfTarget(
@@ -225,19 +240,22 @@ class _IntakeVerticalListState extends State<IntakeVerticalList> {
               EnergyDisplay.formatWithUnit(context, widget.mealKcalTarget!),
             )
         : EnergyDisplay.formatWithUnit(context, totalKcal);
-    if (widget.showMealMacros && totalKcal > 0) {
-      return '$kcalLine\n'
-          '${totalCarbsGram.toInt()} ${S.of(context).carbsLabelShort}  '
-          '${totalFatsGram.toInt()} ${S.of(context).fatLabelShort}  '
-          '${totalProteinsGram.toInt()} ${S.of(context).proteinLabelShort}';
+    if (widget.showMealMacros && totalKcal > 0 && shown.showsAnyMacro) {
+      final s = S.of(context);
+      final macros = [
+        if (shown.carbs) '${totalCarbsGram.toInt()} ${s.carbsLabelShort}',
+        if (shown.fat) '${totalFatsGram.toInt()} ${s.fatLabelShort}',
+        if (shown.protein) '${totalProteinsGram.toInt()} ${s.proteinLabelShort}',
+      ];
+      return '$kcalLine\n${macros.join('  ')}';
     }
     return kcalLine;
   }
 
   /// The header summary in words, "20 g carbs" rather than "20 C".
   String _headerSummaryLabel(BuildContext context) {
-    // The protein on its own is spelled out already.
-    if (!showsEnergyAndMacros(context)) return _buildHeaderSummary(context);
+    final macros = _macrosInWords(context);
+    if (!shownNutrients(context).energy) return macros.join(', ');
     final s = S.of(context);
     final consumed = EnergyDisplay.formatValue(context, totalKcal);
     final kcalLine = _hasMealKcalTarget
@@ -247,10 +265,7 @@ class _IntakeVerticalListState extends State<IntakeVerticalList> {
           )
         : EnergyDisplay.formatWithUnit(context, totalKcal);
     if (!widget.showMealMacros || totalKcal <= 0) return kcalLine;
-    return '$kcalLine, '
-        '${totalCarbsGram.toInt()} ${s.gramUnit} ${s.carbsLabel}, '
-        '${totalFatsGram.toInt()} ${s.gramUnit} ${s.fatLabel}, '
-        '${totalProteinsGram.toInt()} ${s.gramUnit} ${s.proteinLabel}';
+    return [kcalLine, ...macros].join(', ');
   }
 
   @override
@@ -728,7 +743,7 @@ class _IntakeVerticalListState extends State<IntakeVerticalList> {
 
   Widget _buildSortMenu(BuildContext context) {
     final current = widget.sortType ?? DiarySortType.timeAdded;
-    final showEnergyAndMacros = showsEnergyAndMacros(context);
+    final shown = shownNutrients(context);
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final palette = isDark ? AppPalette.dark : AppPalette.light;
     return Semantics(
@@ -749,29 +764,30 @@ class _IntakeVerticalListState extends State<IntakeVerticalList> {
             checked: current == DiarySortType.timeAdded,
             child: Text(S.of(context).diarySortByTime),
           ),
-          if (showEnergyAndMacros)
+          if (shown.energy)
             CheckedPopupMenuItem<DiarySortType>(
               value: DiarySortType.kcal,
               checked: current == DiarySortType.kcal,
               child: Text(S.of(context).diarySortByKcal),
             ),
-          CheckedPopupMenuItem<DiarySortType>(
-            value: DiarySortType.protein,
-            checked: current == DiarySortType.protein,
-            child: Text(S.of(context).diarySortByProtein),
-          ),
-          if (showEnergyAndMacros) ...[
+          if (shown.protein)
+            CheckedPopupMenuItem<DiarySortType>(
+              value: DiarySortType.protein,
+              checked: current == DiarySortType.protein,
+              child: Text(S.of(context).diarySortByProtein),
+            ),
+          if (shown.carbs)
             CheckedPopupMenuItem<DiarySortType>(
               value: DiarySortType.carbs,
               checked: current == DiarySortType.carbs,
               child: Text(S.of(context).diarySortByCarbs),
             ),
+          if (shown.fat)
             CheckedPopupMenuItem<DiarySortType>(
               value: DiarySortType.fat,
               checked: current == DiarySortType.fat,
               child: Text(S.of(context).diarySortByFat),
             ),
-          ],
         ],
       ),
     );

@@ -1,4 +1,5 @@
 import 'package:opennutritracker/core/domain/entity/intake_entity.dart';
+import 'package:opennutritracker/core/domain/entity/shown_nutrients.dart';
 
 /// How a meal section should be sorted in the diary day view.
 ///
@@ -14,11 +15,15 @@ enum DiarySortType {
   carbs,
   fat;
 
-  /// Whether this order gives away which foods hold the most energy, carbs or
-  /// fat. Not offered or applied while those are hidden (#1312).
-  bool get ranksEnergyOrMacros => switch (this) {
-    kcal || carbs || fat => true,
-    timeAdded || protein => false,
+  /// Whether [shown] has the nutrient this order ranks by. An order gives
+  /// away which foods hold the most of it, so it is not offered or applied
+  /// while the nutrient is hidden (#1312).
+  bool isShownBy(ShownNutrients shown) => switch (this) {
+    timeAdded => true,
+    kcal => shown.energy,
+    protein => shown.protein,
+    carbs => shown.carbs,
+    fat => shown.fat,
   };
 
   /// Returns a sorted copy of [intakes] according to this sort type.

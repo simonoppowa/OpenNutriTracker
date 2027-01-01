@@ -386,7 +386,7 @@
   },
   "calorieWidgetHiddenHint": "Hidden in Settings",
   "@calorieWidgetHiddenHint": {
-    "description": "Calorie widget text in place of the figures while 'Show calories and macros' is off in Settings."
+    "description": "Calorie widget text in place of the figures while calories are turned off under 'Shown nutrients' in Settings."
   },
   "caloriesProfileAveragedLabel": "Averaged reference (default)",
   "caloriesProfileEstrogenTypicalLabel": "Estrogen-typical reference",
@@ -2042,11 +2042,26 @@
   "settingsSaturatedFatGoalDescription": "Daily saturated fat cap in grams. Default reference is 20g.",
   "settingsSaturatedFatGoalLabel": "Saturated fat goal",
   "settingsShowActivityTracking": "Show Activity Tracking",
-  "settingsShowEnergyAndMacrosLabel": "Show calories and macros",
-  "@settingsShowEnergyAndMacrosLabel": {
-    "description": "Display setting, on by default. When off, calories (or kilojoules), carbs and fat are hidden; protein stays. Keep the wording neutral: a display preference, not a health feature."
+  "settingsShownNutrientsLabel": "Shown nutrients",
+  "@settingsShownNutrientsLabel": {
+    "description": "Display setting and the title of its screen: which nutrients the app shows. The row lists the chosen ones below it. Keep the wording neutral: a display preference, not a health feature."
   },
-  "settingsShowEnergyAndMacrosSubtitle": "When off, calories, carbs and fat are hidden across the app and on the home-screen widget. Protein and other nutrients stay. Forms you fill in, goal settings, Sources and exported or shared data still include them.",
+  "settingsShownNutrientsNone": "None",
+  "@settingsShownNutrientsNone": {
+    "description": "Below 'Shown nutrients' while none is chosen."
+  },
+  "shownNutrientsHelp": "What you turn off is hidden across the app and on the home-screen widgets. Forms you fill in, goal settings, Sources and exported or shared data still include it. Your entries and goals stay as they are.",
+  "@shownNutrientsHelp": {
+    "description": "Above the switches for calories, carbs, fat and protein. 'Sources' is the name of a screen. Neutral wording, no health claims."
+  },
+  "shownNutrientsGlanceLabel": "Also show at a glance",
+  "@shownNutrientsGlanceLabel": {
+    "description": "Heading above switches for fiber, sodium, vitamins and so on."
+  },
+  "shownNutrientsGlanceHelp": "Adds them on Home, to the day in the Diary and at the top of a food’s details. The Diary’s nutrient panel and the nutrition table do not change.",
+  "@shownNutrientsGlanceHelp": {
+    "description": "Below 'Also show at a glance'. The nutrient panel has its own setting, Nutrients."
+  },
   "settingsShowMealKcalTargetsLabel": "Show Per-Meal Calorie Targets",
   "settingsShowMealMacros": "Show Meal Macros",
   "settingsCompactLayoutLabel": "Compact layout",
@@ -2829,7 +2844,7 @@
   "dailyTotalsSaveFailed": "The address could not be saved.",
   "dailyTotalsExampleTitle": "What is sent",
   "dailyTotalsExampleNote": "These are your totals for today, exactly as they would be sent. Food names, your profile name, body data such as your weight, and IDs are never sent. Workouts imported from Apple Health or Health Connect are not counted in the goals.",
-  "dailyTotalsHiddenFiguresNote": "“…” stands for calories, carbs and fat, which you have hidden in the app. The real values are sent.",
+  "dailyTotalsHiddenFiguresNote": "“…” stands for values you have hidden in the app. The real values are sent.",
   "dailyTotalsExampleFailed": "Today's totals could not be read.",
   "dailyTotalsConfirmTitle": "Send daily totals to {host}?",
   "@dailyTotalsConfirmTitle": {"placeholders": {"host": {"type": "String"}}},

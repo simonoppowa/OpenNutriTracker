@@ -2,6 +2,7 @@ import 'package:hive_ce_flutter/hive_flutter.dart';
 import 'package:logging/logging.dart';
 import 'package:opennutritracker/core/data/dbo/app_theme_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/config_dbo.dart';
+import 'package:opennutritracker/core/domain/entity/shown_nutrients.dart';
 import 'package:opennutritracker/core/utils/demo/demo_profile_name.dart';
 import 'package:opennutritracker/core/utils/energy_unit.dart';
 import 'package:opennutritracker/core/utils/extra_meal_name.dart';
@@ -364,8 +365,14 @@ class ConfigDataSource {
     await _update((c) => c.showBmiCard = show);
   }
 
-  Future<void> setConfigShowEnergyAndMacros(bool show) async {
-    await _update((c) => c.showEnergyAndMacros = show);
+  /// The old switch is written along, off as soon as something it covers is
+  /// hidden: an app version without the choice then hides too much rather
+  /// than too little.
+  Future<void> setConfigShownNutrients(ShownNutrients shown) async {
+    await _update((c) {
+      c.shownNutrients = shown.toKeys();
+      c.showEnergyAndMacros = shown.showsEnergyAndMacros;
+    });
   }
 
   Future<void> setConfigShowMealKcalTargets(bool show) async {

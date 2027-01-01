@@ -103,12 +103,13 @@ class TrendsOverview extends StatelessWidget {
   List<Widget> _tiles(BuildContext context) {
     final s = S.of(context);
     final nutrients = _offeredNutrients(context, state);
+    final shown = shownNutrients(context);
     return [
       for (final chart in state.chartOrder)
         ...switch (chart) {
           // Keeps its place in the order while hidden.
           TrendsChart.calories => [
-            if (showsEnergyAndMacros(context))
+            if (shown.energy)
               TrendsTile(
                 id: 'trends-tile-calories',
                 title: s.trendsCaloriesLabel,
@@ -117,12 +118,13 @@ class TrendsOverview extends StatelessWidget {
               ),
           ],
           TrendsChart.macros => [
-            TrendsTile(
-              id: 'trends-tile-macros',
-              title: s.trendsMacrosLabel,
-              page: macrosCard,
-              child: _MacrosHeadline(state: state),
-            ),
+            if (shown.showsAnyMacro)
+              TrendsTile(
+                id: 'trends-tile-macros',
+                title: s.trendsMacrosLabel,
+                page: macrosCard,
+                child: _MacrosHeadline(state: state),
+              ),
             // The nutrients have no place of their own in the order (#1507):
             // they follow the macros and move with them.
             if (nutrients.isNotEmpty)
@@ -177,7 +179,7 @@ class TrendsOverview extends StatelessWidget {
   ) {
     // The setting can only change behind an open page, but then it holds
     // here too.
-    if (!showsEnergyAndMacros(context)) return const SizedBox.shrink();
+    if (!shownNutrients(context).energy) return const SizedBox.shrink();
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -224,12 +226,15 @@ class TrendsOverview extends StatelessWidget {
     BuildContext context,
     TrendsLoaded state,
   ) {
-    final showEnergyAndMacros = showsEnergyAndMacros(context);
+    final shown = shownNutrients(context);
     return [
       for (final nutrient in state.nutrients)
-        if (showEnergyAndMacros ||
-            (nutrient != TrendsNutrient.carbs &&
-                nutrient != TrendsNutrient.fat))
+        if (switch (nutrient) {
+          TrendsNutrient.carbs => shown.carbs,
+          TrendsNutrient.fat => shown.fat,
+          TrendsNutrient.protein => shown.protein,
+          _ => true,
+        })
           nutrient,
     ];
   }
@@ -333,12 +338,11 @@ class _MacrosHeadline extends StatelessWidget {
     final text = Theme.of(context).textTheme;
     double average(double? Function(TrackedDayEntity d) of) =>
         windowAverage(state.days.map(of), state.windowDays);
+    final shown = shownNutrients(context);
     final rows = [
-      if (showsEnergyAndMacros(context)) ...[
-        (s.carbsLabel, average((d) => d.carbsTracked)),
-        (s.fatLabel, average((d) => d.fatTracked)),
-      ],
-      (s.proteinLabel, average((d) => d.proteinTracked)),
+      if (shown.carbs) (s.carbsLabel, average((d) => d.carbsTracked)),
+      if (shown.fat) (s.fatLabel, average((d) => d.fatTracked)),
+      if (shown.protein) (s.proteinLabel, average((d) => d.proteinTracked)),
     ];
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,

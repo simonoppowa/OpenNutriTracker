@@ -1,26 +1,38 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:opennutritracker/core/domain/entity/shown_nutrients.dart';
 import 'package:opennutritracker/core/utils/energy_macros_visibility.dart';
+import 'package:opennutritracker/core/utils/energy_unit.dart';
 import 'package:opennutritracker/core/utils/energy_unit_provider.dart';
 import 'package:opennutritracker/generated/l10n.dart';
 import 'package:provider/provider.dart';
 
 /// An app around [home] with the "Show calories and macros" setting at
 /// [shown] (#1312). A null [shown] leaves the provider out, which is how the
-/// widgets behaved before the setting existed.
+/// widgets behaved before the setting existed. [nutrients] is a choice for
+/// each of them instead.
 Widget appShowingEnergyAndMacros(
   Widget home, {
-  required bool? shown,
+  bool? shown,
   bool usesKilojoules = false,
+  EnergyUnit? energyUnit,
   EnergyMacrosVisibilityProvider? visibility,
+  ShownNutrients? nutrients,
+  TextScaler? textScaler,
 }) => MultiProvider(
   providers: [
     ChangeNotifierProvider(
-      create: (_) => EnergyUnitProvider(usesKilojoules: usesKilojoules),
+      create: (_) => energyUnit != null
+          ? EnergyUnitProvider(energyUnit: energyUnit)
+          : EnergyUnitProvider(usesKilojoules: usesKilojoules),
     ),
     if (visibility != null)
       ChangeNotifierProvider.value(value: visibility)
+    else if (nutrients != null)
+      ChangeNotifierProvider(
+        create: (_) => EnergyMacrosVisibilityProvider.of(nutrients),
+      )
     else if (shown != null)
       ChangeNotifierProvider(
         create: (_) => EnergyMacrosVisibilityProvider(shown: shown),
@@ -34,6 +46,12 @@ Widget appShowingEnergyAndMacros(
       GlobalCupertinoLocalizations.delegate,
     ],
     supportedLocales: S.supportedLocales,
+    builder: textScaler == null
+        ? null
+        : (context, child) => MediaQuery(
+            data: MediaQuery.of(context).copyWith(textScaler: textScaler),
+            child: child!,
+          ),
     home: home,
   ),
 );

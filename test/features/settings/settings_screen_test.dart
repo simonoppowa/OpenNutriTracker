@@ -7,6 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:get_it/get_it.dart';
 import 'package:opennutritracker/core/domain/entity/app_theme_entity.dart';
 import 'package:opennutritracker/core/domain/entity/config_entity.dart';
+import 'package:opennutritracker/core/domain/entity/shown_nutrients.dart';
 import 'package:opennutritracker/core/domain/usecase/delete_all_user_data_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_config_usecase.dart';
 import 'package:opennutritracker/core/l10n/shipped_locales.dart';
@@ -33,6 +34,7 @@ import 'package:opennutritracker/features/settings/presentation/support/support_
 import 'package:opennutritracker/features/settings/presentation/widgets/health_sync_screen.dart';
 import 'package:opennutritracker/features/settings/presentation/widgets/settings_rows.dart';
 import 'package:opennutritracker/features/settings/presentation/widgets/ai_assist_dialog.dart';
+import 'package:opennutritracker/features/settings/presentation/widgets/shown_nutrients_screen.dart';
 import 'package:opennutritracker/features/settings/presentation/widgets/trends_chart_order_screen.dart';
 import 'package:opennutritracker/features/settings/settings_screen.dart';
 import 'package:opennutritracker/features/trends/presentation/bloc/trends_bloc.dart';
@@ -85,15 +87,6 @@ class _FakeSettingsBloc extends Fake implements SettingsBloc {
   @override
   Future<void> setShowMealMacros(bool showMealMacros) =>
       (mealMacrosSaved = Completer<void>()).future;
-
-  Completer<void>? energyAndMacrosSaved;
-  bool? energyAndMacros;
-
-  @override
-  Future<void> setShowEnergyAndMacros(bool showEnergyAndMacros) {
-    energyAndMacros = showEnergyAndMacros;
-    return (energyAndMacrosSaved = Completer<void>()).future;
-  }
 
   final savedCustomTrackers = <bool>[];
   Completer<void>? customTrackersSaved;
@@ -689,41 +682,37 @@ void main() {
     expect(diaryBloc.added, contains(isA<LoadDiaryYearEvent>()));
   });
 
-  testWidgets('Show calories and macros hides them once stored, and reloads '
-      'Home, which writes the widget (#1312)', (tester) async {
-    final visibility = EnergyMacrosVisibilityProvider(shown: true);
-    addTearDown(visibility.dispose);
-    await tester.pumpWidget(
-      ChangeNotifierProvider.value(value: visibility, child: _app()),
-    );
-    await tester.pumpAndSettle();
+  for (final (shown, subtitle) in [
+    (const ShownNutrients(), 'Calories, carbs, fat, protein'),
+    (const ShownNutrients.ofSwitch(false), 'Protein'),
+    (
+      const ShownNutrients(carbs: false, highlights: {'sodium', 'fiber'}),
+      'Calories, fat, protein, fiber, sodium',
+    ),
+    (ShownNutrients.read(const [], showEnergyAndMacros: true), 'None'),
+  ]) {
+    testWidgets('the row for the shown nutrients says "$subtitle" and opens '
+        'the choice (#1312)', (tester) async {
+      final visibility = EnergyMacrosVisibilityProvider.of(shown);
+      addTearDown(visibility.dispose);
+      await tester.pumpWidget(
+        ChangeNotifierProvider.value(value: visibility, child: _app()),
+      );
+      await tester.pumpAndSettle();
 
-    final tile = find.text(l10nEn.settingsShowEnergyAndMacrosLabel);
-    await tester.scrollUntilVisible(
-      tile,
-      200,
-      scrollable: find.byType(Scrollable).first,
-    );
-    expect(
-      find.text(l10nEn.settingsShowEnergyAndMacrosSubtitle),
-      findsOneWidget,
-    );
-    await tester.tap(tile);
-    await tester.pumpAndSettle();
+      final tile = find.text(l10nEn.settingsShownNutrientsLabel);
+      await tester.scrollUntilVisible(
+        tile,
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
+      expect(find.text(subtitle), findsOneWidget);
 
-    // Not before it is stored, or Home writes the figures to the widget.
-    final homeBloc = locator<HomeBloc>() as _FakeHomeBloc;
-    final settingsBloc = locator<SettingsBloc>() as _FakeSettingsBloc;
-    expect(settingsBloc.energyAndMacros, isFalse);
-    expect(visibility.shown, isTrue);
-    expect(homeBloc.added, isEmpty);
-
-    settingsBloc.energyAndMacrosSaved!.complete();
-    await tester.pumpAndSettle();
-
-    expect(visibility.shown, isFalse);
-    expect(homeBloc.added, contains(isA<LoadItemsEvent>()));
-  });
+      await tester.tap(tile);
+      await tester.pumpAndSettle();
+      expect(find.byType(ShownNutrientsScreen), findsOneWidget);
+    });
+  }
 
   testWidgets('switching the custom trackers on reloads the Diary once it is '
       'stored (#1304)', (tester) async {

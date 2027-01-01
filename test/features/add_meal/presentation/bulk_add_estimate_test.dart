@@ -4,6 +4,7 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get_it/get_it.dart';
 import 'package:opennutritracker/core/domain/entity/intake_type_entity.dart';
+import 'package:opennutritracker/core/domain/entity/shown_nutrients.dart';
 import 'package:opennutritracker/core/utils/ai_credential_storage.dart';
 import 'package:opennutritracker/core/utils/energy_macros_visibility.dart';
 import 'package:opennutritracker/core/utils/energy_unit.dart';
@@ -171,6 +172,7 @@ Future<LogTray> _open(
   bool withToast = false,
   EnergyUnit energyUnit = EnergyUnit.kcal,
   bool showEnergyAndMacros = true,
+  ShownNutrients? nutrients,
   Locale? locale,
   double textScale = 1,
 }) async {
@@ -194,8 +196,9 @@ Future<LogTray> _open(
           create: (_) => EnergyUnitProvider(energyUnit: energyUnit),
         ),
         ChangeNotifierProvider(
-          create: (_) =>
-              EnergyMacrosVisibilityProvider(shown: showEnergyAndMacros),
+          create: (_) => EnergyMacrosVisibilityProvider.of(
+            nutrients ?? ShownNutrients.ofSwitch(showEnergyAndMacros),
+          ),
         ),
       ],
       child: MaterialApp(
@@ -318,6 +321,26 @@ void main() {
     await tester.tap(_submit());
     await tester.pumpAndSettle();
     expect(tray.items.single.kcal, closeTo(520, .01));
+  });
+
+  testWidgets('an estimate names only what is shown, and no empty line '
+      '(#1312)', (tester) async {
+    await _open(
+      tester,
+      nutrients: const ShownNutrients(carbs: false, fat: false, protein: false),
+    );
+    expect(find.textContaining('520'), findsWidgets);
+    for (final short in [
+      l10nEn.proteinLabelShort,
+      l10nEn.carbsLabelShort,
+      l10nEn.fatLabelShort,
+    ]) {
+      expect(
+        find.textContaining(RegExp('\\b${short.toUpperCase()} \\d')),
+        findsNothing,
+      );
+    }
+    expect(find.text(''), findsNothing);
   });
 
   testWidgets('a row without an estimate offers none', (tester) async {

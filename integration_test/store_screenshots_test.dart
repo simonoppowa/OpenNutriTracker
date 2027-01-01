@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
+import 'package:opennutritracker/core/domain/entity/shown_nutrients.dart';
 import 'package:opennutritracker/core/styles/accent_colors.dart';
 import 'package:opennutritracker/core/domain/entity/app_theme_entity.dart';
 import 'package:opennutritracker/core/domain/usecase/add_config_usecase.dart';
@@ -186,7 +187,7 @@ void main() {
         EnergyUnit.kcal,
         false, // Material You off — see _brandAccentIndex
         _brandAccentArgb,
-        showEnergyAndMacros: true,
+        shownNutrients: const ShownNutrients(),
         compactLayout: false,
       );
       // "Give boot up to 30 seconds, then settle" belongs in pumpAndSettle's

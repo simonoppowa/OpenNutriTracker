@@ -69,7 +69,7 @@ class LowKcalWarningCard extends StatelessWidget {
               Text(
                 // The same advice without the figure while calories are
                 // hidden (#1312).
-                showsEnergyAndMacros(context)
+                shownNutrients(context).energy
                     ? l10n.lowKcalWarningBody(thresholdKcal.round())
                     : l10n.lowKcalWarningBodyNoFigure,
                 style: textTheme.bodyMedium?.copyWith(

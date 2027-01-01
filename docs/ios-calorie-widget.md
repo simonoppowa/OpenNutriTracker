@@ -62,14 +62,15 @@ In the widget gallery and the Edit Widget picker, a widget with no current figur
 
 ### Calories and macros hidden in Settings
 
-With "Show calories and macros" off, the app hides calories, carbs and fat. Protein, water and the other nutrients stay (`showsEnergyAndMacros`). The widgets follow the same rule:
+Under "Shown nutrients" a person can hide calories, carbs, fat and protein, each on its own (`shownNutrients` in Dart). Water and the other nutrients do not depend on it. The widgets follow the same rule:
 
-- Calories, or carbs or fat chosen in the picker: the placeholder says "Hidden in Settings".
-- Macros: the protein row alone.
-- Nutrition: protein and water, without the ring.
-- Water, protein and the other nutrients: as always.
+- Calories hidden: the placeholder says "Hidden in Settings".
+- A hidden macro chosen in the picker: the placeholder says "Not shown in the app", or "Hidden in Settings" while the calories are hidden too.
+- Macros: the rows that are left, or the placeholder without any.
+- Nutrition: what is left, without the ring while the calories are hidden.
+- Water and the other nutrients: as always.
 
-No hidden figure is stored. `hasData` is false, `consumed` and `goal` are 0, `macros` holds `protein` alone, and the stored sentences name only what is left. `hasData` is about the calories only: water and `nutrients` are written without it. The language labels carry `figuresHidden`, and the picker and the gallery sample leave out the hidden figures too. `openApp` then holds "Hidden in Settings", and `openAppHint` always holds "Open the app".
+No hidden figure is stored. Without calories `hasData` is false and `consumed` and `goal` are 0. `macros` holds only the rows that are shown, and is absent without any. The stored sentences name only what is left. `hasData` is about the calories only: water and `nutrients` are written without it. The language labels carry the hidden ids as `hidden`, and the picker and the gallery sample leave those out too. An older app wrote `figuresHidden: true` instead, for calories, carbs and fat together. While calories are hidden, `openApp` holds "Hidden in Settings", and `openAppHint` always holds "Open the app".
 
 ### Macros and water
 

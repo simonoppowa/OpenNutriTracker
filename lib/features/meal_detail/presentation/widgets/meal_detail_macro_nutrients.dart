@@ -7,12 +7,14 @@ import 'package:opennutritracker/features/meal_detail/presentation/widgets/meal_
 class MealDetailMacroNutrients extends StatelessWidget {
   final String typeString;
   final double? value;
+  final String unit;
   final Color? color;
 
   const MealDetailMacroNutrients({
     super.key,
     required this.typeString,
     required this.value,
+    this.unit = 'g',
     this.color,
   });
 
@@ -36,7 +38,7 @@ class MealDetailMacroNutrients extends StatelessWidget {
         Text(
           value == null
               ? missingNutrientPlaceholder
-              : '${value!.roundToPrecision(1)} g',
+              : '${value!.roundToPrecision(1)} $unit',
           style: textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800),
         ),
         const SizedBox(height: Dimens.spacing4),

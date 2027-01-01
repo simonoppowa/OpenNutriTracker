@@ -132,7 +132,7 @@ class RecipeImportRowCard extends StatelessWidget {
     final kcal = row.kcal;
     return [
       '$number ${row.unit}',
-      if (kcal != null && showsEnergyAndMacros(context))
+      if (kcal != null && shownNutrients(context).energy)
         EnergyDisplay.formatWithUnit(context, kcal),
     ].join(' · ');
   }

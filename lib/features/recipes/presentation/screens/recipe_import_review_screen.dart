@@ -148,7 +148,7 @@ class _RecipeImportReviewScreenState extends State<RecipeImportReviewScreen> {
                 _bloc.add(SetImportNutritionSourceEvent(selection.first)),
           ),
         ),
-        if (showsEnergyAndMacros(context)) ...[
+        if (shownNutrients(context).energy) ...[
           const SizedBox(height: Dimens.spacing8),
           Text(
             s.recipeFileImportFileFigures(

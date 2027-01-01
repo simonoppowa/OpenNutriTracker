@@ -171,7 +171,7 @@ class _DiaryTableCalendarState extends State<DiaryTableCalendar> {
                     shape: BoxShape.circle,
                     // The rating colour says over or under the calorie
                     // goal; hidden, a logged day is only a logged day.
-                    color: showsEnergyAndMacros(context)
+                    color: shownNutrients(context).energy
                         ? trackedDay.getCalendarDayRatingColor(context)
                         : palette.textMuted,
                   ),

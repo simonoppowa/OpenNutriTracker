@@ -53,7 +53,7 @@ class OnboardingOverviewPageBody extends StatelessWidget {
     };
     // Onboarding also runs for a second profile, when the figures may already
     // be hidden on this device (#1312).
-    final showEnergyAndMacros = showsEnergyAndMacros(context);
+    final shown = shownNutrients(context);
     return SizedBox(
       width: double.infinity,
       child: Column(
@@ -65,7 +65,7 @@ class OnboardingOverviewPageBody extends StatelessWidget {
             style: Theme.of(context).textTheme.headlineSmall,
           ),
           const SizedBox(height: 32.0),
-          if (showEnergyAndMacros) ...[
+          if (shown.energy) ...[
             Text(
               S.of(context).onboardingYourGoalLabel,
               style: Theme.of(context).textTheme.bodyLarge,
@@ -105,13 +105,15 @@ class OnboardingOverviewPageBody extends StatelessWidget {
               margin: EdgeInsets.zero,
             ),
           ],
-          const SizedBox(height: 32.0),
-          Text(
-            S.of(context).onboardingYourMacrosGoalLabel,
-            style: Theme.of(context).textTheme.bodyLarge,
-          ),
-          const SizedBox(height: 8.0),
-          _buildMacroSummary(context),
+          if (shown.showsAnyMacro) ...[
+            const SizedBox(height: 32.0),
+            Text(
+              S.of(context).onboardingYourMacrosGoalLabel,
+              style: Theme.of(context).textTheme.bodyLarge,
+            ),
+            const SizedBox(height: 8.0),
+            _buildMacroSummary(context),
+          ],
           const SizedBox(height: 24.0),
           Center(
             child: TextButton.icon(
@@ -135,6 +137,12 @@ class OnboardingOverviewPageBody extends StatelessWidget {
   /// be changed, they read as results.
   Widget _buildMacroSummary(BuildContext context) {
     final s = S.of(context);
+    final shown = shownNutrients(context);
+    final rows = [
+      if (shown.carbs) (s.carbsLabel, carbsGoalString),
+      if (shown.fat) (s.fatLabel, fatGoalString),
+      if (shown.protein) (s.proteinLabel, proteinGoalString),
+    ];
     return Container(
       padding: const EdgeInsets.all(12.0),
       decoration: BoxDecoration(
@@ -144,13 +152,10 @@ class OnboardingOverviewPageBody extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          if (showsEnergyAndMacros(context)) ...[
-            _buildMacroRow(context, s.carbsLabel, carbsGoalString),
-            const SizedBox(height: 4.0),
-            _buildMacroRow(context, s.fatLabel, fatGoalString),
-            const SizedBox(height: 4.0),
+          for (final (index, (label, grams)) in rows.indexed) ...[
+            if (index > 0) const SizedBox(height: 4.0),
+            _buildMacroRow(context, label, grams),
           ],
-          _buildMacroRow(context, s.proteinLabel, proteinGoalString),
           const SizedBox(height: 8.0),
           Text(
             s.onboardingMacrosChangeLaterHint(

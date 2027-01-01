@@ -301,6 +301,7 @@ private class WidgetView private constructor(
             nameId = R.id.calorie_widget_protein_name,
             valueId = R.id.calorie_widget_protein_value,
             percentId = R.id.calorie_widget_protein_pct,
+            hidden = isHidden("protein"),
             name = label("protein", FALLBACK_PROTEIN),
             intakeG = macros?.optJSONObject("protein")?.optInt("g", 0) ?: 0,
             goalG = macros?.optJSONObject("protein")?.optInt("goalG", 0) ?: 0,
@@ -312,6 +313,7 @@ private class WidgetView private constructor(
             nameId = R.id.calorie_widget_carbs_name,
             valueId = R.id.calorie_widget_carbs_value,
             percentId = R.id.calorie_widget_carbs_pct,
+            hidden = isHidden("carbs"),
             name = label("carbs", FALLBACK_CARBS),
             intakeG = macros?.optJSONObject("carbs")?.optInt("g", 0) ?: 0,
             goalG = macros?.optJSONObject("carbs")?.optInt("goalG", 0) ?: 0,
@@ -323,11 +325,19 @@ private class WidgetView private constructor(
             nameId = R.id.calorie_widget_fat_name,
             valueId = R.id.calorie_widget_fat_value,
             percentId = R.id.calorie_widget_fat_pct,
+            hidden = isHidden("fat"),
             name = label("fat", FALLBACK_FAT),
             intakeG = macros?.optJSONObject("fat")?.optInt("g", 0) ?: 0,
             goalG = macros?.optJSONObject("fat")?.optInt("goalG", 0) ?: 0,
             gram = gram,
         )
+    }
+
+    /** Whether the person hides this macro in the app, which then writes no
+     * figure for it. */
+    private fun isHidden(macro: String): Boolean {
+        val hidden = labels.optJSONArray("hidden") ?: return false
+        return (0 until hidden.length()).any { hidden.optString(it) == macro }
     }
 
     private fun showMacroRow(
@@ -336,12 +346,14 @@ private class WidgetView private constructor(
         nameId: Int,
         valueId: Int,
         percentId: Int,
+        hidden: Boolean,
         name: String,
         intakeG: Int,
         goalG: Int,
         gram: String,
     ) {
-        views.setViewVisibility(rowId, View.VISIBLE)
+        views.setViewVisibility(rowId, if (hidden) View.GONE else View.VISIBLE)
+        if (hidden) return
         // The name's color stays the layout's, which the launcher reads again
         // when dark mode changes; one set here would keep the old mode's.
         views.setTextViewText(nameId, name)

@@ -75,7 +75,7 @@ class _LoggedFoodNutrientsSheetState extends State<LoggedFoodNutrientsSheet> {
       color: palette.textMuted,
     );
     final brands = meal.brands?.trim() ?? '';
-    final showEnergy = showsEnergyAndMacros(context);
+    final showEnergy = shownNutrients(context).energy;
     return Semantics(
       identifier: 'logged-food-nutrients',
       container: true,
