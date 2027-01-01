@@ -27,6 +27,7 @@ import 'package:plugin_platform_interface/plugin_platform_interface.dart';
 
 import '../helpers/fake_favourites.dart';
 import '../helpers/fake_hive_db_provider.dart';
+import '../helpers/fake_kept_barcodes.dart';
 import '../helpers/hive_test_setup.dart';
 import '../helpers/picked_file.dart';
 
@@ -78,6 +79,7 @@ void main() {
       library,
       cache,
       favourites.toggle,
+      FakeGetConfig(),
     );
   });
 

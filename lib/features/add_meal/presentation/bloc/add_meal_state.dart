@@ -26,11 +26,19 @@ class AddMealLoadedState extends AddMealState {
   /// screen, so it needs the same setting.
   final bool defaultToRawFoodUnits;
 
+  /// When the day starts, in minutes after midnight (#139).
+  final int dayStartOffsetMinutes;
+
   const AddMealLoadedState({
     this.usesImperialUnits = false,
     this.defaultToRawFoodUnits = false,
+    this.dayStartOffsetMinutes = 0,
   });
 
   @override
-  List<Object?> get props => [usesImperialUnits, defaultToRawFoodUnits];
+  List<Object?> get props => [
+    usesImperialUnits,
+    defaultToRawFoodUnits,
+    dayStartOffsetMinutes,
+  ];
 }

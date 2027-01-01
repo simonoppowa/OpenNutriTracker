@@ -1,7 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:opennutritracker/core/styles/app_palette.dart';
 import 'package:opennutritracker/core/styles/dimens.dart';
-import 'package:opennutritracker/core/utils/calc/unit_calc.dart';
+import 'package:opennutritracker/core/utils/energy_macros_visibility.dart';
+import 'package:opennutritracker/core/utils/energy_unit.dart';
 import 'package:opennutritracker/core/utils/energy_unit_provider.dart';
 import 'package:opennutritracker/features/add_meal/domain/entity/meal_entity.dart';
 import 'package:opennutritracker/generated/l10n.dart';
@@ -18,7 +19,8 @@ import 'package:provider/provider.dart';
 /// for one serving and says so.
 ///
 /// A value the food does not carry is left out rather than shown as 0, and
-/// the line is left out entirely when the food carries none of them.
+/// the line is left out entirely when the food carries none of them. With
+/// calories and macros hidden (#1312) only the protein is left.
 class MealMacrosLine extends StatelessWidget {
   final MealEntity meal;
 
@@ -27,10 +29,11 @@ class MealMacrosLine extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final n = meal.nutriments;
-    final kcal = _finite(n.energyKcal100);
+    final showEnergyAndMacros = showsEnergyAndMacros(context);
+    final kcal = showEnergyAndMacros ? _finite(n.energyKcal100) : null;
     final protein = _finite(n.proteins100);
-    final carbs = _finite(n.carbohydrates100);
-    final fat = _finite(n.fat100);
+    final carbs = showEnergyAndMacros ? _finite(n.carbohydrates100) : null;
+    final fat = showEnergyAndMacros ? _finite(n.fat100) : null;
     if (kcal == null && protein == null && carbs == null && fat == null) {
       return const SizedBox.shrink();
     }
@@ -38,7 +41,8 @@ class MealMacrosLine extends StatelessWidget {
     final s = S.of(context);
     // Nullable so a row pumped without the app's provider (tests, the
     // add-item sheet's previews) reads kcal instead of throwing.
-    final useKj = context.watch<EnergyUnitProvider?>()?.usesKilojoules ?? false;
+    final energyUnit =
+        context.watch<EnergyUnitProvider?>()?.energyUnit ?? EnergyUnit.kcal;
     // The values of a food counted in servings are those of one serving, and
     // the 100 they are stored under is no weight (#1751).
     final basis = meal.isCountedInServings
@@ -46,8 +50,7 @@ class MealMacrosLine extends StatelessWidget {
         : '100 ${s.gramMilliliterUnit}';
     final energy = kcal == null
         ? null
-        : '${(useKj ? UnitCalc.kcalToKj(kcal) : kcal).round()} '
-              '${useKj ? s.kjLabel : s.kcalLabel}';
+        : '${energyUnit.fromKcal(kcal).round()} ${energyUnit.label(s)}';
 
     final shown = [
       basis,

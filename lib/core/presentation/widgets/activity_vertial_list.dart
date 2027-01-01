@@ -8,6 +8,7 @@ import 'package:opennutritracker/core/styles/app_palette.dart';
 import 'package:opennutritracker/core/styles/day_spacing.dart';
 import 'package:opennutritracker/core/styles/dimens.dart';
 import 'package:opennutritracker/core/utils/energy_display.dart';
+import 'package:opennutritracker/core/utils/energy_macros_visibility.dart';
 import 'package:opennutritracker/core/utils/navigation_options.dart';
 import 'package:opennutritracker/features/add_activity/presentation/add_activity_screen.dart';
 import 'package:opennutritracker/features/home/domain/entity/shared_activity_payload.dart';
@@ -86,7 +87,8 @@ class _ActivityVerticalListState extends State<ActivityVerticalList> {
               ),
               const SizedBox(width: Dimens.spacing8),
               // Shown only once something is logged, like the meal headers.
-              if (widget.userActivityList.isNotEmpty)
+              if (widget.userActivityList.isNotEmpty &&
+                  showsEnergyAndMacros(context))
                 Text(
                   EnergyDisplay.formatWithUnit(context, _totalKcalBurned),
                   maxLines: 1,

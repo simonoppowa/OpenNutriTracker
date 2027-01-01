@@ -1,7 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:opennutritracker/core/domain/entity/user_activity_entity.dart';
-import 'package:opennutritracker/core/utils/calc/unit_calc.dart';
 import 'package:opennutritracker/core/utils/custom_text_input_formatter.dart';
+import 'package:opennutritracker/core/utils/energy_macros_visibility.dart';
+import 'package:opennutritracker/core/utils/energy_unit.dart';
 import 'package:opennutritracker/core/utils/energy_unit_provider.dart';
 import 'package:opennutritracker/core/utils/extensions.dart';
 import 'package:opennutritracker/generated/l10n.dart';
@@ -51,7 +52,7 @@ class _EditActivityDialogState extends State<EditActivityDialog> {
 
   double? get _typed => _quantityController.text.toLenientDoubleOrNull();
 
-  void _submit({required bool usesKj}) {
+  void _submit(EnergyUnit energyUnit) {
     final typed = _typed;
     // Before the checks: a stored amount can be so small that it shows as 0.
     if (typed == _seeded) {
@@ -68,12 +69,16 @@ class _EditActivityDialogState extends State<EditActivityDialog> {
     }
     Navigator.of(
       context,
-    ).pop(_isCustom && usesKj ? UnitCalc.kjToKcal(typed) : typed);
+    ).pop(_isCustom ? energyUnit.toKcal(typed) : typed);
   }
 
   @override
   Widget build(BuildContext context) {
-    final usesKj = context.watch<EnergyUnitProvider>().usesKilojoules;
+    final energyUnit = context.watch<EnergyUnitProvider>().energyUnit;
+    // A Custom activity stores nothing but its energy. While that is hidden
+    // the field starts empty: a new value can be typed, and OK without one
+    // changes nothing (#1312).
+    final hidesStoredValue = _isCustom && !showsEnergyAndMacros(context);
     // For Custom activities the dialog respects the user's Energy unit
     // setting (#177): the displayed value, suffix, and the parsed
     // result handed back to the caller all stay in the unit the user
@@ -84,15 +89,17 @@ class _EditActivityDialogState extends State<EditActivityDialog> {
       final storedKcal = _isCustom
           ? (widget.activityEntity.userKcal ?? widget.activityEntity.burnedKcal)
           : widget.activityEntity.duration;
-      final displayValue = (_isCustom && usesKj)
-          ? UnitCalc.kcalToKj(storedKcal)
+      final displayValue = _isCustom
+          ? energyUnit.fromKcal(storedKcal)
           : storedKcal;
-      _quantityController.text = displayValue.toQuantityText();
+      if (!hidesStoredValue) {
+        _quantityController.text = displayValue.toQuantityText();
+      }
       _seeded = _typed;
     }
 
     final suffix = _isCustom
-        ? (usesKj ? S.of(context).kjLabel : S.of(context).kcalLabel)
+        ? energyUnit.label(S.of(context))
         : S.of(context).minuteShortLabel;
 
     return AlertDialog(
@@ -116,9 +123,9 @@ class _EditActivityDialogState extends State<EditActivityDialog> {
               },
               decoration: InputDecoration(
                 labelText: _isCustom
-                    ? (usesKj
-                        ? S.of(context).mealEnergyLabel
-                        : S.of(context).customActivityKcalLabel)
+                    ? (energyUnit == EnergyUnit.kcal
+                        ? S.of(context).customActivityKcalLabel
+                        : S.of(context).mealEnergyLabel)
                     : S.of(context).quantityLabel,
                 suffixText: suffix,
                 errorText: _error,
@@ -142,7 +149,7 @@ class _EditActivityDialogState extends State<EditActivityDialog> {
           ),
         ),
         TextButton(
-          onPressed: () => _submit(usesKj: usesKj),
+          onPressed: () => _submit(energyUnit),
           child: Text(S.of(context).dialogOKLabel),
         ),
         TextButton(

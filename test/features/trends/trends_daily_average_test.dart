@@ -15,6 +15,8 @@ import 'package:opennutritracker/features/trends/presentation/trends_page.dart';
 import 'package:opennutritracker/generated/l10n.dart';
 import 'package:provider/provider.dart';
 
+import '../../helpers/trends_tiles.dart';
+
 class _FakeGetTrackedDayUsecase extends Fake implements GetTrackedDayUsecase {}
 
 class _FakeGetWeightLogUsecase extends Fake implements GetWeightLogUsecase {}
@@ -98,6 +100,7 @@ Future<void> _pumpTrends(WidgetTester tester, TrendsLoaded state) async {
     ),
   );
   await tester.pump();
+  await openTrendsTile(tester, 'macros');
 }
 
 void main() {

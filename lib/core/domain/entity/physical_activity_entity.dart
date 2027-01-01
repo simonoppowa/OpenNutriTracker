@@ -2,6 +2,7 @@ import 'package:equatable/equatable.dart';
 import 'package:flutter/material.dart';
 import 'package:opennutritracker/core/data/dbo/physical_activity_dbo.dart';
 import 'package:opennutritracker/core/utils/custom_icons.dart';
+import 'package:opennutritracker/core/utils/energy_unit.dart';
 import 'package:opennutritracker/core/utils/energy_unit_provider.dart';
 import 'package:opennutritracker/generated/l10n.dart';
 import 'package:provider/provider.dart';
@@ -341,14 +342,16 @@ class PhysicalActivityEntity extends Equatable {
     };
 
   /// The Custom activity's description mentions the energy unit by name,
-  /// so when the user reads in kJ (#177) we swap in the kJ-phrased
-  /// variant. Everywhere else the description is unit-agnostic.
+  /// so when the user reads in kJ (#177) or Wh (#1716) we swap in the
+  /// variant phrased for that unit. Everywhere else the description is unit-agnostic.
   static String _customActivityDescription(BuildContext context) {
-    final usesKj =
-        Provider.of<EnergyUnitProvider>(context, listen: false).usesKilojoules;
-    return usesKj
-        ? S.of(context).customActivityDescriptionKj
-        : S.of(context).customActivityDescription;
+    final energyUnit =
+        Provider.of<EnergyUnitProvider>(context, listen: false).energyUnit;
+    return switch (energyUnit) {
+      EnergyUnit.kcal => S.of(context).customActivityDescription,
+      EnergyUnit.kJ => S.of(context).customActivityDescriptionKj,
+      EnergyUnit.wh => S.of(context).customActivityDescriptionWh,
+    };
   }
 
   IconData getDisplayIcon() {

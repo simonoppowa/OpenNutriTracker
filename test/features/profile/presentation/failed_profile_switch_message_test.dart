@@ -91,13 +91,14 @@ class _Delete extends Fake implements DeleteProfileUsecase {
   Object? error;
 
   @override
-  Future<void> deleteProfile(ProfileEntity profile) async {
+  Future<bool> deleteProfile(ProfileEntity profile) async {
     final others = profiles.profiles.where((p) => p.id != profile.id).toList();
     if (profiles.activeProfileId == profile.id) {
       await switchProfile.switchProfile(others.first);
     }
     if (error case final error?) throw error;
     profiles.profiles = others;
+    return true;
   }
 }
 

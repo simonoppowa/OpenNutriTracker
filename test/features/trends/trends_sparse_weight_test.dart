@@ -23,6 +23,8 @@ import 'package:opennutritracker/features/trends/presentation/trends_page.dart';
 import 'package:opennutritracker/generated/l10n.dart';
 import 'package:provider/provider.dart';
 
+import '../../helpers/trends_tiles.dart';
+
 // #1749: Trends opens on 7 days, so whoever weighs in less often found an
 // empty weight card there and took the history for lost.
 
@@ -104,6 +106,7 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
+    await openTrendsTile(tester, 'weight');
 
     final showAll = find.bySemanticsIdentifier('weight-chart-show-all');
     await tester.scrollUntilVisible(

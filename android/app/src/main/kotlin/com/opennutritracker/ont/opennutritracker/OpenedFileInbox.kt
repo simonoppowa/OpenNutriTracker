@@ -9,6 +9,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
+import java.io.InputStream
 import java.security.MessageDigest
 
 /**
@@ -64,10 +65,24 @@ object OpenedFileInbox {
      * access is no longer needed. A newer request replaces an older one.
      */
     fun receive(context: Context, uri: Uri, onCopied: () -> Unit) {
+        receive(context, onCopied) {
+            copy(context, displayName(context, uri)) { context.contentResolver.openInputStream(uri) }
+        }
+    }
+
+    /**
+     * [receive] for [text] another app shared (#587). It goes the way of a
+     * file, so it meets the same checks and the same dialog.
+     */
+    fun receiveText(context: Context, text: String, onCopied: () -> Unit) {
+        receive(context, onCopied) { copy(context, null) { text.byteInputStream() } }
+    }
+
+    private fun receive(context: Context, onCopied: () -> Unit, copy: () -> OpenedFile) {
         deleteLeftovers(context)
         val request = ++latestRequest
         scope.launch {
-            val file = withContext(Dispatchers.IO) { copy(context, uri) }
+            val file = withContext(Dispatchers.IO) { copy() }
             onCopied()
             if (request != latestRequest) {
                 file.copy?.delete()
@@ -104,15 +119,14 @@ object OpenedFileInbox {
         taken.clear()
     }
 
-    private fun copy(context: Context, uri: Uri): OpenedFile {
+    private fun copy(context: Context, name: String?, open: () -> InputStream?): OpenedFile {
         val digest = MessageDigest.getInstance("SHA-256")
-        val name = displayName(context, uri)
         var target: File? = null
         val problem = try {
             val directory = File(context.cacheDir, DIRECTORY).apply { mkdirs() }
             // Never the name the other app gave: it may hold a path.
             target = File.createTempFile("opened", null, directory)
-            copyLimited(context, uri, target, digest)
+            copyLimited(open, target, digest)
         } catch (e: Exception) {
             // The access is gone, the provider failed, or the disk is full.
             "unreadable"
@@ -125,14 +139,13 @@ object OpenedFileInbox {
         return OpenedFile(name, null, null, problem)
     }
 
-    /** Null when [uri] is fully in [target], else what is wrong with it. */
+    /** Null when the content is fully in [target], else what is wrong with it. */
     private fun copyLimited(
-        context: Context,
-        uri: Uri,
+        open: () -> InputStream?,
         target: File,
         digest: MessageDigest,
     ): String? {
-        val input = context.contentResolver.openInputStream(uri) ?: return "unreadable"
+        val input = open() ?: return "unreadable"
         var total = 0L
         input.use {
             target.outputStream().use { output ->

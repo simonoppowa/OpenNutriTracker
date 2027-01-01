@@ -5,6 +5,8 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get_it/get_it.dart';
+import 'package:opennutritracker/core/data/data_source/custom_meal_data_source.dart';
+import 'package:opennutritracker/core/data/dbo/meal_dbo.dart';
 import 'package:opennutritracker/core/data/data_source/recipe_data_source.dart';
 import 'package:opennutritracker/core/data/dbo/recipe_dbo.dart';
 import 'package:opennutritracker/core/domain/entity/recipe_entity.dart';
@@ -15,6 +17,7 @@ import 'package:opennutritracker/core/presentation/widgets/share_qr_dialog.dart'
 import 'package:opennutritracker/features/home/domain/entity/shared_meal_payload.dart';
 import 'package:opennutritracker/core/domain/entity/intake_entity.dart';
 import 'package:opennutritracker/core/domain/entity/intake_type_entity.dart';
+import 'package:opennutritracker/core/presentation/widgets/copy_to_meal_dialog.dart';
 import 'package:opennutritracker/core/presentation/widgets/intake_card.dart';
 import 'package:opennutritracker/features/diary/presentation/widgets/diary_sort_type.dart';
 import 'package:opennutritracker/core/domain/entity/profile_entity.dart';
@@ -25,6 +28,7 @@ import 'package:opennutritracker/core/domain/usecase/split_recipe_intake_usecase
 import 'package:opennutritracker/core/utils/energy_unit_provider.dart';
 import 'package:opennutritracker/features/add_meal/domain/entity/meal_entity.dart';
 import 'package:opennutritracker/features/add_meal/domain/entity/meal_nutriments_entity.dart';
+import 'package:opennutritracker/core/utils/tracked_day_lock.dart';
 import 'package:opennutritracker/core/utils/vertical_list_popup_menu_selections.dart';
 import 'package:opennutritracker/features/add_meal/presentation/add_meal_screen.dart';
 import 'package:opennutritracker/features/add_meal/presentation/add_meal_type.dart';
@@ -38,7 +42,26 @@ import 'package:opennutritracker/generated/l10n.dart';
 import 'package:provider/provider.dart';
 import '../../../../helpers/test_l10n.dart';
 
-class _FakeMealDetailBloc extends Fake implements MealDetailBloc {}
+/// What "Copy to other meal" asked the bloc to copy (#842).
+final _copyCalls = <(List<IntakeEntity>, IntakeTypeEntity)>[];
+
+/// What the next copy reports: a count, or a failure to throw.
+Object _copyResult = 1;
+
+class _FakeMealDetailBloc extends Fake implements MealDetailBloc {
+  @override
+  Future<int> copyIntakesToMeal(
+    BuildContext context,
+    List<IntakeEntity> intakes,
+    IntakeTypeEntity target, {
+    ProfileStamp? startedOn,
+  }) async {
+    _copyCalls.add((intakes, target));
+    final result = _copyResult;
+    if (result is int) return result;
+    throw result;
+  }
+}
 
 class _FakeHomeBloc extends Fake implements HomeBloc {
   @override
@@ -79,6 +102,13 @@ class _SingleProfileGetProfilesUsecase implements GetProfilesUsecase {
   ProfileEntity? getActiveProfile() => _profile;
 }
 
+class _EmptyLibrary extends Fake implements CustomMealDataSource {
+  @override
+  List<MealDBO> getAllCustomMeals() => [];
+  @override
+  Stream<void> watch() => const Stream.empty();
+}
+
 /// Splitting a recipe has its own test (#1264).
 class _NoSplit extends Fake implements SplitRecipeIntakeUsecase {
   @override
@@ -86,6 +116,8 @@ class _NoSplit extends Fake implements SplitRecipeIntakeUsecase {
 }
 
 class _RecipeDataSource extends Fake implements RecipeDataSource {
+  @override
+  Stream<void> watch() => const Stream.empty();
   final _recipes = <String, RecipeDBO>{};
 
   @override
@@ -149,8 +181,10 @@ Widget _wrapWithMaterial(Widget child) {
 void main() {
   setUpAll(() {
     final locator = GetIt.instance;
+    locator.registerSingleton<CustomMealDataSource>(_EmptyLibrary());
+    locator.registerSingleton<RecipeDataSource>(_RecipeDataSource());
     locator.registerSingleton<RecipeRepository>(
-      RecipeRepository(_RecipeDataSource()),
+      RecipeRepository(locator<RecipeDataSource>()),
     );
     locator.registerSingleton<SplitRecipeIntakeUsecase>(_NoSplit());
     locator.registerFactory<MealDetailBloc>(_FakeMealDetailBloc.new);
@@ -186,6 +220,196 @@ void main() {
 
   String headerKcalOnly() => '200 ${l10nEn.kcalLabel}';
 
+  testWidgets(
+    'food menu cancels safely then deletes only the selected intake',
+    (tester) async {
+      final selected = _buildIntake(
+        id: 'selected',
+        name: 'Selected food',
+        amount: 60,
+        kcal100: 200,
+        carbs100: 20,
+        fat100: 10,
+        protein100: 5,
+      );
+      final deleted = <IntakeEntity>[];
+      await tester.pumpWidget(
+        _wrapWithMaterial(
+          IntakeVerticalList(
+            day: DateTime(2026, 1, 1),
+            title: 'Breakfast',
+            listIcon: Icons.bakery_dining_outlined,
+            addMealType: AddMealType.breakfastType,
+            intakeList: [intakes.single, selected],
+            usesImperialUnits: false,
+            onDeleteIntakeCallback: (intakes, _) => deleted.addAll(intakes),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      Future<void> openDelete() async {
+        await tester.tap(
+          find.descendant(
+            of: find.byKey(const ValueKey('selected')),
+            matching: find.byIcon(Icons.more_vert_rounded),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(find.text(l10nEn.shareFoodLabel), findsOneWidget);
+        expect(find.text('Delete'), findsOneWidget);
+        await tester.tap(find.text('Delete'));
+        await tester.pumpAndSettle();
+        expect(find.text(l10nEn.deleteTimeDialogTitle), findsOneWidget);
+      }
+
+      await openDelete();
+      expect(deleted, isEmpty);
+      await tester.tap(find.text(l10nEn.dialogCancelLabel));
+      await tester.pumpAndSettle();
+      expect(deleted, isEmpty);
+      expect(find.text('Test Meal'), findsOneWidget);
+      expect(find.text('Selected food'), findsOneWidget);
+
+      await openDelete();
+      await tester.tap(find.text(l10nEn.dialogOKLabel));
+      await tester.pumpAndSettle();
+      expect(deleted, [selected]);
+    },
+  );
+
+  testWidgets('the profile a menu delete is for is taken before the question', (
+    tester,
+  ) async {
+    ProfileStamp? stamp;
+    await tester.pumpWidget(
+      _wrapWithMaterial(
+        IntakeVerticalList(
+          day: DateTime(2026, 1, 1),
+          title: 'Breakfast',
+          listIcon: Icons.bakery_dining_outlined,
+          addMealType: AddMealType.breakfastType,
+          intakeList: intakes,
+          usesImperialUnits: false,
+          onDeleteIntakeCallback: (_, startedOn) => stamp = startedOn,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(
+      find.descendant(
+        of: find.byKey(const ValueKey('test-intake')),
+        matching: find.byIcon(Icons.more_vert_rounded),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Delete'));
+    await tester.pumpAndSettle();
+    await withProfileSwitchLock(() async {});
+    await tester.tap(find.text(l10nEn.dialogOKLabel));
+    await tester.pumpAndSettle();
+    expect(stamp!.isCurrent, isFalse);
+  });
+
+  testWidgets('retained food delete popup ignores a disposed intake list', (
+    tester,
+  ) async {
+    var showList = true;
+    late StateSetter setHostState;
+    final deleted = <IntakeEntity>[];
+    await tester.pumpWidget(
+      _wrapWithMaterial(
+        StatefulBuilder(
+          builder: (context, setState) {
+            setHostState = setState;
+            return showList
+                ? IntakeVerticalList(
+                    day: DateTime(2026, 1, 1),
+                    title: 'Breakfast',
+                    listIcon: Icons.bakery_dining_outlined,
+                    addMealType: AddMealType.breakfastType,
+                    intakeList: intakes,
+                    usesImperialUnits: false,
+                    onDeleteIntakeCallback: (intakes, _) => deleted.addAll(intakes),
+                  )
+                : const SizedBox.shrink();
+          },
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final listState = tester.state(find.byType(IntakeVerticalList));
+    final navigator = tester.state(find.byType(Navigator));
+
+    await tester.tap(
+      find.descendant(
+        of: find.byKey(const ValueKey('test-intake')),
+        matching: find.byIcon(Icons.more_vert_rounded),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Delete'), findsOneWidget);
+
+    setHostState(() => showList = false);
+    await tester.pumpAndSettle();
+    expect(listState.mounted, isFalse);
+    expect(find.byType(IntakeVerticalList), findsNothing);
+    expect(tester.state(find.byType(Navigator)), same(navigator));
+    expect(find.text('Delete'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+
+    await tester.tap(find.text('Delete'));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    expect(find.byType(AlertDialog), findsNothing);
+    expect(find.text(l10nEn.deleteTimeDialogTitle), findsNothing);
+    expect(deleted, isEmpty);
+  });
+
+  testWidgets('row taps and section sharing still use existing paths', (
+    tester,
+  ) async {
+    final sibling = _buildIntake(
+      id: 'sibling',
+      name: 'Sibling food',
+      amount: 50,
+      kcal100: 200,
+      carbs100: 20,
+      fat100: 10,
+      protein100: 5,
+    );
+    final tapped = <IntakeEntity>[];
+    await tester.pumpWidget(
+      _wrapWithMaterial(
+        IntakeVerticalList(
+          day: DateTime(2026, 1, 1),
+          title: 'Breakfast',
+          listIcon: Icons.bakery_dining_outlined,
+          addMealType: AddMealType.breakfastType,
+          intakeList: [intakes.single, sibling],
+          usesImperialUnits: false,
+          onDeleteIntakeCallback: (_, _) {},
+          onItemTappedCallback: (_, intake, _) => tapped.add(intake),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Sibling food'));
+    expect(tapped, [sibling]);
+    await tester.tap(find.bySemanticsIdentifier('intake-section-menu'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(l10nEn.shareMealLabel));
+    await tester.pumpAndSettle();
+    final dialog = tester.widget<ShareQrDialog>(find.byType(ShareQrDialog));
+    final payload = SharedMealPayload.fromJsonString(dialog.code);
+    expect(payload.items.map((item) => item.name), [
+      'Test Meal',
+      'Sibling food',
+    ]);
+    expect(payload.items.map((item) => item.amount), [100, 50]);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('sharing one food exports only its logged portion', (
     tester,
   ) async {
@@ -220,11 +444,12 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Share food'));
+    expect(find.text('Delete'), findsOneWidget);
+    await tester.tap(find.text(l10nEn.shareFoodLabel));
     await tester.pumpAndSettle();
 
     final dialog = tester.widget<ShareQrDialog>(find.byType(ShareQrDialog));
-    expect(dialog.title, 'Share food');
+    expect(dialog.title, l10nEn.shareFoodLabel);
     final shared = SharedMealPayload.fromJsonString(dialog.code);
     expect(shared.totalCount, 1);
     expect(shared.items.single.name, 'Selected food');
@@ -560,6 +785,7 @@ void main() {
       // Empty section: no Copy/Delete/Share — nothing to act on. Import is
       // always available so the user can scan a QR to populate the section.
       expect(find.text(l10nEn.dialogCopyLabel), findsNothing);
+      expect(find.text(l10nEn.copyToOtherMealLabel), findsNothing);
       expect(find.text(l10nEn.deleteAllLabel), findsNothing);
       expect(find.text(l10nEn.shareMealLabel), findsNothing);
       expect(find.text(l10nEn.importMealLabel), findsOneWidget);
@@ -800,6 +1026,262 @@ void main() {
         ),
         findsOneWidget,
       );
+    });
+  });
+
+  group('Copy to other meal (#842)', () {
+    final lunch = [
+      _buildIntake(
+        id: 'rice',
+        name: 'Rice',
+        amount: 200,
+        kcal100: 130,
+        carbs100: 28,
+        fat100: 0.3,
+        protein100: 2.7,
+      ),
+      _buildIntake(
+        id: 'curry',
+        name: 'Curry',
+        amount: 250,
+        kcal100: 90,
+        carbs100: 6,
+        fat100: 5,
+        protein100: 7,
+      ),
+    ];
+
+    setUp(() {
+      _copyCalls.clear();
+      _copyResult = 2;
+    });
+
+    /// A lunch section as Home builds it: today, no "Copy to today", in a
+    /// scrolling list.
+    Widget lunchSection(List<IntakeEntity> intakes) => _wrapWithMaterial(
+      ListView(
+        children: [
+          IntakeVerticalList(
+            day: DateTime(2026, 11, 9),
+            title: 'Lunch',
+            listIcon: Icons.lunch_dining_outlined,
+            addMealType: AddMealType.lunchType,
+            intakeList: intakes,
+            usesImperialUnits: false,
+            onDeleteIntakeCallback: (_, _) {},
+          ),
+        ],
+      ),
+    );
+
+    Future<void> openMenu(WidgetTester tester) async {
+      await tester.tap(
+        find.byType(PopupMenuButton<VerticalListPopupMenuSelections>),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    Future<void> openPicker(WidgetTester tester) async {
+      await openMenu(tester);
+      await tester.tap(find.text(l10nEn.copyToOtherMealLabel));
+      await tester.pumpAndSettle();
+    }
+
+    Finder bySemanticsId(String id) => find.byWidgetPredicate(
+      (w) => w is Semantics && w.properties.identifier == id,
+    );
+
+    testWidgets('a meal with entries on today offers it, with an id', (
+      tester,
+    ) async {
+      await tester.pumpWidget(lunchSection(lunch));
+      await openMenu(tester);
+
+      expect(find.text(l10nEn.copyToOtherMealLabel), findsOneWidget);
+      expect(bySemanticsId('intake-copy-to-other-meal'), findsOneWidget);
+      // Home has no "Copy to today" for today's own meals.
+      expect(find.text(l10nEn.dialogCopyLabel), findsNothing);
+    });
+
+    testWidgets('an empty meal does not offer it', (tester) async {
+      await tester.pumpWidget(lunchSection(const []));
+      await openMenu(tester);
+
+      expect(find.text(l10nEn.copyToOtherMealLabel), findsNothing);
+    });
+
+    testWidgets('a past day offers it next to Copy to today', (tester) async {
+      await tester.pumpWidget(
+        _wrapWithMaterial(
+          IntakeVerticalList(
+            day: DateTime(2026, 11, 8),
+            title: 'Lunch',
+            listIcon: Icons.lunch_dining_outlined,
+            addMealType: AddMealType.lunchType,
+            intakeList: lunch,
+            usesImperialUnits: false,
+            onCopyIntakeCallback: (_, _, _) {},
+            onDeleteIntakeCallback: (_, _) {},
+          ),
+        ),
+      );
+      await openMenu(tester);
+
+      expect(find.text(l10nEn.dialogCopyLabel), findsOneWidget);
+      expect(find.text(l10nEn.copyToOtherMealLabel), findsOneWidget);
+    });
+
+    testWidgets('the picker lists the other meals, not the source', (
+      tester,
+    ) async {
+      await tester.pumpWidget(lunchSection(lunch));
+      await openPicker(tester);
+
+      final dialog = find.byType(CopyToMealDialog);
+      expect(dialog, findsOneWidget);
+      expect(
+        find.descendant(of: dialog, matching: find.text(l10nEn.lunchLabel)),
+        findsNothing,
+      );
+      for (final (label, id) in [
+        (l10nEn.breakfastLabel, 'copy-to-meal-breakfast'),
+        (l10nEn.dinnerLabel, 'copy-to-meal-dinner'),
+        (l10nEn.snackLabel, 'copy-to-meal-snack'),
+      ]) {
+        expect(
+          find.descendant(of: dialog, matching: find.text(label)),
+          findsOneWidget,
+        );
+        expect(bySemanticsId(id), findsOneWidget);
+      }
+      expect(bySemanticsId('copy-to-meal-lunch'), findsNothing);
+    });
+
+    testWidgets('picking Dinner copies the whole meal and says how many', (
+      tester,
+    ) async {
+      await tester.pumpWidget(lunchSection(lunch));
+      await openPicker(tester);
+
+      await tester.tap(find.text(l10nEn.dinnerLabel));
+      await tester.pumpAndSettle();
+
+      expect(_copyCalls, hasLength(1));
+      final (copied, target) = _copyCalls.single;
+      expect(copied.map((i) => i.id), ['rice', 'curry']);
+      expect(target, IntakeTypeEntity.dinner);
+      expect(
+        find.text(l10nEn.copiedToMealSnackbar(2, l10nEn.dinnerLabel)),
+        findsOneWidget,
+      );
+      expect(find.text('Copied 2 items to Dinner'), findsOneWidget);
+    });
+
+    testWidgets('extra meals are offered, but not the one being copied', (
+      tester,
+    ) async {
+      final supper = AddMealType(IntakeTypeEntity.extra('Supper'));
+      final brunch = AddMealType(IntakeTypeEntity.extra('Brunch'));
+      await tester.pumpWidget(
+        _wrapWithMaterial(
+          IntakeVerticalList(
+            day: DateTime(2026, 11, 9),
+            title: 'Supper',
+            listIcon: Icons.restaurant_rounded,
+            addMealType: supper,
+            extraMealTypes: [supper, brunch],
+            intakeList: lunch,
+            usesImperialUnits: false,
+            onDeleteIntakeCallback: (_, _) {},
+          ),
+        ),
+      );
+      await openPicker(tester);
+
+      final dialog = find.byType(CopyToMealDialog);
+      expect(
+        find.descendant(of: dialog, matching: find.text('Supper')),
+        findsNothing,
+      );
+      expect(
+        find.descendant(of: dialog, matching: find.text(l10nEn.snackLabel)),
+        findsOneWidget,
+      );
+      await tester.tap(find.text('Brunch'));
+      await tester.pumpAndSettle();
+
+      expect(_copyCalls.single.$2, IntakeTypeEntity.extra('Brunch'));
+      expect(find.text('Copied 2 items to Brunch'), findsOneWidget);
+    });
+
+    testWidgets('one copied item reads in the singular', (tester) async {
+      _copyResult = 1;
+      await tester.pumpWidget(lunchSection([lunch.first]));
+      await openPicker(tester);
+
+      await tester.tap(find.text(l10nEn.snackLabel));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Copied 1 item to Snack'), findsOneWidget);
+    });
+
+    testWidgets('cancelling the picker copies nothing', (tester) async {
+      await tester.pumpWidget(lunchSection(lunch));
+      await openPicker(tester);
+
+      await tester.tap(find.text(l10nEn.dialogCancelLabel));
+      await tester.pumpAndSettle();
+
+      expect(_copyCalls, isEmpty);
+      expect(find.byType(SnackBar), findsNothing);
+    });
+
+    testWidgets('a copy a profile switch abandoned shows no confirmation', (
+      tester,
+    ) async {
+      _copyResult = 0;
+      await tester.pumpWidget(lunchSection(lunch));
+      await openPicker(tester);
+
+      await tester.tap(find.text(l10nEn.dinnerLabel));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(SnackBar), findsNothing);
+    });
+
+    testWidgets('a copy that stops partway says so', (tester) async {
+      _copyResult = CopyIntakesToMealException(
+        1,
+        StateError('disk full'),
+        StackTrace.empty,
+      );
+      await tester.pumpWidget(lunchSection(lunch));
+      await openPicker(tester);
+
+      await tester.tap(find.text(l10nEn.dinnerLabel));
+      await tester.pumpAndSettle();
+
+      expect(
+        find.text(l10nEn.copyToMealFailedSnackbar(l10nEn.dinnerLabel)),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('picker options fit a narrow screen at a large font', (
+      tester,
+    ) async {
+      tester.view.physicalSize = const Size(320, 640);
+      tester.view.devicePixelRatio = 1;
+      tester.platformDispatcher.textScaleFactorTestValue = 2;
+      addTearDown(tester.view.reset);
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      await tester.pumpWidget(lunchSection(lunch));
+      expect(tester.takeException(), isNull, reason: 'section');
+      await openMenu(tester);
+      expect(tester.takeException(), isNull, reason: 'menu');
+      await tester.tap(find.text(l10nEn.copyToOtherMealLabel));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull, reason: 'dialog');
     });
   });
 

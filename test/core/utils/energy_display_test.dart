@@ -1,21 +1,25 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:opennutritracker/core/domain/entity/physical_activity_entity.dart';
 import 'package:opennutritracker/core/utils/energy_display.dart';
+import 'package:opennutritracker/core/utils/energy_unit.dart';
 import 'package:opennutritracker/core/utils/energy_unit_provider.dart';
 import 'package:opennutritracker/generated/l10n.dart';
 import 'package:provider/provider.dart';
 
+import '../../helpers/test_l10n.dart';
+
 /// Builds a tree in the given unit and returns what [read] produced in it.
 Future<T> _inUnit<T>(
   WidgetTester tester, {
-  required bool kilojoules,
+  required EnergyUnit unit,
   required T Function(BuildContext context) read,
 }) async {
   late T result;
   await tester.pumpWidget(
     ChangeNotifierProvider(
-      create: (_) => EnergyUnitProvider(usesKilojoules: kilojoules),
+      create: (_) => EnergyUnitProvider(energyUnit: unit),
       child: MaterialApp(
         localizationsDelegates: const [
           S.delegate,
@@ -41,7 +45,7 @@ void main() {
     testWidgets('kcal values round instead of truncating', (tester) async {
       final values = await _inUnit(
         tester,
-        kilojoules: false,
+        unit: EnergyUnit.kcal,
         read: (context) => [
           for (final kcal in [80.85, 14.7, 1839.8, 80.4, 0.0, 0.5])
             EnergyDisplay.formatValue(context, kcal),
@@ -53,7 +57,7 @@ void main() {
     testWidgets('kJ rounds after converting, not before', (tester) async {
       final values = await _inUnit(
         tester,
-        kilojoules: true,
+        unit: EnergyUnit.kJ,
         read: (context) => [
           // 14.7 kcal = 61.5 kJ; 80.85 kcal = 338.3 kJ.
           EnergyDisplay.formatWithUnit(context, 14.7),
@@ -63,10 +67,44 @@ void main() {
       expect(values, ['62 kJ', '338 kJ']);
     });
 
+    testWidgets('Wh rounds after converting, not before', (tester) async {
+      final values = await _inUnit(
+        tester,
+        unit: EnergyUnit.wh,
+        read: (context) => [
+          // 14.7 kcal = 17.08 Wh; 80.85 kcal = 93.97 Wh.
+          EnergyDisplay.formatWithUnit(context, 14.7),
+          EnergyDisplay.formatWithUnit(context, 80.85),
+          EnergyDisplay.unitLabelStatic(context),
+        ],
+      );
+      expect(values, ['17 Wh', '94 Wh', 'Wh']);
+    });
+
+    testWidgets('the Custom activity names the unit its energy is typed in', (
+      tester,
+    ) async {
+      for (final (unit, description) in [
+        (EnergyUnit.kcal, l10nEn.customActivityDescription),
+        (EnergyUnit.kJ, l10nEn.customActivityDescriptionKj),
+        (EnergyUnit.wh, l10nEn.customActivityDescriptionWh),
+      ]) {
+        await tester.pumpWidget(const SizedBox());
+        expect(
+          await _inUnit(
+            tester,
+            unit: unit,
+            read: PhysicalActivityEntity.custom.getDescription,
+          ),
+          description,
+        );
+      }
+    });
+
     testWidgets('formatWithUnit appends the kcal label', (tester) async {
       final value = await _inUnit(
         tester,
-        kilojoules: false,
+        unit: EnergyUnit.kcal,
         read: (context) => EnergyDisplay.formatWithUnit(context, 80.85),
       );
       expect(value, '81 kcal');
@@ -79,7 +117,7 @@ void main() {
       // 80 and 14.
       final value = await _inUnit(
         tester,
-        kilojoules: false,
+        unit: EnergyUnit.kcal,
         read: (context) =>
             EnergyDisplay.formatSumWithUnit(context, [80.4, 14.4]),
       );
@@ -93,7 +131,7 @@ void main() {
       // read 397 kJ.
       final value = await _inUnit(
         tester,
-        kilojoules: true,
+        unit: EnergyUnit.kJ,
         read: (context) =>
             EnergyDisplay.formatSumWithUnit(context, [80.4, 14.4]),
       );
@@ -103,7 +141,7 @@ void main() {
     testWidgets('an empty list totals zero', (tester) async {
       final value = await _inUnit(
         tester,
-        kilojoules: false,
+        unit: EnergyUnit.kcal,
         read: (context) => EnergyDisplay.formatSumWithUnit(context, const []),
       );
       expect(value, '0 kcal');

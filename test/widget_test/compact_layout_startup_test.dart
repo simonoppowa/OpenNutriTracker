@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:opennutritracker/core/domain/entity/app_theme_entity.dart';
 import 'package:opennutritracker/core/presentation/splash_screen.dart';
 import 'package:opennutritracker/core/utils/compact_layout_provider.dart';
+import 'package:opennutritracker/core/utils/energy_unit.dart';
 import 'package:opennutritracker/core/utils/locator.dart';
 import 'package:opennutritracker/core/utils/widget/calorie_widget_writer.dart';
 import 'package:opennutritracker/main.dart';
@@ -22,9 +23,10 @@ void main() {
         true,
         AppThemeEntity.light,
         const Locale('en'),
-        false,
+        EnergyUnit.kcal,
         false,
         null,
+        showEnergyAndMacros: true,
         compactLayout: saved,
       );
       await tester.pump();

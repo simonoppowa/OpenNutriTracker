@@ -23,6 +23,7 @@ import 'package:opennutritracker/core/utils/energy_unit_provider.dart';
 import 'package:opennutritracker/core/utils/locator.dart';
 import 'package:opennutritracker/core/utils/navigation_options.dart';
 import 'package:opennutritracker/core/utils/tracked_day_lock.dart';
+import 'package:opennutritracker/features/add_meal/presentation/log_time.dart';
 import 'package:opennutritracker/features/add_meal/presentation/widgets/quick_add_bottom_sheet.dart';
 import 'package:opennutritracker/features/home/presentation/bloc/home_bloc.dart';
 import 'package:opennutritracker/generated/l10n.dart';
@@ -101,7 +102,9 @@ void main() {
   }
 
   /// Main screen, add-food page and the filled sheet on top, as in the app.
-  Future<void> openFilledSheet(WidgetTester tester) async {
+  /// [logTime] is the add-food screen's, with another day picked than the one
+  /// it was opened for.
+  Future<void> openFilledSheet(WidgetTester tester, {LogTime? logTime}) async {
     tester.view.physicalSize = const Size(360, 640);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
@@ -131,6 +134,7 @@ void main() {
         tester.element(find.text('add page')),
         intakeType: IntakeTypeEntity.lunch,
         day: day,
+        logTime: logTime,
       ),
     );
     await tester.pumpAndSettle();
@@ -208,6 +212,66 @@ void main() {
       });
     }
   }
+
+  group('with another day picked', () {
+    // A Saturday, three days before the day the screen was opened for.
+    final picked = DateTime(2026, 10, 10, 20);
+
+    double kcalOn(String day) => days.get(day)?.caloriesTracked ?? 0;
+
+    for (final (step, fail) in [
+      ('storing the food', () => addIntake.fail = true),
+      ('adding the calories', () => addTrackedDay.failCalories = true),
+      ('adding the macros', () => addTrackedDay.failMacros = true),
+    ]) {
+      for (final before in [0.0, 500.0]) {
+        testWidgets('$step fails: both days keep their totals, and a retry '
+            'counts on the picked one ($before kcal before)', (tester) async {
+          final logTime = LogTime(picked);
+          addTearDown(logTime.dispose);
+          await days.put(
+            '2026-10-14',
+            TrackedDayDBO(day: day, calorieGoal: 2000, caloriesTracked: 900),
+          );
+          if (before > 0) {
+            await days.put(
+              '2026-10-10',
+              TrackedDayDBO(
+                day: DateTime(2026, 10, 10),
+                calorieGoal: 2000,
+                caloriesTracked: before,
+              ),
+            );
+          }
+          await openFilledSheet(tester, logTime: logTime);
+          fail();
+          await tapSubmit(tester);
+
+          expect(inSheet(notSaved).hitTestable(), findsOneWidget);
+          expect(intakes.values, isEmpty);
+          expect(kcalOn('2026-10-14'), 900);
+          expect(kcalOn('2026-10-10'), before);
+
+          await tapSubmit(tester);
+
+          expect(intakes.values.single.dateTime, picked);
+          expect(kcalOn('2026-10-14'), 900);
+          expect(kcalOn('2026-10-10'), before + 350);
+        });
+      }
+    }
+
+    testWidgets('a new row gets the goal of the picked weekday', (
+      tester,
+    ) async {
+      final logTime = LogTime(picked);
+      addTearDown(logTime.dispose);
+      await openFilledSheet(tester, logTime: logTime);
+      await tapSubmit(tester);
+
+      expect(days.get('2026-10-10')!.calorieGoal, 2600);
+    });
+  });
 
   testWidgets('totals that cannot be put back still leave no food behind', (
     tester,
@@ -427,7 +491,7 @@ class _KcalGoal extends Fake implements GetKcalGoalUsecase {
     double? kcalUserAdjustment,
     DateTime? day,
     bool applySchedule = true,
-  }) async => 2000;
+  }) async => day?.weekday == DateTime.saturday ? 2600 : 2000;
 }
 
 class _MacroGoals extends Fake implements GetMacroGoalUsecase {

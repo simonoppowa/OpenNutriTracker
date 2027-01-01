@@ -25,6 +25,7 @@ import 'package:opennutritracker/generated/l10n.dart';
 import 'package:provider/provider.dart';
 
 import '../../helpers/test_l10n.dart';
+import '../../helpers/trends_tiles.dart';
 
 // #1676: while a finger is on a Trends chart, the nearest day's value stays
 // up for the whole drag instead of vanishing between two days.
@@ -64,7 +65,8 @@ DateTime _daysAgo(int days) =>
 /// Every day of the range is logged unless [loggedDaysAgo] names the days
 /// that are.
 Future<void> _pump(
-  WidgetTester tester, {
+  WidgetTester tester,
+  _Chart chart, {
   int rangeDays = 7,
   List<int>? loggedDaysAgo,
   TextDirection textDirection = TextDirection.ltr,
@@ -112,14 +114,15 @@ Future<void> _pump(
           GlobalCupertinoLocalizations.delegate,
         ],
         supportedLocales: S.supportedLocales,
-        home: Directionality(
-          textDirection: textDirection,
-          child: const Scaffold(body: TrendsPage()),
-        ),
+        // Around the navigator, so a page it opens has the direction too.
+        builder: (_, child) =>
+            Directionality(textDirection: textDirection, child: child!),
+        home: const Scaffold(body: TrendsPage()),
       ),
     ),
   );
   await tester.pump();
+  await openTrendsTile(tester, chart.name);
 }
 
 enum _Chart {
@@ -245,37 +248,42 @@ void main() {
         final how = hold ? 'held then dragged' : 'dragged straight away';
 
         testWidgets('7 days, $how: the nearest day stays up', (tester) async {
-          await _pump(tester);
+          await _pump(tester, chart);
           await _dragAcross(tester, chart, hold: hold);
         });
 
         testWidgets('30 days, $how: the nearest day stays up', (tester) async {
-          await _pump(tester, rangeDays: 30);
+          await _pump(tester, chart, rangeDays: 30);
           await _dragAcross(tester, chart, hold: hold);
         });
       }
 
       testWidgets('a year: the nearest day stays up', (tester) async {
-        await _pump(tester, rangeDays: 365);
+        await _pump(tester, chart, rangeDays: 365);
         await _dragAcross(tester, chart, hold: true, step: 7);
       });
 
       testWidgets('right-to-left: the nearest day stays up', (tester) async {
-        await _pump(tester, textDirection: TextDirection.rtl);
+        await _pump(tester, chart, textDirection: TextDirection.rtl);
         await _dragAcross(tester, chart, hold: true);
       });
 
       testWidgets('days without data: the nearest day stays up', (
         tester,
       ) async {
-        await _pump(tester, rangeDays: 30, loggedDaysAgo: [2, 3, 14, 27]);
+        await _pump(
+          tester,
+          chart,
+          rangeDays: 30,
+          loggedDaysAgo: [2, 3, 14, 27],
+        );
         await _dragAcross(tester, chart, hold: true);
       });
 
       testWidgets('a vertical drag on the chart scrolls the page', (
         tester,
       ) async {
-        await _pump(tester, surface: const Size(400, 500));
+        await _pump(tester, chart, surface: const Size(400, 300));
         await tester.scrollUntilVisible(
           _plot(chart),
           100,
@@ -308,12 +316,20 @@ void main() {
     });
   }
 
-  testWidgets('nothing logged: every day reads 0 and the weight card has no '
-      'chart', (tester) async {
-    await _pump(tester, loggedDaysAgo: []);
+  testWidgets('nothing logged: the cards say so instead of drawing a chart', (
+    tester,
+  ) async {
+    await _pump(tester, _Chart.calories, loggedDaysAgo: []);
+    expect(find.byType(LineChart), findsNothing);
+    expect(find.text(l10nEn.trendsNoCaloriesInRange), findsOneWidget);
 
-    expect(find.byType(LineChart), findsNWidgets(2));
-    await _dragAcross(tester, _Chart.calories, hold: true);
-    await _dragAcross(tester, _Chart.water, hold: true);
+    await closeTrendsPage(tester);
+    await openTrendsTile(tester, 'water');
+    expect(find.byType(LineChart), findsNothing);
+    expect(find.text(l10nEn.trendsNoWaterInRange), findsOneWidget);
+
+    await closeTrendsPage(tester);
+    await openTrendsTile(tester, 'weight');
+    expect(find.byType(LineChart), findsNothing);
   });
 }

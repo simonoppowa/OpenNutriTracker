@@ -208,6 +208,25 @@ void main() {
     expect(h.service.settings.pending, isTrue);
   });
 
+  test('what a nutrition export to the health app stores is not a change: '
+      'it is never in the file (#103)', () async {
+    h.service.start();
+    await h.service.chooseFolder();
+    await pumpEventQueue();
+    final before = h.assembled;
+
+    final config = ConfigDataSource(db);
+    await config.setConfigHealthExportEnabled(true);
+    await config.setConfigHealthExportedDay('2026-05-23', 'a/hash@1-2');
+    await config.setConfigHealthExportedDays({'2026-05-22': 'a/hash@0-1'});
+    await config.setConfigHealthLastExportAt(DateTime(2026, 5, 23));
+    await pumpEventQueue();
+
+    expect(h.service.settings.pending, isFalse);
+    await leaveApp();
+    expect(h.assembled, before);
+  });
+
   test('a new weekly weight goal is a change: it is in the goal settings '
       'of the export (#1395)', () async {
     h.service.start();

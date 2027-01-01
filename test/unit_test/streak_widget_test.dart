@@ -209,6 +209,30 @@ void main() {
       expect(updated, [StreakWidgetSnapshot.androidWidgetQualifiedName]);
     });
 
+    test('stores no streak while calories are hidden, and says so in every '
+        'language (#1312)', () async {
+      final store = newStore();
+      await store.writeStreak(snapshot([day(0)]), english);
+
+      await store.writeStreak(const StreakWidgetSnapshot.hidden(), english);
+      expect(stored.keys, [labelsKey]);
+      expect(
+        (jsonDecode(stored[labelsKey]! as String) as Map)['openApp'],
+        english.calorieWidgetHiddenHint,
+      );
+
+      await store.relabel(german);
+      expect(stored.keys, isNot(contains(snapshotKey)));
+      expect(
+        (jsonDecode(stored[labelsKey]! as String) as Map)['openApp'],
+        german.calorieWidgetHiddenHint,
+      );
+
+      await store.writeStreak(snapshot([day(0)]), english);
+      expect(stored[labelsKey], StreakWidgetSnapshot.encodeLabels(english));
+      expect(stored, contains(snapshotKey));
+    });
+
     test('a clear removes the streak and keeps the labels', () async {
       final store = newStore();
       await store.writeStreak(snapshot([day(0)]), german);

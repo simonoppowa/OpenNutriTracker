@@ -205,6 +205,7 @@ Array of intake records:
       "servingUnit": "ml",
       "servingSize": "250 ml",
       "source": "off",               // unknown | custom | off | fdc | recipe
+      // "aiEstimate": true,         // only on an AI estimate, see below
       "nutriments": {
         "energyKcal100": 61.0,
         "carbohydrates100": 4.8,
@@ -235,11 +236,29 @@ Array of intake records:
       "detailed": true,               // see "Where a food comes from" below
       "backendSource": null,          // e.g. "bls", with source "fdc"
       "machineTranslatedName": false,
-      "dataVersion": 1                // see "Micronutrient units" below
+      "dataVersion": 1,               // see "Micronutrient units" below
+      "fixedTotals": null             // true only on a Quick Add without a weight; see below
     }
   }
 ]
 ```
+
+#### AI estimates
+
+A food no database has can be logged with the calories and macros an AI model
+estimated for it
+([#1640](https://github.com/simonoppowa/OpenNutriTracker/issues/1640)). Such a
+meal has `"source": "unknown"` and `"aiEstimate": true`; the key is absent on
+every other meal. It is a key of its own because builds from before it refuse
+the whole file over a `source` they do not know, and ignore an unknown key. They
+import the entry and its numbers without the mark. In the CSV the mark is
+`aiEstimate` in `meal_source`, which those builds read as `unknown`.
+
+Only energy, carbohydrates, fat and protein are ever set on an estimate. The
+other nutriments are `null`, meaning unknown. An estimate of a food the user
+only counted has `servingQuantity` `100` and `servingUnit` `gml` as placeholders
+for one serving of unknown weight: its `*100` values are per serving, and
+`amount` is 100 per serving.
 
 #### Custom foods without a weight
 
@@ -305,6 +324,18 @@ launch after the upgrade — the diary, the Open Food Facts cache, the saved
 custom meals and the recipe library. The app itself never saves an `off`
 product for reuse, so the saved custom meals are covered, on the device and on
 import, for completeness rather than for a known row.
+
+#### Quick Add without a weight
+
+A Quick Add entry saved without a weight
+([#705](https://github.com/simonoppowa/OpenNutriTracker/issues/705)) holds
+the totals the user typed as per-100 values, logged at `amount: 100`, and
+its meal carries `"fixedTotals": true` (`meal_fixed_totals` = `true` in the
+CSV). The app then shows it without a weight and does not let its amount
+be changed. The field is absent or `null` everywhere else, including on
+Quick Add entries saved before it existed, which keep showing 100 g/ml. A
+Quick Add saved with a weight is an ordinary entry: per-100 values and the
+real weight as its `amount`.
 
 #### Foods from a pasted JSON import
 
@@ -808,7 +839,7 @@ Header lookup is case-insensitive.
 | `meal_code`                     | string | no       | Barcode / FDC ID; empty for custom foods.      |
 | `meal_name`                     | string | no       |                                                |
 | `meal_brands`                   | string | no       |                                                |
-| `meal_source`                   | enum   | no       | `unknown` / `custom` / `off` / `fdc` / `recipe`. |
+| `meal_source`                   | enum   | no       | `unknown` / `custom` / `off` / `fdc` / `recipe` / `aiEstimate` ([AI estimates](#ai-estimates)). |
 | `meal_quantity`                 | string | no       | e.g. `100`. Written with a decimal point, never a comma (#1476). |
 | `meal_unit`                     | string | no       | e.g. `g`.                                      |
 | `meal_serving_quantity`         | number | no       |                                                |
@@ -847,6 +878,7 @@ Header lookup is case-insensitive.
 | `meal_backend_source`           | string | no       | `backendSource` in the JSON, e.g. `bls`.       |
 | `meal_machine_translated_name`  | flag   | no       | `machineTranslatedName` in the JSON.           |
 | `extra_meal`                    | string | no       | Empty for the four usual meals. See [Extra meals](#extra-meals). |
+| `meal_fixed_totals`             | string | no       | `true` on a Quick Add saved without a weight, empty otherwise. See [Quick Add without a weight](#quick-add-without-a-weight). |
 
 ### `user_activity.csv`
 
@@ -895,6 +927,10 @@ zip and JSON file, not only for its own. When an app reports a generic type
 (`application/octet-stream` or `text/plain`), OpenNutriTracker is offered only
 if the file's address ends in `.zip` or `.json`, which many download lists do not
 include.
+
+OpenNutriTracker is also offered under "Share" for text and `.json` files. Shared
+text has to be the JSON itself, without words around it, and gets the same dialog;
+anything else is refused.
 
 Files up to 100 MB can be opened this way (10 MB for `.json`), and a `.zip` may
 unpack to at most 200 MB. Larger ones can still be imported from Settings.
