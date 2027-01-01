@@ -3,7 +3,16 @@ import 'dart:math';
 import 'package:auto_size_text/auto_size_text.dart';
 import 'package:flutter/material.dart';
 import 'package:logging/logging.dart';
+import 'package:opennutritracker/core/data/repository/intake_repository.dart';
+import 'package:opennutritracker/core/domain/entity/config_entity.dart';
+import 'package:opennutritracker/core/domain/entity/extra_meal_section.dart';
+import 'package:opennutritracker/core/domain/entity/intake_entity.dart';
+import 'package:opennutritracker/core/domain/entity/intake_type_entity.dart';
+import 'package:opennutritracker/core/domain/usecase/get_config_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/hide_recent_meal_usecase.dart';
+import 'package:opennutritracker/core/presentation/widgets/copy_dialog.dart';
+import 'package:opennutritracker/core/utils/calc/day_boundary_calc.dart';
+import 'package:opennutritracker/features/add_meal/presentation/widgets/yesterday_foods_dialog.dart';
 import 'package:opennutritracker/core/presentation/widgets/empty_hint.dart';
 import 'package:opennutritracker/core/presentation/widgets/error_dialog.dart';
 import 'package:opennutritracker/core/styles/app_palette.dart';
@@ -167,7 +176,7 @@ class _AddMealScreenState extends State<AddMealScreen> {
       listenable: _logTray,
       builder: (context, _) => PopScope(
         // Leaving with items on the list would drop them without a word.
-        canPop: _logTray.isEmpty,
+        canPop: _logTray.isEmpty && !_logging,
         onPopInvokedWithResult: (didPop, _) {
           if (!didPop && !_logging) _confirmDiscardTray();
         },
@@ -266,6 +275,25 @@ class _AddMealScreenState extends State<AddMealScreen> {
                               setState(() => _describeOpen = !_describeOpen),
                           describeOpen: _describeOpen,
                           showAi: !_aiHidden,
+                        ),
+                        BlocBuilder<AddMealBloc, AddMealState>(
+                          bloc: _addMealBloc,
+                          builder: (context, state) =>
+                              state is AddMealLoadedState &&
+                                  _isToday(state.dayStartOffsetMinutes)
+                              ? Semantics(
+                                  identifier: 'add-meal-reuse-yesterday',
+                                  child: TextButton.icon(
+                                    onPressed: _logging
+                                        ? null
+                                        : _reuseYesterday,
+                                    icon: const Icon(Icons.history_rounded),
+                                    label: Text(
+                                      S.of(context).reuseYesterdayLabel,
+                                    ),
+                                  ),
+                                )
+                              : const SizedBox.shrink(),
                         ),
                         if (_describeOpen) ...[
                           const SizedBox(height: Dimens.spacing12),
@@ -1358,6 +1386,125 @@ class _AddMealScreenState extends State<AddMealScreen> {
     if (mounted && _logTray.length > before && _describeOpen) {
       setState(() => _describeOpen = false);
     }
+  }
+
+  /// Whether this screen adds to today, with days that start
+  /// [dayStartOffsetMinutes] after midnight.
+  bool _isToday(int dayStartOffsetMinutes) =>
+      DayBoundaryCalc.isMomentInLogicalDayMinutes(
+        DayBoundaryCalc.currentLogicalDayMinutes(dayStartOffsetMinutes),
+        _day,
+        dayStartOffsetMinutes,
+      );
+
+  /// Copies foods of yesterday into a meal of today: all that were picked, or
+  /// none.
+  Future<void> _reuseYesterday() async {
+    // The profile the foods belong to, before the dialogs give a profile
+    // switch the chance to land.
+    final startedOn = ProfileStamp.now();
+    final messenger = ScaffoldMessenger.of(context);
+    final s = S.of(context);
+    void report(String message) =>
+        messenger.showSnackBar(SnackBar(content: Text(message)));
+    setState(() => _logging = true);
+    try {
+      final config = await locator<GetConfigUsecase>().getConfig();
+      // The day can have passed since the button was drawn; this hides it.
+      if (!mounted || !_isToday(config.dayStartOffsetTotalMinutes)) return;
+      final day = _day;
+      final today = DayBoundaryCalc.currentLogicalDayMinutes(
+        config.dayStartOffsetTotalMinutes,
+      );
+      // Calendar arithmetic, not 24 hours: yesterday can span a DST change.
+      final yesterday = DateTime(today.year, today.month, today.day - 1);
+      final intakes = await _intakesOf(yesterday, config);
+      if (!mounted) return;
+      final selected = await showDialog<List<IntakeEntity>>(
+        context: context,
+        builder: (_) => YesterdayFoodsDialog(
+          day: yesterday,
+          intakes: intakes,
+          usesImperialUnits: config.usesImperialFoodUnits,
+        ),
+      );
+      if (selected == null || selected.isEmpty || !mounted) return;
+      final destination = await showDialog<AddMealType>(
+        context: context,
+        builder: (_) => CopyDialog(
+          initialValue: _mealType,
+          destinationDay: today,
+          extraMealTypes: [
+            for (final name in config.extraMeals)
+              AddMealType(IntakeTypeEntity.extra(name)),
+          ],
+        ),
+      );
+      if (destination == null || !mounted) return;
+      await _copyToToday(selected, destination, day, startedOn, report, s);
+    } catch (error, stackTrace) {
+      _log.warning('Reading the foods of yesterday failed', error, stackTrace);
+      report(s.reuseYesterdayLoadFailedLabel);
+    } finally {
+      if (mounted) setState(() => _logging = false);
+    }
+  }
+
+  /// What was logged on [day] by meal, the extra meals (#1562) after the four
+  /// usual ones.
+  Future<Map<AddMealType, List<IntakeEntity>>> _intakesOf(
+    DateTime day,
+    ConfigEntity config,
+  ) async {
+    final repository = locator<IntakeRepository>();
+    final extraMeals = ExtraMealSection.build(
+      configured: config.extraMeals,
+      dayIntakes: await repository.getExtraMealIntakesByDate(
+        day,
+        dayStartOffsetHours: config.dayStartOffsetHours,
+        dayStartOffsetMinutes: config.dayStartOffsetMinutes,
+      ),
+    );
+    return {
+      for (final type in AddMealType.values)
+        type: await repository.getIntakeByDateAndType(
+          type.getIntakeType(),
+          day,
+          dayStartOffsetHours: config.dayStartOffsetHours,
+          dayStartOffsetMinutes: config.dayStartOffsetMinutes,
+        ),
+      for (final meal in extraMeals) AddMealType(meal.type): meal.intakes,
+    };
+  }
+
+  Future<void> _copyToToday(
+    List<IntakeEntity> intakes,
+    AddMealType destination,
+    DateTime day,
+    ProfileStamp startedOn,
+    void Function(String message) report,
+    S s,
+  ) async {
+    var stored = false;
+    try {
+      stored = await locator<MealDetailBloc>().copyIntakes(
+        intakes,
+        destination.getIntakeType(),
+        day,
+        startedOn: startedOn,
+      );
+      report(
+        stored ? s.infoAddedIntakeLabel : s.infoIntakeProfileChangedLabel,
+      );
+    } catch (error, stackTrace) {
+      _log.severe('Copying the foods of yesterday failed', error, stackTrace);
+      // Some of the copies are still there.
+      stored = error is CopyNotUndoneException;
+      report(
+        stored ? s.copyToProfileFailedSnackbar : s.infoIntakeNotSavedLabel,
+      );
+    }
+    _refreshLoggedDays(stored ? intakes.length : 0);
   }
 
   void _onQuickAddPressed() {

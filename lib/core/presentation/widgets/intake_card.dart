@@ -43,6 +43,7 @@ class IntakeCard extends StatelessWidget {
   final IntakeEntity intake;
   final Function(BuildContext, IntakeEntity)? onItemLongPressed;
   final Function(BuildContext, IntakeEntity, bool)? onItemTapped;
+  final VoidCallback? onDelete;
   final VoidCallback? onShare;
 
   /// Adds one serving, or takes one off. The buttons show only when this is
@@ -61,6 +62,7 @@ class IntakeCard extends StatelessWidget {
     required this.intake,
     this.onItemLongPressed,
     this.onItemTapped,
+    this.onDelete,
     this.onShare,
     this.onServingStep,
     this.onSplitRecipe,
@@ -240,7 +242,7 @@ class IntakeCard extends StatelessWidget {
                     ],
                   ),
                 ),
-                if (onShare != null)
+                if (onDelete != null || onShare != null)
                   Semantics(
                     identifier: 'intake-item-menu',
                     container: true,
@@ -250,7 +252,7 @@ class IntakeCard extends StatelessWidget {
                         color: palette.textMuted,
                       ),
                       shape: Dimens.shapeM,
-                      itemBuilder: (_) {
+                      itemBuilder: (menuContext) {
                         // The row goes away if the list reloads while the
                         // menu is open. The navigator stays.
                         final navigator = Navigator.of(context);
@@ -266,19 +268,32 @@ class IntakeCard extends StatelessWidget {
                               child: Text(s.nutritionInfoLabel),
                             ),
                           ),
-                          PopupMenuItem<void>(
-                            onTap: onShare,
-                            child: Semantics(
-                              identifier: 'intake-share-food',
-                              child: Text(s.shareFoodLabel),
+                          if (onShare != null)
+                            PopupMenuItem<void>(
+                              onTap: onShare,
+                              child: Semantics(
+                                identifier: 'intake-share-food',
+                                child: Text(s.shareFoodLabel),
+                              ),
                             ),
-                          ),
                           if (onSplitRecipe != null)
                             PopupMenuItem<void>(
                               onTap: onSplitRecipe,
                               child: Semantics(
                                 identifier: 'intake-split-recipe',
                                 child: Text(s.splitRecipeLabel),
+                              ),
+                            ),
+                          if (onDelete != null)
+                            PopupMenuItem<void>(
+                              onTap: onDelete,
+                              child: Semantics(
+                                identifier: 'intake-delete-food',
+                                child: Text(
+                                  MaterialLocalizations.of(
+                                    menuContext,
+                                  ).deleteButtonTooltip,
+                                ),
                               ),
                             ),
                         ];
