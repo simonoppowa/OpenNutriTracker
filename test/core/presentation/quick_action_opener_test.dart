@@ -16,6 +16,7 @@ import 'package:opennutritracker/core/utils/quick_action/quick_action.dart';
 import 'package:opennutritracker/core/utils/quick_action/quick_action_base_route.dart';
 import 'package:opennutritracker/features/add_meal/presentation/add_meal_screen.dart';
 import 'package:opennutritracker/features/add_meal/presentation/add_meal_type.dart';
+import 'package:opennutritracker/features/add_meal/presentation/log_time.dart';
 import 'package:opennutritracker/features/home/presentation/widgets/log_water_dialog.dart';
 import 'package:opennutritracker/features/profile/presentation/widgets/set_weight_dialog.dart';
 import 'package:opennutritracker/features/scanner/scanner_screen.dart';
@@ -544,6 +545,57 @@ void main() {
         expect(args.intakeTypeEntity, meal.getIntakeType());
       });
     }
+  });
+
+  group('a screen with another day picked since', () {
+    final now = DateTime.now();
+    final yesterday = DateTime(now.year, now.month, now.day - 1, 12);
+    final meal = AddMealExtension.fromIntakeTypeEntity(
+      MealTypeSuggester.suggestFromTime(now),
+    );
+
+    testWidgets('does not take the food for now', (tester) async {
+      final navigator = await pumpApp(tester);
+      final arguments = AddMealScreenArguments(meal, now);
+      navigator.pushNamed(NavigationOptions.addMealRoute, arguments: arguments);
+      await tester.pumpAndSettle();
+      arguments.logTime.value = yesterday;
+      await tapWidget(tester, 'food');
+      expect(stack(navigator), ['main', 'addMeal', 'addMeal']);
+    });
+
+    testWidgets('takes the food once it is today', (tester) async {
+      final navigator = await pumpApp(tester);
+      final arguments = AddMealScreenArguments(meal, yesterday);
+      navigator.pushNamed(NavigationOptions.addMealRoute, arguments: arguments);
+      await tester.pumpAndSettle();
+      arguments.logTime.value = now;
+      await tapWidget(tester, 'food');
+      expect(stack(navigator), ['main', 'addMeal']);
+    });
+
+    testWidgets('does not take the scan for now', (tester) async {
+      final navigator = await pumpApp(tester);
+      final logTime = LogTime(yesterday);
+      addTearDown(logTime.dispose);
+      navigator.pushNamed(
+        NavigationOptions.scannerRoute,
+        arguments: ScannerScreenArguments(
+          now,
+          meal.getIntakeType(),
+          logTime: logTime,
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tapWidget(tester, 'scan');
+      final args =
+          ModalRoute.of(
+                tester.element(find.byType(_Camera)),
+              )!.settings.arguments!
+              as ScannerScreenArguments;
+      expect(args.logTime, isNull);
+      expect(DateUtils.isSameDay(args.day, DateTime.now()), isTrue);
+    });
   });
 
   group('one button after the other', () {

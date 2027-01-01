@@ -228,7 +228,10 @@ class _FakeDeleteAll extends Fake implements DeleteAllUserDataUsecase {
   final _Profiles _profiles;
 
   @override
-  Future<void> deleteAll() async => _profiles.wiped.add(_profiles.activeId);
+  Future<bool> deleteAll() async {
+    _profiles.wiped.add(_profiles.activeId);
+    return true;
+  }
 }
 
 class _FakeReminderScheduler extends Fake implements DailyReminderScheduler {

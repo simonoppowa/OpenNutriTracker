@@ -226,7 +226,7 @@ void main() {
     tester,
   ) async {
     await _pump(tester, _run(119, 0));
-    for (final range in ['7d', '30d', '90d', l10nEn.allItemsLabel]) {
+    for (final range in ['1W', '1M', '3M', '6M', '1Y', l10nEn.allItemsLabel]) {
       await tester.tap(find.text(range));
       await tester.pumpAndSettle();
       _expectStreak(tester, 120, best: 120, reason: range);
@@ -235,7 +235,7 @@ void main() {
 
   testWidgets('a gap outside the range ends the streak', (tester) async {
     await _pump(tester, [..._run(60, 21), ..._run(19, 0)]);
-    for (final range in ['7d', '30d', '90d', l10nEn.allItemsLabel]) {
+    for (final range in ['1W', '1M', '3M', '6M', '1Y', l10nEn.allItemsLabel]) {
       await tester.tap(find.text(range));
       await tester.pumpAndSettle();
       _expectStreak(tester, 20, best: 40, reason: range);
@@ -313,7 +313,14 @@ void main() {
       tester,
     ) async {
       await _pump(tester, missedTheTenth, restDays: true);
-      for (final range in ['7d', '30d', '90d', l10nEn.allItemsLabel]) {
+      for (final range in [
+        '1W',
+        '1M',
+        '3M',
+        '6M',
+        '1Y',
+        l10nEn.allItemsLabel,
+      ]) {
         await tester.tap(find.text(range));
         await tester.pumpAndSettle();
         _expectStreak(tester, 14, best: 14, reason: range);
@@ -324,6 +331,36 @@ void main() {
       await tester.tap(find.bySemanticsIdentifier('trends-streak-info'));
       await tester.pumpAndSettle();
       expect(find.text(l10nEn.dayRatingRestDays(7, 2)), findsOneWidget);
+    });
+
+    testWidgets('rest days outside the range count as those inside it', (
+      tester,
+    ) async {
+      // Without food 300, 100 and 4 days ago.
+      await _pump(tester, [
+        ..._run(400, 301),
+        ..._run(299, 101),
+        ..._run(99, 5),
+        ..._run(3, 0),
+      ], restDays: true);
+      for (final range in [
+        '1W',
+        '1M',
+        '3M',
+        '6M',
+        '1Y',
+        l10nEn.allItemsLabel,
+      ]) {
+        await tester.tap(find.text(range));
+        await tester.pumpAndSettle();
+        _expectStreak(tester, 398, best: 398, reason: range);
+        expect(find.text(saved(1)), findsOneWidget, reason: range);
+        expect(
+          find.text(l10nEn.trendsLastRestDayLabel('Jun 11, 2026')),
+          findsOneWidget,
+          reason: range,
+        );
+      }
     });
 
     testWidgets('today, not logged yet, uses none', (tester) async {

@@ -23,8 +23,6 @@
       }
     }
   },
-  "foodSourcesAlwaysEnabledLabel": "常に有効",
-  "foodSourcesHelpText": "以下のデータベースから食品を検索します。商品検索とバーコード検索に使うOpen Food Factsは常に有効です。",
   "machineTranslatedNameHint": "自動翻訳された名称です",
   "measureUnitBar": "{count, plural, one{本} other{本}}",
   "@measureUnitBar": {
@@ -671,17 +669,6 @@
     }
   },
   "onboardingGoalSuggestedBadge": "おすすめ",
-  "onboardingGoalSuggestionBmi": "BMIは{bmi}で、WHOの分類では「{status}」に該当します。",
-  "@onboardingGoalSuggestionBmi": {
-    "placeholders": {
-      "bmi": {
-        "type": "String"
-      },
-      "status": {
-        "type": "String"
-      }
-    }
-  },
   "onboardingGoalSuggestionTarget": "入力した目標体重に基づく提案です。",
   "onboardingHeightExampleHintCm": "例：170",
   "onboardingHeightExampleHintFt": "例：5.8",
@@ -1715,7 +1702,6 @@
   "logTrayEditAmountLabel": "分量を変更",
   "logTrayAddedLabel": "リストに追加しました。",
   "logTrayLogFailedLabel": "食品を記録できませんでした。もう一度お試しください。",
-  "settingsHealthSyncSubtitle": "ワークアウトを取り込む",
   "healthSyncAutoImportLabel": "{platform}からワークアウトを自動で取り込む",
   "@healthSyncAutoImportLabel": {
     "placeholders": {
@@ -1786,14 +1772,6 @@
   },
   "healthSyncDisclosureBodyFatAddendum": "OpenNutriTrackerは、{platform}に記録された最新の体脂肪率も読み取ります。この値をもとに、おすすめの加算率を提案します。",
   "@healthSyncDisclosureBodyFatAddendum": {
-    "placeholders": {
-      "platform": {
-        "type": "String"
-      }
-    }
-  },
-  "healthSyncDisclosureFooter": "{platform}への書き込みや外部への送信は行いません。データはこの端末にのみ保存されます。\n\nこの機能はいつでもオフにできます。オフにすると、それ以降はデータを読み取りません。",
-  "@healthSyncDisclosureFooter": {
     "placeholders": {
       "platform": {
         "type": "String"

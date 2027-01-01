@@ -38,6 +38,7 @@ import 'package:opennutritracker/features/home/presentation/bloc/home_bloc.dart'
 import 'package:opennutritracker/features/meal_detail/meal_detail_screen.dart';
 import 'package:opennutritracker/features/meal_detail/presentation/bloc/meal_detail_bloc.dart';
 import 'package:opennutritracker/features/meal_detail/presentation/widgets/meal_detail_bottom_sheet.dart';
+import 'package:opennutritracker/features/meal_detail/presentation/widgets/off_disclaimer.dart';
 import 'package:opennutritracker/generated/l10n.dart';
 import 'package:provider/provider.dart';
 
@@ -90,11 +91,13 @@ void main() {
   final logged = <IntakeEntity>[];
   late _FakeProductsRepository products;
   late _FakeRemoteSearchCache cache;
+  late _FakeCustomMealDataSource library;
 
   setUp(() {
     logged.clear();
     products = _FakeProductsRepository();
     cache = _FakeRemoteSearchCache();
+    library = _FakeCustomMealDataSource();
     getIt.registerFactory<MealDetailBloc>(
       () => MealDetailBloc(
         _FakeAddIntakeUsecase(logged),
@@ -109,7 +112,7 @@ void main() {
     getIt.registerFactory<EditMealBloc>(
       () => EditMealBloc(
         _FakeGetConfigUsecase(),
-        _FakeCustomMealDataSource(),
+        library,
         _FakeConfigRepository(),
         _FakeFavouriteMealRepository(),
         _FakeIntakeRepository(),
@@ -227,6 +230,11 @@ void main() {
       await pumpDetail(tester, open());
       await correctAndSave(tester);
       expectTyped(shown(tester));
+      // "Save for next time" is ticked, so it is one of the user's foods now.
+      final saved = MealEntity.fromMealDBO(library.saved.single);
+      expect(saved.source, MealSourceEntity.custom);
+      expect(saved.code, open().code);
+      expectTyped(saved);
 
       await tester.tap(find.widgetWithText(FilledButton, l10nEn.addLabel));
       await tester.pumpAndSettle();
@@ -257,6 +265,52 @@ void main() {
       ),
       findsOneWidget,
     );
+    expect(find.text(l10nEn.additionalInfoLabelFDC), findsNothing);
+  });
+
+  for (final (origin, url) in [
+    ('with a link', 'https://world.openfoodfacts.org/product/4061458245067'),
+    ('without one', null),
+  ]) {
+    testWidgets('a saved Open Food Facts food $origin still credits it', (
+      tester,
+    ) async {
+      final product = OFFProductDTO.fromJson({
+        'code': '4061458245067',
+        'product_name': 'Speiseröhre',
+        'url': url,
+        'nutriments': const <String, dynamic>{},
+      });
+      await pumpDetail(
+        tester,
+        MealEntity.fromOFFProduct(product, detailed: true),
+      );
+      await correctAndSave(tester);
+
+      expect(shown(tester).source, MealSourceEntity.custom);
+      expect(find.byType(OffDisclaimer), findsOneWidget);
+    });
+  }
+
+  testWidgets('a food made from scratch credits no database', (tester) async {
+    await pumpDetail(
+      tester,
+      MealEntity(
+        code: '3f2b8c1e-0000-4000-8000-000000000000',
+        name: 'Soup',
+        url: null,
+        mealQuantity: '100',
+        mealUnit: 'g',
+        servingQuantity: null,
+        servingUnit: null,
+        servingSize: null,
+        nutriments: _fullRecord().nutriments,
+        source: MealSourceEntity.custom,
+      ),
+    );
+    await correctAndSave(tester);
+
+    expect(find.byType(OffDisclaimer), findsNothing);
     expect(find.text(l10nEn.additionalInfoLabelFDC), findsNothing);
   });
 
@@ -334,10 +388,23 @@ class _FakeConfigRepository extends Fake implements ConfigRepository {
       CustomMealFormMode.advanced.name;
 }
 
-class _FakeCustomMealDataSource extends Fake implements CustomMealDataSource {}
+class _FakeCustomMealDataSource extends Fake implements CustomMealDataSource {
+  final saved = <MealDBO>[];
+
+  @override
+  List<MealDBO> getAllCustomMeals() => saved;
+
+  @override
+  Future<void> saveCustomMeal(MealDBO meal, {MealDBO? previous}) async => saved
+    ..removeWhere((other) => other.code == meal.code)
+    ..add(meal);
+}
 
 class _FakeFavouriteMealRepository extends Fake
-    implements FavouriteMealRepository {}
+    implements FavouriteMealRepository {
+  @override
+  Future<void> moveFavourite(MealEntity previous, MealEntity updated) async {}
+}
 
 class _FakeIntakeRepository extends Fake implements IntakeRepository {}
 

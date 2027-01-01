@@ -17,6 +17,7 @@ import 'package:opennutritracker/core/domain/usecase/set_day_boundary_usecase.da
 import 'package:opennutritracker/core/utils/app_const.dart';
 import 'package:opennutritracker/core/utils/calc/day_boundary_calc.dart';
 import 'package:opennutritracker/core/utils/calc/macro_calc.dart';
+import 'package:opennutritracker/core/utils/energy_unit.dart';
 import 'package:opennutritracker/core/utils/tracked_day_lock.dart';
 import 'package:sentry_flutter/sentry_flutter.dart';
 
@@ -84,7 +85,7 @@ class SettingsBloc extends Bloc<SettingsEvent, SettingsState> {
           offCacheCount: offCacheCount,
           offCacheSizeBytes: offCacheSizeBytes,
           showMicronutrients: userConfig.showMicronutrients,
-          usesKilojoules: userConfig.usesKilojoules,
+          energyUnit: userConfig.energyUnit,
           dayStartOffsetHours: userConfig.dayStartOffsetHours,
           dayStartOffsetMinutes: userConfig.dayStartOffsetMinutes,
           useMaterialYou: userConfig.useMaterialYou,
@@ -170,6 +171,10 @@ class SettingsBloc extends Bloc<SettingsEvent, SettingsState> {
     return _addConfigUsecase.setConfigHealthWorkoutKcalMultiplier(multiplier);
   }
 
+  Future<void> setHealthExportEnabled(bool enabled) {
+    return _addConfigUsecase.setConfigHealthExportEnabled(enabled);
+  }
+
   Future<void> setShowMealMacros(bool showMealMacros) {
     return _addConfigUsecase.setConfigShowMealMacros(showMealMacros);
   }
@@ -193,8 +198,8 @@ class SettingsBloc extends Bloc<SettingsEvent, SettingsState> {
     return _addConfigUsecase.setConfigShowMicronutrients(show);
   }
 
-  Future<void> setUsesKilojoules(bool usesKilojoules) {
-    return _addConfigUsecase.setConfigUsesKilojoules(usesKilojoules);
+  Future<void> setEnergyUnit(EnergyUnit energyUnit) {
+    return _addConfigUsecase.setConfigEnergyUnit(energyUnit);
   }
 
   Future<void> setDefaultToRawFoodUnits(bool value) {

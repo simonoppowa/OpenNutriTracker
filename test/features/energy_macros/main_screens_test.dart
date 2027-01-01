@@ -18,6 +18,7 @@ import 'package:opennutritracker/core/domain/entity/user_entity.dart';
 import 'package:opennutritracker/core/domain/entity/user_gender_entity.dart';
 import 'package:opennutritracker/core/domain/usecase/add_intake_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/add_tracked_day_usecase.dart';
+import 'package:opennutritracker/core/domain/usecase/export_diary_to_health_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_config_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_intake_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_kcal_goal_usecase.dart';
@@ -53,8 +54,10 @@ import '../../fixture/physical_activity_entity_fixtures.dart';
 import '../../fixture/user_entity_fixtures.dart';
 import '../../helpers/fake_favourites.dart';
 import '../../helpers/fake_kept_barcodes.dart';
+import '../../helpers/no_health_export.dart';
 import '../../helpers/shown_text.dart';
 import '../../helpers/test_l10n.dart';
+import '../../helpers/trends_tiles.dart';
 
 /// #1312: with "Show calories and macros" off, no main screen says an
 /// energy, carb or fat figure, in text or to a screen reader. With it on,
@@ -351,6 +354,7 @@ void main() {
       ..registerSingleton<ActivityDetailBloc>(_ActivityDetailBloc())
       ..registerFactory<FastingBloc>(_FastingBloc.new)
       ..registerSingleton<ImportWorkoutsUsecase>(_ImportWorkouts())
+      ..registerSingleton<ExportDiaryToHealthUsecase>(NoHealthExport())
       ..registerSingleton<TrendsBloc>(_TrendsBloc())
       ..registerSingleton<GetConfigUsecase>(_GetConfig())
       ..registerSingleton<GetIntakeUsecase>(_GetIntake())
@@ -485,10 +489,49 @@ void main() {
     });
   });
 
+  for (final metric in ['macros', 'nutrients', 'water', 'weight']) {
+    testWidgets('the Trends page of $metric says no energy, carbs or fat when '
+        'off', (tester) async {
+      await pump(tester, const Scaffold(body: TrendsPage()), shown: false);
+      expect(trendsTile('calories'), findsNothing);
+
+      await openTrendsTile(tester, metric);
+      expectNoEnergyOrMacros(tester);
+      if (metric == 'macros') {
+        expect(find.text(l10nEn.proteinLabel), findsOneWidget);
+      }
+    });
+  }
+
+  for (final metric in ['calories', 'macros', 'nutrients']) {
+    testWidgets('switching the setting off empties an open Trends page of '
+        '$metric too', (tester) async {
+      final visibility = EnergyMacrosVisibilityProvider(shown: true);
+      addTearDown(visibility.dispose);
+      await pump(
+        tester,
+        const Scaffold(body: TrendsPage()),
+        shown: null,
+        visibility: visibility,
+      );
+      await openTrendsTile(tester, metric);
+      expectEnergyOrMacros(tester);
+
+      visibility.update(false);
+      await settle(tester);
+      expectNoEnergyOrMacros(
+        tester,
+        // Only the page's own title is left of it.
+        allowed: [if (metric == 'calories') l10nEn.trendsCaloriesLabel],
+      );
+    });
+  }
+
   testWidgets('the Trends nutrient menu offers what is left, no carbs or fat', (
     tester,
   ) async {
     await pump(tester, const Scaffold(body: TrendsPage()), shown: false);
+    await openTrendsTile(tester, 'nutrients');
 
     final menu = tester.widget<DropdownButton<TrendsNutrient>>(
       find.byType(DropdownButton<TrendsNutrient>),

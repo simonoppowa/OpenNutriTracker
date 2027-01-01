@@ -10,6 +10,7 @@ import 'package:opennutritracker/core/domain/entity/app_theme_entity.dart';
 import 'package:opennutritracker/core/domain/entity/config_entity.dart';
 import 'package:opennutritracker/core/domain/entity/intake_type_entity.dart';
 import 'package:opennutritracker/core/domain/usecase/get_config_usecase.dart';
+import 'package:opennutritracker/core/utils/energy_unit.dart';
 import 'package:opennutritracker/core/utils/energy_unit_provider.dart';
 import 'package:opennutritracker/features/add_meal/domain/entity/meal_entity.dart';
 import 'package:opennutritracker/features/add_meal/domain/entity/meal_nutriments_entity.dart';
@@ -685,7 +686,7 @@ void main() {
       await chooseTotal(tester);
       await enterFood(tester, pack: '500', energy: '1200');
 
-      energyUnit.updateUsesKilojoules(true);
+      energyUnit.updateEnergyUnit(EnergyUnit.kJ);
       await tester.pumpAndSettle();
       final saved = await save(tester);
 

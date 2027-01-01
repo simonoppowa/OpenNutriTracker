@@ -78,6 +78,10 @@ class ConfigDBOAdapter extends TypeAdapter<ConfigDBO> {
         showEnergyAndMacros: fields[64] as bool?,
         dailyTotalsEnabled: fields[74] as bool?,
         dailyTotalsState: (fields[75] as Map?)?.cast<String, String>(),
+        healthExportEnabled: fields[52] as bool?,
+        healthLastExportAt: fields[53] as DateTime?,
+        healthExportedDays: (fields[54] as Map?)?.cast<String, String>(),
+        energyUnitIndex: (fields[79] as num?)?.toInt(),
         streakRestDays: fields[88] as bool?,
       )
       ..userCarbGoalPct = (fields[6] as num?)?.toDouble()
@@ -88,7 +92,7 @@ class ConfigDBOAdapter extends TypeAdapter<ConfigDBO> {
   @override
   void write(BinaryWriter writer, ConfigDBO obj) {
     writer
-      ..writeByte(65)
+      ..writeByte(69)
       ..writeByte(0)
       ..write(obj.hasAcceptedDisclaimer)
       ..writeByte(1)
@@ -187,6 +191,12 @@ class ConfigDBOAdapter extends TypeAdapter<ConfigDBO> {
       ..write(obj.userFatGoalGrams)
       ..writeByte(48)
       ..write(obj.userNutrientGoals)
+      ..writeByte(52)
+      ..write(obj.healthExportEnabled)
+      ..writeByte(53)
+      ..write(obj.healthLastExportAt)
+      ..writeByte(54)
+      ..write(obj.healthExportedDays)
       ..writeByte(55)
       ..write(obj.showMealKcalTargets)
       ..writeByte(56)
@@ -217,6 +227,8 @@ class ConfigDBOAdapter extends TypeAdapter<ConfigDBO> {
       ..write(obj.dailyTotalsState)
       ..writeByte(76)
       ..write(obj.customTrackersEnabled)
+      ..writeByte(79)
+      ..write(obj.energyUnitIndex)
       ..writeByte(88)
       ..write(obj.streakRestDays);
   }
@@ -327,6 +339,15 @@ ConfigDBO _$ConfigDBOFromJson(Map<String, dynamic> json) =>
         dailyTotalsEnabled: json['dailyTotalsEnabled'] as bool?,
         dailyTotalsState: (json['dailyTotalsState'] as Map<String, dynamic>?)
             ?.map((k, e) => MapEntry(k, e as String)),
+        healthExportEnabled: json['healthExportEnabled'] as bool?,
+        healthLastExportAt: json['healthLastExportAt'] == null
+            ? null
+            : DateTime.parse(json['healthLastExportAt'] as String),
+        healthExportedDays:
+            (json['healthExportedDays'] as Map<String, dynamic>?)?.map(
+              (k, e) => MapEntry(k, e as String),
+            ),
+        energyUnitIndex: (json['energyUnitIndex'] as num?)?.toInt(),
         streakRestDays: json['streakRestDays'] as bool?,
       )
       ..userCarbGoalPct = (json['userCarbGoalPct'] as num?)?.toDouble()
@@ -402,6 +423,10 @@ Map<String, dynamic> _$ConfigDBOToJson(ConfigDBO instance) => <String, dynamic>{
   'reminderSkipsLoggedDays': instance.reminderSkipsLoggedDays,
   'userNutrientGoals': instance.userNutrientGoals,
   'customTrackersEnabled': instance.customTrackersEnabled,
+  'healthExportEnabled': instance.healthExportEnabled,
+  'healthLastExportAt': instance.healthLastExportAt?.toIso8601String(),
+  'healthExportedDays': instance.healthExportedDays,
+  'energyUnitIndex': instance.energyUnitIndex,
   'streakRestDays': instance.streakRestDays,
 };
 

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:opennutritracker/core/presentation/widgets/logged_food_nutrients_sheet.dart';
 import 'package:opennutritracker/core/domain/entity/intake_entity.dart';
+import 'package:opennutritracker/core/presentation/widgets/intake_date_time_field.dart';
 import 'package:opennutritracker/core/styles/app_palette.dart';
 import 'package:opennutritracker/core/styles/dimens.dart';
 import 'package:opennutritracker/core/utils/custom_text_input_formatter.dart';
@@ -12,27 +13,43 @@ import 'package:opennutritracker/features/meal_detail/util/logged_amount_unit.da
 import 'package:opennutritracker/generated/l10n.dart';
 
 /// What [EditDialog] hands back when it is confirmed: the entry's amount as it
-/// is stored, see [storedAmount], and the unit to store with it.
+/// is stored, see [storedAmount], the unit to store with it, and when it was
+/// eaten.
 class IntakeEdit {
   final double amount;
   final String unit;
 
-  const IntakeEdit({required this.amount, required this.unit});
+  /// Null in [EditDialog.deleteResult] only.
+  final DateTime? dateTime;
+
+  const IntakeEdit({required this.amount, required this.unit, this.dateTime});
 
   /// The edit as the `fields` map the blocs' `updateIntakeItem` takes. The
-  /// unit is left out when it is still [intake]'s.
+  /// unit and the date are left out when they are still [intake]'s.
   Map<String, dynamic> fieldsFor(IntakeEntity intake) => {
     'amount': amount,
     if (unit != intake.unit) 'unit': unit,
+    if (dateTime != null && dateTime != intake.dateTime) 'dateTime': dateTime,
   };
 }
 
 /// Changes how much of a logged food was eaten, in the unit it was logged in
-/// (#1637). Pops with an [IntakeEdit], which is [deleteResult] for Delete, or
-/// with nothing when cancelled.
+/// (#1637), and when. Pops with an [IntakeEdit], which is [deleteResult] for
+/// Delete, or with nothing when cancelled.
 class EditDialog extends StatefulWidget {
   /// The amount field, for tests.
   static const amountFieldKey = Key('edit-dialog-amount');
+
+  /// The field for what was left uneaten, for tests.
+  static const leftoverFieldKey = Key('edit-dialog-leftover');
+
+  /// The fractions offered for what was left uneaten.
+  static const leftoverFractions = {
+    '¼': 1 / 4,
+    '⅓': 1 / 3,
+    '½': 1 / 2,
+    '¾': 3 / 4,
+  };
 
   /// The macros stack once the text scale is above this (130 %), the same
   /// point at which the home macro rings stack (`MacroNutrientsView`).
@@ -59,6 +76,7 @@ class EditDialog extends StatefulWidget {
 
 class _EditDialogState extends State<EditDialog> {
   final amountEditingController = TextEditingController();
+  final leftoverEditingController = TextEditingController();
 
   late final List<String> _units = unitsForLogged(
     widget.intakeEntity,
@@ -75,6 +93,8 @@ class _EditDialogState extends State<EditDialog> {
   /// often the unit changes.
   late double _amount = widget.intakeEntity.amount;
 
+  late DateTime _dateTime = widget.intakeEntity.dateTime;
+
   /// What the dialog itself wrote in the field, or null when the field holds
   /// only the user's text.
   String? _shownText;
@@ -89,6 +109,7 @@ class _EditDialogState extends State<EditDialog> {
   @override
   void dispose() {
     amountEditingController.dispose();
+    leftoverEditingController.dispose();
     super.dispose();
   }
 
@@ -111,13 +132,50 @@ class _EditDialogState extends State<EditDialog> {
     return amount.isFinite ? amount : null;
   }
 
+  /// Sets the amount to what was logged less [left], both as stored, so the
+  /// new amount shows in its own field before it is saved.
+  void _takeOff(double left) => setState(() {
+    _amount = widget.intakeEntity.amount - left;
+    _showsError = false;
+    _showAmount();
+  });
+
+  /// A leftover that is no number, or more than was logged, takes nothing
+  /// off: typing 400 goes through 40, which must not stay taken off.
+  void _onLeftoverChanged(String text) {
+    final left = _enteredLeftover();
+    final fits = left != null && left <= widget.intakeEntity.amount;
+    _takeOff(fits ? left : 0);
+  }
+
+  void _onLeftoverFraction(double fraction) {
+    final left = widget.intakeEntity.amount * fraction;
+    _showLeftover(left);
+    _takeOff(left);
+  }
+
+  void _showLeftover(double left) => leftoverEditingController.text =
+      formatAmountInUnit(amountInUnit(left, _unit, widget.intakeEntity.meal));
+
+  /// The leftover in its field as it would be stored, or null for none.
+  double? _enteredLeftover() {
+    final typed = double.tryParse(
+      leftoverEditingController.text.replaceAll(',', '.'),
+    );
+    if (typed == null || typed < 0) return null;
+    final left = storedAmount(typed, _unit, widget.intakeEntity.meal);
+    return left.isFinite ? left : null;
+  }
+
   /// Keeps the amount of food and shows it in [unit]. A field without a
   /// usable amount is left as it is, to be read in the new unit.
   void _onUnitChanged(String? unit) {
     if (unit == null || unit == _unit) return;
     final amount = _enteredAmount();
+    final left = _enteredLeftover();
     setState(() {
       _unit = unit;
+      if (left != null) _showLeftover(left);
       if (amount == null) {
         _shownText = null;
       } else {
@@ -134,9 +192,13 @@ class _EditDialogState extends State<EditDialog> {
       setState(() => _showsError = true);
       return;
     }
-    Navigator.of(
-      context,
-    ).pop(IntakeEdit(amount: amount, unit: _unitToStore(amount)));
+    Navigator.of(context).pop(
+      IntakeEdit(
+        amount: amount,
+        unit: _unitToStore(amount),
+        dateTime: _dateTime,
+      ),
+    );
   }
 
   /// The entry's own unit unless the user picked another. An entry in grams
@@ -220,11 +282,50 @@ class _EditDialogState extends State<EditDialog> {
               ),
             ),
           ],
+          if (widget.intakeEntity.amount > 0) ...[
+            const SizedBox(height: Dimens.spacing16),
+            Semantics(
+              identifier: 'edit-item-leftover',
+              child: TextField(
+                key: EditDialog.leftoverFieldKey,
+                controller: leftoverEditingController,
+                keyboardType: const TextInputType.numberWithOptions(
+                  decimal: true,
+                ),
+                inputFormatters: CustomTextInputFormatter.doubleOnly(),
+                onChanged: _onLeftoverChanged,
+                decoration: InputDecoration(
+                  labelText: S.of(context).leftoverLabel,
+                ),
+              ),
+            ),
+            const SizedBox(height: Dimens.spacing8),
+            Wrap(
+              spacing: Dimens.spacing8,
+              children: [
+                for (final MapEntry(key: label, value: fraction)
+                    in EditDialog.leftoverFractions.entries)
+                  ActionChip(
+                    label: Text(label),
+                    onPressed: () => _onLeftoverFraction(fraction),
+                  ),
+              ],
+            ),
+          ],
           const SizedBox(height: Dimens.spacing16),
           // The energy and macros of the amount being typed (#1330).
           ValueListenableBuilder<TextEditingValue>(
             valueListenable: amountEditingController,
             builder: (context, _, _) => _buildNutrition(context),
+          ),
+          const SizedBox(height: Dimens.spacing16),
+          Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: IntakeDateTimeField(
+              value: _dateTime,
+              onChanged: (value) => setState(() => _dateTime = value),
+              identifierPrefix: 'edit-intake',
+            ),
           ),
         ],
       ),
@@ -354,4 +455,18 @@ class _EditDialogState extends State<EditDialog> {
       ],
     );
   }
+}
+
+/// What to tell the user after an edit: "Item updated", or the day the
+/// entry went to when the edit changed its date — it has just left the list
+/// they were looking at. [movedTo] is what `updateIntakeItem` returned.
+String intakeEditedMessage(BuildContext context, DateTime? movedTo) {
+  final s = S.of(context);
+  if (movedTo == null) return s.itemUpdatedSnackbar;
+  // "Sat, Dec 12" within the year, "Dec 12, 2025" outside it.
+  final material = MaterialLocalizations.of(context);
+  final date = movedTo.year == DateTime.now().year
+      ? material.formatMediumDate(movedTo)
+      : material.formatShortDate(movedTo);
+  return s.intakeMovedSnackbar(date);
 }

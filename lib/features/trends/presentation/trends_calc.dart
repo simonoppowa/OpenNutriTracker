@@ -1,6 +1,8 @@
 // Pure helpers behind the Trends cards — kept free of widgets so they can be
 // unit-tested directly.
 
+import 'dart:math' as math;
+
 import 'package:opennutritracker/core/domain/entity/tracked_day_entity.dart';
 import 'package:opennutritracker/core/utils/calc/calendar_day_calc.dart';
 
@@ -172,4 +174,19 @@ class StreakHistory {
   }
 
   return (ratePerWeek: ratePerWeek, weeksToTarget: weeksToTarget);
+}
+
+/// The y range a chart of [values] spans: a little under the lowest to a
+/// little over the highest, so a period's changes fill the chart instead of
+/// sitting on top of a bar from zero. Values that are all positive keep the
+/// range at or above zero. [minSpan] keeps a flat period from stretching
+/// tiny differences across the whole chart.
+({double min, double max}) fittedRange(
+  Iterable<double> values, {
+  double minSpan = 1,
+}) {
+  if (values.isEmpty) return (min: 0, max: minSpan);
+  final lo = values.reduce(math.min), hi = values.reduce(math.max);
+  final pad = math.max(hi - lo, minSpan) * 0.15;
+  return (min: lo >= 0 && lo - pad < 0 ? 0 : lo - pad, max: hi + pad);
 }

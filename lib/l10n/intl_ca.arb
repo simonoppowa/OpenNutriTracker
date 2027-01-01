@@ -23,8 +23,6 @@
       }
     }
   },
-  "foodSourcesAlwaysEnabledLabel": "Sempre activada",
-  "foodSourcesHelpText": "Els resultats de la cerca provenen d'aquestes bases de dades d'aliments. Open Food Facts s'utilitza per a la cerca de productes i de codis de barres i sempre està activada.",
   "machineTranslatedNameHint": "Nom traduït automàticament",
   "measureUnitBar": "{count, plural, one{barreta} other{barretes}}",
   "@measureUnitBar": {
@@ -671,17 +669,6 @@
     }
   },
   "onboardingGoalSuggestedBadge": "Suggerit",
-  "onboardingGoalSuggestionBmi": "El vostre IMC és de {bmi} — OMS: {status}.",
-  "@onboardingGoalSuggestionBmi": {
-    "placeholders": {
-      "bmi": {
-        "type": "String"
-      },
-      "status": {
-        "type": "String"
-      }
-    }
-  },
   "onboardingGoalSuggestionTarget": "Segons el pes objectiu que heu introduït.",
   "onboardingHeightExampleHintCm": "p. ex. 170",
   "onboardingHeightExampleHintFt": "p. ex. 5.8",
@@ -1715,7 +1702,6 @@
   "logTrayEditAmountLabel": "Canvia la quantitat",
   "logTrayAddedLabel": "S'ha afegit a la llista",
   "logTrayLogFailedLabel": "No s'han pogut registrar aquests aliments. Torneu-ho a provar.",
-  "settingsHealthSyncSubtitle": "Importació d'entrenaments",
   "healthSyncAutoImportLabel": "Importa automàticament els entrenaments de {platform}",
   "@healthSyncAutoImportLabel": {
     "placeholders": {
@@ -1786,14 +1772,6 @@
   },
   "healthSyncDisclosureBodyFatAddendum": "OpenNutriTracker també llegirà el percentatge de greix corporal més recent que tingui {platform}. Aquesta dada de greix corporal s'utilitza per suggerir quina hauria de ser aquesta proporció.",
   "@healthSyncDisclosureBodyFatAddendum": {
-    "placeholders": {
-      "platform": {
-        "type": "String"
-      }
-    }
-  },
-  "healthSyncDisclosureFooter": "No s'escriu res a {platform} i no s'envia res enlloc: tot es queda en aquest dispositiu.\n\nPodeu desactivar-ho en qualsevol moment i, si ho feu, ja no es llegirà res més.",
-  "@healthSyncDisclosureFooter": {
     "placeholders": {
       "platform": {
         "type": "String"

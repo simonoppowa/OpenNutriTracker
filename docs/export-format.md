@@ -927,6 +927,10 @@ zip and JSON file, not only for its own. When an app reports a generic type
 if the file's address ends in `.zip` or `.json`, which many download lists do not
 include.
 
+OpenNutriTracker is also offered under "Share" for text and `.json` files. Shared
+text has to be the JSON itself, without words around it, and gets the same dialog;
+anything else is refused.
+
 Files up to 100 MB can be opened this way (10 MB for `.json`), and a `.zip` may
 unpack to at most 200 MB. Larger ones can still be imported from Settings.
 
