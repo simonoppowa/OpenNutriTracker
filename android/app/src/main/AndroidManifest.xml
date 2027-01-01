@@ -171,6 +171,15 @@
                 <data android:pathPattern=".*\\..*\\..*\\..*\\.json" />
                 <data android:pathPattern=".*\\..*\\..*\\..*\\..*\\.json" />
             </intent-filter>
+            <!-- "Share" with meals in the app's JSON format, as text or as a
+                 file (#587). Text of any kind matches; what is not JSON is
+                 refused in the app. -->
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="text/plain" />
+                <data android:mimeType="application/json" />
+            </intent-filter>
         </activity>
         <!-- #312: Notification scheduling receivers -->
         <receiver android:exported="false" android:name="com.dexterous.flutterlocalnotifications.ScheduledNotificationReceiver"/>
