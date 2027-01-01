@@ -163,6 +163,9 @@ class _EmptyConfigRepository extends ConfigRepository {
   Future<ConfigDBO> getConfigDBO() async => ConfigDBO.empty();
 
   @override
+  Future<void> setConfigBodyFatTargetPercent(double? percent) async {}
+
+  @override
   Future<void> setConfigGoalSettings({
     required double? kcalAdjustment,
     required double? fixedKcalGoal,

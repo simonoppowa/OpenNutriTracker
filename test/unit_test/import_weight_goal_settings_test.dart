@@ -550,6 +550,7 @@ void main() {
         'fixedKcalGoal',
         'weeklyWeightGoalKg',
         'caloriesTaperEnabled',
+        'bodyFatTargetPercent',
         'nutrientGoals',
         'weekdayKcalTargets',
       });
