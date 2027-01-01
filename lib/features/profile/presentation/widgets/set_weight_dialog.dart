@@ -35,8 +35,13 @@ class _SetWeightDialogState extends State<SetWeightDialog> {
   // BodyWeightInput path for stones, which owns the kg directly.
   late double _pickerDisplayWeight;
 
-  // Stones path: kg reported by BodyWeightInput, null if invalid/empty.
+  // Typed path: kg reported by BodyWeightInput, null if invalid/empty. Always
+  // used for stones; for kg / lb only when [_typedLast] is set.
   double? _stKg;
+
+  // For kg / lb a typed field sits under the ruler. It follows the ruler;
+  // whichever was moved last is the value saved.
+  bool _typedLast = false;
 
   // Date-only (midnight) so it never sits after the date-only lastDate bound.
   late DateTime _selectedDate;
@@ -88,7 +93,7 @@ class _SetWeightDialogState extends State<SetWeightDialog> {
 
   void _submit() {
     final double kg;
-    if (widget.unit == BodyWeightUnit.st) {
+    if (widget.unit == BodyWeightUnit.st || _typedLast) {
       final valid = _stKg;
       if (valid == null) {
         Navigator.of(context).pop();
@@ -98,7 +103,10 @@ class _SetWeightDialogState extends State<SetWeightDialog> {
     } else {
       final display = clampWeightSelection(
         _pickerDisplayWeight,
-        minSelectableWeight(_pickerDisplayWeight, widget.unit == BodyWeightUnit.lb),
+        minSelectableWeight(
+          _pickerDisplayWeight,
+          widget.unit == BodyWeightUnit.lb,
+        ),
       );
       kg = _pickerWeightToKg(display);
     }
@@ -116,6 +124,10 @@ class _SetWeightDialogState extends State<SetWeightDialog> {
     final minWeight = minSelectableWeight(_pickerDisplayWeight, isImperial);
     final maxWeight = maxSelectableWeight(_pickerDisplayWeight, isImperial);
 
+    final invalid =
+        (widget.unit == BodyWeightUnit.st || _typedLast) && _stKg == null;
+    final error = invalid ? S.of(context).onboardingWrongWeightLabel : null;
+
     return AlertDialog(
       title: Text(S.of(context).selectWeightDialogLabel),
       content: Wrap(
@@ -128,31 +140,52 @@ class _SetWeightDialogState extends State<SetWeightDialog> {
                   unit: BodyWeightUnit.st,
                   identifierPrefix: 'set-weight-dialog',
                   autofocus: true,
+                  errorText: error,
                   onChangedKg: (kg) => setState(() => _stKg = kg),
                 )
               else
-                Semantics(
-                  identifier: 'set-weight-dialog-picker',
-                  child: HorizontalPicker(
-                    label: S.of(context).weightLabel,
-                    value: _pickerDisplayWeight,
-                    height: 100,
-                    minValue: minWeight,
-                    maxValue: maxWeight,
-                    // Supports decimal values (#244)
-                    divisions: weightDivisions(
-                      _pickerDisplayWeight,
-                      isImperial,
+                // Dimmed while the typed weight below is the one saved.
+                Opacity(
+                  opacity: _typedLast ? 0.38 : 1,
+                  child: Semantics(
+                    identifier: 'set-weight-dialog-picker',
+                    child: HorizontalPicker(
+                      label: S.of(context).weightLabel,
+                      value: _pickerDisplayWeight,
+                      height: 100,
+                      minValue: minWeight,
+                      maxValue: maxWeight,
+                      // Supports decimal values (#244)
+                      divisions: weightDivisions(
+                        _pickerDisplayWeight,
+                        isImperial,
+                      ),
+                      suffix: isImperial
+                          ? S.of(context).lbsLabel
+                          : S.of(context).kgLabel,
+                      onChanged: (value) {
+                        setState(() {
+                          _pickerDisplayWeight = value;
+                          _typedLast = false;
+                        });
+                      },
                     ),
-                    suffix: isImperial
-                        ? S.of(context).lbsLabel
-                        : S.of(context).kgLabel,
-                    onChanged: (value) {
-                      setState(() {
-                        _pickerDisplayWeight = value;
-                      });
-                    },
                   ),
+                ),
+              if (widget.unit != BodyWeightUnit.st)
+                BodyWeightInput(
+                  // Reseeded each time the ruler moves.
+                  key: ValueKey(_pickerDisplayWeight.toStringAsFixed(1)),
+                  initialKg: _pickerWeightToKg(
+                    double.parse(_pickerDisplayWeight.toStringAsFixed(1)),
+                  ),
+                  unit: widget.unit,
+                  identifierPrefix: 'set-weight-dialog',
+                  errorText: error,
+                  onChangedKg: (kg) => setState(() {
+                    _stKg = kg;
+                    _typedLast = true;
+                  }),
                 ),
               if (widget.allowDateSelection) ...[
                 const SizedBox(height: 8),
@@ -160,8 +193,11 @@ class _SetWeightDialogState extends State<SetWeightDialog> {
                   identifier: 'weight-date-picker',
                   child: OutlinedButton.icon(
                     icon: const Icon(Icons.calendar_today_rounded, size: 18),
-                    label: Text(MaterialLocalizations.of(context)
-                        .formatMediumDate(_selectedDate)),
+                    label: Text(
+                      MaterialLocalizations.of(
+                        context,
+                      ).formatMediumDate(_selectedDate),
+                    ),
                     onPressed: _pickDate,
                   ),
                 ),
@@ -178,7 +214,7 @@ class _SetWeightDialogState extends State<SetWeightDialog> {
           child: Text(S.of(context).dialogCancelLabel),
         ),
         TextButton(
-          onPressed: _submit,
+          onPressed: invalid ? null : _submit,
           child: Text(S.of(context).dialogOKLabel),
         ),
       ],

@@ -6,6 +6,7 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get_it/get_it.dart';
 import 'package:hive_ce/hive.dart';
+import 'package:opennutritracker/core/data/data_source/custom_meal_data_source.dart';
 import 'package:opennutritracker/core/data/data_source/config_data_source.dart';
 import 'package:opennutritracker/core/data/data_source/hidden_recent_data_source.dart';
 import 'package:opennutritracker/core/data/data_source/intake_data_source.dart';
@@ -15,6 +16,7 @@ import 'package:opennutritracker/core/data/data_source/user_activity_data_source
 import 'package:opennutritracker/core/data/data_source/user_activity_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/config_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/intake_dbo.dart';
+import 'package:opennutritracker/core/data/dbo/meal_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/tracked_day_dbo.dart';
 import 'package:opennutritracker/core/data/repository/config_repository.dart';
 import 'package:opennutritracker/core/data/repository/intake_repository.dart';
@@ -30,6 +32,7 @@ import 'package:opennutritracker/core/domain/entity/user_entity.dart';
 import 'package:opennutritracker/core/domain/usecase/add_config_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/add_tracked_day_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/delete_intake_usecase.dart';
+import 'package:opennutritracker/core/domain/usecase/delete_intakes_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/delete_user_activity_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_config_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_intake_usecase.dart';
@@ -253,6 +256,10 @@ void main() {
       bytes: Uint8List(0),
     );
     final db = FakeHiveDBProvider(
+      customMealBox: await Hive.openBox<MealDBO>(
+        'diary_delete_meals_$tag',
+        bytes: Uint8List(0),
+      ),
       configBox: configBox,
       intakeBox: intakeBox,
       trackedDayBox: trackedDayBox,
@@ -317,6 +324,7 @@ void main() {
       HiddenRecentDataSource(db),
     );
     locator
+      ..registerSingleton<CustomMealDataSource>(CustomMealDataSource(db))
       ..registerSingleton<DiaryBloc>(
         DiaryBloc(getTrackedDay, getConfig, getIntake),
       )
@@ -332,6 +340,10 @@ void main() {
           _FakeUpdateActivity(),
           getConfig,
           AddConfigUsecase(configRepository),
+          deleteIntakes: DeleteIntakesUsecase(
+            intakeRepository,
+            trackedDayRepository,
+          ),
         ),
       )
       ..registerFactory<MealDetailBloc>(_FakeMealDetailBloc.new)
@@ -418,6 +430,69 @@ void main() {
     await tester.fling(find.byType(DayInfoWidget), const Offset(400, 0), 1500);
     await settle(tester);
     expect(sectionDays(), {DateTime.utc(2026, 4, 24)});
+  });
+
+  testWidgets('food menu on a past day cancels then deletes only that intake '
+      'and refreshes totals', (tester) async {
+    await setUpDiary(yesterdayHasRow: true);
+    await intakeBox.put(
+      'sibling',
+      IntakeDBO.fromIntakeEntity(
+        IntakeEntity(
+          id: 'sibling',
+          unit: 'g',
+          amount: 50,
+          type: IntakeTypeEntity.breakfast,
+          meal: _meal,
+          dateTime: yesterday,
+        ),
+      ),
+    );
+    await trackedDayBox.put(
+      yesterday.toParsedDay(),
+      _row(yesterday, goal: 2150, kcal: 300),
+    );
+    await pumpDiary(tester);
+    await tester.fling(find.byType(DayInfoWidget), const Offset(400, 0), 1500);
+    await settle(tester);
+    expect(find.text('Toast'), findsNWidgets(2));
+
+    Future<void> openDelete() async {
+      final menu = find.descendant(
+        of: find.byKey(const ValueKey('toast')),
+        matching: find.bySemanticsIdentifier('intake-item-menu'),
+      );
+      await tester.ensureVisible(menu);
+      await tester.tap(menu);
+      await settle(tester);
+      await tester.tap(find.text('Delete'));
+      await settle(tester);
+      expect(find.text(l10nEn.deleteTimeDialogTitle), findsOneWidget);
+      expect(find.text(l10nEn.copyOrDeleteTimeDialogTitle), findsNothing);
+    }
+
+    await openDelete();
+    await tester.tap(find.text(l10nEn.dialogCancelLabel));
+    await settle(tester);
+    expect(
+      intakeBox.values.map((entry) => entry.id),
+      unorderedEquals(['toast', 'sibling']),
+    );
+    expect(rowOf(yesterday)!.caloriesTracked, 300);
+
+    await openDelete();
+    await tester.tap(find.text(l10nEn.dialogOKLabel));
+    await settle(tester);
+    expect(intakeBox.values.single.id, 'sibling');
+    expect(find.text('Toast'), findsOneWidget);
+    expect(find.byKey(const ValueKey('toast')), findsNothing);
+    final row = rowOf(yesterday)!;
+    expect(row.caloriesTracked, 100);
+    expect(row.carbsTracked, 20);
+    expect(row.fatTracked, 1);
+    expect(row.proteinTracked, 3);
+    expect(rowOf(today)!.caloriesTracked, 500);
+    expect(find.text('100/2150 ${l10nEn.kcalLabel}'), findsOneWidget);
   });
 
   testWidgets('deleting a past day\'s entries changes only that day\'s row', (
@@ -564,21 +639,31 @@ void main() {
       expect(rowOf(tomorrow), isNull);
     });
 
-    testWidgets('a delete debits the row of the day the entry is on', (
-      tester,
-    ) async {
-      await openToday(tester);
+    for (final useMenu in [false, true]) {
+      testWidgets(
+        'a ${useMenu ? 'food menu' : 'long-press'} delete stays bound '
+        'to its day during confirmation',
+        (tester) async {
+          await openToday(tester);
 
-      await tester.longPress(find.text('Toast'));
-      await settle(tester);
-      await passMidnight(tester);
-      await tester.tap(find.text(l10nEn.dialogOKLabel));
-      await settle(tester);
+          if (useMenu) {
+            await tester.tap(find.bySemanticsIdentifier('intake-item-menu'));
+            await settle(tester);
+            await tester.tap(find.text('Delete'));
+          } else {
+            await tester.longPress(find.text('Toast'));
+          }
+          await settle(tester);
+          await passMidnight(tester);
+          await tester.tap(find.text(l10nEn.dialogOKLabel));
+          await settle(tester);
 
-      expect(intakeBox.isEmpty, isTrue);
-      expect(rowOf(today)!.caloriesTracked, 300, reason: 'was left at 500');
-      expect(rowOf(tomorrow), isNull);
-    });
+          expect(intakeBox.isEmpty, isTrue);
+          expect(rowOf(today)!.caloriesTracked, 300, reason: 'was left at 500');
+          expect(rowOf(tomorrow), isNull);
+        },
+      );
+    }
 
     testWidgets('an activity delete lowers the goal of its own day', (
       tester,

@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:opennutritracker/core/presentation/widgets/ai_estimate_label.dart';
-import 'package:opennutritracker/core/utils/calc/unit_calc.dart';
 import 'package:opennutritracker/core/utils/custom_text_input_formatter.dart';
+import 'package:opennutritracker/core/utils/energy_unit.dart';
 import 'package:opennutritracker/core/utils/energy_unit_provider.dart';
 import 'package:opennutritracker/core/utils/extensions.dart';
 import 'package:opennutritracker/features/add_meal/domain/meal_estimate.dart';
@@ -40,7 +40,7 @@ class _EditEstimateDialogState extends State<_EditEstimateDialog> {
   /// from reaching the diary. Grams, or kcal whatever unit is on screen.
   static const _maxValue = 10000.0;
 
-  late final bool _usesKj;
+  late final EnergyUnit _energyUnit;
   late final String _initialEnergy;
   late final TextEditingController _energy;
   late final TextEditingController _carbs;
@@ -50,12 +50,9 @@ class _EditEstimateDialogState extends State<_EditEstimateDialog> {
   @override
   void initState() {
     super.initState();
-    _usesKj = context.read<EnergyUnitProvider>().usesKilojoules;
+    _energyUnit = context.read<EnergyUnitProvider>().energyUnit;
     final estimate = widget.estimate;
-    _initialEnergy =
-        (_usesKj ? UnitCalc.kcalToKj(estimate.kcal) : estimate.kcal)
-            .round()
-            .toString();
+    _initialEnergy = _energyUnit.fromKcal(estimate.kcal).round().toString();
     _energy = TextEditingController(text: _initialEnergy);
     _carbs = TextEditingController(text: _text(estimate.carbs));
     _fat = TextEditingController(text: _text(estimate.fat));
@@ -86,10 +83,7 @@ class _EditEstimateDialogState extends State<_EditEstimateDialog> {
   /// Null while a field is empty or out of range. A macro may be 0; energy
   /// may not, and an empty field is never read as 0.
   MealEstimate? get _values {
-    final energy = _read(
-      _energy,
-      _usesKj ? UnitCalc.kcalToKj(_maxValue) : _maxValue,
-    );
+    final energy = _read(_energy, _energyUnit.fromKcal(_maxValue));
     final carbs = _read(_carbs);
     final fat = _read(_fat);
     final protein = _read(_protein);
@@ -97,13 +91,11 @@ class _EditEstimateDialogState extends State<_EditEstimateDialog> {
       return null;
     }
     if (energy == 0) return null;
-    // Untouched energy keeps its exact value: through the rounded kJ on
-    // screen and back it would drift.
+    // Untouched energy keeps its exact value: through the rounded figure
+    // on screen and back it would drift.
     final kcal = _energy.text == _initialEnergy
         ? widget.estimate.kcal
-        : _usesKj
-        ? UnitCalc.kjToKcal(energy)
-        : energy;
+        : _energyUnit.toKcal(energy);
     return MealEstimate(kcal: kcal, carbs: carbs, fat: fat, protein: protein);
   }
 
@@ -125,7 +117,11 @@ class _EditEstimateDialogState extends State<_EditEstimateDialog> {
           _field(
             _energy,
             'edit-estimate-energy',
-            _usesKj ? s.quickAddEnergyLabelKj : s.quickAddEnergyLabelKcal,
+            switch (_energyUnit) {
+              EnergyUnit.kcal => s.quickAddEnergyLabelKcal,
+              EnergyUnit.kJ => s.quickAddEnergyLabelKj,
+              EnergyUnit.wh => s.quickAddEnergyLabelWh,
+            },
           ),
           _field(_carbs, 'edit-estimate-carbs', s.carbsLabel, s.gramUnit),
           _field(_fat, 'edit-estimate-fat', s.fatLabel, s.gramUnit),

@@ -548,7 +548,13 @@ class _Intakes extends Fake implements IntakeRepository {}
 class _RecipeRepository extends Fake implements RecipeRepository {}
 
 class _CustomMeals extends Fake implements CustomMealDataSource {
+  @override
+  Stream<void> watch() => const Stream.empty();
+
   final saved = <MealDBO>[];
+
+  @override
+  List<MealDBO> getAllCustomMeals() => saved;
 
   @override
   Future<void> saveCustomMeal(MealDBO value, {MealDBO? previous}) async =>

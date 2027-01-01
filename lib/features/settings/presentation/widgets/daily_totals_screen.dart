@@ -5,6 +5,7 @@ import 'package:intl/intl.dart' show DateFormat;
 import 'package:opennutritracker/core/styles/app_palette.dart';
 import 'package:opennutritracker/core/styles/dimens.dart';
 import 'package:opennutritracker/core/utils/ai_credential_storage.dart';
+import 'package:opennutritracker/core/utils/energy_macros_visibility.dart';
 import 'package:opennutritracker/core/utils/navigation_options.dart';
 import 'package:opennutritracker/features/settings/data/daily_totals_target_storage.dart';
 import 'package:opennutritracker/features/settings/domain/daily_totals_service.dart';
@@ -360,19 +361,37 @@ class _DailyTotalsScreenState extends State<DailyTotalsScreen> {
 }
 
 /// The JSON as it is sent. Left to right in every language.
+///
+/// With calories and macros hidden (#1312) their fields are named without the
+/// figures, and a note says that the figures are sent all the same.
 class _Payload extends StatelessWidget {
+  static final _hiddenFigure = RegExp(r'("(?:energy|carbs|fat)_\w+": )[^,\s]+');
+
   final String json;
 
   const _Payload(this.json);
 
   @override
-  Widget build(BuildContext context) => Text(
-    json,
-    textDirection: TextDirection.ltr,
-    style: Theme.of(
-      context,
-    ).textTheme.bodySmall?.copyWith(fontFamily: 'monospace'),
-  );
+  Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    final shown = showsEnergyAndMacros(context);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          shown
+              ? json
+              : json.replaceAllMapped(_hiddenFigure, (m) => '${m[1]}…'),
+          textDirection: TextDirection.ltr,
+          style: text.bodySmall?.copyWith(fontFamily: 'monospace'),
+        ),
+        if (!shown) ...[
+          const SizedBox(height: Dimens.spacing8),
+          Text(S.of(context).dailyTotalsHiddenFiguresNote),
+        ],
+      ],
+    );
+  }
 }
 
 String _lastSent(BuildContext context, DailyTotalsStatusEntity state) {

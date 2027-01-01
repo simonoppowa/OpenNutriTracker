@@ -47,7 +47,7 @@ class _FakePathProvider extends PathProviderPlatform
 
 class _FailingWipe extends Fake implements DeleteAllUserDataUsecase {
   @override
-  Future<void> deleteAll() async =>
+  Future<bool> deleteAll() async =>
       throw const FileSystemException('disk full');
 }
 

@@ -81,7 +81,8 @@ void main() {
     ),
     'a slow drag down on the title': (tester) => tester.timedDrag(
       find.text(l10nEn.quickAddBottomSheetTitle),
-      const Offset(0, 420),
+      // Past half of the sheet, where it closes on release.
+      const Offset(0, 480),
       const Duration(seconds: 2),
     ),
     'a fling down on the handle': (tester) => tester.flingFrom(

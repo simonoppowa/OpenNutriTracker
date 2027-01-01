@@ -251,9 +251,15 @@ class ExportImportBloc extends Bloc<ExportImportEvent, ExportImportState> {
       try {
         emit(ExportImportLoadingState());
         final filePath = event.filePath;
+        final askAboutPhotos = event.askAboutPhotos;
         final result = filePath == null
-            ? await _importRecipesJsonUsecase.importFromPickedFile()
-            : await _importRecipesJsonUsecase.importFromFile(filePath);
+            ? await _importRecipesJsonUsecase.importFromPickedFile(
+                askAboutPhotos: askAboutPhotos,
+              )
+            : await _importRecipesJsonUsecase.importFromFile(
+                filePath,
+                askAboutPhotos: askAboutPhotos,
+              );
         if (result == null) {
           emit(ExportImportInitial());
         } else if (result.toReview case final content?) {
@@ -265,6 +271,7 @@ class ExportImportBloc extends Bloc<ExportImportEvent, ExportImportState> {
             imported: result.imported,
             skipped: result.skippedRecipes,
             errorMessages: result.errorMessages,
+            missingPhotos: result.missingPhotos,
           ));
           _reloadEntries();
         }

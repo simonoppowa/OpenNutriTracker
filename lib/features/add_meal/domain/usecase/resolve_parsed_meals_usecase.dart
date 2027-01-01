@@ -135,10 +135,7 @@ class ResolveParsedMealsUseCase {
         meals: [
           ...result.renamedCopies,
           ...result.meals.where(
-            (meal) =>
-                (meal.source != MealSourceEntity.custom &&
-                    meal.source != MealSourceEntity.recipe) ||
-                mealFitsUnread(meal, query),
+            (meal) => !_isOwn(meal) || mealFitsUnread(meal, query),
           ),
         ],
         failed: result.remoteSourceFailed,
@@ -153,8 +150,42 @@ class ResolveParsedMealsUseCase {
     }
   }
 
+  /// The user's own foods that may be logged for [userQuery], best first.
+  ///
+  /// On the device only: the databases are asked by [ParsedMealItem.query],
+  /// which is in the language they are searched in. For the same reason a
+  /// database food in the search cache is left out here. "pan" is bread in
+  /// Spanish, and not the "Pan pizza" an earlier search left there.
+  Future<({List<MealEntity> meals, bool failed})> _searchOwn(
+    String? userQuery, {
+    required bool counted,
+  }) async {
+    if (userQuery == null) return (meals: const <MealEntity>[], failed: false);
+    final result = await _search(
+      userQuery,
+      () => _searchProductsUseCase.searchOFFProductsByString(
+        userQuery,
+        skipRemote: true,
+      ),
+    );
+    final own = result.meals.where(_isOwn).toList();
+    return (
+      meals: rankForResolution(
+        mergeAndRankMeals(own, const [], userQuery),
+        userQuery,
+        counted: counted,
+      ),
+      failed: result.failed,
+    );
+  }
+
+  static bool _isOwn(MealEntity meal) =>
+      meal.source == MealSourceEntity.custom ||
+      meal.source == MealSourceEntity.recipe;
+
   Future<ResolvedMealItem> _resolveOne(ParsedMealItem item) async {
     final query = item.query;
+    final counted = _isCounted(item);
 
     // Both entry points run in parallel. `searchFDCFoodByString` queries
     // Supabase despite the name, and `forResolution` asks for the page
@@ -181,7 +212,9 @@ class ResolveParsedMealsUseCase {
           forResolution: true,
         ),
       ),
+      _searchOwn(item.userQuery, counted: counted),
     ]);
+    final ownByUserQuery = results[2].meals;
 
     // mergeAndRankMeals still does the work only it does: dedup across
     // sources, near-duplicate collapsing, and keeping the user's own
@@ -192,15 +225,23 @@ class ResolveParsedMealsUseCase {
     // The shared ranker scores `eggs` against `Egg` at exactly 0.0, and
     // this class auto-selects the top candidate, so its ordering alone is
     // not safe to log from. See resolver_relevance.dart.
-    final counted = _isCounted(item);
     var ranked = rankForResolution(merged, query, counted: counted);
-    if (counted) {
+    // No product can lead over an own food, so none is looked up then.
+    if (counted && ownByUserQuery.isEmpty) {
       ranked = rankForResolution(
         await _withFullOffRecords(ranked, query),
         query,
         counted: true,
       );
     }
+
+    // Their own word for it first, then what the English name finds. A food
+    // both find is listed once.
+    final ownKeys = {for (final meal in ownByUserQuery) mealSearchKey(meal)};
+    ranked = [
+      ...ownByUserQuery,
+      ...ranked.where((meal) => !ownKeys.contains(mealSearchKey(meal))),
+    ];
 
     if (ranked.isEmpty) {
       return ResolvedMealItem(
@@ -216,7 +257,10 @@ class ResolveParsedMealsUseCase {
       parsed: item,
       candidates: ranked,
       selectedIndex: 0,
-      confidence: scoreMealForResolution(ranked.first, query),
+      confidence: scoreMealForResolution(
+        ranked.first,
+        ownByUserQuery.isEmpty ? query : item.userQuery!,
+      ),
     );
   }
 
@@ -258,11 +302,7 @@ class ResolveParsedMealsUseCase {
     String query,
   ) async {
     if (ranked.isEmpty) return ranked;
-    final first = ranked.first;
-    if (first.source == MealSourceEntity.custom ||
-        first.source == MealSourceEntity.recipe) {
-      return ranked;
-    }
+    if (_isOwn(ranked.first)) return ranked;
     // The best score, which is not the first candidate's where
     // `rankForResolution` put a lower-scored record that can scale an
     // amount first (#1231).

@@ -43,7 +43,9 @@ class ScannerBloc extends Bloc<ScannerEvent, ScannerState> {
         );
       } catch (exception) {
         if (lookup != _lookups) return;
-        final type = exception is ProductNotFoundException
+        final type = exception is OffDisabledException
+            ? ScannerFailedStateType.offDisabled
+            : exception is ProductNotFoundException
             ? ScannerFailedStateType.productNotFound
             : isConnectionFailure(exception)
             ? ScannerFailedStateType.offline

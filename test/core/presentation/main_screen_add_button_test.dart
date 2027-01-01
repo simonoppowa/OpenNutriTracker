@@ -9,6 +9,7 @@ import 'package:opennutritracker/core/domain/entity/user_entity.dart';
 import 'package:opennutritracker/core/domain/entity/water_intake_entity.dart';
 import 'package:opennutritracker/core/domain/entity/weight_log_entity.dart';
 import 'package:opennutritracker/core/domain/usecase/add_weight_log_usecase.dart';
+import 'package:opennutritracker/core/domain/usecase/export_diary_to_health_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_config_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_tracked_day_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_user_usecase.dart';
@@ -31,7 +32,9 @@ import 'package:opennutritracker/generated/l10n.dart';
 import 'package:provider/provider.dart';
 
 import '../../fixture/user_entity_fixtures.dart';
+import '../../helpers/no_health_export.dart';
 import '../../helpers/test_l10n.dart';
+import '../../helpers/trends_tiles.dart';
 
 // #531: the + button opens the same sheet on every tab; on Trends the weight
 // entry leads it. The real MainScreen and TrendsBloc run here; the other
@@ -138,6 +141,7 @@ void main() {
       ..registerSingleton<MealDetailBloc>(_FakeMealDetailBloc())
       ..registerSingleton<ActivityDetailBloc>(_FakeActivityDetailBloc())
       ..registerSingleton<ImportWorkoutsUsecase>(_NoWorkouts())
+      ..registerSingleton<ExportDiaryToHealthUsecase>(NoHealthExport())
       ..registerSingleton<ProfileBloc>(profileBloc)
       // Lazy, so it is created inside the test's fake clock.
       ..registerLazySingleton<TrendsBloc>(
@@ -224,10 +228,9 @@ void main() {
     await openSheetOn(tester, 'nav-trends');
     locator<TrendsBloc>().add(const LoadTrendsEvent(rangeDays: 30));
     await settle(tester);
-    expect(
-      tester.widget<WeightTrendChart>(find.byType(WeightTrendChart)).entries,
-      isEmpty,
-    );
+    Finder onTile(String text) =>
+        find.descendant(of: trendsTile('weight'), matching: find.text(text));
+    expect(onTile('–'), findsOneWidget);
 
     await tester.tap(weightTile());
     await settle(tester);
@@ -238,6 +241,11 @@ void main() {
 
     expect(weightLog.entries, hasLength(1));
     expect(profileBloc.updates, hasLength(1));
+    expect(onTile('–'), findsNothing);
+    await tester.ensureVisible(trendsTile('weight'));
+    await settle(tester);
+    await tester.tap(trendsTile('weight'));
+    await settle(tester);
     final chart = tester.widget<WeightTrendChart>(
       find.byType(WeightTrendChart),
     );
