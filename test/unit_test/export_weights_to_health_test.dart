@@ -296,15 +296,60 @@ void main() {
     expect(store.water, hasLength(1));
   });
 
-  test('a weight older than the days the export looks back is left alone, as '
-      'meals are', () async {
-    await save(DateTime(real.year, real.month, real.day - 31), 80);
-    expect(await export.exportNow(), 0);
-    expect(store.replaceCalls, 0);
-
-    await save(DateTime(real.year, real.month, real.day - 30), 81);
+  test('a weight entered for a day further back than the meals go is written '
+      'too, and can be deleted', () async {
+    final day = DateTime(real.year, real.month, real.day - 60);
+    await config.setConfigHealthExportEnabled(false);
+    await save(DateTime(real.year, real.month, real.day - 61), 82);
+    await switchOn();
+    await save(day, 81);
     expect(await export.exportNow(), 1);
-    expect(store.held.values, [81]);
+    expect(store.held, {DateTime(day.year, day.month, day.day, 12): 81.0});
+
+    await delete.deleteEntry((await log.getEntry(day))!);
+    await export.exportNow();
+    expect(store.held, isEmpty);
+  });
+
+  test(
+    'a weight that waited for access longer than that is still written',
+    () async {
+      store.permitted = false;
+      await save(today, 80);
+      await expectLater(
+        export.exportNow(),
+        throwsA(isA<HealthExportPermissionException>()),
+      );
+
+      ExportDiaryToHealthUsecase.clock = () =>
+          now.add(const Duration(days: 45));
+      store.permitted = true;
+      await export.exportNow();
+      expect(store.held, {now: 80.0});
+    },
+  );
+
+  test('a weight is written where a clear of its day reaches it, also on the '
+      'nights the clock changes', () async {
+    // Each hour of the days around both changes of 2026, in the zone the
+    // tests run in; one without changes has nothing to show here.
+    await config.setConfigDayStartOffsetHours(4);
+    for (final start in [DateTime(2026, 3, 27), DateTime(2026, 10, 23)]) {
+      for (var hour = 0; hour < 96; hour++) {
+        final time = start.add(Duration(hours: hour, minutes: 30));
+        final day = DateTime(time.year, time.month, time.day);
+        ExportDiaryToHealthUsecase.clock = () =>
+            time.add(const Duration(days: 1));
+        await log.addEntry(WeightLogEntity(date: day, weightKg: 80));
+        await config.setConfigHealthWeightTime(day.toParsedDay(), time);
+        await export.exportNow();
+        expect(store.weights, hasLength(1), reason: '$time');
+
+        await delete.deleteEntry((await log.getEntry(day))!);
+        await export.exportNow();
+        expect(store.weights, isEmpty, reason: '$time');
+      }
+    }
   });
 
   test('weighed before the day boundary, today and yesterday share a diary '
@@ -377,6 +422,20 @@ void main() {
       expect(await export.exportNow(), 0);
       expect(store.held, {now: 80.0});
     });
+
+    test(
+      'an exported one stays, also when the export was off by then',
+      () async {
+        await save(today, 80);
+        await export.exportNow();
+        await config.setConfigHealthExportEnabled(false);
+        await failingSave(today, 60);
+
+        await switchOn();
+        await export.exportNow();
+        expect(store.held, {now: 80.0});
+      },
+    );
 
     test('one from before the export does not join it', () async {
       await config.setConfigHealthExportEnabled(false);

@@ -62,7 +62,10 @@ class AddWeightLogUsecase {
   ) async {
     final startedOn = ProfileStamp.now();
     final before = await _weightLogRepository.getEntry(day);
-    final wasExported = await _healthExport?.exportsWeight(day) ?? false;
+    final putExportBack = await _healthExport?.rememberWeight(
+      day,
+      startedOn: startedOn,
+    );
     try {
       await save();
     } catch (_) {
@@ -80,11 +83,9 @@ class AddWeightLogUsecase {
             ),
           );
         }
-        // A weight that was not part of the health export is not to become so
-        // by a change that failed.
-        if (!wasExported) {
-          await _healthExport?.weightRemoved(day, startedOn: startedOn);
-        }
+        // A change that failed neither adds a weight to the health export nor
+        // takes one out of it.
+        await putExportBack?.call();
       } catch (error, stackTrace) {
         _log.severe('Putting the weight entry back failed', error, stackTrace);
       }

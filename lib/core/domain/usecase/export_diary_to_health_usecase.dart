@@ -175,15 +175,21 @@ class ExportDiaryToHealthUsecase {
     required ProfileStamp startedOn,
   }) => _noteWeight(date, startedOn, (_, _) => null);
 
-  /// Whether the weight filed under [date] is part of the export. Never
-  /// throws, as [weightSaved] never does; true when that cannot be told.
-  Future<bool> exportsWeight(DateTime date) async {
+  /// Looks up how the weight filed under [date] stands in the export and
+  /// returns what puts it back so, for a change to it that fails: whether it
+  /// was part of the export, and the time it is written with. Never throws, as
+  /// [weightSaved] never does; what cannot be looked up is left as it is.
+  Future<Future<void> Function()> rememberWeight(
+    DateTime date, {
+    required ProfileStamp startedOn,
+  }) async {
     try {
       final config = await _configRepository.getConfig();
-      return config.healthWeightTimes.containsKey(date.toParsedDay());
+      final time = config.healthWeightTimes[date.toParsedDay()];
+      return () => _noteWeight(date, startedOn, (_, _) => time);
     } catch (error, stackTrace) {
       _log.severe('Could not look up an exported weight', error, stackTrace);
-      return true;
+      return () async {};
     }
   }
 
@@ -511,18 +517,16 @@ class ExportDiaryToHealthUsecase {
       }
     }
 
-    // Recent days, plus any day the store may still hold something for. Newest
-    // first: once the store's request quota is spent every further day is
+    // Recent days, plus any day the store may still hold something for, and
+    // every day with a weight of the export: each was entered for it, however
+    // old its day is or however long it had to wait. Newest first: once the store's request quota is spent every further day is
     // refused, and today must not be one of those.
     final now = clock();
     final cutoff = _firstDayOfBackfill(now, offset);
     final days = {
-      for (final day in {
-        ...intakesByDay.keys,
-        ...waterByDay.keys,
-        ...weightsByDay.keys,
-      })
+      for (final day in {...intakesByDay.keys, ...waterByDay.keys})
         if (!DateTime.parse(day).isBefore(cutoff)) day,
+      ...weightsByDay.keys,
       ...records.keys,
       ...movedOnto.keys,
     }.toList()..sort((a, b) => b.compareTo(a));
@@ -581,7 +585,11 @@ class ExportDiaryToHealthUsecase {
       ];
       final weights = [
         for (final weight in weightsByDay[day] ?? const <ExportedWeight>[])
-          if (!weight.time.isAfter(now)) weight,
+          // In the window, as meals and water are: a clear of the day has to
+          // reach it, also on a night the clock changes.
+          if (_clamp(weight.time, from, to) case final time
+              when !time.isAfter(now))
+            ExportedWeight(time: time, kilograms: weight.kilograms),
       ];
       final tag = _tag(from, to);
       final empty = meals.isEmpty && water.isEmpty && weights.isEmpty;
