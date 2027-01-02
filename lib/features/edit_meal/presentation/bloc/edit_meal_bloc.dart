@@ -335,6 +335,19 @@ class EditMealBloc extends Bloc<EditMealEvent, EditMealState> {
     });
   }
 
+  /// Takes [saved], which [saveCustomMeal] put into the library from a form
+  /// that is still open, out of it again: the user went back and turned "Save
+  /// for next time" off (#2002). A favourite on it stays, with the values of
+  /// [edited].
+  Future<void> withdrawCustomMeal(MealEntity saved, MealEntity edited) async {
+    final key = saved.code ?? saved.name;
+    if (key == null) return;
+    await withTrackedDayLock(() async {
+      await _customMealDataSource.deleteCustomMeal(key);
+      await _favouriteMealRepository.moveFavourite(saved, edited);
+    });
+  }
+
   /// The diary entries that still have other values than [saved], a custom
   /// meal [saveCustomMeal] has just saved, or null when there are none to
   /// offer an update for (#1467).

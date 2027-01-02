@@ -79,6 +79,7 @@ class _MealDetailScreenState extends State<MealDetailScreen> {
   LogTray? _logTray;
   LogTrayItem? _editingTrayItem;
   KeptBarcodeEntity? _keptBarcode;
+  bool _openedFromForm = false;
   TypedAmount? _typedAmount;
   bool _showMicronutrients = false;
   // #1126: preloaded from `ConfigEntity.defaultToRawFoodUnits`. False keeps
@@ -200,6 +201,7 @@ class _MealDetailScreenState extends State<MealDetailScreen> {
       _logTray = args.logTray;
       _editingTrayItem = args.editingTrayItem;
       _keptBarcode = args.keptBarcode;
+      _openedFromForm = args.openedFromForm;
       if (_keptBarcode != null) _mealDetailBloc.readsAgainAfterLog = false;
       _typedAmount = args.typedAmount ?? args.keptBarcode?.typedAmount;
       _argumentsRead = true;
@@ -621,6 +623,11 @@ class _MealDetailScreenState extends State<MealDetailScreen> {
                 onPressed: isHydrating
                     ? null
                     : () {
+                        // The form is still open below, with what was typed.
+                        if (_openedFromForm) {
+                          Navigator.of(context).pop();
+                          return;
+                        }
                         Navigator.of(context).pushNamed(
                           NavigationOptions.editMealRoute,
                           arguments: EditMealScreenArguments(
@@ -628,6 +635,7 @@ class _MealDetailScreenState extends State<MealDetailScreen> {
                             meal,
                             intakeTypeEntity,
                             _usesImperialUnits,
+                            replacesDetail: true,
                             logTray: _logTray,
                             editingTrayItem: _editingTrayItem,
                             keptBarcode: _keptBarcode,
@@ -890,6 +898,10 @@ class MealDetailScreenArguments {
   /// it. Takes the place of [day], and a change made here shows there.
   final LogTime? logTime;
 
+  /// The form the food was just typed into is right below this screen, so the
+  /// pencil goes back to it instead of opening a second one.
+  final bool openedFromForm;
+
   MealDetailScreenArguments(
     this.mealEntity,
     this.intakeTypeEntity,
@@ -900,6 +912,7 @@ class MealDetailScreenArguments {
     this.keptBarcode,
     this.typedAmount,
     this.logTime,
+    this.openedFromForm = false,
   });
 }
 
