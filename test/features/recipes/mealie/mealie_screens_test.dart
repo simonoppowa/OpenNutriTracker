@@ -295,6 +295,39 @@ void main() {
       expect((await storage.read('p'))!.token, 'saved-token');
     });
 
+    testWidgets('again asks for the token when only the path changes', (
+      tester,
+    ) async {
+      await connected('https://home.example/mealie-a');
+      await pump(tester);
+      await openConnection(tester);
+      client.tokens.clear();
+      for (final other in [
+        'https://home.example/mealie-b',
+        'https://home.example/mealie-a/b',
+        'https://home.example/Mealie-a',
+        'https://home.example',
+      ]) {
+        await submit(tester, url: other);
+        expect(
+          find.text(l10nEn.mealieTokenRequiredAgain),
+          findsOneWidget,
+          reason: other,
+        );
+      }
+      expect(client.tokens, isEmpty);
+      expect(client.probed, isEmpty);
+      expect(
+        '${(await storage.read('p'))!.url}',
+        'https://home.example/mealie-a',
+      );
+
+      // A page of the same Mealie.
+      await submit(tester, url: 'https://home.example/mealie-a/g/home');
+      expect(client.tokens, isNotEmpty);
+      expect(client.tokens, everyElement('saved-token'));
+    });
+
     testWidgets('and leaving while it is stored still shows the list', (
       tester,
     ) async {
@@ -383,6 +416,36 @@ void main() {
       await connected();
       await pump(tester);
       expect(find.text(l10nEn.mealieEmptyLabel), findsOneWidget);
+    });
+
+    testWidgets('with nothing usable on its first page still goes on', (
+      tester,
+    ) async {
+      client.unusable.addAll(['Bread', 'Cake']);
+      await connected();
+      await pump(tester);
+      expect(find.text(l10nEn.mealieEmptyLabel), findsNothing);
+      expect(find.text(l10nEn.mealieShownLabel(0, 3)), findsOneWidget);
+
+      client.listError = MealieError.timeout;
+      await tapText(tester, l10nEn.mealieShowMoreLabel);
+      expect(find.text(l10nEn.dailyTotalsErrorTimeout), findsOneWidget);
+      client.listError = null;
+      await tapText(tester, l10nEn.mealieShowMoreLabel);
+      expect(find.text('Soup'), findsOneWidget);
+    });
+
+    testWidgets('with nothing usable on any page ends, and is not called '
+        'empty', (tester) async {
+      client.names.addAll(['Stew', 'Tart']);
+      client.unusable.addAll(client.names);
+      await connected();
+      await pump(tester);
+      await tapText(tester, l10nEn.mealieShowMoreLabel);
+      await tapText(tester, l10nEn.mealieShowMoreLabel);
+      expect(find.text(l10nEn.mealieShowMoreLabel), findsNothing);
+      expect(find.text(l10nEn.mealieShownLabel(0, 5)), findsOneWidget);
+      expect(find.text(l10nEn.mealieEmptyLabel), findsNothing);
     });
 
     testWidgets('that fails gives the reason and a way on', (tester) async {

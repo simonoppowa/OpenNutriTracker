@@ -189,10 +189,14 @@ class _MealieRecipesScreenState extends State<MealieRecipesScreen> {
         action: s.retryLabel,
         onAction: _cubit.retry,
       ),
-      MealieListStatus.ready when state.recipes.isEmpty => _message(
-        icon: Icons.menu_book_outlined,
-        title: state.query.isEmpty ? s.mealieEmptyLabel : s.noResultsFound,
-      ),
+      // Entries the app cannot open are left out, so a list without any can
+      // still have a next page.
+      MealieListStatus.ready
+          when state.recipes.isEmpty && state.total <= 0 && !state.hasMore =>
+        _message(
+          icon: Icons.menu_book_outlined,
+          title: state.query.isEmpty ? s.mealieEmptyLabel : s.noResultsFound,
+        ),
       // The review reloads this bloc after a save, which updates the marks.
       MealieListStatus.ready => BlocBuilder<RecipesBloc, RecipesState>(
         bloc: _recipesBloc,

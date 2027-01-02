@@ -31,7 +31,7 @@ exported from a running installation. Zip archives have to be unpacked first.
 | `name` | Required. |
 | `recipeIngredient` | Required. A list of texts or objects, or one text with a line per ingredient or commas between them. A line that ends in a colon ("For the dough:") is a heading and is skipped. |
 | `description` | Kept. |
-| `recipeYield`, Mealie's `recipeServings` | Fills in the servings when it holds exactly one whole number, or a plain number next to a text. The original text is shown next to the field. |
+| `recipeYield`, Mealie's `recipeServings` | Fills in the servings when it holds exactly one whole number, or a plain number next to a text. The original text is shown next to the field. If Mealie states `recipeServings`, only that counts: with 0 servings and a yield of "12 cookies" the field stays empty. |
 | `nutrition` | `calories` (kcal or kJ), carbohydrate, fat, protein, sugar, saturated fat and fibre. Offered as an alternative, see below. Figures per 100 g and unclear ones (`1.200 kcal` is 1200 in German and 1.2 in English) are not used. |
 
 Everything else is ignored: images, links, instructions, times, ratings.
@@ -65,7 +65,9 @@ list, or open a recipe:
 **Versions:** Mealie 1.0 or newer. The requests and the fields the app reads
 were compared in Mealie's source from v1.0.0 to v3.33.0, not tried against a
 running server. Before 2.3, Mealie stores servings only as text, which the app
-reads if it holds one whole number.
+reads if it holds one whole number. Before 3.1, a recipe could have amounts
+switched off. Mealie then stores a quantity of 1 that means nothing, and the app
+leaves it out.
 
 **The search is Mealie's.** It looks at names, descriptions and ingredients,
 and with several words it can find recipes that have only one of them.
@@ -73,7 +75,8 @@ and with several words it can find recipes that have only one of them.
 **Address and token** are kept in the Android Keystore / iOS Keychain, one entry
 per profile, and are in no export and no log. *Remove address and token*,
 resetting the profile and deleting it remove them. The token is only ever sent
-to the address you entered:
+to the address you entered. Change the address, even only its path, and the app
+asks for the token again:
 
 - Redirects are not followed. Enter the final address.
 - `http://` works for private addresses only, such as `192.168.…`, and the app

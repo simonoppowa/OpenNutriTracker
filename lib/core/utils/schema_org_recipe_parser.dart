@@ -208,12 +208,13 @@ class SchemaOrgRecipeParser {
       );
       return;
     }
-    // Mealie before 3.1 could have amounts switched off for a recipe. It then
-    // stores a quantity of 1 that means nothing.
+    // Mealie before 3.1 could have amounts switched off for a recipe. It goes
+    // by this setting, and by the copy beside each ingredient without one.
     final settings = entry['settings'];
+    final disableAmount = settings is Map ? settings['disableAmount'] : null;
     final ingredients = _ingredients(
       entry['recipeIngredient'],
-      ignoreQuantity: settings is Map && settings['disableAmount'] == true,
+      amountsOff: disableAmount is bool ? disableAmount : null,
     );
     if (ingredients.isEmpty || ingredients.length > maxIngredients) {
       problems.add(
@@ -243,10 +244,7 @@ class SchemaOrgRecipeParser {
 
   // --- ingredients ----------------------------------------------------------
 
-  static List<String> _ingredients(
-    Object? raw, {
-    required bool ignoreQuantity,
-  }) {
+  static List<String> _ingredients(Object? raw, {required bool? amountsOff}) {
     final list = switch (raw) {
       String() => _splitText(raw),
       List() => raw,
@@ -263,7 +261,10 @@ class SchemaOrgRecipeParser {
         continue;
       }
       if (item is Map) {
-        final line = _ingredientObject(item, ignoreQuantity: ignoreQuantity);
+        final line = _ingredientObject(
+          item,
+          amountsOff: amountsOff ?? item['disableAmount'] == true,
+        );
         if (line != null) lines.add(line);
         continue;
       }
@@ -311,7 +312,7 @@ class SchemaOrgRecipeParser {
 
   /// The text of an ingredient object, `''` when nothing in it is readable,
   /// or null for a Mealie section title, which is no ingredient.
-  static String? _ingredientObject(Map item, {required bool ignoreQuantity}) {
+  static String? _ingredientObject(Map item, {required bool amountsOff}) {
     final ownFood = _nameOf(item['food']);
     // Mealie since 3.5: another recipe as the ingredient, instead of a food.
     final food = ownFood.isNotEmpty
@@ -320,7 +321,18 @@ class SchemaOrgRecipeParser {
     final unit = _nameOf(item['unit']);
     final note = _text(item['note'], _maxIngredientLength);
     final quantity = _number(item['quantity']);
+    // What Mealie stores when nobody entered an amount. It shows any other
+    // quantity even with amounts off.
+    final isPlaceholder = amountsOff && quantity == 1;
 
+    if (isPlaceholder && (food.isNotEmpty || unit.isNotEmpty)) {
+      // Mealie shows the note alone, so it may be the whole line.
+      if (note.isNotEmpty && _names(note, food)) return note;
+      return _clip(
+        [food, if (note.isNotEmpty) note].join(', '),
+        _maxIngredientLength,
+      );
+    }
     if (food.isNotEmpty || unit.isNotEmpty) {
       // The same text Mealie writes into its own schema.org output. Its
       // `display` field has fractions and rounding for readers instead.
@@ -338,7 +350,7 @@ class SchemaOrgRecipeParser {
       // An ingredient Mealie never split: the whole line is the note, and
       // older versions still set the quantity to 1 beside it.
       final stated = RegExp(r'^[\d¼-¾⅐-⅞]').hasMatch(note);
-      return ignoreQuantity || quantity == null || quantity <= 0 || stated
+      return isPlaceholder || quantity == null || quantity <= 0 || stated
           ? note
           : _clip('${_formatQuantity(quantity)} $note', _maxIngredientLength);
     }
@@ -363,6 +375,13 @@ class SchemaOrgRecipeParser {
     return _text(item['title'], _maxIngredientLength).isNotEmpty ? null : '';
   }
 
+  /// Whether a word in [note] starts with [food]. True for no food at all.
+  static bool _names(String note, String food) => RegExp(
+    '(?<!\\p{L})${RegExp.escape(food)}',
+    unicode: true,
+    caseSensitive: false,
+  ).hasMatch(note);
+
   /// Mealie's units and foods are objects, older versions wrote plain text.
   static String _nameOf(Object? value) =>
       _text(value is Map ? value['name'] : value, 100);
@@ -374,8 +393,9 @@ class SchemaOrgRecipeParser {
   // --- yield ----------------------------------------------------------------
 
   static (int?, String?) _yield(Map entry) {
-    // Mealie keeps the servings apart from the yield ("1 loaf").
-    final mealie = _wholeServings(_number(entry['recipeServings']));
+    // Mealie keeps the servings apart from the yield ("1 loaf"). Since 2.3 it
+    // always sends them, as 0 when they are not set.
+    final stated = entry['recipeServings'];
     final raw = entry['recipeYield'];
     final texts = [
       for (final part in raw is List ? raw : [raw])
@@ -387,7 +407,9 @@ class SchemaOrgRecipeParser {
         ),
     ]..removeWhere((t) => t.isEmpty);
 
-    if (mealie != null) return (mealie, texts.firstOrNull);
+    if (stated != null) {
+      return (_wholeServings(_number(stated)), texts.firstOrNull);
+    }
     if (texts.isEmpty) return (null, null);
 
     for (final text in texts) {

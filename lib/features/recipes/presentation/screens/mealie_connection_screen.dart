@@ -64,12 +64,14 @@ class _MealieConnectionScreenState extends State<MealieConnectionScreen> {
     });
   }
 
-  /// The saved token, but only for the server it was typed for and never for
-  /// an unencrypted connection it was not typed for.
+  /// The saved token, but only for the address it was typed for and never for
+  /// an unencrypted connection it was not typed for. The path counts too: one
+  /// host can serve several Mealies, each under its own.
   String? _savedTokenFor(Uri url) {
     final saved = _saved?.url;
     return saved != null &&
             saved.scheme == url.scheme &&
+            saved.path == url.path &&
             AiCredentialStorage.sameServer('$saved', '$url')
         ? _saved!.token
         : null;

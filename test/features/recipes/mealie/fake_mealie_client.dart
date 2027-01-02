@@ -7,6 +7,10 @@ import 'package:opennutritracker/features/recipes/data/mealie_connection_storage
 /// Answers without a network, for tests that run on the fake clock.
 class FakeMealieClient implements MealieClient {
   final names = <String>[];
+
+  /// Counted in the total but left out of their page, as the real client does
+  /// with an entry it cannot open.
+  final unusable = <String>{};
   final searches = <(String, int)>[];
   final tokens = <String>[];
   final probed = <Uri>[];
@@ -53,7 +57,8 @@ class FakeMealieClient implements MealieClient {
     return MealieRecipePage(
       recipes: [
         for (final name in found.skip((page - 1) * pageSize).take(pageSize))
-          MealieRecipeSummary(slug: name.toLowerCase(), name: name),
+          if (!unusable.contains(name))
+            MealieRecipeSummary(slug: name.toLowerCase(), name: name),
       ],
       total: found.length,
       hasMore: page * pageSize < found.length,
