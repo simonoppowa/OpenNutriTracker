@@ -202,20 +202,62 @@ test_dst:
     test/unit_test/logical_day_window_test.dart
 
 # Check the scanner that the F-Droid build uses in place of mobile_scanner
-# (packages/mobile_scanner_zxing), then that the app compiles against it. The
-# second part runs in a copy, so the checkout keeps its own dependencies.
-# Needs `build` and `gen_l10n` first.
+# (packages/mobile_scanner_zxing), then that the F-Droid recipe still fits the
+# app: a copy of the app gets the recipe's own source changes and has to
+# compile. In a copy, so the checkout keeps its own dependencies. It does not
+# build an APK. Needs `build` and `gen_l10n` first.
 check_fdroid_scanner:
   #!/usr/bin/env bash
   set -euo pipefail
+  recipe=$PWD/docs/fdroid/com.opennutritracker.ont.opennutritracker.yml
+  # One list of the recipe's build, an entry per line.
+  entries() {
+    awk -v key="    $1:" '/^    [a-z]/ {on = $0 == key; next} on' "$recipe" |
+      sed 's/^      - //'
+  }
+  fail() { echo "$1 See docs/fdroid/README.md." >&2; exit 1; }
   copy=$(mktemp -d)
   trap 'rm -rf "$copy"' EXIT
-  cp -R lib packages pubspec.yaml pubspec.lock l10n.yaml analysis_options.yaml "$copy"
-  cp packages/mobile_scanner_zxing/fdroid_overrides.yaml "$copy/pubspec_overrides.yaml"
+  cp -R .fvmrc lib packages pubspec.yaml pubspec.lock l10n.yaml analysis_options.yaml "$copy"
   (cd packages/mobile_scanner_zxing && flutter pub get && flutter analyze && flutter test)
+  # fdroidserver stops when a path to remove is not there.
+  entries rm | while read -r path; do
+    [ -e "$path" ] || fail "The F-Droid recipe removes $path, which is gone."
+    rm -rf "${copy:?}/$path"
+  done
   cd "$copy"
-  flutter pub get
+  # Without the lines that check out Flutter and change its settings.
+  entries prebuild | grep -v -e '^git -C' -e 'PUB_CACHE' -e 'flutter config' |
+    sed 's|\$\$flutter\$\$/bin/||' > prebuild.sh
+  bash -euxo pipefail prebuild.sh
   flutter analyze lib
+  # A `sed` that finds nothing to change does not fail, so look at the result.
+  python3 - <<'PY'
+  import glob, json, os, re, sys
+  from urllib.parse import unquote, urlparse
+  proprietary = re.compile(
+      r"com\.google\.(mlkit|firebase|android\.(gms|play))|com\.android\.billingclient")
+  bad = []
+  for package in json.load(open(".dart_tool/package_config.json"))["packages"]:
+      root = os.path.join(".dart_tool", unquote(urlparse(package["rootUri"]).path))
+      for path in glob.glob(glob.escape(root) + "/android/*.gradle*"):
+          if proprietary.search(open(path, encoding="utf-8").read()):
+              bad.append(package["name"])
+  if bad:
+      sys.exit("The F-Droid recipe leaves in plugins with proprietary libraries: "
+               + ", ".join(bad) + ". See docs/fdroid/README.md.")
+  PY
+  entries build | grep '^echo ' > env.sh
+  bash -eu env.sh
+  for key in $(sed -n "s/.*varName: '\(.*\)'.*/\1/p" lib/core/utils/env.dart); do
+    grep -q "^$key=" .env || fail "The F-Droid recipe writes no $key to .env."
+  done
+  ndk=$(sed -n 's/^    ndk: //p' "$recipe")
+  sdk=$(sed -n 's|.*"flutterRoot": "file://\(.*\)".*|\1|p' .dart_tool/package_config.json)
+  grep -q "ndkVersion: String = \"$ndk\"" \
+    "$sdk/packages/flutter_tools/gradle/src/main/kotlin/FlutterExtension.kt" ||
+    fail "The F-Droid recipe names NDK $ndk, but Flutter builds with another."
+  echo "The F-Droid recipe fits the app."
 
 # Run CI checks
 ci: check_agents_md install (format "--set-exit-if-changed") check_l10n build && test test_dst check_fdroid_scanner
