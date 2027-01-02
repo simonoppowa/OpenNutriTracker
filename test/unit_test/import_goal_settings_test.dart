@@ -1444,6 +1444,7 @@ void main() {
         'fatGoalGrams',
         'nutrientGoals',
         'weekdayKcalTargets',
+        'bodyFatTargetPercent',
       });
     });
   });
@@ -1490,5 +1491,103 @@ void main() {
     expect(restored.userMacroGoalsInGrams, isNull);
     expect(restored.userCarbGoalGrams, isNull);
     expect(await macroGoal.getCarbsGoal(2000), 2000 * 0.4 / 4);
+  });
+
+  group('the body fat target (#1287)', () {
+    double? target() => config.getConfigNow().bodyFatTargetPercent;
+
+    void writeGoals(Map<String, Object?> extra) => writeZip({
+      ExportImportBloc.goalSettingsJsonFileName: jsonEncode({
+        ..._goalsJson(),
+        ...extra,
+      }),
+    });
+
+    Future<Archive> export() => exporter.assembleArchive(
+      format: ExportFormat.json,
+      userActivityJsonFileName: ExportImportBloc.userActivityJsonFileName,
+      userIntakeJsonFileName: ExportImportBloc.userIntakeJsonFileName,
+      trackedDayJsonFileName: ExportImportBloc.trackedDayJsonFileName,
+      recipeJsonFileName: ExportImportBloc.recipeJsonFileName,
+      weightLogJsonFileName: ExportImportBloc.weightLogJsonFileName,
+      customActivityTemplateJsonFileName:
+          ExportImportBloc.customActivityTemplateJsonFileName,
+      goalSettingsJsonFileName: ExportImportBloc.goalSettingsJsonFileName,
+    );
+
+    test('comes back from a backup after a reset, also twice', () async {
+      await config.setConfigBodyFatTargetPercent(18.5);
+      writeArchive(await export());
+      await profileConfigBox.clear();
+      await config.initializeConfig();
+      expect(target(), isNull);
+
+      expect(await importJson(), isTrue);
+      expect(await importJson(), isTrue);
+      expect(target(), 18.5);
+    });
+
+    test('is removed by a backup of a profile that had none', () async {
+      writeArchive(await export());
+      await config.setConfigBodyFatTargetPercent(18.5);
+
+      expect(await importJson(), isTrue);
+      expect(target(), isNull);
+    });
+
+    test('stays when the backup is older than the field', () async {
+      await config.setConfigBodyFatTargetPercent(18.5);
+      writeGoals({});
+
+      expect(await importJson(), isTrue);
+      expect(target(), 18.5);
+      expect((await goals())['kcalAdjustment'], -300);
+    });
+
+    test('is read from a whole number, as other tools write it', () async {
+      writeGoals({'bodyFatTargetPercent': 18});
+      expect(await importJson(), isTrue);
+      expect(target(), 18.0);
+    });
+
+    for (final bad in <Object>[
+      2.9,
+      75.1,
+      0.185,
+      -18,
+      '18.5',
+      true,
+      [18.5],
+    ]) {
+      test('of $bad in a backup rejects it before anything changes', () async {
+        await config.setConfigBodyFatTargetPercent(20);
+        await setCustomGoals();
+        final before = await goals();
+        writeGoals({'bodyFatTargetPercent': bad});
+
+        await expectLater(importJson(), throwsA(isA<ExportImportFailure>()));
+        expect(target(), 20);
+        expect(await goals(), before);
+      });
+    }
+
+    for (final damaged in [double.nan, 185.0]) {
+      test('stored as $damaged does not break the export', () {
+        final json = GoalSettingsBackup.fromConfigDBO(
+          ConfigDBO.empty()..bodyFatTargetPercent = damaged,
+        ).toJson();
+        expect(json, containsPair('bodyFatTargetPercent', null));
+        expect(GoalSettingsBackup.fromJson(json), isNotNull);
+        expect(() => jsonEncode(json), returnsNormally);
+      });
+    }
+
+    test('does not change the calorie goal', () async {
+      final before = await kcalGoal.getKcalGoal();
+      await config.setConfigBodyFatTargetPercent(3);
+      expect(await kcalGoal.getKcalGoal(), before);
+      await config.setConfigBodyFatTargetPercent(75);
+      expect(await kcalGoal.getKcalGoal(), before);
+    });
   });
 }

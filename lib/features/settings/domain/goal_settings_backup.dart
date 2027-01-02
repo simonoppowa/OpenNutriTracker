@@ -24,9 +24,12 @@ import 'package:opennutritracker/core/utils/extra_meal_name.dart';
 /// user, not in the config, but they change the kcal goal and onboarding
 /// never asks for them, so they travel here too (#1395).
 ///
+/// The body fat target (#1287) is here as well, although it is no goal the
+/// app works with: it is display only, but lost in a restore without this.
+///
 /// A null field means "no override, use the app's default", except for
-/// [weeklyWeightGoal] and [caloriesTaperEnabled], where it means the backup
-/// does not carry the setting and the device keeps its own. [extraMeals] is
+/// [weeklyWeightGoal], [caloriesTaperEnabled] and [bodyFatTarget], where it
+/// means the backup does not carry the setting and the device keeps its own. [extraMeals] is
 /// an exception too: a restore only adds to that list, so a backup without
 /// it takes no meal away.
 class GoalSettingsBackup {
@@ -47,6 +50,7 @@ class GoalSettingsBackup {
 
   static const _weeklyWeightGoalKey = 'weeklyWeightGoalKg';
   static const _caloriesTaperKey = 'caloriesTaperEnabled';
+  static const _bodyFatTargetKey = 'bodyFatTargetPercent';
 
   static const _mealKeys = [
     ConfigEntity.mealKeyBreakfast,
@@ -90,6 +94,10 @@ class GoalSettingsBackup {
   final ({double? kgPerWeek})? weeklyWeightGoal;
   final bool? caloriesTaperEnabled;
 
+  /// #1287: a record for the same reason as [weeklyWeightGoal]. A null
+  /// `percent` removes the target, a null record leaves it alone.
+  final ({double? percent})? bodyFatTarget;
+
   /// Keyed by [NutrientGoalKeys]; null when never saved, empty when the
   /// user cleared them.
   final Map<String, double>? nutrientGoals;
@@ -112,6 +120,7 @@ class GoalSettingsBackup {
     this.fatGoalGrams,
     this.weeklyWeightGoal,
     this.caloriesTaperEnabled,
+    this.bodyFatTarget,
     this.nutrientGoals,
     this.weekdayKcalTargets,
     this.extraMeals = const [],
@@ -181,6 +190,9 @@ class GoalSettingsBackup {
           ? null
           : (kgPerWeek: _weeklyWeightGoalError(pace) == null ? pace : null),
       caloriesTaperEnabled: user?.caloriesTaperEnabled,
+      bodyFatTarget: (
+        percent: ConfigEntity.validBodyFatTarget(config.bodyFatTargetPercent),
+      ),
       nutrientGoals: nutrients == null
           ? null
           : NutrientGoalKeys.sanitise(nutrients),
@@ -195,8 +207,9 @@ class GoalSettingsBackup {
   /// does not know, so the rest of the backup still restores. Throws a
   /// [FormatException] when the file is not a valid goal-settings object.
   /// A missing key reads as null, which restores the app's default, except
-  /// for the weekly pace and the taper: backups from before #1395 lack
-  /// them, so there a missing key leaves the device's own value alone.
+  /// for the weekly pace, the taper and the body fat target: backups from
+  /// before #1395 and #1287 lack them, so there a missing key leaves the
+  /// device's own value alone.
   /// Unknown keys are ignored.
   static GoalSettingsBackup? fromJson(Object? json) {
     if (json is! Map<String, dynamic>) {
@@ -225,6 +238,7 @@ class GoalSettingsBackup {
       _optionalDouble(json, 'fatGoalGrams'),
     ];
     final pace = _optionalDouble(json, _weeklyWeightGoalKey);
+    final bodyFatTarget = _optionalDouble(json, _bodyFatTargetKey);
     final nutrients = _optionalNutrientGoals(json, 'nutrientGoals');
     final weekdayTargets = _optionalWeekdayTargets(json, 'weekdayKcalTargets');
     final extraMeals = _extraMeals(json, 'extraMeals');
@@ -236,7 +250,8 @@ class GoalSettingsBackup {
         (shares == null ? null : _mealSharesError(shares)) ??
         _waterGoalError(water) ??
         _macroGramsError(grams, inGrams == true) ??
-        _weeklyWeightGoalError(pace);
+        _weeklyWeightGoalError(pace) ??
+        _bodyFatTargetError(bodyFatTarget);
     if (error != null) throw FormatException(error);
 
     return GoalSettingsBackup(
@@ -259,6 +274,9 @@ class GoalSettingsBackup {
           : null,
       caloriesTaperEnabled: json.containsKey(_caloriesTaperKey)
           ? _boolOrFalse(json, _caloriesTaperKey)
+          : null,
+      bodyFatTarget: json.containsKey(_bodyFatTargetKey)
+          ? (percent: bodyFatTarget)
           : null,
       nutrientGoals: nutrients,
       weekdayKcalTargets: weekdayTargets,
@@ -283,6 +301,7 @@ class GoalSettingsBackup {
     if (weeklyWeightGoal case (:final kgPerWeek))
       _weeklyWeightGoalKey: kgPerWeek,
     _caloriesTaperKey: ?caloriesTaperEnabled,
+    if (bodyFatTarget case (:final percent)) _bodyFatTargetKey: percent,
     'nutrientGoals': nutrientGoals,
     'weekdayKcalTargets': weekdayKcalTargets?.map(
       (weekday, kcal) => MapEntry('$weekday', kcal),
@@ -507,5 +526,11 @@ class GoalSettingsBackup {
           '${Ranges.minWeeklyWeightGoalKg}..${Ranges.maxWeeklyWeightGoalKg}';
     }
     return null;
+  }
+
+  static String? _bodyFatTargetError(double? percent) {
+    if (percent == null || Ranges.isValidBodyFatPercent(percent)) return null;
+    return '$_bodyFatTargetKey $percent is outside '
+        '${Ranges.minBodyFatPercent}..${Ranges.maxBodyFatPercent}';
   }
 }

@@ -164,6 +164,7 @@ class TrendsOverview extends StatelessWidget {
           page: (context, state, palette) => BodyFatCard(
             entries: state.bodyFat,
             rangeDays: state.weightWindowDays,
+            target: state.bodyFatTarget,
           ),
           child: _BodyFatHeadline(state: state),
         ),

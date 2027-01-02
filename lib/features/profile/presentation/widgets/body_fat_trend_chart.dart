@@ -11,11 +11,14 @@ import 'package:opennutritracker/generated/l10n.dart';
 /// The body fat line on the history screen and the Trends page (#1287).
 ///
 /// Shows the [windowDays] calendar days that end today, like the weight
-/// chart. It draws the readings and nothing else: no target, no average and
-/// no range that would rate them.
+/// chart. It draws the readings, the user's own target if they set one, and
+/// nothing else: no average and no range that would rate them.
 class BodyFatTrendChart extends StatelessWidget {
   final List<BodyFatLogEntity> entries;
   final int windowDays;
+
+  /// The percentage the user typed in as their target, or null for none.
+  final double? target;
 
   static const double _height = 220;
 
@@ -23,6 +26,7 @@ class BodyFatTrendChart extends StatelessWidget {
     super.key,
     required this.entries,
     required this.windowDays,
+    this.target,
   });
 
   @override
@@ -64,7 +68,11 @@ class BodyFatTrendChart extends StatelessWidget {
     }
 
     final localeTag = Localizations.localeOf(context).toLanguageTag();
-    final values = inWindow.map((e) => e.percent);
+    final target = this.target;
+    // The axis reaches to the target, however far off it is. The weight
+    // chart leaves a far target out, but there the axis could grow without
+    // end; a percentage keeps it within the limits of the log.
+    final values = [for (final entry in inWindow) entry.percent, ?target];
     final lowest = values.reduce(min);
     final highest = values.reduce(max);
     // A flat line still needs a range, or fl_chart throws.
@@ -152,6 +160,17 @@ class BodyFatTrendChart extends StatelessWidget {
                     ),
                   ),
                 ),
+              ),
+              extraLinesData: ExtraLinesData(
+                horizontalLines: [
+                  if (target != null)
+                    HorizontalLine(
+                      y: target,
+                      color: theme.colorScheme.outline,
+                      strokeWidth: 1.2,
+                      dashArray: const [6, 4],
+                    ),
+                ],
               ),
               lineBarsData: [
                 LineChartBarData(

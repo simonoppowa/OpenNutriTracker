@@ -463,6 +463,16 @@ void main() {
     expect(provider.bodyFat.values, isEmpty);
   });
 
+  test('takes the body fat target with it (#1287)', () async {
+    final configs = ConfigDataSource(provider);
+    await configs.initializeConfig();
+    await configs.setConfigBodyFatTargetPercent(18.5);
+
+    await sut.deleteAll();
+
+    expect(configs.getConfigNow().bodyFatTargetPercent, isNull);
+  });
+
   group('the health export', () {
     DeleteAllUserDataUsecase withClear(Future<bool> Function(String) clear) =>
         DeleteAllUserDataUsecase(
