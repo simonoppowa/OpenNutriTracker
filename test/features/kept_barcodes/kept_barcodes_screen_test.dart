@@ -307,6 +307,35 @@ void main() {
     expect(kept.getAll(), isEmpty);
   });
 
+  // #2002
+  testWidgets('a product entered by hand can be corrected by going back', (
+    tester,
+  ) async {
+    await keep(amount: 80);
+    search.answers[code] = ProductNotFoundException();
+    await pumpHome(tester);
+    await openList(tester);
+    await tester.tap(find.text(code));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextFormField).first, 'Market chese');
+    await tester.tap(find.widgetWithText(FilledButton, l10nEn.buttonSaveLabel));
+    await tester.pumpAndSettle();
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(find.byType(EditMealScreen), findsOneWidget);
+
+    await tester.enterText(find.byType(TextFormField).first, 'Market cheese');
+    await tester.tap(find.widgetWithText(FilledButton, l10nEn.buttonSaveLabel));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilledButton, l10nEn.addLabel));
+    await tester.pumpAndSettle();
+
+    expect(logged.single.meal.name, 'Market cheese');
+    expect(find.byType(KeptBarcodesScreen), findsOneWidget);
+    expect(find.byType(EditMealScreen, skipOffstage: false), findsNothing);
+    expect(kept.getAll(), isEmpty);
+  });
+
   testWidgets('a kept weight is not read as servings of a food entered '
       'without one', (tester) async {
     await keep(amount: 80);

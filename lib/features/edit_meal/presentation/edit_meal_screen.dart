@@ -73,6 +73,12 @@ class _EditMealScreenState extends State<EditMealScreen> {
   KeptBarcodeEntity? _keptBarcode;
 
   late bool _editOnly;
+  late bool _replacesDetail;
+
+  /// The meal as this form last put it into the library. The form stays open
+  /// under the detail screen, so it can be saved again: the next save has to
+  /// replace this one, even when it changes the barcode (#2002).
+  MealEntity? _savedMeal;
 
   late EditMealBloc _editMealBloc;
 
@@ -182,6 +188,7 @@ class _EditMealScreenState extends State<EditMealScreen> {
     _intakeTypeEntity = args.intakeTypeEntity;
     _usesImperialUnits = args.usesImperialUnits;
     _editOnly = args.editOnly;
+    _replacesDetail = args.replacesDetail;
     _logTray = args.logTray;
     _editingTrayItem = args.editingTrayItem;
     _keptBarcode = args.keptBarcode;
@@ -1190,6 +1197,10 @@ class _EditMealScreenState extends State<EditMealScreen> {
           _mealEntity.source != MealSourceEntity.recipe &&
           !_mealEntity.isAiEstimate &&
           (_editOnly || _saveForLater);
+      // Only a picture the food had when the form opened is in use elsewhere,
+      // not one that an earlier save of this form stored.
+      final keepStoredImage =
+          !shouldPersistTemplate && _mealEntity.localImagePath != null;
 
       final MealEntity newMealEntity;
       if (_usesSimpleForm) {
@@ -1250,7 +1261,7 @@ class _EditMealScreenState extends State<EditMealScreen> {
           asOwnFood: shouldPersistTemplate,
           barcodeOverride: rawBarcode,
           localImagePathOverride: _image.pathToSave(
-            keepStored: !shouldPersistTemplate,
+            keepStored: keepStoredImage,
           ),
           clearLocalImagePath: _image.shown == null,
         );
@@ -1449,19 +1460,26 @@ class _EditMealScreenState extends State<EditMealScreen> {
           asOwnFood: shouldPersistTemplate,
           barcodeOverride: rawBarcode,
           localImagePathOverride: _image.pathToSave(
-            keepStored: !shouldPersistTemplate,
+            keepStored: keepStoredImage,
           ),
           clearLocalImagePath: _image.shown == null,
         );
       }
 
       await _image.save((_) async {
-        if (!shouldPersistTemplate) return;
-        await _editMealBloc.saveCustomMeal(
-          newMealEntity,
-          previous: _mealEntity,
-        );
-      }, keepStored: !shouldPersistTemplate);
+        final savedBefore = _savedMeal;
+        if (shouldPersistTemplate) {
+          await _editMealBloc.saveCustomMeal(
+            newMealEntity,
+            previous: savedBefore ?? _mealEntity,
+          );
+          _savedMeal = newMealEntity;
+        } else if (savedBefore != null) {
+          // "Save for next time" was turned off after going back.
+          await _editMealBloc.withdrawCustomMeal(savedBefore, newMealEntity);
+          _savedMeal = null;
+        }
+      }, keepStored: keepStoredImage);
       if (shouldPersistTemplate) {
         if (!mounted) return;
         await _offerLoggedEntriesUpdate(newMealEntity);
@@ -1470,7 +1488,20 @@ class _EditMealScreenState extends State<EditMealScreen> {
       if (!mounted || ModalRoute.of(context)?.isCurrent == false) return;
       if (_editOnly) {
         Navigator.of(context).pop();
-      } else {
+        return;
+      }
+      final detailArguments = MealDetailScreenArguments(
+        newMealEntity,
+        _intakeTypeEntity,
+        _logTime?.value ?? _day,
+        usesImperialUnits,
+        logTray: _logTray,
+        editingTrayItem: _editingTrayItem,
+        keptBarcode: _keptBarcode,
+        logTime: _logTime,
+        openedFromForm: !_replacesDetail,
+      );
+      if (_replacesDetail) {
         Navigator.of(context).pushNamedAndRemoveUntil(
           NavigationOptions.mealDetailRoute,
           bulkReviewOrNamedRoute(
@@ -1478,15 +1509,18 @@ class _EditMealScreenState extends State<EditMealScreen> {
                 ? NavigationOptions.addMealRoute
                 : NavigationOptions.keptBarcodesRoute,
           ),
-          arguments: MealDetailScreenArguments(
-            newMealEntity,
-            _intakeTypeEntity,
-            _logTime?.value ?? _day,
-            usesImperialUnits,
-            logTray: _logTray,
-            editingTrayItem: _editingTrayItem,
-            keptBarcode: _keptBarcode,
-            logTime: _logTime,
+          arguments: detailArguments,
+        );
+      } else {
+        // The save gave a picked picture its final path, which the form has
+        // to show when the user comes back to it.
+        setState(() {});
+        // Not awaited: it completes only once the detail screen is left, and
+        // Save has to work again by then.
+        unawaited(
+          Navigator.of(context).pushNamed(
+            NavigationOptions.mealDetailRoute,
+            arguments: detailArguments,
           ),
         );
       }
@@ -1722,6 +1756,11 @@ class EditMealScreenArguments {
   final bool usesImperialUnits;
   final bool editOnly;
 
+  /// Opened with the pencil on a detail screen: a save replaces that screen,
+  /// which still has the old values. Otherwise the detail screen a save opens
+  /// lies on top of the form, and Back returns to it (#2002).
+  final bool replacesDetail;
+
   /// The add-food screen's "To log" list, handed on to the detail screen a
   /// new food opens in so that it adds there instead of logging.
   final LogTray? logTray;
@@ -1744,6 +1783,7 @@ class EditMealScreenArguments {
     this.intakeTypeEntity,
     this.usesImperialUnits, {
     this.editOnly = false,
+    this.replacesDetail = false,
     this.logTray,
     this.editingTrayItem,
     this.keptBarcode,

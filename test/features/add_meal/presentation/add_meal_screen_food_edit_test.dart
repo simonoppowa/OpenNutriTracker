@@ -425,6 +425,198 @@ void main() {
     ]);
   });
 
+  group('a new food (#2002)', () {
+    Future<void> openNewForm(WidgetTester tester) async {
+      await openAddMeal(tester);
+      await tester.tap(find.bySemanticsIdentifier('add-meal-custom-add'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(l10nEn.buttonYesLabel));
+      await tester.pumpAndSettle();
+      expect(find.byType(EditMealScreen), findsOneWidget);
+    }
+
+    /// Fills in the form and saves it, which opens the detail screen.
+    Future<void> create(WidgetTester tester) async {
+      await openNewForm(tester);
+      await type(tester, l10nEn.mealNameLabel, 'Lentil curry');
+      await type(tester, l10nEn.mealKcalLabel, '97');
+      await type(tester, l10nEn.mealCarbsLabel, '10');
+      await type(tester, l10nEn.mealFatLabel, '5');
+      await type(tester, l10nEn.mealProteinLabel, '3');
+      await pressSave(tester);
+      expect(find.byType(MealDetailScreen), findsOneWidget);
+    }
+
+    Future<void> scrollFormToTop(WidgetTester tester) async {
+      tester
+          .state<ScrollableState>(
+            find
+                .descendant(
+                  of: find.byType(EditMealScreen),
+                  matching: find.byType(Scrollable),
+                )
+                .first,
+          )
+          .position
+          .jumpTo(0);
+      await tester.pumpAndSettle();
+    }
+
+    String textIn(WidgetTester tester, String label) => tester
+        .widget<TextFormField>(
+          find
+              .ancestor(
+                of: find.textContaining(label),
+                matching: find.byType(TextFormField),
+              )
+              .first,
+        )
+        .controller!
+        .text;
+
+    testWidgets('Back from the amount returns to the filled form, and Save '
+        'updates the same food', (tester) async {
+      await create(tester);
+      final code = library.getAllCustomMeals().single.code;
+
+      await goBack(tester);
+      expect(find.byType(MealDetailScreen), findsNothing);
+      expect(find.byType(EditMealScreen), findsOneWidget);
+      await scrollFormToTop(tester);
+      expect(textIn(tester, l10nEn.mealNameLabel), 'Lentil curry');
+      await type(tester, l10nEn.mealNameLabel, 'Red lentil curry');
+      await type(tester, l10nEn.mealKcalLabel, '105');
+      expect(textIn(tester, l10nEn.mealCarbsLabel), '10');
+      await pressSave(tester);
+
+      expect(find.byType(MealDetailScreen), findsOneWidget);
+      expect(find.text('Red lentil curry'), findsWidgets);
+      final saved = library.getAllCustomMeals().single;
+      expect(saved.code, code);
+      expect(saved.name, 'Red lentil curry');
+      expect(saved.nutriments.energyKcal100, 105);
+
+      // One step at a time: the form, then the add-food screen.
+      await goBack(tester);
+      expect(find.byType(EditMealScreen), findsOneWidget);
+      await goBack(tester);
+      expect(find.byType(AddMealScreen), findsOneWidget);
+    });
+
+    testWidgets('a barcode typed, changed and cleared after going back stays '
+        'on the one food', (tester) async {
+      await create(tester);
+      for (final barcode in ['4006381333931', '96385074', '']) {
+        await goBack(tester);
+        await scrollFormToTop(tester);
+        await type(tester, l10nEn.customMealBarcodeLabel, barcode);
+        await pressSave(tester);
+
+        expect(find.byType(MealDetailScreen), findsOneWidget);
+        final saved = library.getAllCustomMeals().single;
+        expect(saved.name, 'Lentil curry');
+        expect(
+          saved.code,
+          barcode.isEmpty
+              ? isNot(anyOf(isNull, '4006381333931', '96385074'))
+              : barcode,
+        );
+      }
+    });
+
+    testWidgets('turning "Save for next time" off after going back takes the '
+        'food out of the library', (tester) async {
+      Future<void> toggleSaveForLater() async {
+        final box = find.bySemanticsIdentifier('edit-meal-save-for-later');
+        await scrollFormToTop(tester);
+        await tester.scrollUntilVisible(
+          box,
+          200,
+          scrollable: find
+              .descendant(
+                of: find.byType(EditMealScreen),
+                matching: find.byType(Scrollable),
+              )
+              .first,
+        );
+        await tester.pumpAndSettle();
+        await tester.tap(box);
+        await tester.pumpAndSettle();
+      }
+
+      await create(tester);
+      expect(library.getAllCustomMeals(), hasLength(1));
+
+      await goBack(tester);
+      await toggleSaveForLater();
+      await pressSave(tester);
+      expect(find.byType(MealDetailScreen), findsOneWidget);
+      expect(library.getAllCustomMeals(), isEmpty);
+
+      await goBack(tester);
+      await toggleSaveForLater();
+      await pressSave(tester);
+      expect(library.getAllCustomMeals().single.name, 'Lentil curry');
+    });
+
+    testWidgets('a failed second save keeps the form and the food as first '
+        'saved', (tester) async {
+      await create(tester);
+      await goBack(tester);
+      await scrollFormToTop(tester);
+      await type(tester, l10nEn.mealKcalLabel, '105');
+      library.failSaves = true;
+      await pressSave(tester);
+
+      expect(find.byType(EditMealScreen), findsOneWidget);
+      expect(library.getAllCustomMeals().single.nutriments.energyKcal100, 97);
+      library.failSaves = false;
+      await pressSave(tester);
+      expect(library.getAllCustomMeals().single.nutriments.energyKcal100, 105);
+    });
+
+    testWidgets('the pencil on the amount goes back to the open form', (
+      tester,
+    ) async {
+      await create(tester);
+      await tester.tap(find.bySemanticsIdentifier('meal-detail-edit'));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(MealDetailScreen, skipOffstage: false), findsNothing);
+      expect(find.byType(EditMealScreen), findsOneWidget);
+      await goBack(tester);
+      expect(find.byType(AddMealScreen), findsOneWidget);
+    });
+
+    testWidgets('adding it to the list closes the form as well', (
+      tester,
+    ) async {
+      await create(tester);
+      await tester.tap(find.bySemanticsIdentifier('meal-detail-add-to-list'));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(AddMealScreen), findsOneWidget);
+      expect(find.byType(EditMealScreen, skipOffstage: false), findsNothing);
+      expect(_tray(tester).single.meal.name, 'Lentil curry');
+    });
+  });
+
+  testWidgets('an edit of an existing food still replaces its detail screen', (
+    tester,
+  ) async {
+    await save(_meal('own-1', 'Soup'));
+    await openAddMeal(tester);
+    await searchFor(tester, 'soup', chip: chips['All']!);
+
+    await openEditor(tester, 'Soup');
+    await type(tester, l10nEn.mealKcalLabel, '105');
+    await pressSave(tester);
+    expect(find.byType(MealDetailScreen), findsOneWidget);
+    await goBack(tester);
+
+    expect(find.byType(AddMealScreen), findsOneWidget);
+  });
+
   testWidgets('a deleted food leaves the results', (tester) async {
     await save(_meal('own-1', 'Soup one'));
     await save(_meal('own-2', 'Soup two'));

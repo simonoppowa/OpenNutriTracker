@@ -462,6 +462,46 @@ void main() {
         });
       }, editOnly: false);
 
+      // #2002: the form stays open under the detail screen, so it can save
+      // its picture more than once.
+      for (final (:change, :left) in [
+        (change: 'replacing', left: {slug: 'second'}),
+        (change: 'removing', left: <String, String>{}),
+        (change: 'keeping', left: {slug: 'first'}),
+      ]) {
+        testEditor(
+          '$change a new food\'s picture after going back leaves no other '
+          'file',
+          (tester) async {
+            Future<void> saveToDetail() async {
+              await save(tester);
+              final waited = Stopwatch()..start();
+              while (find.byType(_MealDetailStub).evaluate().isEmpty &&
+                  waited.elapsed < const Duration(seconds: 20)) {
+                await settle(tester);
+              }
+              expect(find.byType(_MealDetailStub), findsOneWidget);
+            }
+
+            await pick(tester, 'first');
+            await saveToDetail();
+            await tester.binding.handlePopRoute();
+            await settle(tester);
+            expect(find.byType(editor.type), findsOneWidget);
+            expect(tile(tester).imagePath, slug);
+
+            if (change == 'replacing') await pick(tester, 'second');
+            if (change == 'removing') await remove(tester);
+            await saveToDetail();
+
+            expect(store.saved, [slug, change == 'removing' ? null : slug]);
+            await expectPictures(tester, left);
+          },
+          hasPicture: false,
+          editOnly: false,
+        );
+      }
+
       testEditor(
         'a first picture for one entry is kept for it',
         (tester) async {
