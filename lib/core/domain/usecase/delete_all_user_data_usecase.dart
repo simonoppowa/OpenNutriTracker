@@ -46,6 +46,11 @@ class DeleteAllUserDataUsecase {
   /// the secret from the platform keystore (#1674). Safe to call twice.
   final Future<void> Function()? _forgetDailyTotals;
 
+  /// Removes the login of the server that the profile of this id exports to
+  /// from the platform keystore (#585). [_stopAutoExport] does so too, but may
+  /// not report a failure.
+  final Future<void> Function(String profileId)? _forgetExportServer;
+
   /// Removes what the profile of this id exported to the health store and
   /// says whether all of it is gone. A callback, like the tip record: the
   /// export reads the diary this class wipes, and most of its tests have
@@ -60,12 +65,14 @@ class DeleteAllUserDataUsecase {
     void Function()? forgetTipRecord,
     Future<void> Function()? stopAutoExport,
     Future<void> Function()? forgetDailyTotals,
+    Future<void> Function(String profileId)? forgetExportServer,
     Future<bool> Function(String profileId)? clearHealthExport,
   }) : _calorieWidgetStore =
            calorieWidgetStore ?? HomeWidgetCalorieStore(),
        _forgetTipRecord = forgetTipRecord,
        _stopAutoExport = stopAutoExport,
        _forgetDailyTotals = forgetDailyTotals,
+       _forgetExportServer = forgetExportServer,
        _clearHealthExport = clearHealthExport;
 
   /// Returns false when meals and water this profile exported may still be in
@@ -193,7 +200,11 @@ class DeleteAllUserDataUsecase {
         Error.throwWithStackTrace(error, stackTrace);
       }
     } finally {
-      if (!keepShared) await _clearShared();
+      try {
+        await _forgetExportServer?.call(profileId);
+      } finally {
+        if (!keepShared) await _clearShared();
+      }
     }
     return exportCleared;
   }

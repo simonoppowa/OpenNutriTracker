@@ -31,6 +31,7 @@ class NavigationOptions {
   /// screen from outside the app — see `HealthRationaleService` (#927).
   static const healthSyncRoute = "healthSync";
   static const autoExportRoute = "autoExport";
+  static const autoExportServerRoute = "autoExportServer";
   static const dailyTotalsRoute = "dailyTotals";
   static const manageProfilesRoute = "manageProfiles";
   static const keptBarcodesRoute = "keptBarcodes";

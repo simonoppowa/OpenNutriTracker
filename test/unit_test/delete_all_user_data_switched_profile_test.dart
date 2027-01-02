@@ -83,6 +83,7 @@ void main() {
   DeleteAllUserDataUsecase usecase(
     Future<bool> Function(String) clear, {
     Future<void> Function()? forgetDailyTotals,
+    Future<void> Function(String profileId)? forgetExportServer,
   }) => DeleteAllUserDataUsecase(
     provider,
     DailyReminderScheduler(
@@ -93,6 +94,7 @@ void main() {
     calorieWidgetStore: widgetStore,
     clearHealthExport: clear,
     forgetDailyTotals: forgetDailyTotals,
+    forgetExportServer: forgetExportServer,
   );
 
   test('a switch while the export is cleared does not move the wipe to the '
@@ -144,6 +146,29 @@ void main() {
     );
 
     await provider.switchProfile('a', '');
+    expect(provider.trackedDayBox.isEmpty, isTrue);
+  });
+
+  test('the export server of the profile wiped is forgotten, also after a '
+      'switch (#585)', () async {
+    final forgotten = <String>[];
+    await usecase((_) async {
+      await provider.switchProfile('b', 'b');
+      return true;
+    }, forgetExportServer: (id) async => forgotten.add(id)).deleteAll();
+    expect(forgotten, ['a']);
+  });
+
+  test('an export login that stayed behind is reported, and keeps no data '
+      '(#585)', () async {
+    await expectLater(
+      usecase(
+        (_) async => true,
+        forgetDailyTotals: () async => throw StateError('no keystore'),
+        forgetExportServer: (_) async => throw StateError('no keystore'),
+      ).deleteAll(),
+      throwsStateError,
+    );
     expect(provider.trackedDayBox.isEmpty, isTrue);
   });
 

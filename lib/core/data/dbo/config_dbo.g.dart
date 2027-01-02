@@ -75,6 +75,8 @@ class ConfigDBOAdapter extends TypeAdapter<ConfigDBO> {
         customTrackersEnabled: fields[76] as bool?,
         autoExportFolder: fields[71] as String?,
         autoExportState: (fields[72] as Map?)?.cast<String, String>(),
+        autoExportServer: fields[100] as String?,
+        autoExportServerState: (fields[101] as Map?)?.cast<String, String>(),
         showEnergyAndMacros: fields[64] as bool?,
         dailyTotalsEnabled: fields[74] as bool?,
         dailyTotalsState: (fields[75] as Map?)?.cast<String, String>(),
@@ -91,7 +93,7 @@ class ConfigDBOAdapter extends TypeAdapter<ConfigDBO> {
   @override
   void write(BinaryWriter writer, ConfigDBO obj) {
     writer
-      ..writeByte(68)
+      ..writeByte(70)
       ..writeByte(0)
       ..write(obj.hasAcceptedDisclaimer)
       ..writeByte(1)
@@ -227,7 +229,11 @@ class ConfigDBOAdapter extends TypeAdapter<ConfigDBO> {
       ..writeByte(76)
       ..write(obj.customTrackersEnabled)
       ..writeByte(79)
-      ..write(obj.energyUnitIndex);
+      ..write(obj.energyUnitIndex)
+      ..writeByte(100)
+      ..write(obj.autoExportServer)
+      ..writeByte(101)
+      ..write(obj.autoExportServerState);
   }
 
   @override
@@ -332,6 +338,11 @@ ConfigDBO _$ConfigDBOFromJson(Map<String, dynamic> json) =>
         autoExportFolder: json['autoExportFolder'] as String?,
         autoExportState: (json['autoExportState'] as Map<String, dynamic>?)
             ?.map((k, e) => MapEntry(k, e as String)),
+        autoExportServer: json['autoExportServer'] as String?,
+        autoExportServerState:
+            (json['autoExportServerState'] as Map<String, dynamic>?)?.map(
+              (k, e) => MapEntry(k, e as String),
+            ),
         showEnergyAndMacros: json['showEnergyAndMacros'] as bool?,
         dailyTotalsEnabled: json['dailyTotalsEnabled'] as bool?,
         dailyTotalsState: (json['dailyTotalsState'] as Map<String, dynamic>?)
@@ -412,6 +423,8 @@ Map<String, dynamic> _$ConfigDBOToJson(ConfigDBO instance) => <String, dynamic>{
   ),
   'autoExportFolder': instance.autoExportFolder,
   'autoExportState': instance.autoExportState,
+  'autoExportServer': instance.autoExportServer,
+  'autoExportServerState': instance.autoExportServerState,
   'showEnergyAndMacros': instance.showEnergyAndMacros,
   'dailyTotalsEnabled': instance.dailyTotalsEnabled,
   'dailyTotalsState': instance.dailyTotalsState,

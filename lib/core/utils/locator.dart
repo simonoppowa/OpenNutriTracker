@@ -206,11 +206,14 @@ import 'package:opennutritracker/features/settings/presentation/bloc/custom_meal
 import 'package:opennutritracker/features/settings/presentation/bloc/export_import_bloc.dart';
 import 'package:opennutritracker/features/settings/presentation/bloc/settings_bloc.dart';
 import 'package:opennutritracker/features/settings/data/auto_export_folder.dart';
+import 'package:opennutritracker/features/settings/data/web_dav_connection_storage.dart';
+import 'package:opennutritracker/features/settings/data/web_dav_export_folder.dart';
 import 'package:opennutritracker/features/settings/data/daily_totals_sender.dart';
 import 'package:opennutritracker/features/settings/data/daily_totals_target_storage.dart';
 import 'package:opennutritracker/features/settings/data/in_app_purchase_tip_store.dart';
 import 'package:opennutritracker/features/settings/data/tip_store.dart';
 import 'package:opennutritracker/features/settings/domain/auto_export_service.dart';
+import 'package:opennutritracker/features/settings/domain/server_export_service.dart';
 import 'package:opennutritracker/features/settings/domain/daily_totals_service.dart';
 import 'package:opennutritracker/features/settings/presentation/bloc/tip_jar_cubit.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -622,6 +625,7 @@ Future<void> initLocator({
       ),
       beforeSwitch: () => Future.wait([
         locator<AutoExportService>().beforeProfileSwitch(),
+        locator<ServerExportService>().beforeProfileSwitch(),
         locator<DailyTotalsService>().beforeProfileSwitch(),
       ]),
     ),
@@ -838,6 +842,32 @@ Future<void> initLocator({
     () => GetKcalGoalBreakdownUsecase(locator(), locator(), locator()),
   );
   locator.registerLazySingleton(() => GetMacroGoalUsecase(locator()));
+  // #585: the same export to a WebDAV server, off until the user enters one.
+  locator.registerLazySingleton(() => WebDavConnectionStorage());
+  locator.registerLazySingleton<ServerExportService>(
+    () => ServerExportService(
+      locator(),
+      locator(),
+      locator(),
+      WebDavExportFolder(locator()),
+      locator(),
+      // Without what was read from Apple Health or Health Connect: the app
+      // promises that none of it leaves the device.
+      () => locator<ExportDataUsecase>().assembleArchive(
+        format: ExportFormat.json,
+        withHealthImports: false,
+        userActivityJsonFileName: ExportImportBloc.userActivityJsonFileName,
+        userIntakeJsonFileName: ExportImportBloc.userIntakeJsonFileName,
+        trackedDayJsonFileName: ExportImportBloc.trackedDayJsonFileName,
+        recipeJsonFileName: ExportImportBloc.recipeJsonFileName,
+        weightLogJsonFileName: ExportImportBloc.weightLogJsonFileName,
+        customActivityTemplateJsonFileName:
+            ExportImportBloc.customActivityTemplateJsonFileName,
+        goalSettingsJsonFileName: ExportImportBloc.goalSettingsJsonFileName,
+        favouriteJsonFileName: ExportImportBloc.favouriteJsonFileName,
+      ),
+    ),
+  );
   // #1674: off until the user enters an address of their own.
   locator.registerLazySingleton<DailyTotalsService>(
     () => DailyTotalsService(
@@ -1267,7 +1297,12 @@ void registerDeletionUsecases(GetIt locator) {
       locator<AiCredentialStorage>(),
       calorieWidgetStore: locator<CalorieWidgetStore>(),
       forgetTipRecord: () => locator<TipJarCubit>().forgetTip(),
-      stopAutoExport: () => locator<AutoExportService>().forgetActiveProfile(),
+      stopAutoExport: () => Future.wait([
+        locator<AutoExportService>().forgetActiveProfile(),
+        locator<ServerExportService>().forgetActiveProfile(),
+      ]),
+      forgetExportServer: (profileId) =>
+          locator<WebDavConnectionStorage>().delete(profileId),
       forgetDailyTotals: () => locator<DailyTotalsService>().turnOff(),
       clearHealthExport: clearHealthExport,
     ),
@@ -1279,8 +1314,12 @@ void registerDeletionUsecases(GetIt locator) {
       locator(),
       calorieWidgetStore: locator<CalorieWidgetStore>(),
       notificationService: locator(),
-      stopAutoExport: (profile) =>
-          locator<AutoExportService>().forgetProfile(profile),
+      stopAutoExport: (profile) => Future.wait([
+        locator<AutoExportService>().forgetProfile(profile),
+        locator<ServerExportService>().forgetProfile(profile),
+      ]),
+      forgetExportServer: (profile) =>
+          locator<WebDavConnectionStorage>().delete(profile.id),
       forgetDailyTotals: (profile) =>
           locator<DailyTotalsService>().forgetProfile(profile),
       clearHealthExport: clearHealthExport,

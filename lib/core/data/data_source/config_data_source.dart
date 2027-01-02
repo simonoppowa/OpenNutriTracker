@@ -89,6 +89,8 @@ class ConfigDataSource {
       merged.userNutrientGoals = profile.userNutrientGoals;
       merged.autoExportFolder = profile.autoExportFolder;
       merged.autoExportState = profile.autoExportState;
+      merged.autoExportServer = profile.autoExportServer;
+      merged.autoExportServerState = profile.autoExportServerState;
       merged.customTrackersEnabled = profile.customTrackersEnabled;
       merged.shareRecentFoods = profile.shareRecentFoods;
       merged.dailyTotalsEnabled = profile.dailyTotalsEnabled;
@@ -124,6 +126,8 @@ class ConfigDataSource {
       merged.userNutrientGoals = null;
       merged.autoExportFolder = null;
       merged.autoExportState = null;
+      merged.autoExportServer = null;
+      merged.autoExportServerState = null;
       merged.customTrackersEnabled = null;
       merged.shareRecentFoods = null;
       merged.dailyTotalsEnabled = null;
@@ -571,6 +575,15 @@ class ConfigDataSource {
         c.autoExportFolder = folder;
         c.autoExportState = state;
       });
+
+  /// As [setAutoExport], for the export to a WebDAV server (#585).
+  Future<void> setAutoExportServer(
+    String? server,
+    Map<String, String>? state,
+  ) => _update((c) {
+    c.autoExportServer = server;
+    c.autoExportServerState = state;
+  });
 
   Future<void> setConfigDailyWaterGoalMl(int goalMl) async {
     await _update((c) => c.dailyWaterGoalMl = goalMl);

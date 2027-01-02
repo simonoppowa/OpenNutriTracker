@@ -68,10 +68,12 @@ import 'package:opennutritracker/features/kept_barcodes/presentation/kept_barcod
 import 'package:opennutritracker/features/meal_detail/meal_detail_screen.dart';
 import 'package:opennutritracker/features/settings/domain/auto_export_service.dart';
 import 'package:opennutritracker/features/settings/domain/daily_totals_service.dart';
+import 'package:opennutritracker/features/settings/domain/server_export_service.dart';
 import 'package:opennutritracker/features/settings/presentation/bloc/settings_bloc.dart';
 import 'package:opennutritracker/features/settings/presentation/bloc/tip_jar_cubit.dart';
 import 'package:opennutritracker/features/settings/presentation/widgets/accent_colour_screen.dart';
 import 'package:opennutritracker/features/settings/presentation/widgets/auto_export_screen.dart';
+import 'package:opennutritracker/features/settings/presentation/widgets/auto_export_server_screen.dart';
 import 'package:opennutritracker/features/settings/presentation/widgets/daily_totals_screen.dart';
 import 'package:opennutritracker/features/settings/presentation/widgets/health_sync_screen.dart';
 import 'package:opennutritracker/features/settings/settings_screen.dart';
@@ -196,6 +198,8 @@ Future<void> _startApp() async {
 
   // Resumes an automatic export the last run did not get to (#1356).
   if (AutoExportService.isSupported) locator<AutoExportService>().start();
+  // The same for the export to the user's own server (#585).
+  if (ServerExportService.isSupported) locator<ServerExportService>().start();
   // Sends daily totals the last run did not get to, if the user set an
   // address for them (#1674).
   locator<DailyTotalsService>().start();
@@ -523,8 +527,14 @@ class _OpenNutriTrackerAppState extends State<OpenNutriTrackerApp>
         NavigationOptions.accentColourRoute: (context) =>
             const AccentColourScreen(),
         NavigationOptions.healthSyncRoute: (context) => const HealthSyncScreen(),
-        NavigationOptions.autoExportRoute: (context) =>
-            AutoExportScreen(service: locator<AutoExportService>()),
+        NavigationOptions.autoExportRoute: (context) => AutoExportScreen(
+          service: AutoExportService.isSupported
+              ? locator<AutoExportService>()
+              : null,
+          server: locator<ServerExportService>(),
+        ),
+        NavigationOptions.autoExportServerRoute: (context) =>
+            AutoExportServerScreen(service: locator<ServerExportService>()),
         NavigationOptions.dailyTotalsRoute: (context) =>
             DailyTotalsScreen(service: locator<DailyTotalsService>()),
         NavigationOptions.addMealRoute: (context) => const AddMealScreen(),
