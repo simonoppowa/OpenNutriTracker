@@ -13,6 +13,7 @@ import 'package:opennutritracker/core/data/dbo/custom_tracker_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/custom_tracker_event_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/fasting_session_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/favourite_meal_dbo.dart';
+import 'package:opennutritracker/core/data/dbo/hip_log_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/intake_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/intake_type_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/kept_barcode_dbo.dart';
@@ -43,6 +44,7 @@ extension HiveRegistrar on HiveInterface {
     registerAdapter(CustomTrackerEventDBOAdapter());
     registerAdapter(FastingSessionDBOAdapter());
     registerAdapter(FavouriteMealDBOAdapter());
+    registerAdapter(HipLogDBOAdapter());
     registerAdapter(IntakeDBOAdapter());
     registerAdapter(IntakeTypeDBOAdapter());
     registerAdapter(KeptBarcodeDBOAdapter());
@@ -78,6 +80,7 @@ extension IsolatedHiveRegistrar on IsolatedHiveInterface {
     registerAdapter(CustomTrackerEventDBOAdapter());
     registerAdapter(FastingSessionDBOAdapter());
     registerAdapter(FavouriteMealDBOAdapter());
+    registerAdapter(HipLogDBOAdapter());
     registerAdapter(IntakeDBOAdapter());
     registerAdapter(IntakeTypeDBOAdapter());
     registerAdapter(KeptBarcodeDBOAdapter());

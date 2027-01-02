@@ -7,6 +7,7 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hive_ce/hive.dart';
 import 'package:opennutritracker/core/data/data_source/waist_log_data_source.dart';
+import 'package:opennutritracker/core/data/data_source/hip_log_data_source.dart';
 import 'package:opennutritracker/core/data/data_source/config_data_source.dart';
 import 'package:opennutritracker/core/data/data_source/custom_activity_template_data_source.dart';
 import 'package:opennutritracker/core/data/data_source/custom_activity_template_dbo.dart';
@@ -19,6 +20,7 @@ import 'package:opennutritracker/core/data/data_source/user_activity_data_source
 import 'package:opennutritracker/core/data/data_source/user_activity_dbo.dart';
 import 'package:opennutritracker/core/data/data_source/weight_log_data_source.dart';
 import 'package:opennutritracker/core/data/dbo/waist_log_dbo.dart';
+import 'package:opennutritracker/core/data/dbo/hip_log_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/config_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/favourite_meal_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/intake_dbo.dart';
@@ -27,6 +29,7 @@ import 'package:opennutritracker/core/data/dbo/recipe_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/tracked_day_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/weight_log_dbo.dart';
 import 'package:opennutritracker/core/data/repository/waist_log_repository.dart';
+import 'package:opennutritracker/core/data/repository/hip_log_repository.dart';
 import 'package:opennutritracker/core/data/repository/config_repository.dart';
 import 'package:opennutritracker/core/data/repository/custom_activity_template_repository.dart';
 import 'package:opennutritracker/core/data/repository/favourite_meal_repository.dart';
@@ -81,14 +84,16 @@ final class _PickedFile extends PlatformFile {
 }
 
 const _fileName = 'waist_log.json';
+const _hipFileName = 'hip_log.json';
 
-/// The waist log in a backup (#1629).
+/// The waist and hip logs in a backup (#1629).
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   late Directory dir;
   late PathProviderPlatform originalPathProvider;
   late Box<WaistLogDBO> waistBox;
+  late Box<HipLogDBO> hipBox;
   late Box<WeightLogDBO> weightBox;
   late ExportDataUsecase exporter;
   late ImportDataUsecase importer;
@@ -100,6 +105,7 @@ void main() {
     Hive.init(dir.path);
     registerHiveAdaptersOnce();
     waistBox = await Hive.openBox('waist');
+    hipBox = await Hive.openBox('hip');
     weightBox = await Hive.openBox('weight');
     final db = FakeHiveDBProvider(
       configBox: await Hive.openBox<ConfigDBO>('config'),
@@ -110,6 +116,7 @@ void main() {
       customMealBox: await Hive.openBox<MealDBO>('custom_meal'),
       weightLogBox: weightBox,
       waistLogBox: waistBox,
+      hipLogBox: hipBox,
       customActivityTemplateBox: await Hive.openBox<CustomActivityTemplateDBO>(
         'template',
       ),
@@ -132,6 +139,7 @@ void main() {
       RecipeDataSource(db),
     );
     final waistLog = WaistLogRepository(WaistLogDataSource(db));
+    final hipLog = HipLogRepository(HipLogDataSource(db));
     exporter = ExportDataUsecase(
       activities,
       intakes,
@@ -143,6 +151,7 @@ void main() {
       ConfigRepository(config),
       favourites,
       waistLogRepository: waistLog,
+      hipLogRepository: hipLog,
     );
     importer = ImportDataUsecase(
       activities,
@@ -156,6 +165,7 @@ void main() {
       pickFile: () async =>
           _PickedFile('backup.zip', File('${dir.path}/backup.zip').uri),
       waistLogRepository: waistLog,
+      hipLogRepository: hipLog,
     );
   });
 
@@ -296,4 +306,85 @@ void main() {
       expect(weightBox, isEmpty);
     });
   }
+
+  group('the hip log', () {
+    Future<void> storeHips(Map<String, double> measurements) => hipBox.putAll({
+      for (final MapEntry(key: day, value: hipCm) in measurements.entries)
+        day: HipLogDBO(day: day, hipCm: hipCm),
+    });
+
+    Map<Object?, double> storedHips() => {
+      for (final key in hipBox.keys) key: hipBox.get(key)!.hipCm,
+    };
+
+    test('comes back after a reset, beside the waist log', () async {
+      await store({'2026-03-12': 82.5});
+      await storeHips({'2026-03-12': 98.5, '2026-04-12': 98});
+      write(await export());
+      await waistBox.clear();
+      await hipBox.clear();
+
+      // Twice: nothing doubles.
+      for (var i = 0; i < 2; i++) {
+        expect(await import(), isTrue);
+        expect(storedHips(), {'2026-03-12': 98.5, '2026-04-12': 98.0});
+        expect(stored(), {'2026-03-12': 82.5});
+      }
+    });
+
+    test('exports an empty list when empty, and nothing as CSV', () async {
+      final file = (await export()).findFile(_hipFileName);
+      expect(utf8.decode(file!.content as List<int>), '[]');
+      await storeHips({'2026-03-12': 98.5});
+      final csv = await export(ExportFormat.csv);
+      expect(csv.files.map((f) => f.name), isNot(contains(_hipFileName)));
+    });
+
+    test('an import replaces the same day and keeps the others', () async {
+      await storeHips({'2026-03-12': 105, '2026-05-01': 97});
+      write(bundle({_hipFileName: '[{"day":"2026-03-12","hipCm":98.5}]'}));
+      await import();
+      expect(storedHips(), {'2026-03-12': 98.5, '2026-05-01': 97.0});
+    });
+
+    test('a backup from before it existed, with a waist log, leaves it '
+        'alone', () async {
+      await storeHips({'2026-03-12': 98.5});
+      write(bundle({_fileName: '[{"day":"2026-03-12","waistCm":82.5}]'}));
+      expect(await import(), isTrue);
+      expect(storedHips(), {'2026-03-12': 98.5});
+      expect(stored(), {'2026-03-12': 82.5});
+    });
+
+    for (final (reason, content) in [
+      (
+        'one bad row among good ones',
+        '[{"day":"2026-03-12","hipCm":98},{"day":"2026-03-13","hipCm":985}]',
+      ),
+      ('something other than a list', '{"day":"2026-03-12","hipCm":98}'),
+      ('broken JSON', '[{"day":'),
+    ]) {
+      test('$reason rejects the whole zip before anything is written', () async {
+        await storeHips({'2026-03-12': 105});
+        write(
+          bundle({
+            _fileName: '[{"day":"2026-03-12","waistCm":82.5}]',
+            _hipFileName: content,
+          }),
+        );
+        await expectLater(
+          import(),
+          throwsA(
+            isA<ExportImportFailure>().having(
+              (f) => f.reason,
+              'reason',
+              ExportImportFailureReason.unreadableOrWrongFormat,
+            ),
+          ),
+        );
+        expect(storedHips(), {'2026-03-12': 105.0});
+        expect(waistBox, isEmpty);
+      });
+    }
+  });
 }

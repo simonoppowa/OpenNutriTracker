@@ -18,6 +18,7 @@ import 'package:opennutritracker/core/data/dbo/prepared_food_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/tracked_day_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/user_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/waist_log_dbo.dart';
+import 'package:opennutritracker/core/data/dbo/hip_log_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/water_intake_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/weight_log_dbo.dart';
 import 'package:opennutritracker/core/domain/usecase/delete_all_user_data_usecase.dart';
@@ -171,6 +172,7 @@ class _TestHiveDBProvider extends HiveDBProvider {
   final Box<TrackedDayDBO> trackedDay;
   final Box<WeightLogDBO> weight;
   final Box<WaistLogDBO> waist;
+  final Box<HipLogDBO> hip;
   final Box<BodyFatLogDBO> bodyFat;
   final Box<WaterIntakeDBO> water;
   final Box<FastingSessionDBO> fasting;
@@ -190,6 +192,7 @@ class _TestHiveDBProvider extends HiveDBProvider {
     required this.trackedDay,
     required this.weight,
     required this.waist,
+    required this.hip,
     required this.bodyFat,
     required this.water,
     required this.fasting,
@@ -216,6 +219,8 @@ class _TestHiveDBProvider extends HiveDBProvider {
   Box<WeightLogDBO> get weightLogBox => weight;
   @override
   Box<WaistLogDBO> get waistLogBox => waist;
+  @override
+  Box<HipLogDBO> get hipLogBox => hip;
   @override
   Box<BodyFatLogDBO> get bodyFatLogBox => bodyFat;
   @override
@@ -267,6 +272,7 @@ void main() {
       trackedDay: await Hive.openBox<TrackedDayDBO>('wipe_tracked_$tag'),
       weight: await Hive.openBox<WeightLogDBO>('wipe_weight_$tag'),
       waist: await Hive.openBox<WaistLogDBO>('wipe_waist_$tag'),
+      hip: await Hive.openBox<HipLogDBO>('wipe_hip_$tag'),
       bodyFat: await Hive.openBox<BodyFatLogDBO>('wipe_body_fat_$tag'),
       water: await Hive.openBox<WaterIntakeDBO>('wipe_water_$tag'),
       fasting: await Hive.openBox<FastingSessionDBO>('wipe_fasting_$tag'),
@@ -450,6 +456,17 @@ void main() {
     await sut.deleteAll();
 
     expect(provider.waist.values, isEmpty);
+  });
+
+  test('takes the hip measurements with it (#1629)', () async {
+    await provider.hip.put(
+      '2026-10-04',
+      HipLogDBO(day: '2026-10-04', hipCm: 98.5),
+    );
+
+    await sut.deleteAll();
+
+    expect(provider.hip.values, isEmpty);
   });
 
   test('takes the body fat readings with it (#1287)', () async {

@@ -98,6 +98,31 @@ void main() {
     expect(find.textContaining('waistlogbox'), findsNothing);
   });
 
+  testWidgets('names a damaged hip log in plain words (#1629)', (tester) async {
+    await tester.pumpWidget(
+      StorageRecoveryApp(
+        errorCode: 'hive_box_damaged_at_end',
+        onRetry: () async {},
+        damagedBoxes: const [
+          (
+            name: 'hiplogbox',
+            keptBytes: 985,
+            totalBytes: 1000,
+            keptEntries: 12,
+            repair: HiveBoxRepair.cutEnd,
+          ),
+        ],
+        onRecover: () async => throw UnimplementedError(),
+      ),
+    );
+
+    await tester.tap(find.text(repair));
+    await tester.pumpAndSettle();
+
+    expect(find.textContaining('Hip history'), findsWidgets);
+    expect(find.textContaining('hiplogbox'), findsNothing);
+  });
+
   testWidgets('offers no repair for a possible wrong key', (tester) async {
     await tester.pumpWidget(
       StorageRecoveryApp(

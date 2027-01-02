@@ -61,6 +61,15 @@ extension CastString on String {
     if (!contains(',')) return this;
     return toLenientDoubleOrNull()?.toString() ?? this;
   }
+
+  /// Throws a [FormatException] unless this is an existing day in the form
+  /// [FormatString.toParsedDay] writes.
+  void requireCalendarDay() {
+    // `DateTime.parse` rolls 2026-02-31 over to March, hence the comparison.
+    if (DateTime.tryParse(this)?.toParsedDay() != this) {
+      throw FormatException('Not a yyyy-MM-dd day', this);
+    }
+  }
 }
 
 extension Round on double {

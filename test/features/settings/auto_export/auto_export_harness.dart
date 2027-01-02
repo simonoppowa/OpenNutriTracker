@@ -19,6 +19,7 @@ import 'package:opennutritracker/core/data/dbo/recipe_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/tracked_day_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/user_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/waist_log_dbo.dart';
+import 'package:opennutritracker/core/data/dbo/hip_log_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/weight_log_dbo.dart';
 import 'package:opennutritracker/core/data/repository/profile_repository.dart';
 import 'package:opennutritracker/core/domain/entity/profile_entity.dart';
@@ -49,6 +50,7 @@ class AutoExportTestDb extends FakeHiveDBProvider {
     required super.customActivityTemplateBox,
     required super.profileBox,
     required super.waistLogBox,
+    required super.hipLogBox,
     required super.bodyFatLogBox,
     required super.customTrackerBox,
     required super.customTrackerEventBox,
@@ -70,6 +72,7 @@ class AutoExportTestDb extends FakeHiveDBProvider {
       customActivityTemplateBox: await box<CustomActivityTemplateDBO>('tmpl'),
       profileBox: await box<ProfileDBO>('profile'),
       waistLogBox: await box<WaistLogDBO>('waist'),
+      hipLogBox: await box<HipLogDBO>('hip'),
       bodyFatLogBox: await box<BodyFatLogDBO>('body_fat'),
       customTrackerBox: await box<CustomTrackerDBO>('tracker'),
       customTrackerEventBox: await box<CustomTrackerEventDBO>('event'),

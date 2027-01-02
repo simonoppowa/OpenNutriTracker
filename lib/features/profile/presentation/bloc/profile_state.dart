@@ -39,6 +39,8 @@ class ProfileLoadedState extends ProfileState {
   // #1629: from the latest waist measurement; null without one, which hides
   // the ratio.
   final double? waistToHeightRatio;
+  // #1629: null without a day that has both measurements, which hides it.
+  final WaistToHipRatio? waistToHipRatio;
 
   const ProfileLoadedState({
     required this.userBMI,
@@ -49,6 +51,7 @@ class ProfileLoadedState extends ProfileState {
     required this.effectiveWaterGoalMl,
     this.showBmiCard = true,
     this.waistToHeightRatio,
+    this.waistToHipRatio,
   });
 
   @override
@@ -61,5 +64,6 @@ class ProfileLoadedState extends ProfileState {
         effectiveWaterGoalMl,
         showBmiCard,
         waistToHeightRatio,
+        waistToHipRatio,
       ];
 }

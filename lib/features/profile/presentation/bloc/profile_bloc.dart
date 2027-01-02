@@ -7,12 +7,14 @@ import 'package:opennutritracker/core/domain/entity/user_entity.dart';
 import 'package:opennutritracker/core/domain/usecase/add_tracked_day_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/add_user_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_config_usecase.dart';
+import 'package:opennutritracker/core/domain/usecase/get_hip_log_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_kcal_goal_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_macro_goal_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_user_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_waist_log_usecase.dart';
 import 'package:opennutritracker/core/utils/calc/bmi_calc.dart';
 import 'package:opennutritracker/core/utils/calc/waist_to_height_calc.dart';
+import 'package:opennutritracker/core/utils/calc/waist_to_hip_calc.dart';
 import 'package:opennutritracker/core/utils/locator.dart';
 import 'package:opennutritracker/core/utils/tracked_day_lock.dart';
 import 'package:opennutritracker/features/diary/presentation/bloc/calendar_day_bloc.dart';
@@ -41,6 +43,9 @@ class ProfileBloc extends Bloc<ProfileEvent, ProfileState> {
   /// Null only in tests that do not look at the waist log.
   final GetWaistLogUsecase? _getWaistLogUsecase;
 
+  /// Null only in tests that do not look at the hip log.
+  final GetHipLogUsecase? _getHipLogUsecase;
+
   ProfileBloc(
     this._getUserUsecase,
     this._addUserUsecase,
@@ -49,7 +54,9 @@ class ProfileBloc extends Bloc<ProfileEvent, ProfileState> {
     this._getKcalGoalUsecase,
     this._getMacroGoalUsecase, {
     GetWaistLogUsecase? getWaistLogUsecase,
+    GetHipLogUsecase? getHipLogUsecase,
   }) : _getWaistLogUsecase = getWaistLogUsecase,
+       _getHipLogUsecase = getHipLogUsecase,
        super(ProfileInitial()) {
     Future<void> loadProfile(int load, Emitter<ProfileState> emit) async {
       final user = await _getUserUsecase.getUserData();
@@ -59,8 +66,8 @@ class ProfileBloc extends Bloc<ProfileEvent, ProfileState> {
         nutritionalStatus: BMICalc.getNutritionalStatus(userBMIValue),
       );
       final userConfig = await _getConfigUsecase.getConfig();
-      final latestWaist =
-          (await _getWaistLogUsecase?.getAllEntries())?.firstOrNull;
+      final waistLog = await _getWaistLogUsecase?.getAllEntries() ?? const [];
+      final hipLog = await _getHipLogUsecase?.getAllEntries() ?? const [];
 
       if (load != _latestLoad) return;
       emit(
@@ -76,9 +83,10 @@ class ProfileBloc extends Bloc<ProfileEvent, ProfileState> {
           ),
           showBmiCard: userConfig.showBmiCard,
           waistToHeightRatio: WaistToHeightCalc.getRatio(
-            waistCm: latestWaist?.waistCm,
+            waistCm: waistLog.firstOrNull?.waistCm,
             heightCm: user.heightCM,
           ),
+          waistToHipRatio: WaistToHipCalc.latestRatio(waistLog, hipLog),
         ),
       );
     }

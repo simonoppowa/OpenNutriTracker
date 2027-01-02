@@ -34,6 +34,7 @@ import 'package:opennutritracker/features/profile/presentation/widgets/set_pal_c
 import 'package:opennutritracker/features/profile/presentation/widgets/set_target_weight_dialog.dart';
 import 'package:opennutritracker/features/profile/presentation/widgets/set_weight_dialog.dart';
 import 'package:opennutritracker/features/profile/presentation/widgets/waist_to_height_ratio_label.dart';
+import 'package:opennutritracker/features/profile/presentation/widgets/waist_to_hip_ratio_label.dart';
 import 'package:opennutritracker/features/home/presentation/bloc/home_bloc.dart';
 import 'package:opennutritracker/features/settings/presentation/bloc/settings_bloc.dart';
 import 'package:opennutritracker/features/settings/settings_screen.dart';
@@ -105,6 +106,7 @@ class _ProfilePageState extends State<ProfilePage> {
     final effectiveWaterGoalMl = state.effectiveWaterGoalMl;
     final usesImperialFoodUnits = state.usesImperialFoodUnits;
     final waistToHeightRatio = state.waistToHeightRatio;
+    final waistToHipRatio = state.waistToHipRatio;
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final palette = isDark ? AppPalette.dark : AppPalette.light;
     return ListView(
@@ -117,7 +119,7 @@ class _ProfilePageState extends State<ProfilePage> {
       children: [
         const ProfileSwitcherHeader(),
         const SizedBox(height: Dimens.spacing24),
-        // One slot whether shown or not (#1753), as for the ratio below. The
+        // One slot whether shown or not (#1753), as for the ratios below. The
         // rows after them keep their index, so the inline Settings stays open
         // while its switch is used.
         if (state.showBmiCard)
@@ -131,7 +133,13 @@ class _ProfilePageState extends State<ProfilePage> {
           WaistToHeightRatioLabel(ratio: waistToHeightRatio)
         else
           const SizedBox.shrink(),
-        if (state.showBmiCard || waistToHeightRatio != null)
+        if (waistToHipRatio != null)
+          WaistToHipRatioLabel(value: waistToHipRatio)
+        else
+          const SizedBox.shrink(),
+        if (state.showBmiCard ||
+            waistToHeightRatio != null ||
+            waistToHipRatio != null)
           const SizedBox(height: Dimens.spacing32)
         else
           const SizedBox.shrink(),
@@ -265,6 +273,16 @@ class _ProfilePageState extends State<ProfilePage> {
               onTap: () => Navigator.of(
                 context,
               ).pushNamed(NavigationOptions.waistHistoryRoute),
+            ),
+            _ProfileTile(
+              identifier: 'profile-hip-history',
+              palette: palette,
+              icon: Icons.straighten_rounded,
+              title: S.of(context).hipHistoryTitle,
+              showChevron: true,
+              onTap: () => Navigator.of(
+                context,
+              ).pushNamed(NavigationOptions.hipHistoryRoute),
             ),
             _ProfileTile(
               identifier: 'profile-body-fat-history',
