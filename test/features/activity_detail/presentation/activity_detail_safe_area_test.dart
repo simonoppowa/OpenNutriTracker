@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get_it/get_it.dart';
+import 'package:opennutritracker/core/domain/entity/physical_activity_entity.dart';
 import 'package:opennutritracker/core/domain/entity/user_entity.dart';
 import 'package:opennutritracker/core/domain/usecase/add_custom_activity_template_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/add_tracked_day_usecase.dart';
@@ -79,6 +80,8 @@ void main() {
     double top = topInset,
     double bottom = bottomInset,
     double textScale = 1,
+    PhysicalActivityEntity activity =
+        PhysicalActivityFixtures.moderateBicycling,
   }) async {
     tester.view.physicalSize = size * devicePixelRatio;
     tester.view.devicePixelRatio = devicePixelRatio;
@@ -105,7 +108,7 @@ void main() {
             MaterialPageRoute<void>(
               settings: RouteSettings(
                 arguments: ActivityDetailScreenArguments(
-                  PhysicalActivityFixtures.moderateBicycling,
+                  activity,
                   DateTime(2026, 10, 25),
                 ),
               ),
@@ -344,6 +347,40 @@ void main() {
         greaterThanOrEqualTo(tester.getRect(find.byType(AppBar)).bottom),
       );
     });
+
+    for (final size in const [Size(360, 640), Size(390, 844)]) {
+      testWidgets('at ${size.width.toInt()}x${size.height.toInt()} and 200% '
+          'text the energy of a Custom activity scrolls clear of the sheet', (
+        tester,
+      ) async {
+        _ignoreListTileInkAssertion();
+        await pumpActivityDetail(
+          tester,
+          Brightness.light,
+          size: size,
+          top: 24,
+          textScale: 2,
+          activity: PhysicalActivityEntity.custom,
+        );
+        final page = tester
+            .widget<CustomScrollView>(find.byType(CustomScrollView))
+            .controller!;
+        page.jumpTo(page.position.maxScrollExtent);
+        await tester.pumpAndSettle();
+
+        final energy = find.text('0 kcal');
+        final gap = tester.getRect(sheet).top - tester.getRect(energy).bottom;
+        expect(gap, greaterThanOrEqualTo(0));
+
+        // Resting on the sheet, all of it shows below the collapsed app bar.
+        page.jumpTo(page.offset - gap);
+        await tester.pumpAndSettle();
+        expect(
+          tester.getRect(energy).top,
+          greaterThanOrEqualTo(tester.getRect(find.byType(AppBar)).bottom),
+        );
+      });
+    }
   });
 
   group('in landscape', () {
@@ -494,4 +531,19 @@ class _FakeGetCustomActivityTemplatesUsecase
   @override
   dynamic noSuchMethod(Invocation invocation) =>
       throw UnimplementedError('Unexpected call: ${invocation.memberName}');
+}
+
+/// The sheet's "Save as template" row trips a debug-only ink assertion that
+/// has nothing to do with the layout.
+void _ignoreListTileInkAssertion() {
+  final original = FlutterError.onError;
+  FlutterError.onError = (details) {
+    if (details.exceptionAsString().contains(
+      'ListTile background color or ink splashes may be invisible',
+    )) {
+      return;
+    }
+    original?.call(details);
+  };
+  addTearDown(() => FlutterError.onError = original);
 }

@@ -5,6 +5,7 @@ import 'package:opennutritracker/core/domain/entity/custom_activity_template_ent
 import 'package:opennutritracker/core/domain/entity/physical_activity_entity.dart';
 import 'package:opennutritracker/core/domain/entity/user_entity.dart';
 import 'package:opennutritracker/core/presentation/widgets/app_card.dart';
+import 'package:opennutritracker/core/presentation/widgets/height_reporter.dart';
 import 'package:opennutritracker/core/styles/app_palette.dart';
 import 'package:opennutritracker/core/styles/dimens.dart';
 import 'package:opennutritracker/core/utils/duration_display.dart';
@@ -38,6 +39,9 @@ class _ActivityDetailScreenState extends State<ActivityDetailScreen> {
 
   final log = Logger('ItemDetailScreen');
   final _scrollController = ScrollController();
+
+  /// How tall the sheet with the fields and Add is right now.
+  final _sheetHeight = ValueNotifier<double>(0);
 
   late PhysicalActivityEntity activityEntity;
   late DateTime _day;
@@ -77,6 +81,7 @@ class _ActivityDetailScreenState extends State<ActivityDetailScreen> {
   void dispose() {
     quantityTextController.removeListener(_onQuantityChanged);
     quantityTextController.dispose();
+    _sheetHeight.dispose();
     super.dispose();
   }
 
@@ -128,7 +133,10 @@ class _ActivityDetailScreenState extends State<ActivityDetailScreen> {
         // leave Add behind the home indicator. Hand it the screen's insets
         // back: its surface still paints behind the indicator, its content
         // sits above it.
-        bottomSheet: MediaQuery(data: MediaQuery.of(context), child: sheet),
+        bottomSheet: MediaQuery(
+          data: MediaQuery.of(context),
+          child: HeightReporter(height: _sheetHeight, child: sheet),
+        ),
       ),
     );
   }
@@ -247,7 +255,13 @@ class _ActivityDetailScreenState extends State<ActivityDetailScreen> {
                   // built-in activities it actually sourced. Custom activities
                   // are user-entered, so the citation would be misleading.
                   if (!activityEntity.isCustom) const ActivityInfoButton(),
-                  const SizedBox(height: 280.0), // height added to scroll
+                  // Lets the page scroll clear of the sheet that covers its
+                  // end. A Custom activity's sheet has more rows, and all of
+                  // them grow with the text size.
+                  ValueListenableBuilder(
+                    valueListenable: _sheetHeight,
+                    builder: (_, height, _) => SizedBox(height: height),
+                  ),
                 ],
               ),
             ),

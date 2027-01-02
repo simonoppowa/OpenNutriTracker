@@ -1,6 +1,5 @@
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/rendering.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_cache_manager/flutter_cache_manager.dart';
 import 'package:logging/logging.dart';
@@ -8,6 +7,7 @@ import 'package:opennutritracker/core/domain/entity/intake_entity.dart';
 import 'package:opennutritracker/core/domain/entity/intake_type_entity.dart';
 import 'package:opennutritracker/core/domain/entity/kept_barcode_entity.dart';
 import 'package:opennutritracker/core/presentation/widgets/ai_estimate_label.dart';
+import 'package:opennutritracker/core/presentation/widgets/height_reporter.dart';
 import 'package:opennutritracker/core/presentation/widgets/meal_value_unit_text.dart';
 import 'package:opennutritracker/core/presentation/widgets/image_full_screen.dart';
 import 'package:opennutritracker/core/presentation/widgets/user_image.dart';
@@ -539,7 +539,7 @@ class _MealDetailScreenState extends State<MealDetailScreen> {
           // sits above it.
           bottomSheet: MediaQuery(
             data: MediaQuery.of(context),
-            child: _HeightReporter(height: _sheetHeight, child: sheet),
+            child: HeightReporter(height: _sheetHeight, child: sheet),
           ),
         ),
       ),
@@ -831,33 +831,6 @@ class _MealDetailScreenState extends State<MealDetailScreen> {
         curve: Curves.easeInOut,
       );
     }
-  }
-}
-
-/// Writes the laid-out height of [child] to [height].
-class _HeightReporter extends SingleChildRenderObjectWidget {
-  final ValueNotifier<double> height;
-
-  const _HeightReporter({required this.height, required Widget super.child});
-
-  @override
-  RenderObject createRenderObject(BuildContext context) =>
-      _RenderHeightReporter(height);
-}
-
-class _RenderHeightReporter extends RenderProxyBox {
-  final ValueNotifier<double> _height;
-
-  _RenderHeightReporter(this._height);
-
-  @override
-  void performLayout() {
-    super.performLayout();
-    if (size.height == _height.value) return;
-    // Not during layout: the listener rebuilds a widget.
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (attached) _height.value = size.height;
-    });
   }
 }
 
