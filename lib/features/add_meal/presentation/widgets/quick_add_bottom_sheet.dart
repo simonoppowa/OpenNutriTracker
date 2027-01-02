@@ -1,6 +1,6 @@
 import 'package:auto_size_text/auto_size_text.dart';
 import 'package:flutter/material.dart';
-import 'package:intl/intl.dart' show toBeginningOfSentenceCase;
+import 'package:intl/intl.dart' show NumberFormat, toBeginningOfSentenceCase;
 import 'package:logging/logging.dart';
 import 'package:opennutritracker/core/utils/app_shortcut/app_shortcut_request.dart';
 import 'package:opennutritracker/core/utils/custom_text_input_formatter.dart';
@@ -203,6 +203,59 @@ class _QuickAddBottomSheetState extends State<QuickAddBottomSheet> {
       ? ''
       : value.toStringAsFixed(2).replaceFirst(RegExp(r'\.?0+$'), '');
 
+  /// [entered] in kcal, exact while the field still shows what a shortcut
+  /// filled in.
+  double _enteredKcal(double entered, EnergyUnit energyUnit) =>
+      switch (_prefilledEnergy) {
+        (final text, final exact) when text == _energyController.text => exact,
+        _ => energyUnit.toKcal(entered),
+      };
+
+  /// Names what the shortcut gave but the form could not take as it was.
+  String? _unusedValuesNotice(S s) {
+    final unused = widget.prefill?.unusedValues ?? const {};
+    if (unused.isEmpty) return null;
+    final names = {
+      'name': s.quickAddTitleHint,
+      'energyKcal': s.mealEnergyLabel,
+      'carbs': s.mealCarbsLabel,
+      'fat': s.mealFatLabel,
+      'protein': s.mealProteinLabel,
+      'meal': s.shortcutMealValueLabel,
+    };
+    return s.shortcutUnusedValuesNotice(
+      [
+        for (final MapEntry(:key, value: name) in names.entries)
+          if (unused.contains(key)) name,
+      ].join(', '),
+    );
+  }
+
+  /// Says that the energy and the macros do not fit together. Only for values
+  /// from a shortcut, which nobody has read yet, and only as a hint.
+  String? _macrosMismatchNotice(
+    BuildContext context,
+    S s,
+    EnergyUnit energyUnit,
+  ) {
+    if (widget.prefill == null) return null;
+    final entered = _parsed(_energyController);
+    if (entered == null) return null;
+    final macroKcal = conflictingMacroKcal(
+      kcal: _enteredKcal(entered, energyUnit),
+      carbs: _parsed(_carbsController),
+      fat: _parsed(_fatController),
+      protein: _parsed(_proteinController),
+    );
+    if (macroKcal == null) return null;
+    final locale = Localizations.localeOf(context).toString();
+    return s.shortcutMacrosMismatchNotice(
+      NumberFormat('0', locale).format(energyUnit.fromKcal(macroKcal)),
+      energyUnit.label(s),
+      NumberFormat('0.##', locale).format(entered),
+    );
+  }
+
   void _onFieldChanged() => setState(() {});
 
   void _onTrayChanged() => setState(() {});
@@ -305,10 +358,7 @@ class _QuickAddBottomSheetState extends State<QuickAddBottomSheet> {
 
     final energyUnit = context.read<EnergyUnitProvider>().energyUnit;
     final enteredEnergy = _parsed(_energyController)!;
-    final kcal = switch (_prefilledEnergy) {
-      (final text, final exact) when text == _energyController.text => exact,
-      _ => energyUnit.toKcal(enteredEnergy),
-    };
+    final kcal = _enteredKcal(enteredEnergy, energyUnit);
     final carbs = _parsed(_carbsController);
     final fat = _parsed(_fatController);
     final protein = _parsed(_proteinController);
@@ -579,8 +629,20 @@ class _QuickAddBottomSheetState extends State<QuickAddBottomSheet> {
     );
   }
 
+  Widget _notice(BuildContext context, String text) => Padding(
+    padding: const EdgeInsets.only(bottom: 16),
+    child: Text(
+      text,
+      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+        color: Theme.of(context).colorScheme.error,
+      ),
+    ),
+  );
+
   Widget _form(BuildContext context, S s, EnergyUnit energyUnit) {
     final notAddedMessage = _notAddedMessage;
+    final unusedValuesNotice = _unusedValuesNotice(s);
+    final macrosMismatchNotice = _macrosMismatchNotice(context, s, energyUnit);
     return Padding(
       padding: EdgeInsets.only(bottom: sheetBottomInset(context)),
       child: SingleChildScrollView(
@@ -600,16 +662,8 @@ class _QuickAddBottomSheetState extends State<QuickAddBottomSheet> {
                 textAlign: TextAlign.center,
               ),
             ),
-            if (widget.prefill?.hasUnusedValues ?? false)
-              Padding(
-                padding: const EdgeInsets.only(bottom: 16),
-                child: Text(
-                  s.shortcutValuesUnusedNotice,
-                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                    color: Theme.of(context).colorScheme.error,
-                  ),
-                ),
-              ),
+            if (unusedValuesNotice != null)
+              _notice(context, unusedValuesNotice),
             _field(
               controller: _titleController,
               identifier: 'quick-add-title',
@@ -678,18 +732,12 @@ class _QuickAddBottomSheetState extends State<QuickAddBottomSheet> {
             ),
             const SizedBox(height: 16),
             if (notAddedMessage != null)
-              Padding(
-                padding: const EdgeInsets.only(bottom: 16),
-                child: Semantics(
-                  liveRegion: true,
-                  child: Text(
-                    notAddedMessage,
-                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                      color: Theme.of(context).colorScheme.error,
-                    ),
-                  ),
-                ),
+              Semantics(
+                liveRegion: true,
+                child: _notice(context, notAddedMessage),
               ),
+            if (macrosMismatchNotice != null)
+              _notice(context, macrosMismatchNotice),
             Semantics(
               identifier: 'quick-add-submit',
               child: FilledButton(

@@ -62,7 +62,7 @@ void main() {
         'carbs': 48,
       });
       expect(request.energyKcal, isNull);
-      expect(request.hasUnusedValues, isTrue);
+      expect(request.unusedValues, {'energyKcal'});
       expect(request.name, 'Bagel');
       expect(request.carbs, 48);
     });
@@ -71,9 +71,11 @@ void main() {
   test('each macro has its own limit', () {
     for (final key in ['carbs', 'fat', 'protein']) {
       expect(_quickAdd({key: 5000}).hasUnusedValues, isFalse, reason: key);
-      final over = _quickAdd({key: 5001});
-      expect(over.hasUnusedValues, isTrue, reason: key);
-      expect([over.carbs, over.fat, over.protein], everyElement(isNull));
+      for (final value in [5001, -0.5, double.nan, '12']) {
+        final bad = _quickAdd({key: value});
+        expect(bad.unusedValues, {key}, reason: '$key $value');
+        expect([bad.carbs, bad.fat, bad.protein], everyElement(isNull));
+      }
     }
     expect(_quickAdd({'energyKcal': 20000}).energyKcal, 20000);
   });
@@ -84,6 +86,26 @@ void main() {
       expect(request.meal, isNull, reason: '$meal');
       expect(request.hasUnusedValues, isTrue, reason: '$meal');
     }
+  });
+
+  test('every value that could not be used is named', () {
+    final request = _quickAdd({
+      'name': 'a' * 201,
+      'energyKcal': -1,
+      'carbs': 48,
+      'fat': double.nan,
+      'protein': 1e9,
+      'meal': 'brunch',
+    });
+    expect(request.unusedValues, {
+      'name',
+      'energyKcal',
+      'fat',
+      'protein',
+      'meal',
+    });
+    expect(request.name, 'a' * 200);
+    expect(request.carbs, 48);
   });
 
   test('long texts are cut and reported, without splitting a character', () {
@@ -157,6 +179,10 @@ void main() {
       expect(swift, contains('"$name"'), reason: 'Swift: $name');
       expect(dart, contains("'$name'"), reason: 'Dart: $name');
     }
+
+    // The form converts to kJ by itself, so the action must ask for kcal.
+    expect(swift, contains('title: "Energy (kcal)"'));
+    expect(swift, contains('description: "Always in kcal.'));
 
     final meals = RegExp(r'case (\w+(?:, \w+)+)').firstMatch(swift)![1]!;
     expect(meals.split(', '), IntakeTypeEntity.values.map((e) => e.key));

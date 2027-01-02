@@ -2866,7 +2866,39 @@
   "aiEstimateEditLabel": "Edit estimate",
   "shortcutValuesUnusedNotice": "Some values from the shortcut couldn't be used. Please check the entry.",
   "@shortcutValuesUnusedNotice": {
-    "description": "Shown on a food entry that Apple Shortcuts or Siri filled in, when a value was out of range or not a number, or a text was too long and was cut."
+    "description": "Shown when Apple Shortcuts or Siri opened \"Add several items\" with a meal the app does not know, or with a text that was too long and was cut."
+  },
+  "shortcutUnusedValuesNotice": "Couldn't use these values from the shortcut as given: {values}. Please check the entry.",
+  "@shortcutUnusedValuesNotice": {
+    "description": "Shown on a quick add form that Apple Shortcuts or Siri filled in, when a value was out of range, not a number or an unknown meal (then its field is empty or a meal was picked by time of day), or the title was too long and was cut. {values} lists the names of those values.",
+    "placeholders": {
+      "values": {
+        "type": "String",
+        "example": "Energy, Fat"
+      }
+    }
+  },
+  "shortcutMacrosMismatchNotice": "The carbs, fat and protein add up to about {calculated} {unit}, not {entered} {unit}. Please check the numbers.",
+  "@shortcutMacrosMismatchNotice": {
+    "description": "Shown on a quick add form that Apple Shortcuts or Siri filled in, when the energy is far from what the macros add up to. {unit} is kcal or kJ.",
+    "placeholders": {
+      "calculated": {
+        "type": "String",
+        "example": "330"
+      },
+      "unit": {
+        "type": "String",
+        "example": "kcal"
+      },
+      "entered": {
+        "type": "String",
+        "example": "100"
+      }
+    }
+  },
+  "shortcutMealValueLabel": "Meal",
+  "@shortcutMealValueLabel": {
+    "description": "Names the meal (breakfast, lunch, dinner or snack) in the list of values from a shortcut that couldn't be used."
   },
   "shortcutCameraOpenSnack": "Close the camera, then run the shortcut again.",
   "@shortcutCameraOpenSnack": {

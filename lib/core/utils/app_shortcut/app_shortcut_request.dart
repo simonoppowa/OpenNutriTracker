@@ -9,10 +9,13 @@ sealed class AppShortcutRequest {
   /// The meal the shortcut names, or null to suggest one by time of day.
   final IntakeTypeEntity? meal;
 
-  /// Whether a value was given but left out or cut, so the form can say so.
-  final bool hasUnusedValues;
+  /// The keys of the values that were given but left out or cut, so the form
+  /// can name them.
+  final Set<String> unusedValues;
 
-  const AppShortcutRequest({this.meal, this.hasUnusedValues = false});
+  const AppShortcutRequest({this.meal, this.unusedValues = const {}});
+
+  bool get hasUnusedValues => unusedValues.isNotEmpty;
 
   static const maxNameLength = 200;
   static const maxDescriptionLength = 1000;
@@ -51,7 +54,7 @@ class QuickAddShortcutRequest extends AppShortcutRequest {
     this.fat,
     this.protein,
     super.meal,
-    super.hasUnusedValues,
+    super.unusedValues,
   });
 
   factory QuickAddShortcutRequest._(_Values values) => QuickAddShortcutRequest(
@@ -69,8 +72,8 @@ class QuickAddShortcutRequest extends AppShortcutRequest {
     fat: values.number('fat', max: AppShortcutRequest.maxMacroGrams),
     protein: values.number('protein', max: AppShortcutRequest.maxMacroGrams),
     meal: values.meal('meal'),
-    // Last: the calls above are what sets it.
-    hasUnusedValues: values.anyUnused,
+    // Last: the calls above are what fills it.
+    unusedValues: values.unused,
   );
 }
 
@@ -80,7 +83,7 @@ class DescribeMealShortcutRequest extends AppShortcutRequest {
   const DescribeMealShortcutRequest({
     this.text = '',
     super.meal,
-    super.hasUnusedValues,
+    super.unusedValues,
   });
 
   factory DescribeMealShortcutRequest._(_Values values) =>
@@ -91,15 +94,15 @@ class DescribeMealShortcutRequest extends AppShortcutRequest {
           multiline: true,
         ),
         meal: values.meal('meal'),
-        hasUnusedValues: values.anyUnused,
+        unusedValues: values.unused,
       );
 }
 
-/// Reads single values and remembers whether one could not be used. A value
+/// Reads single values and remembers which ones could not be used. A value
 /// that is missing is not a mistake and does not count.
 class _Values {
   final Map<Object?, Object?> _raw;
-  bool anyUnused = false;
+  final unused = <String>{};
 
   _Values(this._raw);
 
@@ -110,7 +113,7 @@ class _Values {
     final value = _raw[key];
     if (value == null) return '';
     if (value is! String) {
-      anyUnused = true;
+      unused.add(key);
       return '';
     }
     // Trimmed and cut before the clean-up, which then has little to go
@@ -119,7 +122,7 @@ class _Values {
     final cut = trimmed.length <= maxLength
         ? trimmed
         : String.fromCharCodes(trimmed.runes.take(maxLength));
-    if (cut.length < trimmed.length) anyUnused = true;
+    if (cut.length < trimmed.length) unused.add(key);
     return cut
         .replaceAll(multiline ? _controls : _controlsAndBreaks, ' ')
         .trim();
@@ -130,7 +133,7 @@ class _Values {
     if (value == null) return null;
     // NaN fails both comparisons.
     if (value is num && value >= min && value <= max) return value.toDouble();
-    anyUnused = true;
+    unused.add(key);
     return null;
   }
 
@@ -140,7 +143,7 @@ class _Values {
     final meal = IntakeTypeEntity.values
         .where((meal) => meal.key == value)
         .firstOrNull;
-    if (meal == null) anyUnused = true;
+    if (meal == null) unused.add(key);
     return meal;
   }
 }

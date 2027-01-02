@@ -58,4 +58,45 @@ void main() {
       expect(isAtwaterConsistent(n), isTrue);
     });
   });
+
+  group('macro energy that conflicts with the energy of an entry', () {
+    double? conflict(double? kcal, [double? carbs, double? fat, double? p]) =>
+        conflictingMacroKcal(kcal: kcal, carbs: carbs, fat: fat, protein: p);
+
+    test('is named when it is far above or far below', () {
+      expect(conflict(100, 50, 10, 10), 330);
+      expect(conflict(1000, 50, 10, 10), 330);
+      expect(conflict(500, 0, 0, 0), 0);
+    });
+
+    test('is judged the same for an energy that was rounded in kJ', () {
+      // 8 kcal are 33.47 kJ in the form, which is 7.9995 kcal again. The
+      // macros are 13 kcal, exactly the 5 kcal of rounding above it.
+      expect(conflict(8, 1, 1, 0), isNull);
+      expect(conflict(33.47 / 4.184, 1, 1, 0), isNull);
+      expect(conflict(7.9, 1, 1, 0), 13);
+    });
+
+    test('is not named within the tolerance of food labels', () {
+      expect(conflict(330, 50, 10, 10), isNull);
+      // 330 is exactly 25% of 440 below it.
+      expect(conflict(440, 50, 10, 10), isNull);
+      expect(conflict(441, 50, 10, 10), 330);
+      // A diet drink: 100% off, but only by rounding.
+      expect(conflict(1, 0, 0, 0), isNull);
+      expect(conflict(5, 0, 0, 0), isNull);
+    });
+
+    test('with a macro missing, only too much is a conflict', () {
+      expect(conflict(500, 10), isNull);
+      expect(conflict(500, 10, 5), isNull);
+      expect(conflict(100, null, 50), 450);
+    });
+
+    test('cannot be told without energy or without macros', () {
+      expect(conflict(null, 50, 10, 10), isNull);
+      expect(conflict(0, 50, 10, 10), isNull);
+      expect(conflict(100), isNull);
+    });
+  });
 }

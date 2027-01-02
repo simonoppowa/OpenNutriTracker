@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:collection/collection.dart';
 import 'package:equatable/equatable.dart';
 import 'package:opennutritracker/core/data/dbo/meal_nutriments_dbo.dart';
@@ -505,4 +507,35 @@ double? atwaterEnergyRelativeError(MealNutrimentsEntity nutriments) {
 bool isAtwaterConsistent(MealNutrimentsEntity nutriments) {
   final error = atwaterEnergyRelativeError(nutriments);
   return error == null || error <= atwaterEnergyTolerance;
+}
+
+/// A gap this small between the energy and the macros is rounding on the
+/// label, however large it is in percent: a diet drink says 1 kcal and 0 g
+/// of everything.
+const double atwaterLabelRoundingKcal = 5;
+
+/// The energy in kcal that the macros of an entry add up to, if that is too
+/// far from [kcal] to be label rounding. Null when they fit or nothing can be
+/// said. With a macro missing, only macros above [kcal] are a conflict.
+double? conflictingMacroKcal({
+  required double? kcal,
+  required double? carbs,
+  required double? fat,
+  required double? protein,
+}) {
+  if (kcal == null || kcal <= 0) return null;
+  if (carbs == null && fat == null && protein == null) return null;
+  final double computed =
+      4 * (carbs ?? 0.0) + 4 * (protein ?? 0.0) + 9 * (fat ?? 0.0);
+  final complete = carbs != null && fat != null && protein != null;
+  if (computed < kcal && !complete) return null;
+  final tolerance = math.max(
+    atwaterLabelRoundingKcal,
+    atwaterEnergyTolerance * kcal,
+  );
+  // An energy typed in kJ or Wh comes back a little off after the conversion.
+  const conversionError = 0.01;
+  return (computed - kcal).abs() > tolerance + conversionError
+      ? computed
+      : null;
 }
