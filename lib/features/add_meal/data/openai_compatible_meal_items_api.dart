@@ -336,12 +336,16 @@ class OpenAiCompatibleMealItemsApi with MealToolCalls {
       throw MealInterpreterException(
         'request timed out',
         failure: timeoutFailure,
+        hasAnswer: false,
       );
     } catch (e) {
       // Not logging `e`, for the same reason as the Anthropic client: a
       // socket error can carry part of the payload, and on the photo path
       // that payload is the photograph.
-      throw const MealInterpreterException('request failed');
+      throw const MealInterpreterException(
+        'request failed',
+        hasAnswer: false,
+      );
     }
 
     if (response.statusCode != 200) {
@@ -461,9 +465,7 @@ class OpenAiCompatibleMealItemsApi with MealToolCalls {
         final items = _argumentsFrom(function['arguments']);
         // The caller reads the list, but only this class sees that the reply
         // was cut short, so a list it could not use has to fail here.
-        if (_hitTheCap(choice) && tool.name == mealItemsToolName) {
-          mealItemsFromJson(items);
-        }
+        if (_hitTheCap(choice)) tool.check?.call(items);
         return items;
       } on MealInterpreterException {
         // Half a tool call. Left as `transient`, it would send the user to

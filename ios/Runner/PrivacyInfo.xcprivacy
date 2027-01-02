@@ -104,7 +104,7 @@
 
              Linked is NO for the three diagnostic types: the app generates
              no user or device identifier and sends none with them. It is YES
-             for the two AI types, which travel under the user's own provider
+             for the three AI types, which travel under the user's own provider
              credential — see the note on those entries. The earlier blanket
              "sends none" was simply wrong about that path. Tracking is NO
              throughout because nothing is linked with third-party data or
@@ -120,10 +120,11 @@
                  under map #935, whose research answers yes for Apple. This
                  list is what the AI path does and does not add — not a claim
                  that the whole manifest is complete.
-               * Health and Fitness. Workouts and body fat percentage are read
-                 from HealthKit, meals and water are written to it, and neither
-                 transmits anything off the device — and
-                 "collect" is about transmission, not access.
+               * Health. Workouts and body fat percentage are read from
+                 HealthKit, meals and water are written to it, and neither
+                 transmits anything off the device — and "collect" is about
+                 transmission, not access. Fitness is declared below, for
+                 described activities only.
                * Photos attached to a custom meal or recipe. Those stay on
                  disk and are never sent anywhere.
 
@@ -161,6 +162,21 @@
         <dict>
             <key>NSPrivacyCollectedDataType</key>
             <string>NSPrivacyCollectedDataTypeOtherUserContent</string>
+            <key>NSPrivacyCollectedDataTypeLinked</key>
+            <true/>
+            <key>NSPrivacyCollectedDataTypeTracking</key>
+            <false/>
+            <key>NSPrivacyCollectedDataTypePurposes</key>
+            <array>
+                <string>NSPrivacyCollectedDataTypePurposeAppFunctionality</string>
+            </array>
+        </dict>
+        <!-- Activities the user described and had AI read (#1757). Sent only
+             after a tap and an agreement of its own, like the meal line under
+             the user's own provider credential. -->
+        <dict>
+            <key>NSPrivacyCollectedDataType</key>
+            <string>NSPrivacyCollectedDataTypeFitness</string>
             <key>NSPrivacyCollectedDataTypeLinked</key>
             <true/>
             <key>NSPrivacyCollectedDataTypeTracking</key>

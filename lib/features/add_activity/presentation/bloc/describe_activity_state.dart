@@ -14,14 +14,27 @@ class DescribedActivityRow extends Equatable {
   final PhysicalActivityEntity? activity;
   final ActivityMatchKind match;
 
+  /// The user picked [activity] from the list, so AI leaves it alone.
+  final bool isActivityChosen;
+
   /// What the picker lists first while no activity is chosen.
   final List<PhysicalActivityEntity> candidates;
 
   final String minutesText;
 
+  /// The user typed them into the field, so AI leaves them alone.
+  final bool areMinutesTyped;
+
   /// Why no time was read. Gone once the user edits the field.
   final ActivityTimeIssue? timeIssue;
   final bool readAsClock;
+
+  /// The time rests on what a model answered, not on the app's own reading.
+  final bool isTimeFromAi;
+
+  /// The distance and intensity a model found in the text. Shown, and used
+  /// for nothing.
+  final String? stated;
 
   /// The result of the last attempt to save, null before the first.
   final ActivityLogOutcome? outcome;
@@ -33,8 +46,12 @@ class DescribedActivityRow extends Equatable {
     required this.match,
     this.candidates = const [],
     this.minutesText = '',
+    this.isActivityChosen = false,
+    this.areMinutesTyped = false,
     this.timeIssue,
     this.readAsClock = false,
+    this.isTimeFromAi = false,
+    this.stated,
     this.outcome,
   });
 
@@ -66,6 +83,7 @@ class DescribedActivityRow extends Equatable {
     activity: chosen,
     // Chosen by the user, so there is nothing left to check.
     match: ActivityMatchKind.exact,
+    isActivityChosen: true,
   );
 
   DescribedActivityRow withMinutesText(String text) => DescribedActivityRow(
@@ -73,8 +91,11 @@ class DescribedActivityRow extends Equatable {
     source: source,
     activity: activity,
     match: match,
+    isActivityChosen: isActivityChosen,
     candidates: candidates,
     minutesText: text,
+    areMinutesTyped: text.trim().isNotEmpty,
+    stated: stated,
     outcome: outcome,
   );
 
@@ -84,16 +105,21 @@ class DescribedActivityRow extends Equatable {
   DescribedActivityRow _copy({
     PhysicalActivityEntity? activity,
     ActivityMatchKind? match,
+    bool? isActivityChosen,
     ActivityLogOutcome? outcome,
   }) => DescribedActivityRow(
     id: id,
     source: source,
     activity: activity ?? this.activity,
     match: match ?? this.match,
+    isActivityChosen: isActivityChosen ?? this.isActivityChosen,
     candidates: candidates,
     minutesText: minutesText,
+    areMinutesTyped: areMinutesTyped,
     timeIssue: timeIssue,
     readAsClock: readAsClock,
+    isTimeFromAi: isTimeFromAi,
+    stated: stated,
     outcome: outcome ?? this.outcome,
   );
 
@@ -102,10 +128,55 @@ class DescribedActivityRow extends Equatable {
     id,
     activity,
     match,
+    isActivityChosen,
     minutesText,
+    areMinutesTyped,
     timeIssue,
     readAsClock,
+    isTimeFromAi,
+    stated,
     outcome,
+  ];
+}
+
+/// Keeps the rows apart in the text that is sent.
+const _aiSeparator = '\n';
+
+/// Where the optional AI reading stands.
+class ActivityAiState extends Equatable {
+  final ActivityAiDestination destination;
+  final bool isReading;
+
+  /// Why the last attempt gave nothing.
+  final ActivityAiFailure? failure;
+
+  /// What was sent, once it has been read into rows. Shown with them, so
+  /// that something the model left out can be noticed.
+  final String? readText;
+
+  /// The rows from before that reading.
+  final List<DescribedActivityRow>? rowsBefore;
+
+  /// Which of [rowsBefore] it replaced.
+  final Set<String> replacedIds;
+
+  const ActivityAiState(
+    this.destination, {
+    this.isReading = false,
+    this.failure,
+    this.readText,
+    this.rowsBefore,
+    this.replacedIds = const {},
+  });
+
+  @override
+  List<Object?> get props => [
+    destination,
+    isReading,
+    failure,
+    readText,
+    rowsBefore,
+    replacedIds,
   ];
 }
 
@@ -130,12 +201,48 @@ class DescribeActivityReviewState extends DescribeActivityState {
   final UserEntity user;
   final bool isSaving;
 
+  /// Null while AI is not offered: hidden, off, or not set up.
+  final ActivityAiState? ai;
+
   const DescribeActivityReviewState({
     required this.rows,
     required this.activities,
     required this.user,
     this.isSaving = false,
+    this.ai,
   });
+
+  bool get isReadingWithAi => ai?.isReading ?? false;
+
+  /// The rows do not change under a save or an AI reading.
+  bool get isBusy => isSaving || isReadingWithAi;
+
+  /// The rows AI is asked about: the open ones, or all when none is open.
+  List<DescribedActivityRow> get rowsForAi {
+    final open = [
+      for (final row in rows)
+        if (!row.isComplete) row,
+    ];
+    return open.isEmpty ? rows : open;
+  }
+
+  /// Exactly what is sent about the user's activities.
+  String get textForAi => rowsForAi.map((row) => row.source).join(_aiSeparator);
+
+  /// Replacing a row after an attempt to save it would give it a new id, and
+  /// a retry could then log it twice.
+  bool get _hasTriedToSave => rows.any((row) => row.outcome != null);
+
+  /// Once per description: a second reading would see only the words the
+  /// first one kept.
+  bool get canReadWithAi =>
+      ai != null &&
+      ai!.rowsBefore == null &&
+      !isBusy &&
+      !_hasTriedToSave &&
+      rows.isNotEmpty;
+
+  bool get canUndoAi => ai?.rowsBefore != null && !isBusy && !_hasTriedToSave;
 
   List<DescribedActivityRow> get unsavedRows => [
     for (final row in rows)
@@ -144,7 +251,7 @@ class DescribeActivityReviewState extends DescribeActivityState {
 
   /// An open row is completed or removed, never left out unseen.
   bool get canSave =>
-      !isSaving &&
+      !isBusy &&
       unsavedRows.isNotEmpty &&
       unsavedRows.every((row) => row.isComplete);
 
@@ -155,13 +262,15 @@ class DescribeActivityReviewState extends DescribeActivityState {
   DescribeActivityReviewState copyWith({
     List<DescribedActivityRow>? rows,
     bool? isSaving,
+    ActivityAiState? ai,
   }) => DescribeActivityReviewState(
     rows: rows ?? this.rows,
     activities: activities,
     user: user,
     isSaving: isSaving ?? this.isSaving,
+    ai: ai ?? this.ai,
   );
 
   @override
-  List<Object?> get props => [rows, activities, user, isSaving];
+  List<Object?> get props => [rows, activities, user, isSaving, ai];
 }

@@ -9,7 +9,10 @@ import 'package:opennutritracker/core/utils/navigation_options.dart';
 import 'package:opennutritracker/core/utils/navigation_predicates.dart';
 import 'package:opennutritracker/core/utils/reload_diary_and_trends.dart';
 import 'package:opennutritracker/features/add_activity/domain/usecase/log_described_activities_usecase.dart';
+import 'package:opennutritracker/features/add_activity/domain/usecase/read_activity_text_usecase.dart';
+import 'package:opennutritracker/features/add_activity/presentation/activity_ai_consent_screen.dart';
 import 'package:opennutritracker/features/add_activity/presentation/bloc/describe_activity_bloc.dart';
+import 'package:opennutritracker/features/add_activity/presentation/widgets/activity_ai_panel.dart';
 import 'package:opennutritracker/features/add_activity/presentation/widgets/activity_picker_sheet.dart';
 import 'package:opennutritracker/features/add_activity/presentation/widgets/described_activity_card.dart';
 import 'package:opennutritracker/features/home/presentation/bloc/home_bloc.dart';
@@ -36,6 +39,7 @@ class DescribeActivityScreen extends StatefulWidget {
 
 class _DescribeActivityScreenState extends State<DescribeActivityScreen> {
   final _bloc = locator<DescribeActivityBloc>();
+  final _scroll = ScrollController();
   DescribeActivityScreenArguments? _args;
 
   @override
@@ -52,6 +56,7 @@ class _DescribeActivityScreenState extends State<DescribeActivityScreen> {
   @override
   void dispose() {
     _bloc.close();
+    _scroll.dispose();
     super.dispose();
   }
 
@@ -91,6 +96,28 @@ class _DescribeActivityScreenState extends State<DescribeActivityScreen> {
     );
     if (chosen == null || !mounted) return;
     _bloc.add(ChooseRowActivityEvent(row.id, chosen));
+  }
+
+  Future<void> _readWithAi(DescribeActivityReviewState state) async {
+    FocusScope.of(context).unfocus();
+    final destination = state.ai!.destination;
+    // A text too long to send is refused without asking for an agreement.
+    if (destination.hasAgreed ||
+        state.textForAi.length > maxAiActivityTextLength) {
+      _startAi(const ReadWithAiEvent());
+      return;
+    }
+    final hasAgreed = await ActivityAiConsentScreen.show(context, destination);
+    if (hasAgreed && mounted) {
+      _startAi(const ReadWithAiEvent(hasJustAgreed: true));
+    }
+  }
+
+  /// The wait, the reason of a failure and Undo all stand above the rows.
+  /// With large text the button can be tapped with them scrolled away.
+  void _startAi(ReadWithAiEvent event) {
+    _bloc.add(event);
+    if (_scroll.hasClients) _scroll.jumpTo(0);
   }
 
   void _onSaveFinished(DescribeActivityReviewState state) {
@@ -187,15 +214,24 @@ class _DescribeActivityScreenState extends State<DescribeActivityScreen> {
             identifier: 'describe-activity-list',
             container: true,
             child: ListView.builder(
+              controller: _scroll,
               padding: const EdgeInsets.all(Dimens.spacing16),
-              itemCount: state.rows.length,
+              itemCount: state.rows.length + 1,
               itemBuilder: (context, index) {
-                final row = state.rows[index];
+                if (index == 0) {
+                  return ActivityAiPanel(
+                    state: state,
+                    onRead: () => _readWithAi(state),
+                    onCancel: () => _bloc.add(const CancelAiEvent()),
+                    onUndo: () => _bloc.add(const UndoAiEvent()),
+                  );
+                }
+                final row = state.rows[index - 1];
                 return DescribedActivityCard(
                   key: ValueKey(row.id),
                   row: row,
                   burnedKcal: state.burnedKcal(row),
-                  enabled: !state.isSaving,
+                  enabled: !state.isBusy,
                   onChooseActivity: () => _chooseActivity(state, row),
                   onMinutesChanged: (text) =>
                       _bloc.add(ChangeRowMinutesEvent(row.id, text)),

@@ -56,6 +56,7 @@ class _DescribedActivityCardState extends State<DescribedActivityCard> {
 
   String? _timeNote(S s) {
     if (widget.row.readAsClock) return s.describeActivityClockLabel;
+    if (widget.row.isTimeFromAi) return s.describeActivityAiTimeLabel;
     return switch (widget.row.timeIssue) {
       null => null,
       ActivityTimeIssue.missing => s.bulkAddDefaultAmountLabel,
@@ -167,6 +168,8 @@ class _DescribedActivityCardState extends State<DescribedActivityCard> {
                 ),
               if (_activityNote(s) case final note?) _Note(note),
               if (_timeNote(s) case final note?) _Note(note),
+              if (row.stated case final stated?)
+                _Note(s.describeActivityStatedLabel(stated)),
               const SizedBox(height: Dimens.spacing12),
               Row(
                 children: [

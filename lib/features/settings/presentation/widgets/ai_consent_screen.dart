@@ -82,6 +82,8 @@ class AiConsentScreen extends StatelessWidget {
             // dialog shows.
             Text(s.aiAssistDisclosureShared, style: body),
             const SizedBox(height: 20),
+            Text(s.aiAssistDisclosureActivitiesNote, style: body),
+            const SizedBox(height: 20),
             // One agreement covers the feature, not one provider (#835), so
             // the screen has to say that plainly rather than let a user infer
             // they agreed only to the company in front of them.

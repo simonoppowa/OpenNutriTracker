@@ -111,7 +111,7 @@ void main() {
     });
 
     test('linked follows whether a credential travels with the data', () {
-      // The diagnostic types carry no identifier at all. The two AI types go
+      // The diagnostic types carry no identifier at all. The three AI types go
       // out under the user's own provider key, which names the account the
       // content belongs to — so they are linked, whether or not this app can
       // resolve the link itself. Pinned per type rather than as one blanket
@@ -122,10 +122,14 @@ void main() {
         '<key>NSPrivacyCollectedDataTypeLinked</key>\\s*<(true|false)/>',
       ).allMatches(manifest).map((m) => '${m.group(1)}=${m.group(2)}').toList();
 
-      expect(entries, hasLength(5));
+      expect(entries, hasLength(6));
       expect(
         entries,
-        containsAll(['PhotosorVideos=true', 'OtherUserContent=true']),
+        containsAll([
+          'PhotosorVideos=true',
+          'OtherUserContent=true',
+          'Fitness=true',
+        ]),
       );
       expect(
         entries,
@@ -251,7 +255,8 @@ void main() {
         expect(
           indexed,
           isNot(contains(word)),
-          reason: '"$word" is already in the name or subtitle; Apple combines '
+          reason:
+              '"$word" is already in the name or subtitle; Apple combines '
               'those fields when indexing, so repeating it wastes a slot',
         );
       }

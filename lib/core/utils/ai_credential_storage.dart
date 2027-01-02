@@ -301,6 +301,14 @@ class AiCredentialStorage {
   /// completion of that stored address is what first makes it reach Google.
   /// A yes to a paragraph that named nobody is not a yes to Google.
   static const _googleTermsAcceptedTag = 'AiGoogleTermsAcceptedTag';
+
+  /// Where the user agreed to send activities they describe (#1757), in a
+  /// slot per provider.
+  ///
+  /// Not covered by [_termsAcceptedTag]: that agreement was given over a
+  /// screen about meals. The value names the destination, so a yes for one
+  /// server is no yes for the next.
+  static const _activityTermsTag = 'AiActivityTermsTag';
   static const _providerTag = 'AiProviderTag';
   static const _modelTag = 'AiModelTag';
 
@@ -330,6 +338,9 @@ class AiCredentialStorage {
 
   static String _probeSlotTag(AiProvider provider) =>
       '$_probeTag.${provider.name}';
+
+  static String _activityTermsSlotTag(AiProvider provider) =>
+      '$_activityTermsTag.${provider.name}';
 
   final FlutterSecureStorage _storage;
   final _probeConfigurationLock = Lock();
@@ -1225,6 +1236,7 @@ class AiCredentialStorage {
       await _storage.delete(key: _endpointSlotTag(target));
       await _storage.delete(key: _modelSlotTag(target));
       await _storage.delete(key: _probeSlotTag(target));
+      await _storage.delete(key: _activityTermsSlotTag(target));
       await _retireLegacyTagFor(target);
 
       // Only once nothing is left: with four slots, clearing one credential
@@ -1273,6 +1285,7 @@ class AiCredentialStorage {
       await _storage.delete(key: _endpointSlotTag(provider));
       await _storage.delete(key: _modelSlotTag(provider));
       await _storage.delete(key: _probeSlotTag(provider));
+      await _storage.delete(key: _activityTermsSlotTag(provider));
     }
     await _storage.delete(key: _legacyApiKeyTag);
     await _storage.delete(key: _providerTag);
@@ -1374,6 +1387,44 @@ class AiCredentialStorage {
     } else if (_isGeminiAddress(endpoint)) {
       await _storage.write(key: _googleTermsAcceptedTag, value: 'true');
     }
+  }
+
+  /// Whether the user agreed that activities they describe go to [provider],
+  /// for a server of their own at [endpoint] (#1757).
+  ///
+  /// Asked beside [hasAcceptedTerms] and never instead of it. A fact about
+  /// this device, like that one.
+  Future<bool> hasAcceptedActivityTerms(
+    AiProvider provider, {
+    String? endpoint,
+  }) async {
+    final destination = _activityDestination(provider, endpoint);
+    return destination != null &&
+        await _storage.read(key: _activityTermsSlotTag(provider)) ==
+            destination;
+  }
+
+  /// Records that agreement. [clear] forgets it with the credential.
+  Future<void> acceptActivityTerms(
+    AiProvider provider, {
+    String? endpoint,
+  }) async {
+    final destination = _activityDestination(provider, endpoint);
+    if (destination == null) return;
+    await _storage.write(
+      key: _activityTermsSlotTag(provider),
+      value: destination,
+    );
+  }
+
+  /// The scheme belongs to it: the agreement says whether the connection is
+  /// encrypted. Null for an address that names no server.
+  static String? _activityDestination(AiProvider provider, String? endpoint) {
+    if (provider != AiProvider.ownServer) return provider.name;
+    final host = displayHost(endpoint ?? '');
+    return host == null
+        ? null
+        : '${Uri.parse(endpoint!.trim()).scheme}://$host';
   }
 
   /// False only for an own-server address at Google's Gemini API with no

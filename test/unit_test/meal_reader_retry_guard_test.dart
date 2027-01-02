@@ -7,11 +7,12 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:opennutritracker/core/utils/ai_credential_storage.dart';
 import 'package:opennutritracker/core/utils/locator.dart';
+import 'package:opennutritracker/features/add_activity/domain/usecase/read_activity_text_usecase.dart';
 import 'package:opennutritracker/features/add_meal/domain/meal_photo_interpreter.dart';
 import 'package:opennutritracker/features/add_meal/domain/usecase/read_meal_photo_usecase.dart';
 import 'package:opennutritracker/features/add_meal/domain/usecase/read_meal_text_usecase.dart';
 
-/// The two reads as the app wires them, against settings that change while a
+/// The reads as the app wires them, against settings that change while a
 /// rate-limited request waits to be repeated.
 ///
 /// The repeat carries the address, the key and the photo of the first
@@ -57,7 +58,16 @@ void main() {
     locator.registerSingleton<http.Client>(
       MockClient((request) async {
         sent.add(request);
-        if (sent.length > 1) return http.Response(toast, 200);
+        if (sent.length > 1) {
+          return http.Response(
+            request.body.contains('log_activities')
+                ? toast
+                      .replaceAll('log_meal_items', 'log_activities')
+                      .replaceAll('query', 'text')
+                : toast,
+            200,
+          );
+        }
         await meanwhile();
         return http.Response(outOfCredit, 429, headers: {'retry-after': '0'});
       }),
@@ -98,6 +108,11 @@ void main() {
     'photo': () async => await readPhoto() is MealPhotoRead,
     'typed': () async =>
         (await locator<ReadMealTextUseCase>().read('toast')).usedModel,
+    'described activities': () async {
+      final useCase = locator<ReadActivityTextUseCase>();
+      await useCase.agree((await useCase.destination())!);
+      return (await useCase.read('toast', const [])).failure == null;
+    },
   };
 
   for (final MapEntry(key: name, value: read) in reads.entries) {

@@ -427,9 +427,11 @@ below, and nothing but this page will remind you.
       | :-- | :-- | :-- | :-- |
       | Photos or Videos | No | No | App Functionality |
       | Other User Content | No | No | App Functionality |
+      | Fitness | Yes | No | App Functionality |
       | Crash Data, Performance Data, Other Diagnostic Data | No | No | App Functionality |
 
-      The first two exist only because of AI meal assistance. Food search terms, HealthKit
+      The first two exist only because of AI meal assistance, Fitness only because AI can read
+      described activities (#1757). Food search terms, HealthKit
       workouts and locally-attached meal photos are deliberately absent; the manifest says why,
       beside each one.
 - [ ] **Answer Apple's regulated-medical-device question: No**
