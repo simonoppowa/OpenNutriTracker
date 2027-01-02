@@ -1,5 +1,3 @@
-import 'dart:async';
-
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -12,15 +10,17 @@ import 'package:opennutritracker/features/scanner/presentation/scanner_bloc.dart
 import 'package:opennutritracker/features/scanner/scanner_screen.dart';
 import 'package:opennutritracker/generated/l10n.dart';
 
+import '../../../helpers/fake_camera.dart';
+
 /// The flash and camera-flip buttons, and the stop and start when the app goes
 /// to the background, on the real [MobileScannerController]. It throws when it
 /// is used too early, and nobody awaits those calls.
 void main() {
-  late _FakeCamera camera;
+  late FakeCamera camera;
 
   setUp(() {
     final realCamera = MobileScannerPlatform.instance;
-    camera = _FakeCamera();
+    camera = FakeCamera();
     MobileScannerPlatform.instance = camera;
     MobileScannerController.resetPlatformSessionOwner();
     addTearDown(() => MobileScannerPlatform.instance = realCamera);
@@ -214,73 +214,6 @@ void main() {
     await tester.pumpAndSettle();
     expect(isEnabled(tester, flashOff), isTrue);
   });
-}
-
-/// A phone with a back and a front camera. Only this is faked: the controller
-/// that decides what throws is the package's own.
-class _FakeCamera extends MobileScannerPlatform {
-  final calls = <String>[];
-  final torches = {CameraFacing.back, CameraFacing.front};
-  MobileScannerException? startError;
-  PlatformException? torchError;
-
-  /// Whether [start] waits for [finishStart].
-  bool holdStart = false;
-  Completer<void>? _start;
-
-  Duration? stopTime;
-
-  StreamController<TorchState>? _torchStates;
-  bool _isTorchOn = false;
-
-  void finishStart() => _start!.complete();
-
-  @override
-  Stream<BarcodeCapture?> get barcodesStream => const Stream.empty();
-
-  @override
-  Stream<double> get zoomScaleStateStream => const Stream.empty();
-
-  @override
-  Stream<TorchState> get torchStateStream =>
-      (_torchStates = StreamController<TorchState>()).stream;
-
-  @override
-  Widget buildCameraView() => const SizedBox();
-
-  @override
-  Future<MobileScannerViewAttributes> start(StartOptions startOptions) async {
-    final facing = startOptions.cameraDirection;
-    calls.add('start ${facing.name}');
-    if (holdStart) await (_start = Completer<void>()).future;
-    if (startError != null) throw startError!;
-    _isTorchOn = false;
-    return MobileScannerViewAttributes(
-      cameraDirection: facing,
-      currentTorchMode: torches.contains(facing)
-          ? TorchState.off
-          : TorchState.unavailable,
-      numberOfCameras: 2,
-      size: const Size(480, 640),
-    );
-  }
-
-  @override
-  Future<void> stop() async {
-    calls.add('stop');
-    if (stopTime != null) await Future<void>.delayed(stopTime!);
-  }
-
-  @override
-  Future<void> toggleTorch() async {
-    calls.add('torch');
-    if (torchError != null) throw torchError!;
-    _isTorchOn = !_isTorchOn;
-    _torchStates!.add(_isTorchOn ? TorchState.on : TorchState.off);
-  }
-
-  @override
-  Future<void> dispose() async {}
 }
 
 class _FakeSearch extends Fake implements SearchProductByBarcodeUseCase {}

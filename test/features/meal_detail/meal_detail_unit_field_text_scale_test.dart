@@ -3,6 +3,8 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:opennutritracker/core/data/data_source/remote_search_cache_data_source.dart';
 import 'package:opennutritracker/core/domain/entity/intake_type_entity.dart';
+import 'package:opennutritracker/core/styles/app_palette.dart';
+import 'package:opennutritracker/core/styles/app_theme.dart';
 import 'package:opennutritracker/core/domain/usecase/add_intake_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/add_tracked_day_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_kcal_goal_usecase.dart';
@@ -14,6 +16,8 @@ import 'package:opennutritracker/features/add_meal/domain/entity/meal_nutriments
 import 'package:opennutritracker/features/meal_detail/presentation/bloc/meal_detail_bloc.dart';
 import 'package:opennutritracker/features/meal_detail/presentation/widgets/meal_detail_bottom_sheet.dart';
 import 'package:opennutritracker/generated/l10n.dart';
+
+import '../../helpers/day_screens.dart';
 
 // #1494: the serving text in the unit field may wrap to three lines at a
 // large font. That has to hold in the closed field too, which a dense
@@ -68,7 +72,11 @@ MealEntity _product() => MealEntity(
   source: MealSourceEntity.off,
 );
 
-Future<void> _pumpSheet(WidgetTester tester, double textScale) async {
+Future<void> _pumpSheet(
+  WidgetTester tester,
+  double textScale, {
+  ThemeData? theme,
+}) async {
   // The test font sets every glyph a full em wide, 32 pt at 200%. At this
   // width the serving wraps to two lines: more than a dense field shows,
   // within the three the item allows.
@@ -77,6 +85,7 @@ Future<void> _pumpSheet(WidgetTester tester, double textScale) async {
   addTearDown(tester.view.reset);
   await tester.pumpWidget(
     MaterialApp(
+      theme: theme,
       localizationsDelegates: const [S.delegate],
       supportedLocales: S.supportedLocales,
       builder: (context, child) => MediaQuery(
@@ -110,6 +119,8 @@ Finder _unitField() => find.descendant(
 );
 
 void main() {
+  setUpAll(loadAppFont);
+
   testWidgets('at 200% the closed field shows the whole serving', (
     tester,
   ) async {
@@ -127,18 +138,22 @@ void main() {
     );
   });
 
-  testWidgets('at 100% the unit field is as tall as the quantity field', (
-    tester,
-  ) async {
-    await _pumpSheet(tester, 1.0);
+  for (final (name, theme) in [
+    ('the default theme', null),
+    ('the app theme', buildAppTheme(AppPalette.light)),
+  ]) {
+    testWidgets('at 100% the unit field is as tall as the quantity field '
+        'in $name', (tester) async {
+      await _pumpSheet(tester, 1.0, theme: theme);
 
-    final quantity = find.descendant(
-      of: find.byType(TextFormField),
-      matching: find.byType(InputDecorator),
-    );
-    expect(
-      tester.getSize(_unitField().first).height,
-      tester.getSize(quantity.first).height,
-    );
-  });
+      final quantity = find.descendant(
+        of: find.byType(TextFormField),
+        matching: find.byType(InputDecorator),
+      );
+      expect(
+        tester.getSize(_unitField().first).height,
+        tester.getSize(quantity.first).height,
+      );
+    });
+  }
 }

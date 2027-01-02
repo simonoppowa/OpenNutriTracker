@@ -1,8 +1,11 @@
+import 'dart:io';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get_it/get_it.dart';
+import 'package:opennutritracker/core/domain/entity/physical_activity_entity.dart';
 import 'package:opennutritracker/core/domain/entity/user_entity.dart';
 import 'package:opennutritracker/core/domain/usecase/add_custom_activity_template_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/add_tracked_day_usecase.dart';
@@ -12,10 +15,12 @@ import 'package:opennutritracker/core/domain/usecase/get_kcal_goal_usecase.dart'
 import 'package:opennutritracker/core/domain/usecase/get_macro_goal_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_user_usecase.dart';
 import 'package:opennutritracker/core/styles/app_palette.dart';
+import 'package:opennutritracker/core/styles/app_theme.dart';
 import 'package:opennutritracker/core/utils/energy_unit_provider.dart';
 import 'package:opennutritracker/features/activity_detail/activity_detail_screen.dart';
 import 'package:opennutritracker/features/activity_detail/presentation/bloc/activity_detail_bloc.dart';
 import 'package:opennutritracker/features/activity_detail/presentation/widget/activity_detail_bottom_sheet.dart';
+import 'package:opennutritracker/features/activity_detail/presentation/widget/activity_info_button.dart';
 import 'package:opennutritracker/features/activity_detail/presentation/widget/activity_title_expanded.dart';
 import 'package:opennutritracker/generated/l10n.dart';
 import 'package:provider/provider.dart';
@@ -42,6 +47,14 @@ void main() {
   const keyboardHeight = 300.0;
   const devicePixelRatio = 3.0;
 
+  // The real font, so that text takes the height it does on a phone.
+  setUpAll(() async {
+    final font = File('fonts/Nunito.ttf').readAsBytes();
+    await (FontLoader(
+      'Nunito',
+    )..addFont(font.then(ByteData.sublistView))).load();
+  });
+
   setUp(() {
     getIt.registerFactory<ActivityDetailBloc>(
       () => ActivityDetailBloc(
@@ -62,32 +75,40 @@ void main() {
 
   Future<void> pumpActivityDetail(
     WidgetTester tester,
-    Brightness brightness,
-  ) async {
-    tester.view.physicalSize = screen * devicePixelRatio;
+    Brightness brightness, {
+    Size size = screen,
+    double top = topInset,
+    double bottom = bottomInset,
+    double textScale = 1,
+    PhysicalActivityEntity activity =
+        PhysicalActivityFixtures.moderateBicycling,
+  }) async {
+    tester.view.physicalSize = size * devicePixelRatio;
     tester.view.devicePixelRatio = devicePixelRatio;
-    tester.view.padding = const FakeViewPadding(
-      top: topInset * devicePixelRatio,
-      bottom: bottomInset * devicePixelRatio,
+    final padding = FakeViewPadding(
+      top: top * devicePixelRatio,
+      bottom: bottom * devicePixelRatio,
     );
-    tester.view.viewPadding = const FakeViewPadding(
-      top: topInset * devicePixelRatio,
-      bottom: bottomInset * devicePixelRatio,
-    );
+    tester.view.padding = padding;
+    tester.view.viewPadding = padding;
     addTearDown(tester.view.reset);
+    tester.platformDispatcher.textScaleFactorTestValue = textScale;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
 
     await tester.pumpWidget(
       ChangeNotifierProvider<EnergyUnitProvider>(
         create: (_) => EnergyUnitProvider(),
         child: MaterialApp(
-          theme: ThemeData(brightness: brightness),
+          theme: buildAppTheme(
+            brightness == Brightness.dark ? AppPalette.dark : AppPalette.light,
+          ),
           localizationsDelegates: const [S.delegate],
           supportedLocales: S.supportedLocales,
           onGenerateInitialRoutes: (_) => [
             MaterialPageRoute<void>(
               settings: RouteSettings(
                 arguments: ActivityDetailScreenArguments(
-                  PhysicalActivityFixtures.moderateBicycling,
+                  activity,
                   DateTime(2026, 10, 25),
                 ),
               ),
@@ -265,6 +286,103 @@ void main() {
     });
   }
 
+  group('spacing', () {
+    final sheet = find.descendant(
+      of: find.byType(ActivityDetailBottomSheet),
+      matching: find.byType(BottomSheet),
+    );
+    final credit = find.byType(ActivityInfoButton);
+
+    testWidgets('Add stands clear of the fields', (tester) async {
+      await pumpActivityDetail(tester, Brightness.light);
+
+      final add = tester.getRect(
+        find.descendant(of: sheet, matching: find.bySubtype<ElevatedButton>()),
+      );
+      final quantityField = tester.getRect(
+        find.descendant(of: sheet, matching: find.byType(TextFormField)),
+      );
+      expect(add.top - quantityField.bottom, 16);
+    });
+
+    testWidgets('the source credit shows above the sheet at 402x874', (
+      tester,
+    ) async {
+      await pumpActivityDetail(
+        tester,
+        Brightness.light,
+        size: const Size(402, 874),
+        top: 62,
+      );
+
+      expect(
+        tester.getRect(credit).bottom,
+        lessThanOrEqualTo(tester.getRect(sheet).top),
+      );
+    });
+
+    testWidgets('at 375x667 and 200% text the credit scrolls clear of the '
+        'sheet', (tester) async {
+      await pumpActivityDetail(
+        tester,
+        Brightness.light,
+        size: const Size(375, 667),
+        top: 20,
+        bottom: 0,
+        textScale: 2,
+      );
+      final page = tester
+          .widget<CustomScrollView>(find.byType(CustomScrollView))
+          .controller!;
+      page.jumpTo(page.position.maxScrollExtent);
+      await tester.pumpAndSettle();
+
+      expect(
+        tester.getRect(credit).bottom,
+        lessThanOrEqualTo(tester.getRect(sheet).top),
+      );
+      // The collapsed app bar, as painted.
+      expect(
+        tester.getRect(credit).top,
+        greaterThanOrEqualTo(tester.getRect(find.byType(AppBar)).bottom),
+      );
+    });
+
+    for (final size in const [Size(360, 640), Size(390, 844)]) {
+      testWidgets('at ${size.width.toInt()}x${size.height.toInt()} and 200% '
+          'text the energy of a Custom activity scrolls clear of the sheet', (
+        tester,
+      ) async {
+        _ignoreListTileInkAssertion();
+        await pumpActivityDetail(
+          tester,
+          Brightness.light,
+          size: size,
+          top: 24,
+          textScale: 2,
+          activity: PhysicalActivityEntity.custom,
+        );
+        final page = tester
+            .widget<CustomScrollView>(find.byType(CustomScrollView))
+            .controller!;
+        page.jumpTo(page.position.maxScrollExtent);
+        await tester.pumpAndSettle();
+
+        final energy = find.text('0 kcal');
+        final gap = tester.getRect(sheet).top - tester.getRect(energy).bottom;
+        expect(gap, greaterThanOrEqualTo(0));
+
+        // Resting on the sheet, all of it shows below the collapsed app bar.
+        page.jumpTo(page.offset - gap);
+        await tester.pumpAndSettle();
+        expect(
+          tester.getRect(energy).top,
+          greaterThanOrEqualTo(tester.getRect(find.byType(AppBar)).bottom),
+        );
+      });
+    }
+  });
+
   group('in landscape', () {
     const cutout = 48.0;
 
@@ -413,4 +531,19 @@ class _FakeGetCustomActivityTemplatesUsecase
   @override
   dynamic noSuchMethod(Invocation invocation) =>
       throw UnimplementedError('Unexpected call: ${invocation.memberName}');
+}
+
+/// The sheet's "Save as template" row trips a debug-only ink assertion that
+/// has nothing to do with the layout.
+void _ignoreListTileInkAssertion() {
+  final original = FlutterError.onError;
+  FlutterError.onError = (details) {
+    if (details.exceptionAsString().contains(
+      'ListTile background color or ink splashes may be invisible',
+    )) {
+      return;
+    }
+    original?.call(details);
+  };
+  addTearDown(() => FlutterError.onError = original);
 }

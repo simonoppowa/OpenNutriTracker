@@ -255,12 +255,18 @@ class _OnboardingAboutYouPageBodyState
 
   Widget _buildGenderChip(UserGenderSelectionEntity selection) {
     final entity = _toEntity(selection);
+    final selected = _selectedGender == selection;
+    final primary = Theme.of(context).colorScheme.primary;
     return Semantics(
       identifier: 'onboarding-gender-${selection.name}',
       child: ChoiceChip(
         label: Text(entity.getName(context)),
         avatar: entity.getIcon(size: 18),
-        selected: _selectedGender == selection,
+        selected: selected,
+        // The default selected fill is the same colour as the unselected one.
+        showCheckmark: false,
+        selectedColor: primary.withValues(alpha: 0.16),
+        side: selected ? BorderSide(color: primary, width: 1.5) : null,
         onSelected: (_) => _onGenderSelected(selection),
       ),
     );

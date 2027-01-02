@@ -209,6 +209,55 @@ void main() {
     expect(prompt, findsOneWidget);
   });
 
+  // With the keyboard up the sheet is as tall as it may get, and its handle
+  // must not end up under the status bar, where nothing can touch it.
+  group('below a status bar, with the keyboard up', () {
+    Finder handle() => find.bySemanticsIdentifier('quick-add-drag-handle');
+
+    Future<void> openBelowStatusBar(WidgetTester tester) async {
+      await openSheet(tester);
+      tester.view.physicalSize = const Size(402, 874);
+      tester.view.padding = const FakeViewPadding(top: 62);
+      tester.view.viewPadding = const FakeViewPadding(top: 62, bottom: 34);
+      tester.view.viewInsets = const FakeViewPadding(bottom: 336);
+      await tester.pumpAndSettle();
+    }
+
+    Future<void> flingHandle(WidgetTester tester) async {
+      await tester.flingFrom(
+        tester.getCenter(handle()),
+        const Offset(0, 300),
+        1500,
+      );
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('the handle is below the status bar', (tester) async {
+      await openBelowStatusBar(tester);
+
+      expect(tester.getRect(handle()).top, 62);
+    });
+
+    testWidgets('a fling on the handle closes an empty form', (tester) async {
+      await openBelowStatusBar(tester);
+
+      await flingHandle(tester);
+
+      expect(prompt, findsNothing);
+      expect(sheet, findsNothing);
+    });
+
+    testWidgets('a fling on the handle asks about typed text', (tester) async {
+      await openBelowStatusBar(tester);
+      await type(tester, 'quick-add-title', 'Cake');
+
+      await flingHandle(tester);
+
+      expect(prompt, findsOneWidget);
+      expect(sheet, findsOneWidget);
+    });
+  });
+
   // A screen reader scroll reaches every vertical drag that publishes its
   // semantics. The one that closes the form must not be among them.
   for (final keyboard in [0.0, 480.0]) {

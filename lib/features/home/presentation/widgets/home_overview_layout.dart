@@ -78,14 +78,16 @@ class _ReachableHeight extends InheritedWidget {
       height != oldWidget.height;
 }
 
-enum HomeOverviewSlot { fasting, dashboard, quickLog }
+enum HomeOverviewSlot { fasting, dashboard, quickLog, hint }
 
-/// The top of Home: the fasting chip, the dashboard and the quick-log row
-/// with the water button.
+/// The top of Home: the fasting chip, the dashboard, the quick-log row with
+/// the water button, and the hint under that row while nothing is logged.
 ///
 /// The row goes under the dashboard, where a thumb reaches it, as long as all
 /// of it shows without scrolling there. Otherwise it stays above both, so that
-/// nobody has to scroll to log water (#530). Needs a [HomeViewport] above it.
+/// nobody has to scroll to log water (#530). The hint does not count, so that
+/// the row stays in its place when the first food is logged. Needs a
+/// [HomeViewport] above it.
 ///
 /// A render object rather than a [Column], because the choice needs the
 /// height of the dashboard, which depends on the language and the text size.
@@ -96,11 +98,13 @@ class HomeOverviewLayout
     required this.fasting,
     required this.dashboard,
     required this.quickLog,
+    required this.hint,
   });
 
   final Widget fasting;
   final Widget dashboard;
   final Widget quickLog;
+  final Widget hint;
 
   @override
   Iterable<HomeOverviewSlot> get slots => HomeOverviewSlot.values;
@@ -110,6 +114,7 @@ class HomeOverviewLayout
     HomeOverviewSlot.fasting => fasting,
     HomeOverviewSlot.dashboard => dashboard,
     HomeOverviewSlot.quickLog => quickLog,
+    HomeOverviewSlot.hint => hint,
   };
 
   @override
@@ -185,6 +190,7 @@ class RenderHomeOverview extends RenderBox
     } else {
       y += Dimens.spacing8;
       place(HomeOverviewSlot.quickLog);
+      place(HomeOverviewSlot.hint);
       place(HomeOverviewSlot.fasting);
       y += Dimens.spacing8;
       place(HomeOverviewSlot.dashboard);

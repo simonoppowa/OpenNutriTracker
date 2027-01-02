@@ -72,6 +72,21 @@ Barcode _barcodeOf(Code code) {
   };
 }
 
+enum MobileScannerErrorCode { genericError, permissionDenied }
+
+class MobileScannerException implements Exception {
+  const MobileScannerException({required this.errorCode, this.errorDetails});
+
+  final MobileScannerErrorCode errorCode;
+  final MobileScannerErrorDetails? errorDetails;
+}
+
+class MobileScannerErrorDetails {
+  const MobileScannerErrorDetails({this.message});
+
+  final String? message;
+}
+
 class MobileScannerState {
   const MobileScannerState._({
     this.hasCameraPermission = false,
@@ -86,9 +101,10 @@ class MobileScannerState {
   final TorchState torchState;
 
   /// Whether the camera should be open while a [MobileScanner] is on screen.
+  /// False after an [error], as in mobile_scanner.
   final bool isRunning;
   final CameraLensDirection lens;
-  final String? error;
+  final MobileScannerException? error;
 }
 
 class MobileScannerController extends ValueNotifier<MobileScannerState> {
@@ -141,7 +157,8 @@ class MobileScannerController extends ValueNotifier<MobileScannerState> {
   }
 
   void _onCamera(CameraController? camera, Exception? error) {
-    // Opened just as the screen stopped it: the reader closes it again.
+    // Opened just as the screen stopped it, or after an error: the reader
+    // closes it again.
     if (!value.isRunning) return;
     _camera = camera;
     if (camera != null) return _opened(TorchState.off);
@@ -150,12 +167,22 @@ class MobileScannerController extends ValueNotifier<MobileScannerState> {
     _set(
       MobileScannerState._(
         hasCameraPermission: !isDenied,
-        lens: value.lens,
-        error: isDenied
-            ? 'Camera permission denied.'
-            : error is CameraException
-            ? error.description ?? error.code
-            : '$error',
+        isRunning: false,
+        // The back camera again, as in mobile_scanner: a front camera that
+        // fails must not be the only one tried from here on.
+        lens: CameraLensDirection.back,
+        error: MobileScannerException(
+          errorCode: isDenied
+              ? MobileScannerErrorCode.permissionDenied
+              : MobileScannerErrorCode.genericError,
+          errorDetails: MobileScannerErrorDetails(
+            message: isDenied
+                ? 'Camera permission denied.'
+                : error is CameraException
+                ? error.description ?? error.code
+                : '$error',
+          ),
+        ),
       ),
     );
   }
@@ -193,19 +220,19 @@ class MobileScanner extends StatelessWidget {
     child: ValueListenableBuilder(
       valueListenable: controller,
       builder: (context, state, _) {
-        if (!state.isRunning) return const SizedBox.expand();
-        if (state.error case final error?) {
+        if (state.error?.errorDetails?.message case final message?) {
           return Center(
             child: Column(
               mainAxisSize: MainAxisSize.min,
               spacing: 16,
               children: [
                 const Icon(Icons.error, color: Colors.white),
-                Text(error, style: const TextStyle(color: Colors.white)),
+                Text(message, style: const TextStyle(color: Colors.white)),
               ],
             ),
           );
         }
+        if (!state.isRunning) return const SizedBox.expand();
         return zxing.ReaderWidget(
           // Reads the whole picture rather than a square in the middle.
           isMultiScan: true,

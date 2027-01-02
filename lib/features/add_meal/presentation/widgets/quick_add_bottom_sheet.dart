@@ -46,6 +46,9 @@ Future<void> showQuickAddBottomSheet(
 }) => showModalBottomSheet<void>(
   context: context,
   isScrollControlled: true,
+  // Without it a sheet as tall as the screen, as with the keyboard up, puts
+  // its handle under the status bar.
+  useSafeArea: true,
   // The sheet draws its own handle: a screen reader tap on the route's pops
   // the route without asking the form.
   showDragHandle: false,

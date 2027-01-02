@@ -1,5 +1,3 @@
-import 'dart:math';
-
 import 'package:flutter/material.dart';
 import 'package:opennutritracker/core/styles/app_palette.dart';
 import 'package:opennutritracker/core/styles/dimens.dart';
@@ -22,13 +20,38 @@ class DailyKcalOverview extends StatelessWidget {
   static TextScaler _textScalerOf(BuildContext context) =>
       MediaQuery.textScalerOf(context).clamp(maxScaleFactor: 1.5);
 
-  /// The height for the app bar to set aside: 68, and more at a large font.
-  /// Goes by how much the smaller line grows: Android 14 and later leave a
-  /// size of 40 as it is.
+  /// The height for the app bar to set aside: the bar with both of its lines,
+  /// measured, so the font and a large text size count.
   static double heightOf(BuildContext context) {
-    const smallLine = 11.5;
-    final growth = _textScalerOf(context).scale(smallLine) / smallLine;
-    return 28 + 40 * max(1, growth);
+    final textTheme = Theme.of(context).textTheme;
+    final lineHeight = MediaQuery.maybeLineHeightScaleFactorOverrideOf(context);
+    double measure(String text, TextStyle? style) {
+      final line = TextPainter(
+        text: TextSpan(
+          text: text,
+          style: style?.copyWith(height: lineHeight),
+        ),
+        textDirection: Directionality.of(context),
+        textScaler: _textScalerOf(context),
+        locale: Localizations.maybeLocaleOf(context),
+      )..layout();
+      final height = line.height;
+      line.dispose();
+      return height;
+    }
+
+    // The padding, the progress bar and the two gaps.
+    const fixed = Dimens.spacing8 * 4 + Dimens.spacing4;
+    return (fixed +
+            measure(
+              S.of(context).mealDetailDayTotalLabel('0', '0'),
+              textTheme.labelLarge,
+            ) +
+            measure(
+              S.of(context).mealDetailCurrentSelectionLabel('0'),
+              textTheme.labelSmall,
+            ))
+        .ceilToDouble();
   }
 
   @override
