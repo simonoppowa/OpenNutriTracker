@@ -113,7 +113,8 @@ List<MealEntity> rankMealsByRelevance(
 /// have different codes, so the exact-key dedup above doesn't catch them.
 /// [_collapseNearDuplicates] handles that within the non-own tier only, and
 /// only for OFF products: your own custom meals/recipes are never merged
-/// away, even if a remote result happens to share a name, and backend
+/// away, even if a remote result happens to share a name (copies of one
+/// custom food are the exception, with [dedupeByValues]), and backend
 /// (FDC/BLS/...) records are never merged with anything — see the note on
 /// [_nearDuplicateKey] for why (#1164).
 ///
@@ -134,14 +135,21 @@ List<MealEntity> rankMealsByRelevance(
 /// that fit [query] about as well, in the last tier only ([_genericLift],
 /// #1326). The resolver leaves it off: its sort keeps this order where its
 /// own score ties, so it would change what is logged.
+///
+/// [dedupeByValues] leaves a near-duplicate out only when the one that stays
+/// says all it says ([_standsInFor], #576), and does the same for copies of
+/// one custom food. Name and brand alone hid other foods: of 15 products
+/// they folded away over 15 searches, 14 had other macros. The resolver
+/// leaves this off too, as more candidates could change what it picks.
 List<MealEntity> mergeAndRankMeals(
   List<MealEntity> a,
   List<MealEntity> b,
   String query, {
   Set<String> recentlyLogged = const {},
   bool genericFirst = false,
+  bool dedupeByValues = false,
 }) {
-  final own = <MealEntity>[];
+  var own = <MealEntity>[];
   final logged = <MealEntity>[];
   final rest = <MealEntity>[];
   for (final meal in _deduplicateAcrossSources([...a, ...b])) {
@@ -156,14 +164,30 @@ List<MealEntity> mergeAndRankMeals(
       rest.add(meal);
     }
   }
-  final collapsedLogged = _collapseNearDuplicates(logged, query);
-  final loggedNearKeys = {
-    for (final meal in collapsedLogged) _nearDuplicateKey(meal),
-  };
-  final collapsedRest = _collapseNearDuplicates([
-    for (final meal in rest)
-      if (!loggedNearKeys.contains(_nearDuplicateKey(meal))) meal,
-  ], query);
+  if (dedupeByValues) {
+    own = _collapseNearDuplicates(own, query, byValues: true);
+  }
+  final collapsedLogged = _collapseNearDuplicates(
+    logged,
+    query,
+    byValues: dedupeByValues,
+  );
+  final loggedByNearKey = groupBy(collapsedLogged, _nearDuplicateKey);
+  bool loggedStandsIn(MealEntity meal) {
+    final logged = loggedByNearKey[_nearDuplicateKey(meal)];
+    if (logged == null || !dedupeByValues) return logged != null;
+    final values = _comparedValues(meal);
+    return logged.any((copy) => _standsInFor(_comparedValues(copy), values));
+  }
+
+  final collapsedRest = _collapseNearDuplicates(
+    [
+      for (final meal in rest)
+        if (!loggedStandsIn(meal)) meal,
+    ],
+    query,
+    byValues: dedupeByValues,
+  );
   return [
     ...rankMealsByRelevance(
       own.where((meal) => mealHasPhrase(meal, query)).toList(),
@@ -251,7 +275,7 @@ List<MealEntity> _deduplicateAcrossSources(List<MealEntity> meals) {
 /// another unbranded entry — a bare "Milk" never absorbs a branded
 /// "Milk (Horizon)", since those aren't reliably the same product.
 ///
-/// Only OFF products are grouped at all. This used to cover every non-own
+/// Only OFF products are grouped by name and brand alone. This used to cover every non-own
 /// meal, on the theory that the same real-world food shows up as separate
 /// records in more than one database, but for the backend's FDC records
 /// that theory is wrong: survey records that share a name are *distinct
@@ -264,15 +288,92 @@ List<MealEntity> _deduplicateAcrossSources(List<MealEntity> meals) {
 /// them rarely share a name anyway, but the rule is not "distinct names
 /// don't collide" — it is that a backend record is never a duplicate of
 /// anything, so each is its own entry regardless of what it is called.
-List<MealEntity> _collapseNearDuplicates(List<MealEntity> meals, String query) {
-  final groupOrder = <String>[];
-  final groups = <String, List<MealEntity>>{};
-  for (final meal in meals) {
-    final key = _nearDuplicateKey(meal);
-    if (!groups.containsKey(key)) groupOrder.add(key);
-    groups.putIfAbsent(key, () => []).add(meal);
+///
+/// With [byValues], a group keeps every entry that no other one of it stands
+/// in for ([_standsInFor]), each in its own place, and custom foods are
+/// grouped as well.
+List<MealEntity> _collapseNearDuplicates(
+  List<MealEntity> meals,
+  String query, {
+  required bool byValues,
+}) {
+  final groups = <String, List<int>>{};
+  for (final (index, meal) in meals.indexed) {
+    final key = byValues && meal.source == MealSourceEntity.custom
+        ? _customFoodKey(meal)
+        : _nearDuplicateKey(meal);
+    groups.putIfAbsent(key, () => []).add(index);
   }
-  return [for (final key in groupOrder) _highestScoring(groups[key]!, query)];
+  final result = List<MealEntity?>.filled(meals.length, null);
+  for (final places in groups.values) {
+    final ranked = rankMealsByRelevance([
+      for (final place in places) meals[place],
+    ], query);
+    if (!byValues || ranked.length == 1) {
+      result[places.first] = ranked.first;
+      continue;
+    }
+    // Read once per meal: every Quick Add named "Lunch" is in one group.
+    final kept = Map<MealEntity, List<Object?>>.identity();
+    for (final meal in ranked) {
+      final values = _comparedValues(meal);
+      final gapsCount = meal.source == MealSourceEntity.custom;
+      bool standsIn(List<Object?> stays, List<Object?> goes) =>
+          _standsInFor(stays, goes, gapsCount: gapsCount);
+      if (kept.values.any((other) => standsIn(other, values))) continue;
+      kept.removeWhere((_, other) => standsIn(values, other));
+      kept[meal] = values;
+    }
+    for (final place in places) {
+      if (kept.containsKey(meals[place])) result[place] = meals[place];
+    }
+  }
+  return result.nonNulls.toList();
+}
+
+/// Whether nothing the app knows is lost when the food with the values
+/// [stays] is listed and the one with the values [goes] is not, two foods of
+/// one name and brand: each nutrient, serving and package figure the second
+/// has, the first has too. Both are [_comparedValues].
+///
+/// A value a product lacks does not keep it in the list. A search hit never
+/// has a serving or package size (see `OFFConst`), and with all else equal
+/// two of them would be rows nobody could tell apart. In a custom food a gap
+/// is what the user entered, so with [gapsCount] it has to match as well.
+bool _standsInFor(
+  List<Object?> stays,
+  List<Object?> goes, {
+  bool gapsCount = false,
+}) {
+  for (var i = 0; i < goes.length; i++) {
+    if (goes[i] == stays[i]) continue;
+    if (goes[i] != null || gapsCount) return false;
+  }
+  return true;
+}
+
+/// Numbers to two decimals: past that they differ by how they were worked
+/// out, not by what the label says.
+List<Object?> _comparedValues(MealEntity meal) {
+  String? text(String? value) =>
+      value == null || value.trim().isEmpty ? null : value.trim();
+  return [
+    for (final value in [...meal.nutriments.props, meal.servingQuantity])
+      (value as double?)?.toStringAsFixed(2),
+    text(meal.servingSize),
+    text(meal.servingUnit),
+    text(meal.mealQuantity),
+    text(meal.mealUnit),
+    text(meal.localImagePath),
+  ];
+}
+
+/// Groups custom foods by name and brand; one without a name stays alone.
+String _customFoodKey(MealEntity meal) {
+  final name = _normalize(meal.name);
+  return name.isEmpty
+      ? _nearDuplicateKey(meal)
+      : '${meal.source.name}|$name|${_normalize(meal.brands)}';
 }
 
 String _nearDuplicateKey(MealEntity meal) {
@@ -294,19 +395,6 @@ String _nearDuplicateKey(MealEntity meal) {
   if (name.isEmpty) return 'noname:${meal.source.name}:${meal.code ?? identityHashCode(meal)}';
   final brand = _normalize(meal.brands);
   return brand.isEmpty ? name : '$name|$brand';
-}
-
-MealEntity _highestScoring(List<MealEntity> group, String query) {
-  var best = group.first;
-  var bestScore = scoreMealRelevance(best, query);
-  for (final meal in group.skip(1)) {
-    final score = scoreMealRelevance(meal, query);
-    if (score > bestScore) {
-      best = meal;
-      bestScore = score;
-    }
-  }
-  return best;
 }
 
 /// What a match costs that only fits without accents. More than the

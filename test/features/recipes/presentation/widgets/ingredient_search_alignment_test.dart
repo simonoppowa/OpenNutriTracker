@@ -150,8 +150,13 @@ class _FakeRecipeRepository implements RecipeRepository {
       throw UnimplementedError('Unexpected call: ${invocation.memberName}');
 }
 
-MealEntity _meal(String name, MealSourceEntity source) => MealEntity(
-  code: name,
+MealEntity _meal(
+  String name,
+  MealSourceEntity source, {
+  String? code,
+  double? kcal,
+}) => MealEntity(
+  code: code ?? name,
   name: name,
   url: null,
   mealQuantity: null,
@@ -159,7 +164,15 @@ MealEntity _meal(String name, MealSourceEntity source) => MealEntity(
   servingQuantity: null,
   servingUnit: 'g',
   servingSize: null,
-  nutriments: MealNutrimentsEntity.empty(),
+  nutriments: MealNutrimentsEntity(
+    energyKcal100: kcal,
+    carbohydrates100: null,
+    fat100: null,
+    proteins100: null,
+    sugars100: null,
+    saturatedFat100: null,
+    fiber100: null,
+  ),
   source: source,
 );
 
@@ -680,6 +693,64 @@ void main() {
         expect(find.byType(PartialResultsNotice), findsOneWidget);
         expect(find.text(l10nEn.partialResultsNotice), findsOneWidget);
       });
+
+      // #576: one row for what is the same food, one each for what is not.
+      for (final foodDown in [false, true]) {
+        testWidgets('only what is the same food twice is listed once'
+            '${foodDown ? ', with a source down' : ''}', (tester) async {
+          _tallView(tester);
+          _customMeals.meals.add(
+            MealDBO.fromMealEntity(
+              _meal('Apple', MealSourceEntity.custom, code: 'own', kcal: 52),
+            ),
+          );
+          _intakes.recent = [
+            IntakeEntity(
+              id: 'i1',
+              unit: 'g',
+              amount: 100,
+              type: IntakeTypeEntity.lunch,
+              // The copy a shared meal leaves, under an id of its own.
+              meal: _meal(
+                'Apple',
+                MealSourceEntity.custom,
+                code: 'own-copy',
+                kcal: 52,
+              ),
+              dateTime: DateTime(2026, 10, 1, 12),
+            ),
+          ];
+          MealEntity product(String code, double kcal) =>
+              _meal('Apple', MealSourceEntity.off, code: code, kcal: kcal);
+          _repository
+            ..offResults = [
+              product('off', 52),
+              product('off-same', 52),
+              product('off-other', 80),
+            ]
+            ..fdcThrows = foodDown
+            ..fdcResults = [
+              _meal('Apple', MealSourceEntity.fdc, code: 'food', kcal: 52),
+            ];
+          await _open(tester, _app(screen));
+          await tester.tap(
+            find.widgetWithText(ChoiceChip, l10nEn.allItemsLabel),
+          );
+          await _search(tester, 'apple');
+
+          final codes = [
+            for (final card in tester.widgetList<MealItemCard>(
+              find.byType(MealItemCard),
+            ))
+              card.mealEntity.code,
+          ];
+          expect(codes, ['own', if (!foodDown) 'food', 'off', 'off-other']);
+          expect(
+            find.byType(PartialResultsNotice),
+            foodDown ? findsOneWidget : findsNothing,
+          );
+        });
+      }
     });
   }
 
