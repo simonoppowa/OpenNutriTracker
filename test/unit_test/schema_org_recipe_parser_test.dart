@@ -192,6 +192,112 @@ void main() {
       expect(mealie(10), '10 kg butter');
     });
 
+    test('a Mealie recipe used as an ingredient keeps its name', () {
+      // Mealie's own `display` leaves the name out.
+      const sauce = {'name': 'Berry sauce', 'recipeIngredient': <Object>[]};
+      expect(
+        read([
+          {'quantity': 2.0, 'referencedRecipe': sauce, 'display': '2'},
+        ]).single,
+        '2 Berry sauce',
+      );
+      expect(
+        read([
+          {
+            'quantity': 1.0,
+            'unit': {'name': 'cup'},
+            'food': null,
+            'referencedRecipe': sauce,
+            'note': 'warm',
+          },
+        ]).single,
+        '1 cup Berry sauce, warm',
+      );
+    });
+
+    group('Mealie before 3.1', () {
+      String line(Map<String, Object?> ingredient, {Object? settings}) =>
+          _parse(
+            jsonEncode({
+              'name': 'X',
+              'settings': settings,
+              'recipeIngredient': [ingredient],
+            }),
+          ).recipes.single.ingredients.single;
+
+      Map<String, Object?> split(
+        num? quantity,
+        String? unit,
+        String? food, [
+        String note = '',
+      ]) => {
+        'quantity': quantity,
+        'unit': unit == null ? null : {'name': unit},
+        'food': food == null ? null : {'name': food},
+        'note': note,
+      };
+
+      final amountsOff = [
+        // Stored with every ingredient that has no amount.
+        (split(1, null, null, 'Salt and pepper'), 'Salt and pepper'),
+        (split(1, 'g', 'salt'), 'salt'),
+        (split(1, 'g', null, '200 g butter'), '200 g butter'),
+        (split(1, null, 'onion', 'chopped'), 'onion, chopped'),
+        (split(1, 'ml', 'oil', 'boiled'), 'oil, boiled'),
+        // The whole line, typed after the food was set.
+        (split(1, 'g', 'salt', '5 g sea Salt'), '5 g sea Salt'),
+        // Somebody entered these.
+        (split(2, null, null, 'eggs'), '2 eggs'),
+        (split(0.5, null, null, 'lemon'), '0.5 lemon'),
+        (split(200, 'g', 'flour', 'sifted'), '200 g flour, sifted'),
+        (split(2, null, null, '3 eggs'), '3 eggs'),
+        (split(null, null, 'salt'), 'salt'),
+        (split(0, null, null, 'Salt'), 'Salt'),
+      ];
+
+      test('with amounts off drops the 1 that means nothing', () {
+        for (final (ingredient, text) in amountsOff) {
+          expect(
+            line(ingredient, settings: {'disableAmount': true}),
+            text,
+            reason: '$ingredient',
+          );
+        }
+      });
+
+      test('without settings says so beside each ingredient', () {
+        for (final (ingredient, text) in amountsOff) {
+          for (final settings in [null, <String, Object?>{}]) {
+            expect(
+              line({...ingredient, 'disableAmount': true}, settings: settings),
+              text,
+              reason: '$ingredient',
+            );
+          }
+        }
+      });
+
+      test('with amounts on keeps the 1', () {
+        for (final (ingredient, text) in [
+          (split(1, 'g', 'salt'), '1 g salt'),
+          (split(1, null, null, 'egg'), '1 egg'),
+          (split(1, null, 'onion', 'chopped'), '1 onion, chopped'),
+        ]) {
+          for (final flag in [null, false, 'yes']) {
+            expect(line({...ingredient, 'disableAmount': flag}), text);
+          }
+          // Mealie itself goes by the recipe's setting, not the ingredient's.
+          expect(
+            line(
+              {...ingredient, 'disableAmount': true},
+              settings: {'disableAmount': false},
+            ),
+            text,
+          );
+        }
+      });
+    });
+
     test('a fraction in a Mealie note is the amount', () {
       expect(
         read([
@@ -220,6 +326,28 @@ void main() {
     expect(servings(['24 cookies', '4 servings']), isNull);
     expect(servings(['6', '24 cookies']), 6);
     expect(servings('4 servings'), 4);
+  });
+
+  test('a yield is no serving count when Mealie says there is none', () {
+    for (final unset in [0, 0.0, 2.5, -1, 5000, 'x']) {
+      final recipe = _withFields({
+        'recipeServings': unset,
+        'recipeYield': '12 cookies',
+      });
+      expect(recipe.servings, isNull, reason: '$unset');
+      expect(recipe.yieldText, '12 cookies');
+    }
+    final bare = _withFields({'recipeServings': 0, 'recipeYield': null});
+    expect((bare.servings, bare.yieldText), (null, null));
+
+    // Mealie before 2.3 has only the text.
+    for (final old in [
+      <String, Object?>{},
+      {'recipeServings': null},
+    ]) {
+      final recipe = _withFields({...old, 'recipeYield': '4 servings'});
+      expect(recipe.servings, 4);
+    }
   });
 
   group('not for this parser', () {

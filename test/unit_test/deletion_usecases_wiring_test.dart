@@ -12,22 +12,25 @@ import 'package:opennutritracker/core/utils/hive_db_provider.dart';
 import 'package:opennutritracker/core/utils/locator.dart';
 import 'package:opennutritracker/core/utils/notification_service.dart';
 import 'package:opennutritracker/core/utils/widget/calorie_widget_writer.dart';
+import 'package:opennutritracker/features/recipes/data/mealie_connection_storage.dart';
 import 'package:opennutritracker/features/settings/domain/auto_export_service.dart';
 import 'package:opennutritracker/features/settings/domain/daily_totals_service.dart';
 
 class _FakeExport extends Fake implements ExportDiaryToHealthUsecase {
   final cleared = <String>[];
+  void Function()? whileClearing;
 
   @override
   Future<bool> clearProfile(String profileId) async {
     cleared.add(profileId);
+    whileClearing?.call();
     return false;
   }
 }
 
 class _FakeProvider extends Fake implements HiveDBProvider {
   @override
-  String get activeProfileId => 'a';
+  String activeProfileId = 'a';
 
   @override
   String get activeBoxSuffix => '';
@@ -86,22 +89,34 @@ class _FakeDailyTotals extends Fake implements DailyTotalsService {
       stopped.add('totals ${profile.id}');
 }
 
-/// Both use cases also work without the health store, the automatic export
-/// and the daily totals, so one the app forgets to wire up would fail no other
+class _FakeMealieConnections extends Fake implements MealieConnectionStorage {
+  final deleted = <String>[];
+
+  @override
+  Future<void> delete(String profileId) async => deleted.add(profileId);
+}
+
+/// Both use cases also work without the health store, the automatic export,
+/// the daily totals and the Mealie server, so one the app forgets to wire up would fail no other
 /// test and leave the entries behind.
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   late GetIt getIt;
   late _FakeExport export;
+  late _FakeProvider provider;
+  late _FakeMealieConnections mealie;
   late List<String> stopped;
 
   setUp(() {
     getIt = GetIt.asNewInstance();
     export = _FakeExport();
+    provider = _FakeProvider();
+    mealie = _FakeMealieConnections();
     stopped = [];
     getIt
       ..registerSingleton<ExportDiaryToHealthUsecase>(export)
-      ..registerSingleton<HiveDBProvider>(_FakeProvider())
+      ..registerSingleton<HiveDBProvider>(provider)
+      ..registerSingleton<MealieConnectionStorage>(mealie)
       ..registerSingleton<ProfileRepository>(_FakeProfiles())
       ..registerSingleton<SwitchProfileUsecase>(_FakeSwitch())
       ..registerSingleton<DailyReminderScheduler>(_FakeReminders())
@@ -118,6 +133,7 @@ void main() {
     expect(await getIt<DeleteProfileUsecase>().deleteProfile(profile), isFalse);
     expect(export.cleared, ['b']);
     expect(stopped, ['totals b', 'export b']);
+    expect(mealie.deleted, ['b']);
   });
 
   test('a reset clears what the active profile exported', () async {
@@ -129,4 +145,14 @@ void main() {
     expect(export.cleared, ['a']);
     expect(stopped, ['export active', 'totals active']);
   });
+
+  test(
+    'a reset removes the Mealie server of the profile it began with',
+    () async {
+      // After a switch the wipe needs no open box, so it runs to its end.
+      export.whileClearing = () => provider.activeProfileId = 'b';
+      await getIt<DeleteAllUserDataUsecase>().clearActiveProfile();
+      expect(mealie.deleted, ['a']);
+    },
+  );
 }

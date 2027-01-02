@@ -83,6 +83,7 @@ void main() {
   DeleteAllUserDataUsecase usecase(
     Future<bool> Function(String) clear, {
     Future<void> Function()? forgetDailyTotals,
+    Future<void> Function(String profileId)? forgetMealieConnection,
   }) => DeleteAllUserDataUsecase(
     provider,
     DailyReminderScheduler(
@@ -93,6 +94,7 @@ void main() {
     calorieWidgetStore: widgetStore,
     clearHealthExport: clear,
     forgetDailyTotals: forgetDailyTotals,
+    forgetMealieConnection: forgetMealieConnection,
   );
 
   test('a switch while the export is cleared does not move the wipe to the '
@@ -128,6 +130,23 @@ void main() {
     ).deleteAll();
 
     expect(stoppedOn, ['a']);
+  });
+
+  test('a switch while the export is cleared does not take the Mealie server '
+      'of the profile switched to, nor keep the other', () async {
+    final forgotten = <String>[];
+    await expectLater(
+      usecase(
+        (_) async {
+          await provider.switchProfile('b', 'b');
+          return true;
+        },
+        forgetDailyTotals: () async => throw StateError('no keystore'),
+        forgetMealieConnection: (id) async => forgotten.add(id),
+      ).deleteAll(),
+      throwsStateError,
+    );
+    expect(forgotten, ['a']);
   });
 
   test('a secret that stayed behind is reported after a switch too, with the '

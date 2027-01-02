@@ -155,6 +155,12 @@ No account, no sign-in, no analytics, no ads. Your profile, diary, activities, w
 | :-- | :-- | :-- |
 | **The address you entered, and nothing else** | When you turn it on, when you press *Send now*, and after a change to today or one of the 6 days before. With several profiles, also when the app starts and when you switch profiles | The totals of that day: date, when your day starts, energy, macros, their goals, and water. No food names, profile name, body data or ID. [The full format](docs/daily-totals-format.md) |
 
+**And your own Mealie server**, if you connect one under **Settings → Recipes from Mealie** to import recipes. There is no connection until you enter an address and an API token, it is set per profile, and the app only reads from the server:
+
+| Destination | When | What is sent |
+| :-- | :-- | :-- |
+| **The address you entered, and nothing else** | When you test the connection, open or search the recipe list, and open a recipe. Never in the background | Your API token, what you type into the recipe search, and which recipe you open. The first request of a test goes without the token, to see whether a Mealie server answers at all. Nothing from your diary or profile. [What is read](docs/recipe-manager-import.md) |
+
 **The last is the photos of a recipe file you import.** A recipe file in the app's own JSON format can link to photos on any server its author chose. The app names those servers and asks before it contacts them, and nothing is requested if you decline. Links in files from other recipe apps are ignored. If you agree, each photo is downloaded once, during that import, over HTTPS only and never from a private or local address, and then kept on your device. The servers, and any they redirect to, see your IP address and the name of the app, and receive nothing else about you ([what is checked](docs/recipe-json-import.md#imageurl)).
 
 **AI meal assistance is marked Experimental**, and that is a claim about stability rather than accuracy: the feature may change or be removed, and the providers and models offered may change with it. It stops being experimental when two things hold — a model has been screened against a real corpus of photographs containing no food ([#719](https://github.com/simonoppowa/OpenNutriTracker/issues/719) ran on five images, only one of them a photograph), and one release cycle passes with no provider or model dropped from the curated list. Until both are true the label stays, so that removing it is something you can check rather than something that felt right.

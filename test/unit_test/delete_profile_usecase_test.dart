@@ -97,6 +97,7 @@ void main() {
     bool widgetsFail = false,
     Future<void> Function(ProfileEntity profile)? stopAutoExport,
     Future<void> Function(ProfileEntity profile)? forgetDailyTotals,
+    Future<void> Function(ProfileEntity profile)? forgetMealieConnection,
   }) => DeleteProfileUsecase(
     _FakeProfileRepository(profiles, log),
     provider,
@@ -104,6 +105,7 @@ void main() {
     calorieWidgetStore: _FakeWidgetStore(log, fails: widgetsFail),
     stopAutoExport: stopAutoExport,
     forgetDailyTotals: forgetDailyTotals,
+    forgetMealieConnection: forgetMealieConnection,
     clearHealthExport: (id) async {
       log.add('clear $id');
       await whileClearing?.call();
@@ -135,11 +137,14 @@ void main() {
     await usecase(
       forgetDailyTotals: (profile) async =>
           log.add('totals ${profile.id} on ${provider.activeProfileId}'),
+      forgetMealieConnection: (profile) async =>
+          log.add('mealie ${profile.id}'),
       stopAutoExport: (profile) async =>
           log.add('export ${profile.id} on ${provider.activeProfileId}'),
     ).deleteProfile(profiles.first);
     expect(log, [
       'totals a on a',
+      'mealie a',
       'export a on a',
       'clear a',
       'switch b',
@@ -151,14 +156,15 @@ void main() {
 
   test('a secret that cannot be removed keeps the profile and what it '
       'exported', () async {
-    await expectLater(
-      usecase(
-        forgetDailyTotals: (_) async => throw StateError('no keystore'),
-      ).deleteProfile(profiles.first),
-      throwsStateError,
-    );
-    expect(log, isEmpty);
-    expect(profiles, hasLength(2));
+    Future<void> fail(ProfileEntity _) async => throw StateError('no keystore');
+    for (final sut in [
+      usecase(forgetDailyTotals: fail),
+      usecase(forgetMealieConnection: fail),
+    ]) {
+      await expectLater(sut.deleteProfile(profiles.first), throwsStateError);
+      expect(log, isEmpty);
+      expect(profiles, hasLength(2));
+    }
   });
 
   test('the outgoing profile can finish its work before the switch', () async {

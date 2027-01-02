@@ -42,9 +42,14 @@ class DeleteAllUserDataUsecase {
   /// Switches off the profile's automatic export and gives up its folder,
   /// leaving the exported file alone (#1356). Must not throw.
   final Future<void> Function()? _stopAutoExport;
+
   /// Stops sending the profile's daily totals and removes the address and
   /// the secret from the platform keystore (#1674). Safe to call twice.
   final Future<void> Function()? _forgetDailyTotals;
+
+  /// Removes the address and token of the Mealie server of the profile of this
+  /// id from the platform keystore (#503).
+  final Future<void> Function(String profileId)? _forgetMealieConnection;
 
   /// Removes what the profile of this id exported to the health store and
   /// says whether all of it is gone. A callback, like the tip record: the
@@ -60,12 +65,13 @@ class DeleteAllUserDataUsecase {
     void Function()? forgetTipRecord,
     Future<void> Function()? stopAutoExport,
     Future<void> Function()? forgetDailyTotals,
+    Future<void> Function(String profileId)? forgetMealieConnection,
     Future<bool> Function(String profileId)? clearHealthExport,
-  }) : _calorieWidgetStore =
-           calorieWidgetStore ?? HomeWidgetCalorieStore(),
+  }) : _calorieWidgetStore = calorieWidgetStore ?? HomeWidgetCalorieStore(),
        _forgetTipRecord = forgetTipRecord,
        _stopAutoExport = stopAutoExport,
        _forgetDailyTotals = forgetDailyTotals,
+       _forgetMealieConnection = forgetMealieConnection,
        _clearHealthExport = clearHealthExport;
 
   /// Returns false when meals and water this profile exported may still be in
@@ -193,7 +199,11 @@ class DeleteAllUserDataUsecase {
         Error.throwWithStackTrace(error, stackTrace);
       }
     } finally {
-      if (!keepShared) await _clearShared();
+      try {
+        await _forgetMealieConnection?.call(profileId);
+      } finally {
+        if (!keepShared) await _clearShared();
+      }
     }
     return exportCleared;
   }

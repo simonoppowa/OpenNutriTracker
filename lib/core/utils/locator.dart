@@ -184,7 +184,10 @@ import 'package:opennutritracker/features/onboarding/presentation/bloc/onboardin
 import 'package:opennutritracker/features/onboarding/domain/usecase/restore_backup_usecase.dart';
 import 'package:opennutritracker/features/profile/presentation/bloc/profile_bloc.dart';
 import 'package:opennutritracker/features/profile/presentation/utils/profile_switch_coordinator.dart';
+import 'package:opennutritracker/features/recipes/data/mealie_client.dart';
+import 'package:opennutritracker/features/recipes/data/mealie_connection_storage.dart';
 import 'package:opennutritracker/features/recipes/domain/usecase/eat_prepared_food_usecase.dart';
+import 'package:opennutritracker/features/recipes/presentation/bloc/mealie_recipes_cubit.dart';
 import 'package:opennutritracker/features/recipes/presentation/bloc/prepared_food_bloc.dart';
 import 'package:opennutritracker/features/quick_snack/domain/usecase/undo_intake_usecase.dart';
 import 'package:opennutritracker/features/recipes/presentation/bloc/recipe_builder_bloc.dart';
@@ -387,6 +390,16 @@ Future<void> initLocator({
   );
   locator.registerFactory<RecipeBuilderBloc>(
     () => RecipeBuilderBloc(locator(), locator()),
+  );
+  // #503: recipes from the user's own Mealie server.
+  locator.registerLazySingleton(() => MealieConnectionStorage());
+  locator.registerLazySingleton(() => MealieClient());
+  locator.registerFactory(
+    () => MealieRecipesCubit(
+      locator(),
+      locator(),
+      locator<HiveDBProvider>().activeProfileId,
+    ),
   );
   locator.registerFactoryParam<RecipeImportReviewBloc, SchemaOrgRecipe, void>(
     (recipe, _) => RecipeImportReviewBloc(
@@ -1254,11 +1267,13 @@ Future<TrackedDayGoals> _goalsBeforeActivities({
 }
 
 /// The two use cases that remove a profile's data, each of which also has to
-/// remove what the profile exported to the health store. Apart from
-/// [initLocator], so that a test can see that both do.
+/// remove what the profile exported to the health store, and its Mealie server
+/// (#503). Apart from [initLocator], so that a test can see that both do.
 void registerDeletionUsecases(GetIt locator) {
   Future<bool> clearHealthExport(String profileId) =>
       locator<ExportDiaryToHealthUsecase>().clearProfile(profileId);
+  Future<void> forgetMealieConnection(String profileId) =>
+      locator<MealieConnectionStorage>().delete(profileId);
 
   locator.registerLazySingleton<DeleteAllUserDataUsecase>(
     () => DeleteAllUserDataUsecase(
@@ -1269,6 +1284,7 @@ void registerDeletionUsecases(GetIt locator) {
       forgetTipRecord: () => locator<TipJarCubit>().forgetTip(),
       stopAutoExport: () => locator<AutoExportService>().forgetActiveProfile(),
       forgetDailyTotals: () => locator<DailyTotalsService>().turnOff(),
+      forgetMealieConnection: forgetMealieConnection,
       clearHealthExport: clearHealthExport,
     ),
   );
@@ -1283,6 +1299,7 @@ void registerDeletionUsecases(GetIt locator) {
           locator<AutoExportService>().forgetProfile(profile),
       forgetDailyTotals: (profile) =>
           locator<DailyTotalsService>().forgetProfile(profile),
+      forgetMealieConnection: (profile) => forgetMealieConnection(profile.id),
       clearHealthExport: clearHealthExport,
     ),
   );

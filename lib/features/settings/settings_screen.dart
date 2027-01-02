@@ -772,6 +772,17 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     onTap: () => _showImportCustomFoodDataDialog(context),
                   ),
                   SettingsTile(
+                    identifier: 'settings-mealie',
+                    palette: palette,
+                    icon: Icons.menu_book_rounded,
+                    title: S.of(context).mealieLabel,
+                    subtitle: S.of(context).mealieSettingsSubtitle,
+                    showChevron: true,
+                    onTap: () => Navigator.of(
+                      context,
+                    ).pushNamed(NavigationOptions.mealieRecipesRoute),
+                  ),
+                  SettingsTile(
                     palette: palette,
                     icon: Icons.import_export_rounded,
                     title: S.of(context).exportImportAppDataLabel,

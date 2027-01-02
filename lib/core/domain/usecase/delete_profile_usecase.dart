@@ -27,6 +27,10 @@ class DeleteProfileUsecase {
   /// (#1674). They are in the platform keystore, not in the profile's boxes.
   final Future<void> Function(ProfileEntity profile)? _forgetDailyTotals;
 
+  /// Removes the address and token of the profile's Mealie server (#503),
+  /// which are in the platform keystore too.
+  final Future<void> Function(ProfileEntity profile)? _forgetMealieConnection;
+
   /// Removes what the profile of this id exported to the health store and
   /// says whether all of it is gone.
   final Future<bool> Function(String profileId)? _clearHealthExport;
@@ -39,11 +43,13 @@ class DeleteProfileUsecase {
     NotificationService? notificationService,
     Future<void> Function(ProfileEntity profile)? stopAutoExport,
     Future<void> Function(ProfileEntity profile)? forgetDailyTotals,
+    Future<void> Function(ProfileEntity profile)? forgetMealieConnection,
     Future<bool> Function(String profileId)? clearHealthExport,
   }) : _calorieWidgetStore = calorieWidgetStore ?? HomeWidgetCalorieStore(),
        _notificationService = notificationService ?? NotificationService(),
        _stopAutoExport = stopAutoExport,
        _forgetDailyTotals = forgetDailyTotals,
+       _forgetMealieConnection = forgetMealieConnection,
        _clearHealthExport = clearHealthExport;
 
   /// One deletion at a time: two at once would each count the other's
@@ -69,6 +75,7 @@ class DeleteProfileUsecase {
     // First, so that a keystore that fails leaves a profile the user can
     // delete again rather than a secret nobody can reach.
     await _forgetDailyTotals?.call(profile);
+    await _forgetMealieConnection?.call(profile);
 
     await _stopAutoExport?.call(profile);
 
