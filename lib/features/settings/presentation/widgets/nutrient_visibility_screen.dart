@@ -84,6 +84,20 @@ class _NutrientVisibilityScreenState extends State<NutrientVisibilityScreen> {
         return s.vitaminB6Label;
       case NutrientPanelKeys.niacin:
         return s.niacinLabel;
+      case NutrientPanelKeys.thiamin:
+        return s.thiaminLabel;
+      case NutrientPanelKeys.riboflavin:
+        return s.riboflavinLabel;
+      case NutrientPanelKeys.pantothenicAcid:
+        return s.pantothenicAcidLabel;
+      case NutrientPanelKeys.vitaminE:
+        return s.vitaminELabel;
+      case NutrientPanelKeys.copper:
+        return s.copperLabel;
+      case NutrientPanelKeys.manganese:
+        return s.manganeseLabel;
+      case NutrientPanelKeys.selenium:
+        return s.seleniumLabel;
       default:
         return key;
     }

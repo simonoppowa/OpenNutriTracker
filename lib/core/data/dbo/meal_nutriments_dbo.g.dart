@@ -41,13 +41,22 @@ class MealNutrimentsDBOAdapter extends TypeAdapter<MealNutrimentsDBO> {
       vitaminB6100: (fields[21] as num?)?.toDouble(),
       vitaminB12100: (fields[22] as num?)?.toDouble(),
       niacin100: (fields[23] as num?)?.toDouble(),
+      thiamin100: (fields[24] as num?)?.toDouble(),
+      riboflavin100: (fields[25] as num?)?.toDouble(),
+      pantothenicAcid100: (fields[26] as num?)?.toDouble(),
+      folateTotal100: (fields[27] as num?)?.toDouble(),
+      vitaminE100: (fields[28] as num?)?.toDouble(),
+      vitaminK100: (fields[29] as num?)?.toDouble(),
+      copper100: (fields[30] as num?)?.toDouble(),
+      manganese100: (fields[31] as num?)?.toDouble(),
+      selenium100: (fields[32] as num?)?.toDouble(),
     );
   }
 
   @override
   void write(BinaryWriter writer, MealNutrimentsDBO obj) {
     writer
-      ..writeByte(24)
+      ..writeByte(33)
       ..writeByte(0)
       ..write(obj.energyKcal100)
       ..writeByte(1)
@@ -95,7 +104,25 @@ class MealNutrimentsDBOAdapter extends TypeAdapter<MealNutrimentsDBO> {
       ..writeByte(22)
       ..write(obj.vitaminB12100)
       ..writeByte(23)
-      ..write(obj.niacin100);
+      ..write(obj.niacin100)
+      ..writeByte(24)
+      ..write(obj.thiamin100)
+      ..writeByte(25)
+      ..write(obj.riboflavin100)
+      ..writeByte(26)
+      ..write(obj.pantothenicAcid100)
+      ..writeByte(27)
+      ..write(obj.folateTotal100)
+      ..writeByte(28)
+      ..write(obj.vitaminE100)
+      ..writeByte(29)
+      ..write(obj.vitaminK100)
+      ..writeByte(30)
+      ..write(obj.copper100)
+      ..writeByte(31)
+      ..write(obj.manganese100)
+      ..writeByte(32)
+      ..write(obj.selenium100);
   }
 
   @override
@@ -140,6 +167,15 @@ MealNutrimentsDBO _$MealNutrimentsDBOFromJson(
   vitaminB6100: (json['vitaminB6100'] as num?)?.toDouble(),
   vitaminB12100: (json['vitaminB12100'] as num?)?.toDouble(),
   niacin100: (json['niacin100'] as num?)?.toDouble(),
+  thiamin100: (json['thiamin100'] as num?)?.toDouble(),
+  riboflavin100: (json['riboflavin100'] as num?)?.toDouble(),
+  pantothenicAcid100: (json['pantothenicAcid100'] as num?)?.toDouble(),
+  folateTotal100: (json['folateTotal100'] as num?)?.toDouble(),
+  vitaminE100: (json['vitaminE100'] as num?)?.toDouble(),
+  vitaminK100: (json['vitaminK100'] as num?)?.toDouble(),
+  copper100: (json['copper100'] as num?)?.toDouble(),
+  manganese100: (json['manganese100'] as num?)?.toDouble(),
+  selenium100: (json['selenium100'] as num?)?.toDouble(),
 );
 
 Map<String, dynamic> _$MealNutrimentsDBOToJson(MealNutrimentsDBO instance) =>
@@ -168,4 +204,13 @@ Map<String, dynamic> _$MealNutrimentsDBOToJson(MealNutrimentsDBO instance) =>
       'vitaminB6100': instance.vitaminB6100,
       'vitaminB12100': instance.vitaminB12100,
       'niacin100': instance.niacin100,
+      'thiamin100': instance.thiamin100,
+      'riboflavin100': instance.riboflavin100,
+      'pantothenicAcid100': instance.pantothenicAcid100,
+      'folateTotal100': instance.folateTotal100,
+      'vitaminE100': instance.vitaminE100,
+      'vitaminK100': instance.vitaminK100,
+      'copper100': instance.copper100,
+      'manganese100': instance.manganese100,
+      'selenium100': instance.selenium100,
     };

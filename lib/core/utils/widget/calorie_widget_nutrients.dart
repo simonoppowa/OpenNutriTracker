@@ -132,6 +132,16 @@ class CalorieWidgetNutrients {
     NutrientPanelKeys.vitaminC: ('mg', (totals) => totals.vitaminCMg),
     NutrientPanelKeys.vitaminB6: ('mg', (totals) => totals.vitaminB6Mg),
     NutrientPanelKeys.niacin: ('mg', (totals) => totals.niacinMg),
+    NutrientPanelKeys.thiamin: ('mg', (totals) => totals.thiaminMg),
+    NutrientPanelKeys.riboflavin: ('mg', (totals) => totals.riboflavinMg),
+    NutrientPanelKeys.pantothenicAcid: (
+      'mg',
+      (totals) => totals.pantothenicAcidMg,
+    ),
+    NutrientPanelKeys.vitaminE: ('mg', (totals) => totals.vitaminEMg),
+    NutrientPanelKeys.copper: ('mg', (totals) => totals.copperMg),
+    NutrientPanelKeys.manganese: ('mg', (totals) => totals.manganeseMg),
+    NutrientPanelKeys.selenium: ('µg', (totals) => totals.seleniumMcg),
   };
 
   /// The panel nutrients that are visible, in the panel's order. A

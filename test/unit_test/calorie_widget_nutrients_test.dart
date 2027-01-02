@@ -205,6 +205,15 @@ void main() {
         'mg',
         'mg',
         'mg',
+        // Thiamin, riboflavin, pantothenic acid, vitamin E, copper,
+        // manganese, selenium.
+        'mg',
+        'mg',
+        'mg',
+        'mg',
+        'mg',
+        'mg',
+        'µg',
       ]);
     });
 
@@ -351,6 +360,13 @@ void main() {
       NutrientPanelKeys.vitaminC: 14,
       NutrientPanelKeys.vitaminB6: 15,
       NutrientPanelKeys.niacin: 16,
+      NutrientPanelKeys.thiamin: 17,
+      NutrientPanelKeys.riboflavin: 18,
+      NutrientPanelKeys.pantothenicAcid: 19,
+      NutrientPanelKeys.vitaminE: 20,
+      NutrientPanelKeys.copper: 21,
+      NutrientPanelKeys.manganese: 22,
+      NutrientPanelKeys.selenium: 23,
     };
     final everything = _intake(
       grams: 100,
@@ -375,6 +391,13 @@ void main() {
         vitaminC100: 14,
         vitaminB6100: 15,
         niacin100: 16,
+        thiamin100: 17,
+        riboflavin100: 18,
+        pantothenicAcid100: 19,
+        vitaminE100: 20,
+        copper100: 21,
+        manganese100: 22,
+        selenium100: 23,
       ),
     );
     final listed = {

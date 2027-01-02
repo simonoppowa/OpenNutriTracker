@@ -225,6 +225,24 @@ class MealDetailNutrimentsTable extends StatelessWidget {
                       'mg',
                       textStyleNormal,
                     ),
+                    _microRow(
+                      S.of(context).copperLabel,
+                      n.copper100,
+                      'mg',
+                      textStyleNormal,
+                    ),
+                    _microRow(
+                      S.of(context).manganeseLabel,
+                      n.manganese100,
+                      'mg',
+                      textStyleNormal,
+                    ),
+                    _microRow(
+                      S.of(context).seleniumLabel,
+                      n.selenium100,
+                      'µg',
+                      textStyleNormal,
+                    ),
                     // Vitamins
                     _microRow(
                       S.of(context).vitaminALabel,
@@ -260,6 +278,42 @@ class MealDetailNutrimentsTable extends StatelessWidget {
                       S.of(context).niacinLabel,
                       n.niacin100,
                       'mg',
+                      textStyleNormal,
+                    ),
+                    _microRow(
+                      S.of(context).thiaminLabel,
+                      n.thiamin100,
+                      'mg',
+                      textStyleNormal,
+                    ),
+                    _microRow(
+                      S.of(context).riboflavinLabel,
+                      n.riboflavin100,
+                      'mg',
+                      textStyleNormal,
+                    ),
+                    _microRow(
+                      S.of(context).pantothenicAcidLabel,
+                      n.pantothenicAcid100,
+                      'mg',
+                      textStyleNormal,
+                    ),
+                    _microRow(
+                      S.of(context).folateTotalLabel,
+                      n.folateTotal100,
+                      'µg',
+                      textStyleNormal,
+                    ),
+                    _microRow(
+                      S.of(context).vitaminELabel,
+                      n.vitaminE100,
+                      'mg',
+                      textStyleNormal,
+                    ),
+                    _microRow(
+                      S.of(context).vitaminKLabel,
+                      n.vitaminK100,
+                      'µg',
                       textStyleNormal,
                     ),
                     ],

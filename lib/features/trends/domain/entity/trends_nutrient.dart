@@ -26,7 +26,16 @@ enum TrendsNutrient {
   vitaminD(NutrientPanelKeys.vitaminD, 'µg'),
   vitaminB6('vitamin_b6', 'mg'),
   vitaminB12(NutrientPanelKeys.vitaminB12, 'µg'),
-  niacin('niacin', 'mg');
+  niacin('niacin', 'mg'),
+  thiamin(NutrientPanelKeys.thiamin, 'mg'),
+  riboflavin(NutrientPanelKeys.riboflavin, 'mg'),
+  pantothenicAcid(NutrientPanelKeys.pantothenicAcid, 'mg'),
+  folateTotal('folate_total', 'µg'),
+  vitaminE(NutrientPanelKeys.vitaminE, 'mg'),
+  vitaminK('vitamin_k', 'µg'),
+  copper(NutrientPanelKeys.copper, 'mg'),
+  manganese(NutrientPanelKeys.manganese, 'mg'),
+  selenium(NutrientPanelKeys.selenium, 'µg');
 
   /// The key of the nutrient's switch in Settings → Nutrients. Null for the
   /// macros, which have none.
@@ -76,5 +85,14 @@ enum TrendsNutrient {
     vitaminB6 => n.vitaminB6100,
     vitaminB12 => n.vitaminB12100,
     niacin => n.niacin100,
+    thiamin => n.thiamin100,
+    riboflavin => n.riboflavin100,
+    pantothenicAcid => n.pantothenicAcid100,
+    folateTotal => n.folateTotal100,
+    vitaminE => n.vitaminE100,
+    vitaminK => n.vitaminK100,
+    copper => n.copper100,
+    manganese => n.manganese100,
+    selenium => n.selenium100,
   };
 }

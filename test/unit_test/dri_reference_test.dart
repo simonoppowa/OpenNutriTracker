@@ -186,6 +186,46 @@ void main() {
       expect(amount(NutrientPanelKeys.niacin, 25, female), 14);
     });
 
+    // The IOM's published adult values, men then women, in the panel's units.
+    for (final (key, men, women, unit, basis) in [
+      (NutrientPanelKeys.thiamin, 1.2, 1.1, 'mg', 'RDA'),
+      (NutrientPanelKeys.riboflavin, 1.3, 1.1, 'mg', 'RDA'),
+      (NutrientPanelKeys.pantothenicAcid, 5.0, 5.0, 'mg', 'AI'),
+      (NutrientPanelKeys.vitaminE, 15.0, 15.0, 'mg', 'RDA'),
+      (NutrientPanelKeys.copper, 0.9, 0.9, 'mg', 'RDA'),
+      (NutrientPanelKeys.manganese, 2.3, 1.8, 'mg', 'AI'),
+      (NutrientPanelKeys.selenium, 55.0, 55.0, 'µg', 'RDA'),
+    ]) {
+      test('$key: $men $unit men, $women $unit women ($basis)', () {
+        for (final (gender, expected) in [(male, men), (female, women)]) {
+          for (final age in [25, 40, 60, 80]) {
+            final ref = getReferenceFor(
+              nutrient: key,
+              user: user(age: age, gender: gender),
+            )!;
+            expect(ref.amount, expected, reason: '$gender, $age');
+            expect(ref.unit, unit);
+            expect(ref.basis, basis);
+          }
+        }
+      });
+    }
+
+    // Open Food Facts gives total folate and all vitamin K; the IOM's
+    // references are for DFE and rest on K1.
+    test('total folate and vitamin K have no reference', () {
+      for (final key in ['folate_total', 'vitamin_k']) {
+        expect(NutrientPanelKeys.all, isNot(contains(key)));
+        expect(
+          getReferenceFor(
+            nutrient: key,
+            user: user(age: 25, gender: male),
+          ),
+          isNull,
+        );
+      }
+    });
+
     test('every new nutrient has a row for every life stage', () {
       for (final key in [
         NutrientPanelKeys.zinc,

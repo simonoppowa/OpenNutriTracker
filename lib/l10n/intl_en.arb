@@ -1316,6 +1316,21 @@
   "monounsaturatedFatLabel": "monounsaturated fat",
   "newCustomMealLabel": "New Custom Meal",
   "niacinLabel": "niacin (B3)",
+  "thiaminLabel": "thiamin (B1)",
+  "riboflavinLabel": "riboflavin (B2)",
+  "pantothenicAcidLabel": "pantothenic acid (B5)",
+  "folateTotalLabel": "folate (total)",
+  "@folateTotalLabel": {
+    "description": "A food's folate as its label states it: the plain total, not dietary folate equivalents (DFE)."
+  },
+  "vitaminELabel": "vitamin E",
+  "vitaminKLabel": "vitamin K",
+  "copperLabel": "copper",
+  "manganeseLabel": "manganese",
+  "@manganeseLabel": {
+    "description": "The mineral Mn. Not magnesium (Mg), which has a label of its own."
+  },
+  "seleniumLabel": "selenium",
   "noActivityRecentlyAddedLabel": "No activity recently added",
   "noMealsRecentlyAddedLabel": "No meals recently added",
   "noResultsFound": "No results found",
@@ -1338,6 +1353,10 @@
   "notificationsPermissionDeniedSnack": "Notification permission denied.",
   "nutrientPanelAllHiddenLabel": "All nutrients hidden — turn some on in Settings → Nutrients.",
   "nutrientPanelLimitLabel": "limit",
+  "nutrientPanelIncompleteNote": "≥ or —: at least one food has no value for this nutrient, so the total can be too low.",
+  "@nutrientPanelIncompleteNote": {
+    "description": "Diary, below the rows of 'Today's nutrients'. Explains the sign in front of a total: '≥' when some foods have no value for that nutrient, '—' in place of the total when none has. Keep both signs."
+  },
   "nutrientPanelDayLabel": "Day",
   "nutrientPanelWeekLabel": "Week",
   "nutrientWidgetNotShownLabel": "Not shown in the app",

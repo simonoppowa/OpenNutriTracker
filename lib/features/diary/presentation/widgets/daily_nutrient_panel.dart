@@ -17,6 +17,7 @@ import 'package:opennutritracker/core/utils/calc/day_boundary_calc.dart';
 import 'package:opennutritracker/core/utils/calc/dri_reference.dart';
 import 'package:opennutritracker/core/utils/locator.dart';
 import 'package:opennutritracker/features/add_meal/domain/entity/meal_nutriments_entity.dart';
+import 'package:opennutritracker/features/meal_detail/presentation/widgets/meal_detail_nutriments_table.dart';
 import 'package:opennutritracker/generated/l10n.dart';
 import 'package:opennutritracker/core/utils/safe_url_launcher.dart';
 
@@ -80,12 +81,20 @@ class DailyNutrientPanel extends StatefulWidget {
   static const double defaultMagnesiumRefMg = 355.0; // non-binary midpoint
   // #1624: used only without a profile; with one, the IOM row applies.
   // Where the female and male RDAs differ these are the adult midpoints.
+  // At most one decimal: the home screen widget rounds its goals to that.
   static const double defaultZincRefMg = 9.5;
   static const double defaultPhosphorusRefMg = 700.0;
   static const double defaultVitaminARefUg = 800.0;
   static const double defaultVitaminCRefMg = 82.5;
   static const double defaultVitaminB6RefMg = 1.3;
   static const double defaultNiacinRefMg = 15.0;
+  static const double defaultThiaminRefMg = 1.2;
+  static const double defaultRiboflavinRefMg = 1.2;
+  static const double defaultPantothenicAcidRefMg = 5.0;
+  static const double defaultVitaminERefMg = 15.0;
+  static const double defaultCopperRefMg = 0.9;
+  static const double defaultManganeseRefMg = 2.1;
+  static const double defaultSeleniumRefUg = 55.0;
 
   /// Pure helpers that prefer the user's [TrackedDayEntity] per-nutrient
   /// goal when set, falling back to the published default otherwise.
@@ -194,6 +203,20 @@ class DailyNutrientPanel extends StatefulWidget {
         return pick(null, defaultVitaminB6RefMg);
       case NutrientPanelKeys.niacin:
         return pick(null, defaultNiacinRefMg);
+      case NutrientPanelKeys.thiamin:
+        return pick(null, defaultThiaminRefMg);
+      case NutrientPanelKeys.riboflavin:
+        return pick(null, defaultRiboflavinRefMg);
+      case NutrientPanelKeys.pantothenicAcid:
+        return pick(null, defaultPantothenicAcidRefMg);
+      case NutrientPanelKeys.vitaminE:
+        return pick(null, defaultVitaminERefMg);
+      case NutrientPanelKeys.copper:
+        return pick(null, defaultCopperRefMg);
+      case NutrientPanelKeys.manganese:
+        return pick(null, defaultManganeseRefMg);
+      case NutrientPanelKeys.selenium:
+        return pick(null, defaultSeleniumRefUg);
     }
     return null;
   }
@@ -571,16 +594,99 @@ class _DailyNutrientPanelState extends State<DailyNutrientPanel> {
         unit: 'mg',
         excessMatters: false,
       ),
+      _PanelRow(
+        key: NutrientPanelKeys.thiamin,
+        label: s.thiaminLabel,
+        value: totals.thiaminMg,
+        reference: dri(
+          NutrientPanelKeys.thiamin,
+          DailyNutrientPanel.defaultThiaminRefMg,
+        ),
+        unit: 'mg',
+        excessMatters: false,
+      ),
+      _PanelRow(
+        key: NutrientPanelKeys.riboflavin,
+        label: s.riboflavinLabel,
+        value: totals.riboflavinMg,
+        reference: dri(
+          NutrientPanelKeys.riboflavin,
+          DailyNutrientPanel.defaultRiboflavinRefMg,
+        ),
+        unit: 'mg',
+        excessMatters: false,
+      ),
+      _PanelRow(
+        key: NutrientPanelKeys.pantothenicAcid,
+        label: s.pantothenicAcidLabel,
+        value: totals.pantothenicAcidMg,
+        reference: dri(
+          NutrientPanelKeys.pantothenicAcid,
+          DailyNutrientPanel.defaultPantothenicAcidRefMg,
+        ),
+        unit: 'mg',
+        excessMatters: false,
+      ),
+      _PanelRow(
+        key: NutrientPanelKeys.vitaminE,
+        label: s.vitaminELabel,
+        value: totals.vitaminEMg,
+        reference: dri(
+          NutrientPanelKeys.vitaminE,
+          DailyNutrientPanel.defaultVitaminERefMg,
+        ),
+        unit: 'mg',
+        excessMatters: false,
+      ),
+      _PanelRow(
+        key: NutrientPanelKeys.copper,
+        label: s.copperLabel,
+        value: totals.copperMg,
+        reference: dri(
+          NutrientPanelKeys.copper,
+          DailyNutrientPanel.defaultCopperRefMg,
+        ),
+        unit: 'mg',
+        excessMatters: false,
+      ),
+      _PanelRow(
+        key: NutrientPanelKeys.manganese,
+        label: s.manganeseLabel,
+        value: totals.manganeseMg,
+        reference: dri(
+          NutrientPanelKeys.manganese,
+          DailyNutrientPanel.defaultManganeseRefMg,
+        ),
+        unit: 'mg',
+        excessMatters: false,
+      ),
+      _PanelRow(
+        key: NutrientPanelKeys.selenium,
+        label: s.seleniumLabel,
+        value: totals.seleniumMcg,
+        reference: dri(
+          NutrientPanelKeys.selenium,
+          DailyNutrientPanel.defaultSeleniumRefUg,
+        ),
+        unit: 'µg',
+        excessMatters: false,
+      ),
     ];
 
     // Filter by the user's per-nutrient visibility setting. Anything not
     // mentioned in the map defaults to visible.
-    final visibleRows = allRows
+    final shownRows = allRows
         .where((row) => visibility[row.key] ?? true)
+        .toList();
+    final anyIncomplete = shownRows.any(
+      (row) => totals.incomplete.contains(row.key),
+    );
+    final visibleRows = shownRows
         .map(
           (row) => _NutrientRow(
             label: row.label,
-            value: row.value,
+            value: totals.unknown.contains(row.key) ? null : row.value,
+            incomplete: totals.incomplete.contains(row.key),
             reference: row.reference,
             unit: row.unit,
             excessMatters: row.excessMatters,
@@ -688,8 +794,19 @@ class _DailyNutrientPanelState extends State<DailyNutrientPanel> {
                     style: textTheme.bodySmall?.copyWith(color: palette.textMuted),
                   ),
                 )
-              else
+              else ...[
                 ...visibleRows,
+                if (anyIncomplete)
+                  Padding(
+                    padding: const EdgeInsets.only(top: Dimens.spacing4),
+                    child: Text(
+                      s.nutrientPanelIncompleteNote,
+                      style: textTheme.bodySmall?.copyWith(
+                        color: palette.textMuted,
+                      ),
+                    ),
+                  ),
+              ],
             ],
           ),
         ),
@@ -829,6 +946,22 @@ class NutrientPanelTotals {
   final double vitaminCMg;
   final double vitaminB6Mg;
   final double niacinMg;
+  final double thiaminMg;
+  final double riboflavinMg;
+  final double pantothenicAcidMg;
+  final double vitaminEMg;
+  final double copperMg;
+  final double manganeseMg;
+  final double seleniumMcg;
+
+  /// The [NutrientPanelKeys] at least one of the entries has no value for, so
+  /// that the total can be too low, as `NutrientDayEntity.isIncomplete` says
+  /// for Trends.
+  final Set<String> incomplete;
+
+  /// Those of [incomplete] that no entry has a value for: the total is not 0
+  /// but unknown.
+  final Set<String> unknown;
 
   const NutrientPanelTotals({
     required this.fiberG,
@@ -847,6 +980,15 @@ class NutrientPanelTotals {
     required this.vitaminCMg,
     required this.vitaminB6Mg,
     required this.niacinMg,
+    required this.thiaminMg,
+    required this.riboflavinMg,
+    required this.pantothenicAcidMg,
+    required this.vitaminEMg,
+    required this.copperMg,
+    required this.manganeseMg,
+    required this.seleniumMcg,
+    required this.incomplete,
+    required this.unknown,
   });
 
   factory NutrientPanelTotals.fromIntakes(
@@ -854,32 +996,56 @@ class NutrientPanelTotals {
     bool weekly = false,
   }) {
     final divisor = weekly ? 7.0 : 1.0;
-    double sum(double? Function(MealNutrimentsEntity n) pick) {
-      return intakes.fold<double>(0, (running, intake) {
-            final per100 = pick(intake.meal.nutriments);
-            if (per100 == null) return running;
-            return running + intake.amount * per100 / 100.0;
-          }) /
-          divisor;
+    final incomplete = <String>{};
+    final unknown = <String>{};
+    double sum(String key, double? Function(MealNutrimentsEntity n) pick) {
+      var total = 0.0;
+      var withValue = 0;
+      for (final intake in intakes) {
+        final per100 = pick(intake.meal.nutriments);
+        if (per100 == null) continue;
+        withValue++;
+        total += intake.amount * per100 / 100.0;
+      }
+      if (withValue < intakes.length) {
+        incomplete.add(key);
+        if (withValue == 0) unknown.add(key);
+      }
+      return total / divisor;
     }
 
     return NutrientPanelTotals(
-      fiberG: sum((n) => n.fiber100),
-      sodiumMg: sum((n) => n.sodium100),
-      saturatedFatG: sum((n) => n.saturatedFat100),
-      sugarG: sum((n) => n.sugars100),
-      calciumMg: sum((n) => n.calcium100),
-      ironMg: sum((n) => n.iron100),
-      potassiumMg: sum((n) => n.potassium100),
-      vitaminDMcg: sum((n) => n.vitaminD100),
-      vitaminB12Mcg: sum((n) => n.vitaminB12100),
-      magnesiumMg: sum((n) => n.magnesium100),
-      zincMg: sum((n) => n.zinc100),
-      phosphorusMg: sum((n) => n.phosphorus100),
-      vitaminAMcg: sum((n) => n.vitaminA100),
-      vitaminCMg: sum((n) => n.vitaminC100),
-      vitaminB6Mg: sum((n) => n.vitaminB6100),
-      niacinMg: sum((n) => n.niacin100),
+      fiberG: sum(NutrientPanelKeys.fiber, (n) => n.fiber100),
+      sodiumMg: sum(NutrientPanelKeys.sodium, (n) => n.sodium100),
+      saturatedFatG: sum(
+        NutrientPanelKeys.saturatedFat,
+        (n) => n.saturatedFat100,
+      ),
+      sugarG: sum(NutrientPanelKeys.sugar, (n) => n.sugars100),
+      calciumMg: sum(NutrientPanelKeys.calcium, (n) => n.calcium100),
+      ironMg: sum(NutrientPanelKeys.iron, (n) => n.iron100),
+      potassiumMg: sum(NutrientPanelKeys.potassium, (n) => n.potassium100),
+      vitaminDMcg: sum(NutrientPanelKeys.vitaminD, (n) => n.vitaminD100),
+      vitaminB12Mcg: sum(NutrientPanelKeys.vitaminB12, (n) => n.vitaminB12100),
+      magnesiumMg: sum(NutrientPanelKeys.magnesium, (n) => n.magnesium100),
+      zincMg: sum(NutrientPanelKeys.zinc, (n) => n.zinc100),
+      phosphorusMg: sum(NutrientPanelKeys.phosphorus, (n) => n.phosphorus100),
+      vitaminAMcg: sum(NutrientPanelKeys.vitaminA, (n) => n.vitaminA100),
+      vitaminCMg: sum(NutrientPanelKeys.vitaminC, (n) => n.vitaminC100),
+      vitaminB6Mg: sum(NutrientPanelKeys.vitaminB6, (n) => n.vitaminB6100),
+      niacinMg: sum(NutrientPanelKeys.niacin, (n) => n.niacin100),
+      thiaminMg: sum(NutrientPanelKeys.thiamin, (n) => n.thiamin100),
+      riboflavinMg: sum(NutrientPanelKeys.riboflavin, (n) => n.riboflavin100),
+      pantothenicAcidMg: sum(
+        NutrientPanelKeys.pantothenicAcid,
+        (n) => n.pantothenicAcid100,
+      ),
+      vitaminEMg: sum(NutrientPanelKeys.vitaminE, (n) => n.vitaminE100),
+      copperMg: sum(NutrientPanelKeys.copper, (n) => n.copper100),
+      manganeseMg: sum(NutrientPanelKeys.manganese, (n) => n.manganese100),
+      seleniumMcg: sum(NutrientPanelKeys.selenium, (n) => n.selenium100),
+      incomplete: incomplete,
+      unknown: unknown,
     );
   }
 }
@@ -908,6 +1074,13 @@ class NutrientPanelKeys {
   static const String vitaminC = 'vitamin_c';
   static const String vitaminB6 = 'vitamin_b6';
   static const String niacin = 'niacin';
+  static const String thiamin = 'thiamin';
+  static const String riboflavin = 'riboflavin';
+  static const String pantothenicAcid = 'pantothenic_acid';
+  static const String vitaminE = 'vitamin_e';
+  static const String copper = 'copper';
+  static const String manganese = 'manganese';
+  static const String selenium = 'selenium';
 
   static const List<String> all = <String>[
     fiber,
@@ -926,6 +1099,13 @@ class NutrientPanelKeys {
     vitaminC,
     vitaminB6,
     niacin,
+    thiamin,
+    riboflavin,
+    pantothenicAcid,
+    vitaminE,
+    copper,
+    manganese,
+    selenium,
   ];
 }
 
@@ -961,7 +1141,12 @@ class _PanelRow {
 
 class _NutrientRow extends StatelessWidget {
   final String label;
-  final double value;
+
+  /// Null when no food says how much it has.
+  final double? value;
+
+  /// Whether some food does not say, which makes [value] a lower bound.
+  final bool incomplete;
   final double reference;
   final String unit;
 
@@ -974,6 +1159,7 @@ class _NutrientRow extends StatelessWidget {
   const _NutrientRow({
     required this.label,
     required this.value,
+    required this.incomplete,
     required this.reference,
     required this.unit,
     required this.excessMatters,
@@ -985,10 +1171,15 @@ class _NutrientRow extends StatelessWidget {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final palette = isDark ? AppPalette.dark : AppPalette.light;
     final textTheme = Theme.of(context).textTheme;
-    final ratio = reference > 0 ? value / reference : 0.0;
+    final value = this.value;
+    final ratio = value != null && reference > 0 ? value / reference : 0.0;
     final clamped = ratio.clamp(0.0, 1.0).toDouble();
     final color = _colorForRatio(context, ratio);
-    final valueLabel = '${value.toStringAsFixed(value >= 10 ? 0 : 1)}'
+    final amount = value == null
+        ? missingNutrientPlaceholder
+        : '${incomplete ? '≥ ' : ''}'
+              '${value.toStringAsFixed(value >= 10 ? 0 : 1)}';
+    final valueLabel = '$amount'
         ' / ${reference.toStringAsFixed(reference >= 10 ? 0 : 1)}$unit';
 
     return Padding(
@@ -996,43 +1187,50 @@ class _NutrientRow extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Expanded(
-                child: Text(
+          // A value too wide for the rest of the line, as "≥ 1234 / 2300mg" is
+          // with large text, goes below the label.
+          SizedBox(
+            width: double.infinity,
+            child: Wrap(
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              spacing: Dimens.spacing4,
+              children: [
+                Text(
                   label,
-                  style: textTheme.bodyMedium?.copyWith(color: palette.textStrong),
+                  maxLines: 1,
                   overflow: TextOverflow.ellipsis,
+                  style: textTheme.bodyMedium?.copyWith(
+                    color: palette.textStrong,
+                  ),
                 ),
-              ),
-              Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  // For ceiling nutrients (sodium, saturated fat, sugar) the
-                  // reference is a limit to stay under, not a target to reach.
-                  // A small qualifier says so, since the bare "x / y" reads as
-                  // a goal otherwise.
-                  if (excessMatters) ...[
+                Wrap(
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  spacing: Dimens.spacing4,
+                  children: [
+                    // For ceiling nutrients (sodium, saturated fat, sugar) the
+                    // reference is a limit to stay under, not a target to
+                    // reach. A small qualifier says so, since the bare "x / y"
+                    // reads as a goal otherwise.
+                    if (excessMatters)
+                      Text(
+                        s.nutrientPanelLimitLabel,
+                        style: textTheme.labelSmall?.copyWith(
+                          color: palette.textMuted,
+                          fontStyle: FontStyle.italic,
+                        ),
+                      ),
                     Text(
-                      s.nutrientPanelLimitLabel,
-                      style: textTheme.labelSmall?.copyWith(
-                        color: palette.textMuted,
-                        fontStyle: FontStyle.italic,
+                      valueLabel,
+                      style: textTheme.bodySmall?.copyWith(
+                        color: palette.textStrong,
+                        fontWeight: FontWeight.w700,
                       ),
                     ),
-                    const SizedBox(width: Dimens.spacing4),
                   ],
-                  Text(
-                    valueLabel,
-                    style: textTheme.bodySmall?.copyWith(
-                      color: palette.textStrong,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                ],
-              ),
-            ],
+                ),
+              ],
+            ),
           ),
           const SizedBox(height: Dimens.spacing8),
           ClipRRect(

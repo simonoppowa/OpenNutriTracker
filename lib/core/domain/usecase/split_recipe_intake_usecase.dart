@@ -244,6 +244,10 @@ class SplitRecipeIntakeUsecase {
     return then.keys.every((nutrient) {
       final a = then[nutrient] as double?;
       final b = now[nutrient] as double?;
+      // An entry from an older build lacks the newer nutrients.
+      if (a == null && MealNutrimentsDBO.keysNewerThan270.contains(nutrient)) {
+        return true;
+      }
       if (a == null || b == null) return a == b;
       // Room for the last digits of the sums, not for an edit.
       return (a - b).abs() <= 1e-6 * (1 + a.abs());

@@ -227,7 +227,17 @@ Array of intake records:
         "vitaminD100": null,
         "vitaminB6100": null,
         "vitaminB12100": null,
-        "niacin100": null
+        "niacin100": null,
+        // Added after 2.7.0 (#1624), see "Micronutrient units" below:
+        "thiamin100": null,
+        "riboflavin100": null,
+        "pantothenicAcid100": null,
+        "folateTotal100": null,
+        "vitaminE100": null,
+        "vitaminK100": null,
+        "copper100": null,
+        "manganese100": null,
+        "selenium100": null
       },
       "detailed": true,               // see "Where a food comes from" below
       "backendSource": null,          // e.g. "bls", with source "fdc"
@@ -301,9 +311,20 @@ in the list on the device is still shown, in a section of that name.
 
 #### Micronutrient units on Open Food Facts rows
 
-The `*100` micronutrient fields are stored in the app's units: milligrams
-for cholesterol, the minerals and vitamins C, B6 and niacin, micrograms for
-vitamins A, D and B12. Builds up to 2.3.0 wrote Open Food Facts rows with
+The `*100` micronutrient fields are stored in the app's units: micrograms for
+vitamins A, D, B12 and K, folate and selenium, milligrams for the others
+(cholesterol, the other minerals and vitamins). `null` or a missing key means
+unknown, never 0.
+
+The nine fields from `thiamin100` to `selenium100`
+([#1624](https://github.com/simonoppowa/OpenNutriTracker/issues/1624)) came
+after 2.7.0. A file from an older build doesn't have them, so they are unknown
+after an import; an older build ignores them and drops them from what it stores.
+`folateTotal100` is total folate as a label states it, not dietary folate
+equivalents (DFE), and `vitaminK100` is K1 and K2 together. Don't fill either
+with a DFE or a K1 value: those mean something else.
+
+Builds up to 2.3.0 wrote Open Food Facts rows with
 those fields in the raw grams the API sends — a thousand times too small for
 the milligram fields, a million for the microgram ones
 ([#775](https://github.com/simonoppowa/OpenNutriTracker/pull/775)).
@@ -313,7 +334,8 @@ how the importer tells the two apart
 ([#1152](https://github.com/simonoppowa/OpenNutriTracker/issues/1152)): a
 row whose `source` is `off` and whose version is absent or below `1` is
 scaled into app units on import; a row at `1` or above is taken as-is. Rows
-from every other source are never scaled. Tooling that writes `off` rows in
+from every other source are never scaled, and neither are the nine newer
+fields, which no build ever wrote in grams. Tooling that writes `off` rows in
 app units should set the version to `1`, or the importer will scale them a
 second time. The same repair runs once over the on-device data on the first
 launch after the upgrade — the diary, the Open Food Facts cache, the saved
@@ -875,6 +897,15 @@ Header lookup is case-insensitive.
 | `meal_machine_translated_name`  | flag   | no       | `machineTranslatedName` in the JSON.           |
 | `extra_meal`                    | string | no       | Empty for the four usual meals. See [Extra meals](#extra-meals). |
 | `meal_fixed_totals`             | string | no       | `true` on a Quick Add saved without a weight, empty otherwise. See [Quick Add without a weight](#quick-add-without-a-weight). |
+| `thiamin_per_100g`              | number | no       | mg (B1). This and the rows below came after 2.7.0. |
+| `riboflavin_per_100g`           | number | no       | mg (B2).                                       |
+| `pantothenic_acid_per_100g`     | number | no       | mg (B5).                                       |
+| `folate_total_per_100g`         | number | no       | µg of total folate, not DFE.                   |
+| `vitamin_e_per_100g`            | number | no       | mg.                                            |
+| `vitamin_k_per_100g`            | number | no       | µg, K1 and K2 together.                        |
+| `copper_per_100g`               | number | no       | mg.                                            |
+| `manganese_per_100g`            | number | no       | mg.                                            |
+| `selenium_per_100g`             | number | no       | µg.                                            |
 
 ### `user_activity.csv`
 

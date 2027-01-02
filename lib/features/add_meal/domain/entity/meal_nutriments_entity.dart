@@ -37,6 +37,26 @@ class MealNutrimentsEntity extends Equatable {
   final double? vitaminB6100; // mg
   final double? vitaminB12100; // µg
   final double? niacin100; // mg (B3)
+  // #1624: only Open Food Facts fills these for now.
+  final double? thiamin100; // mg (B1)
+  final double? riboflavin100; // mg (B2)
+  final double? pantothenicAcid100; // mg (B5)
+
+  /// µg of total folate, as a label states it. Not dietary folate
+  /// equivalents (DFE), which count added folic acid 1.7 times: a source that
+  /// gives those, like the backend, needs a field of its own.
+  final double? folateTotal100;
+
+  /// mg. US labels state alpha-tocopherol, EU labels alpha-tocopherol
+  /// equivalents, and Open Food Facts does not say which one it holds.
+  final double? vitaminE100;
+
+  /// µg of vitamin K1 and K2 together. K1 alone, which the backend gives,
+  /// needs a field of its own.
+  final double? vitaminK100;
+  final double? copper100; // mg
+  final double? manganese100; // mg
+  final double? selenium100; // µg
 
   double? get energyPerUnit => _getValuePerUnit(energyKcal100);
 
@@ -65,7 +85,16 @@ class MealNutrimentsEntity extends Equatable {
       vitaminD100 != null ||
       vitaminB6100 != null ||
       vitaminB12100 != null ||
-      niacin100 != null;
+      niacin100 != null ||
+      thiamin100 != null ||
+      riboflavin100 != null ||
+      pantothenicAcid100 != null ||
+      folateTotal100 != null ||
+      vitaminE100 != null ||
+      vitaminK100 != null ||
+      copper100 != null ||
+      manganese100 != null ||
+      selenium100 != null;
 
   const MealNutrimentsEntity({
     required this.energyKcal100,
@@ -92,6 +121,15 @@ class MealNutrimentsEntity extends Equatable {
     this.vitaminB6100,
     this.vitaminB12100,
     this.niacin100,
+    this.thiamin100,
+    this.riboflavin100,
+    this.pantothenicAcid100,
+    this.folateTotal100,
+    this.vitaminE100,
+    this.vitaminK100,
+    this.copper100,
+    this.manganese100,
+    this.selenium100,
   });
 
   factory MealNutrimentsEntity.empty() => const MealNutrimentsEntity(
@@ -132,6 +170,15 @@ class MealNutrimentsEntity extends Equatable {
       vitaminB6100: scaled(vitaminB6100),
       vitaminB12100: scaled(vitaminB12100),
       niacin100: scaled(niacin100),
+      thiamin100: scaled(thiamin100),
+      riboflavin100: scaled(riboflavin100),
+      pantothenicAcid100: scaled(pantothenicAcid100),
+      folateTotal100: scaled(folateTotal100),
+      vitaminE100: scaled(vitaminE100),
+      vitaminK100: scaled(vitaminK100),
+      copper100: scaled(copper100),
+      manganese100: scaled(manganese100),
+      selenium100: scaled(selenium100),
     );
   }
 
@@ -169,6 +216,15 @@ class MealNutrimentsEntity extends Equatable {
       vitaminB6100: finite(nutriments.vitaminB6100),
       vitaminB12100: finite(nutriments.vitaminB12100),
       niacin100: finite(nutriments.niacin100),
+      thiamin100: finite(nutriments.thiamin100),
+      riboflavin100: finite(nutriments.riboflavin100),
+      pantothenicAcid100: finite(nutriments.pantothenicAcid100),
+      folateTotal100: finite(nutriments.folateTotal100),
+      vitaminE100: finite(nutriments.vitaminE100),
+      vitaminK100: finite(nutriments.vitaminK100),
+      copper100: finite(nutriments.copper100),
+      manganese100: finite(nutriments.manganese100),
+      selenium100: finite(nutriments.selenium100),
     );
   }
 
@@ -237,6 +293,54 @@ class MealNutrimentsEntity extends Equatable {
       niacin100: _gToMg(
         (offNutriments.niacin_100g as Object?).asDoubleOrNull(),
       ),
+      // #1624: `folates` is total folate. `vitamin-b9` is the folic acid
+      // alone and is not read: a label may state either or both, so neither
+      // stands in for the other.
+      thiamin100: _offTrace(
+        offNutriments.vitamin_b1_100g,
+        perGram: 1e3,
+        dailyValue: 1.2,
+      ),
+      riboflavin100: _offTrace(
+        offNutriments.vitamin_b2_100g,
+        perGram: 1e3,
+        dailyValue: 1.3,
+      ),
+      pantothenicAcid100: _offTrace(
+        offNutriments.pantothenic_acid_100g,
+        perGram: 1e3,
+        dailyValue: 5,
+      ),
+      folateTotal100: _offTrace(
+        offNutriments.folates_100g,
+        perGram: 1e6,
+        dailyValue: 400,
+      ),
+      vitaminE100: _offTrace(
+        offNutriments.vitamin_e_100g,
+        perGram: 1e3,
+        dailyValue: 15,
+      ),
+      vitaminK100: _offTrace(
+        offNutriments.vitamin_k_100g,
+        perGram: 1e6,
+        dailyValue: 120,
+      ),
+      copper100: _offTrace(
+        offNutriments.copper_100g,
+        perGram: 1e3,
+        dailyValue: 0.9,
+      ),
+      manganese100: _offTrace(
+        offNutriments.manganese_100g,
+        perGram: 1e3,
+        dailyValue: 2.3,
+      ),
+      selenium100: _offTrace(
+        offNutriments.selenium_100g,
+        perGram: 1e6,
+        dailyValue: 55,
+      ),
     );
   }
 
@@ -280,6 +384,32 @@ class MealNutrimentsEntity extends Equatable {
 
   static double? _gToUg(double? grams) =>
       grams == null ? null : grams * 1000000;
+
+  /// One of the #1624 nutrients in the app's unit, [perGram] of which make a
+  /// gram. Null, so unknown, for what is no usable amount:
+  ///
+  /// * 0. Products carry it as a placeholder: of the 100 most scanned ones
+  ///   with 0 manganese, 96 also have 0 vitamin E, vitamin K, copper and
+  ///   selenium, oat flakes, nuts and lentils among them. A US label may also
+  ///   state 0 for anything below 2 % of the daily value.
+  /// * A negative number.
+  /// * More than a whole [dailyValue] in every single gram. That is a value
+  ///   typed in the wrong unit, like carrots with 13 g of manganese. The cost
+  ///   is that a high-dose supplement reads as unknown.
+  ///
+  /// [dailyValue] is the FDA's, as Open Food Facts lists it in its nutrient
+  /// taxonomy (`dv_2016_value`). It is only this limit, not a reference the
+  /// app shows; those are in `dri_reference.dart`.
+  static double? _offTrace(
+    Object? grams, {
+    required double perGram,
+    required double dailyValue,
+  }) {
+    final value = grams.asDoubleOrNull();
+    if (value == null) return null;
+    final amount = value * perGram;
+    return amount > 0 && amount <= 100 * dailyValue ? amount : null;
+  }
 
   /// Nutrients from the Supabase `food_summary` view. The view already
   /// pivots the canonical per-100g nutrient rows into flat columns in the
@@ -392,6 +522,15 @@ class MealNutrimentsEntity extends Equatable {
         vitaminB6100,
         vitaminB12100,
         niacin100,
+        thiamin100,
+        riboflavin100,
+        pantothenicAcid100,
+        folateTotal100,
+        vitaminE100,
+        vitaminK100,
+        copper100,
+        manganese100,
+        selenium100,
       ];
 }
 

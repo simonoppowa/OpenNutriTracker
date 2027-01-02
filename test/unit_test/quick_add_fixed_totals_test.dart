@@ -123,10 +123,14 @@ void main() {
   });
 
   group('CSV backup', () {
+    // By name: later versions add columns after this one.
+    int column(String csv) =>
+        csv.split('\n').first.split(',').indexOf('meal_fixed_totals');
+
     test('a fixed-total Quick Add round-trips', () {
       final dbo = IntakeDBO.fromIntakeEntity(_intake(_meal(fixedTotals: true)));
       final csv = CsvDataExporter.intakesToCsv([dbo]);
-      expect(csv.split('\n').first.split(',').last, 'meal_fixed_totals');
+      expect(column(csv), isNonNegative);
 
       final back = IntakeEntity.fromIntakeDBO(
         CsvDataExporter.parseIntakesFromCsv(csv).single,
@@ -139,7 +143,7 @@ void main() {
       final dbo = IntakeDBO.fromIntakeEntity(_intake(_meal()));
       final csv = CsvDataExporter.intakesToCsv([dbo]);
       final row = csv.split('\n')[1];
-      expect(row.endsWith(','), isTrue);
+      expect(row.split(',')[column(csv)], isEmpty);
 
       final back = CsvDataExporter.parseIntakesFromCsv(csv).single;
       expect(back.meal.fixedTotals, isNull);
@@ -147,10 +151,10 @@ void main() {
 
     test('a CSV written before #705 has no column and still parses', () {
       final dbo = IntakeDBO.fromIntakeEntity(_intake(_meal(fixedTotals: true)));
-      final lines = CsvDataExporter.intakesToCsv([dbo]).trim().split('\n');
-      String dropLastCell(String line) =>
-          line.substring(0, line.lastIndexOf(','));
-      final old = lines.map(dropLastCell).join('\n');
+      final csv = CsvDataExporter.intakesToCsv([dbo]);
+      String cut(String line) => line.split(',').take(column(csv)).join(',');
+      final old = csv.trim().split('\n').map(cut).join('\n');
+      expect(old.split('\n').first, endsWith(',extra_meal'));
 
       final back = CsvDataExporter.parseIntakesFromCsv(old).single;
       expect(back.meal.fixedTotals, isNull);

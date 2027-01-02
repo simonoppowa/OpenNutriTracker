@@ -58,6 +58,25 @@ class MealNutrimentsDBO extends HiveObject {
   final double? vitaminB12100; // µg
   @HiveField(23)
   final double? niacin100; // mg (B3)
+  // #1624; what each one counts is documented on MealNutrimentsEntity.
+  @HiveField(24)
+  final double? thiamin100; // mg (B1)
+  @HiveField(25)
+  final double? riboflavin100; // mg (B2)
+  @HiveField(26)
+  final double? pantothenicAcid100; // mg (B5)
+  @HiveField(27)
+  final double? folateTotal100; // µg, total folate
+  @HiveField(28)
+  final double? vitaminE100; // mg
+  @HiveField(29)
+  final double? vitaminK100; // µg, K1 + K2
+  @HiveField(30)
+  final double? copper100; // mg
+  @HiveField(31)
+  final double? manganese100; // mg
+  @HiveField(32)
+  final double? selenium100; // µg
 
   MealNutrimentsDBO({
     required this.energyKcal100,
@@ -84,6 +103,15 @@ class MealNutrimentsDBO extends HiveObject {
     this.vitaminB6100,
     this.vitaminB12100,
     this.niacin100,
+    this.thiamin100,
+    this.riboflavin100,
+    this.pantothenicAcid100,
+    this.folateTotal100,
+    this.vitaminE100,
+    this.vitaminK100,
+    this.copper100,
+    this.manganese100,
+    this.selenium100,
   });
 
   factory MealNutrimentsDBO.fromProductNutrimentsEntity(
@@ -114,8 +142,32 @@ class MealNutrimentsDBO extends HiveObject {
       vitaminB6100: nutriments.vitaminB6100,
       vitaminB12100: nutriments.vitaminB12100,
       niacin100: nutriments.niacin100,
+      thiamin100: nutriments.thiamin100,
+      riboflavin100: nutriments.riboflavin100,
+      pantothenicAcid100: nutriments.pantothenicAcid100,
+      folateTotal100: nutriments.folateTotal100,
+      vitaminE100: nutriments.vitaminE100,
+      vitaminK100: nutriments.vitaminK100,
+      copper100: nutriments.copper100,
+      manganese100: nutriments.manganese100,
+      selenium100: nutriments.selenium100,
     );
   }
+
+  /// The JSON keys builds up to 2.7.0 did not have (#1624). No form has a field
+  /// for them, so null means that nobody read the value, not that the user
+  /// cleared it.
+  static const keysNewerThan270 = {
+    'thiamin100',
+    'riboflavin100',
+    'pantothenicAcid100',
+    'folateTotal100',
+    'vitaminE100',
+    'vitaminK100',
+    'copper100',
+    'manganese100',
+    'selenium100',
+  };
 
   factory MealNutrimentsDBO.fromJson(Map<String, dynamic> json) =>
       _$MealNutrimentsDBOFromJson(json);

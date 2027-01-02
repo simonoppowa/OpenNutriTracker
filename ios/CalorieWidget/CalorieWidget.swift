@@ -586,6 +586,13 @@ private enum SampleReading {
         "vitamin_c": "vitamin C",
         "vitamin_b6": "vitamin B6",
         "niacin": "niacin (B3)",
+        "thiamin": "thiamin (B1)",
+        "riboflavin": "riboflavin (B2)",
+        "pantothenic_acid": "pantothenic acid (B5)",
+        "vitamin_e": "vitamin E",
+        "copper": "copper",
+        "manganese": "manganese",
+        "selenium": "selenium",
     ]
 
     static let reading = CalorieReading(
@@ -615,6 +622,13 @@ private enum SampleReading {
             "vitamin_c": NutrientReading(value: 55, goal: 82.5, unit: "mg"),
             "vitamin_b6": NutrientReading(value: 0.9, goal: 1.3, unit: "mg"),
             "niacin": NutrientReading(value: 10, goal: 15, unit: "mg"),
+            "thiamin": NutrientReading(value: 0.7, goal: 1.2, unit: "mg"),
+            "riboflavin": NutrientReading(value: 0.9, goal: 1.2, unit: "mg"),
+            "pantothenic_acid": NutrientReading(value: 3, goal: 5, unit: "mg"),
+            "vitamin_e": NutrientReading(value: 9, goal: 15, unit: "mg"),
+            "copper": NutrientReading(value: 0.6, goal: 0.9, unit: "mg"),
+            "manganese": NutrientReading(value: 1.4, goal: 2.1, unit: "mg"),
+            "selenium": NutrientReading(value: 35, goal: 55, unit: "µg"),
         ]
     )
 

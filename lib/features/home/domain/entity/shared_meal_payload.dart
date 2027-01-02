@@ -391,7 +391,17 @@ class SharedMealPayload {
     if (!meal.detailed && !logged.hasMicronutrientData) return true;
     Map<String, dynamic> all(MealNutrimentsEntity n) =>
         MealNutrimentsDBO.fromProductNutrimentsEntity(n).toJson();
-    return mapEquals(all(logged), all(original));
+    final before = all(logged);
+    // An entry from an older build lacks the newer nutrients although its
+    // product may have been refreshed since.
+    final now = all(original)
+      ..removeWhere(
+        (key, _) =>
+            before[key] == null &&
+            MealNutrimentsDBO.keysNewerThan270.contains(key),
+      );
+    before.removeWhere((key, _) => !now.containsKey(key));
+    return mapEquals(before, now);
   }
 
   factory SharedMealPayload.fromJsonString(String input) {

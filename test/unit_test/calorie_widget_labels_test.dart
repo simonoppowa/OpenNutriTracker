@@ -78,6 +78,13 @@ void main() {
         {'id': 'vitamin_c', 'name': 'vitamin C'},
         {'id': 'vitamin_b6', 'name': 'vitamin B6'},
         {'id': 'niacin', 'name': 'niacin (B3)'},
+        {'id': 'thiamin', 'name': 'thiamin (B1)'},
+        {'id': 'riboflavin', 'name': 'riboflavin (B2)'},
+        {'id': 'pantothenic_acid', 'name': 'pantothenic acid (B5)'},
+        {'id': 'vitamin_e', 'name': 'vitamin E'},
+        {'id': 'copper', 'name': 'copper'},
+        {'id': 'manganese', 'name': 'manganese'},
+        {'id': 'selenium', 'name': 'selenium'},
       ],
       // The background styles the Edit Widget sheet offers, in order.
       'styles': [

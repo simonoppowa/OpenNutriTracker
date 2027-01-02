@@ -90,6 +90,15 @@ MealNutrimentsDBO _everyNutrient() => MealNutrimentsDBO(
   vitaminB6100: 21,
   vitaminB12100: 22,
   niacin100: 23,
+  thiamin100: 24,
+  riboflavin100: 25,
+  pantothenicAcid100: 26,
+  folateTotal100: 27,
+  vitaminE100: 28,
+  vitaminK100: 29,
+  copper100: 30,
+  manganese100: 31,
+  selenium100: 32,
 );
 
 Future<Map<String, NutrientDayEntity>> _days(
@@ -225,6 +234,15 @@ void main() {
         TrendsNutrient.vitaminB6: 21,
         TrendsNutrient.vitaminB12: 22,
         TrendsNutrient.niacin: 23,
+        TrendsNutrient.thiamin: 24,
+        TrendsNutrient.riboflavin: 25,
+        TrendsNutrient.pantothenicAcid: 26,
+        TrendsNutrient.folateTotal: 27,
+        TrendsNutrient.vitaminE: 28,
+        TrendsNutrient.vitaminK: 29,
+        TrendsNutrient.copper: 30,
+        TrendsNutrient.manganese: 31,
+        TrendsNutrient.selenium: 32,
       },
     );
   });

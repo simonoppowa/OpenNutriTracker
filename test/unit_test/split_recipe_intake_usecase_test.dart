@@ -38,6 +38,7 @@ MealEntity _food(
   double? fat,
   double? protein,
   double? iron,
+  double? copper,
   String? unit = 'g',
   MealSourceEntity source = MealSourceEntity.custom,
 }) => MealEntity(
@@ -58,6 +59,7 @@ MealEntity _food(
     saturatedFat100: null,
     fiber100: null,
     iron100: iron,
+    copper100: copper,
   ),
   source: source,
 );
@@ -348,6 +350,29 @@ void main() {
       ]);
 
       expect(usecase.preview(logged)!.keepsNutrition, isFalse);
+    });
+
+    // #1624: a recipe logged by 2.7.0 has no copper, the foods may by now.
+    test('says so when copper differs, not when the entry has none', () async {
+      for (final (loggedCopper, nowCopper, keeps) in [
+        (null, 0.4, true),
+        (0.4, 0.4, true),
+        (0.4, 0.8, false),
+        (0.4, null, false),
+      ]) {
+        MealEntity oats(double? copper) =>
+            _food('Oats', kcal: 370, copper: copper);
+        final recipe = await saveRecipe([_ingredient(oats(loggedCopper), 100)]);
+        await intakeBox.clear();
+        final logged = await log(recipe, 50);
+        await saveRecipe([_ingredient(oats(nowCopper), 100)]);
+
+        expect(
+          usecase.preview(logged)!.keepsNutrition,
+          keeps,
+          reason: '$loggedCopper, then $nowCopper',
+        );
+      }
     });
 
     test('keeps unknown nutrients unknown', () async {

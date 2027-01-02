@@ -331,6 +331,13 @@ class CalorieWidgetLabels {
     NutrientPanelKeys.vitaminC: s.vitaminCLabel,
     NutrientPanelKeys.vitaminB6: s.vitaminB6Label,
     NutrientPanelKeys.niacin: s.niacinLabel,
+    NutrientPanelKeys.thiamin: s.thiaminLabel,
+    NutrientPanelKeys.riboflavin: s.riboflavinLabel,
+    NutrientPanelKeys.pantothenicAcid: s.pantothenicAcidLabel,
+    NutrientPanelKeys.vitaminE: s.vitaminELabel,
+    NutrientPanelKeys.copper: s.copperLabel,
+    NutrientPanelKeys.manganese: s.manganeseLabel,
+    NutrientPanelKeys.selenium: s.seleniumLabel,
   };
 
   /// The goal phrase and the sentence for each macro and panel nutrient

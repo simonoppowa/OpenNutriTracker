@@ -95,6 +95,16 @@ class CsvDataExporter {
     // `MealDBO.fixedTotals` (#705): `true` on a Quick Add saved without a
     // weight, empty everywhere else.
     'meal_fixed_totals',
+    // Appended last for the same reason (#1624).
+    'thiamin_per_100g',
+    'riboflavin_per_100g',
+    'pantothenic_acid_per_100g',
+    'folate_total_per_100g',
+    'vitamin_e_per_100g',
+    'vitamin_k_per_100g',
+    'copper_per_100g',
+    'manganese_per_100g',
+    'selenium_per_100g',
   ];
 
   static const userActivityColumns = <String>[
@@ -194,6 +204,15 @@ class CsvDataExporter {
         _flag(meal.machineTranslatedName),
         _cell(ExtraMealName.clean(intake.extraMeal)),
         _cell(meal.fixedTotals == true ? 'true' : null),
+        _num(n.thiamin100),
+        _num(n.riboflavin100),
+        _num(n.pantothenicAcid100),
+        _num(n.folateTotal100),
+        _num(n.vitaminE100),
+        _num(n.vitaminK100),
+        _num(n.copper100),
+        _num(n.manganese100),
+        _num(n.selenium100),
       ];
       buf.writeln(cells.join(','));
     }
@@ -289,6 +308,15 @@ class CsvDataExporter {
         vitaminB6100: _double(row['vitamin_b6_per_100g']),
         vitaminB12100: _double(row['vitamin_b12_per_100g']),
         niacin100: _double(row['niacin_per_100g']),
+        thiamin100: _double(row['thiamin_per_100g']),
+        riboflavin100: _double(row['riboflavin_per_100g']),
+        pantothenicAcid100: _double(row['pantothenic_acid_per_100g']),
+        folateTotal100: _double(row['folate_total_per_100g']),
+        vitaminE100: _double(row['vitamin_e_per_100g']),
+        vitaminK100: _double(row['vitamin_k_per_100g']),
+        copper100: _double(row['copper_per_100g']),
+        manganese100: _double(row['manganese_per_100g']),
+        selenium100: _double(row['selenium_per_100g']),
       );
       final meal = MealDBO(
         code: _nullable(row['meal_code']),

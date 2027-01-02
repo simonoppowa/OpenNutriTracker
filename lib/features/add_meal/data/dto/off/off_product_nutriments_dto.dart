@@ -97,6 +97,22 @@ class OFFProductNutrimentsDTO {
   @JsonKey(name: 'vitamin-pp_100g')
   final dynamic niacin_100g;
 
+  // #1624
+  @JsonKey(name: 'vitamin-b1_100g')
+  final dynamic vitamin_b1_100g;
+  @JsonKey(name: 'vitamin-b2_100g')
+  final dynamic vitamin_b2_100g;
+  @JsonKey(name: 'pantothenic-acid_100g')
+  final dynamic pantothenic_acid_100g;
+  final dynamic folates_100g;
+  @JsonKey(name: 'vitamin-e_100g')
+  final dynamic vitamin_e_100g;
+  @JsonKey(name: 'vitamin-k_100g')
+  final dynamic vitamin_k_100g;
+  final dynamic copper_100g;
+  final dynamic manganese_100g;
+  final dynamic selenium_100g;
+
   OFFProductNutrimentsDTO({
     //required this.energy_kcal,
     required this.energy_kcal_100g,
@@ -152,6 +168,15 @@ class OFFProductNutrimentsDTO {
     this.vitamin_b6_100g,
     this.vitamin_b12_100g,
     this.niacin_100g,
+    this.vitamin_b1_100g,
+    this.vitamin_b2_100g,
+    this.pantothenic_acid_100g,
+    this.folates_100g,
+    this.vitamin_e_100g,
+    this.vitamin_k_100g,
+    this.copper_100g,
+    this.manganese_100g,
+    this.selenium_100g,
   });
 
   factory OFFProductNutrimentsDTO.fromJson(Map<String, dynamic> json) =>

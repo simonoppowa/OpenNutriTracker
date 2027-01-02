@@ -285,5 +285,14 @@ class NutrientTrendCard extends StatelessWidget {
     TrendsNutrient.vitaminB6 => s.vitaminB6Label,
     TrendsNutrient.vitaminB12 => s.vitaminB12Label,
     TrendsNutrient.niacin => s.niacinLabel,
+    TrendsNutrient.thiamin => s.thiaminLabel,
+    TrendsNutrient.riboflavin => s.riboflavinLabel,
+    TrendsNutrient.pantothenicAcid => s.pantothenicAcidLabel,
+    TrendsNutrient.folateTotal => s.folateTotalLabel,
+    TrendsNutrient.vitaminE => s.vitaminELabel,
+    TrendsNutrient.vitaminK => s.vitaminKLabel,
+    TrendsNutrient.copper => s.copperLabel,
+    TrendsNutrient.manganese => s.manganeseLabel,
+    TrendsNutrient.selenium => s.seleniumLabel,
   };
 }
