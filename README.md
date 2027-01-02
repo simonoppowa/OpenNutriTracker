@@ -115,7 +115,7 @@ whether that is losing weight, gaining it, managing a condition, or simply knowi
 - **🏃 Activities:** Log workouts from a categorised activity catalogue or define your own custom activities with direct kcal entry and reusable templates.
 - **💧 Water tracker:** A water chip on the home screen with quick-add increments, an editable goal, and undo for the last entry.
 - **⏱️ Fasting timer:** Optional intermittent-fasting timer with content-warning gate, a home chip showing time remaining, and a completion notification when you reach your window.
-- **✅ Custom trackers:** Count anything else with a tap, under a name and icon of your own. The Diary shows each day's count and times. Off until you enable it in Settings, and it never changes calories, goals or streaks.
+- **✅ Custom trackers:** Count anything else with a tap, under a name and icon of your own. The Diary shows each day's count and times, and Trends charts the count of every day. Off until you enable it in Settings, and it never changes calories, goals or streaks.
 - **⚖️ Weight history:** Capture weight during onboarding and on demand, see the trend on a chart with a dashed line at your target weight, and optionally taper the calorie goal as you approach it.
 - **🎨 Material You + theme picker:** Adopt the system accent colour on Android 12+, or pick from seventeen built-in presets. The app icon adapts to iOS dark and tinted appearances and to Android themed icons.
 - **🔢 kcal or kJ:** Switch the energy unit globally; every diary entry, target, and chart reflects the choice.

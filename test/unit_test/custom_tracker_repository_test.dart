@@ -212,6 +212,95 @@ void main() {
     });
   });
 
+  group('the counts of every day', () {
+    /// By the name of the tracker.
+    Future<Map<String, Map<String, int>>> counts() async => {
+      for (final counts in await getTrackers.getDayCounts())
+        counts.tracker.name: counts.countByDay,
+    };
+
+    setUp(() => config.setConfigCustomTrackersEnabled(true));
+
+    test('name each day with an entry, and no 0 for the others', () async {
+      final tea = await create('Tea');
+      await create('Coffee');
+      for (final day in [8, 10, 10, 10]) {
+        await logAt(tea, DateTime(2026, 6, day, 8));
+      }
+
+      expect(await counts(), {
+        'Tea': {'2026-06-08': 1, '2026-06-10': 3},
+        'Coffee': isEmpty,
+      });
+    });
+
+    test('are empty while the trackers are switched off', () async {
+      await logAt(await create('Tea'), DateTime(2026, 6, 10, 8));
+
+      await config.setConfigCustomTrackersEnabled(false);
+      expect(await getTrackers.getDayCounts(), isEmpty);
+
+      await config.setConfigCustomTrackersEnabled(true);
+      expect(await counts(), {
+        'Tea': {'2026-06-10': 1},
+      });
+    });
+
+    test('follow a rename and lose a deleted tracker', () async {
+      final tea = await create('Tea');
+      final coffee = await create('Coffee');
+      await logAt(tea, DateTime(2026, 6, 10, 8));
+      await logAt(coffee, DateTime(2026, 6, 10, 9));
+
+      await saveTracker.save(
+        name: 'Green tea',
+        icon: CustomTrackerIcon.cup,
+        existing: tea,
+      );
+      await DeleteCustomTrackerUsecase(repository).delete(coffee);
+
+      expect(await counts(), {
+        'Green tea': {'2026-06-10': 1},
+      });
+    });
+
+    test('put an entry on the day the Diary lists it on, with "Day starts '
+        'at" 04:30', () async {
+      await config.setConfigDayStartOffset(4, 30);
+      final tea = await create('Tea');
+      await logAt(tea, DateTime(2026, 6, 10));
+      await logAt(tea, DateTime(2026, 6, 10, 4, 29));
+      await logAt(tea, DateTime(2026, 6, 10, 4, 30));
+
+      expect(await counts(), {
+        'Tea': {'2026-06-09': 2, '2026-06-10': 1},
+      });
+      expect(await timesOn(9), hasLength(2));
+      expect(await timesOn(10), hasLength(1));
+    });
+
+    // Berlin's clock changes; in another zone these are ordinary nights.
+    test('keep every entry of a night with a clock change', () async {
+      await config.setConfigDayStartOffset(4, 0);
+      final tea = await create('Tea');
+      for (final (month, day) in [(3, 29), (10, 25)]) {
+        await logAt(tea, DateTime(2026, month, day, 1, 30));
+        await logAt(tea, DateTime(2026, month, day, 3, 30));
+        await logAt(tea, DateTime(2026, month, day, 4));
+        await logAt(tea, DateTime(2026, month, day, 23, 30));
+      }
+
+      expect(await counts(), {
+        'Tea': {
+          '2026-03-28': 2,
+          '2026-03-29': 2,
+          '2026-10-24': 2,
+          '2026-10-25': 2,
+        },
+      });
+    });
+  });
+
   group('correcting an entry', () {
     test('a time that has not come is refused, now is not', () async {
       final tea = await create('Tea');
@@ -266,6 +355,10 @@ void main() {
       expect(await timesOn(10), ['00:05', '23:55']);
       expect(await timesOn(9), isEmpty);
       expect(await timesOn(11), isEmpty);
+
+      await config.setConfigCustomTrackersEnabled(true);
+      final counts = await getTrackers.getDayCounts();
+      expect(counts.single.countByDay, {'2026-06-10': 2});
     });
 
     test('a corrected one stays on its day and keeps its zone', () async {
@@ -309,10 +402,14 @@ void main() {
     expect((await config.getConfig()).customTrackersEnabled, isNull);
     // The same name is free here.
     await logAt(await create('Tea'), DateTime(2026, 6, 10, 9));
+    expect(await getTrackers.getDayCounts(), isEmpty);
 
     await db.switchProfile('a', '');
     expect(await timesOn(10), ['08:00']);
     expect((await config.getConfig()).customTrackersEnabled, isTrue);
+    expect((await getTrackers.getDayCounts()).single.countByDay, {
+      '2026-06-10': 1,
+    });
 
     await db.deleteProfileBoxes('b');
     await db.switchProfile('b', 'b');

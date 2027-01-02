@@ -338,7 +338,12 @@ Future<void> initLocator({
     ),
   );
   locator.registerLazySingleton(
-    () => DiaryBloc(locator(), locator(), locator()),
+    () => DiaryBloc(
+      locator(),
+      locator(),
+      locator(),
+      getCustomTrackersUsecase: locator(),
+    ),
   );
   locator.registerLazySingleton(
     () => CalendarDayBloc(
@@ -383,6 +388,7 @@ Future<void> initLocator({
       getBodyFatLogUsecase: locator(),
       getNutrientDaysUsecase: GetNutrientDaysUsecase(locator()),
       getLoggedDaysUsecase: locator<GetLoggedDaysUsecase>(),
+      getCustomTrackersUsecase: locator(),
     ),
   );
   locator.registerFactory<RecipeBuilderBloc>(

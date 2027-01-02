@@ -1,8 +1,10 @@
 import 'package:equatable/equatable.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:logging/logging.dart';
+import 'package:opennutritracker/core/domain/entity/custom_tracker_day_entity.dart';
 import 'package:opennutritracker/core/domain/entity/tracked_day_entity.dart';
 import 'package:opennutritracker/core/domain/usecase/get_config_usecase.dart';
+import 'package:opennutritracker/core/domain/usecase/get_custom_trackers_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_intake_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_tracked_day_usecase.dart';
 import 'package:opennutritracker/core/utils/calc/day_boundary_calc.dart';
@@ -19,6 +21,9 @@ class DiaryBloc extends Bloc<DiaryEvent, DiaryState> {
   final GetTrackedDayUsecase _getDayTrackedUsecase;
   final GetConfigUsecase _getConfigUsecase;
   final GetIntakeUsecase _getIntakeUsecase;
+  // Optional only so that tests which build the bloc without it, here and in
+  // open pull requests, keep compiling. The app always passes it.
+  final GetCustomTrackersUsecase? _getCustomTrackersUsecase;
 
   DateTime currentDay = DateTime.now();
 
@@ -29,9 +34,11 @@ class DiaryBloc extends Bloc<DiaryEvent, DiaryState> {
   DiaryBloc(
     this._getDayTrackedUsecase,
     this._getConfigUsecase,
-    this._getIntakeUsecase,
-  )
-      : super(DiaryInitial()) {
+    this._getIntakeUsecase, {
+    GetCustomTrackersUsecase? getCustomTrackersUsecase,
+  })
+      : _getCustomTrackersUsecase = getCustomTrackersUsecase,
+        super(DiaryInitial()) {
     Future<void> loadYear(int load, Emitter<DiaryState> emit) async {
       final config = await _getConfigUsecase.getConfig();
       // Before [currentDay], which the page reads on its own.
@@ -64,6 +71,7 @@ class DiaryBloc extends Bloc<DiaryEvent, DiaryState> {
       final daysWithEntries = await _getIntakeUsecase.getDayKeysWithIntakes(
         config.dayStartOffsetTotalMinutes,
       );
+      final trackerCounts = await _trackerCounts();
 
       if (load != _latestLoad) return;
       emit(DiaryLoadedState(
@@ -73,8 +81,28 @@ class DiaryBloc extends Bloc<DiaryEvent, DiaryState> {
         showMealMacros: showMealMacros,
         showActivityTracking: showActivityTracking,
         showCustomTrackers: config.customTrackersEnabled,
+        trackerCounts: trackerCounts,
       ));
     }
+
+    on<RefreshDiaryTrackersEvent>((event, emit) async {
+      try {
+        final trackerCounts = await _trackerCounts();
+        // A load that is running, or that finished meanwhile, reads them
+        // itself.
+        final loaded = state;
+        if (loaded is DiaryLoadedState) {
+          emit(loaded.withTrackerCounts(trackerCounts));
+        }
+      } catch (error, stackTrace) {
+        // The calendar stays as it is. During a profile switch the boxes
+        // cannot be read, and the load after it reads the new profile's.
+        Logger(
+          'DiaryBloc',
+        ).severe('Refreshing the custom trackers failed', error, stackTrace);
+        Sentry.captureException(error, stackTrace: stackTrace);
+      }
+    });
 
     on<LoadDiaryYearEvent>((event, emit) async {
       final load = ++_latestLoad;
@@ -91,6 +119,9 @@ class DiaryBloc extends Bloc<DiaryEvent, DiaryState> {
       }
     });
   }
+
+  Future<List<CustomTrackerCountsEntity>> _trackerCounts() async =>
+      await _getCustomTrackersUsecase?.getDayCounts() ?? const [];
 
   void updateHomePage() {
     locator<HomeBloc>().add(const LoadItemsEvent());

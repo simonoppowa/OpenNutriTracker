@@ -2,6 +2,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:opennutritracker/core/domain/entity/app_theme_entity.dart';
 import 'package:opennutritracker/core/domain/entity/body_weight_unit_entity.dart';
 import 'package:opennutritracker/core/domain/entity/config_entity.dart';
+import 'package:opennutritracker/core/domain/entity/custom_tracker_day_entity.dart';
+import 'package:opennutritracker/core/domain/entity/custom_tracker_entity.dart';
 import 'package:opennutritracker/core/domain/entity/tracked_day_entity.dart';
 import 'package:opennutritracker/core/domain/entity/user_entity.dart';
 import 'package:opennutritracker/core/domain/entity/user_gender_entity.dart';
@@ -10,6 +12,7 @@ import 'package:opennutritracker/core/domain/entity/user_weight_goal_entity.dart
 import 'package:opennutritracker/core/domain/entity/water_intake_entity.dart';
 import 'package:opennutritracker/core/domain/entity/weight_log_entity.dart';
 import 'package:opennutritracker/core/domain/usecase/get_config_usecase.dart';
+import 'package:opennutritracker/core/domain/usecase/get_custom_trackers_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_tracked_day_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_user_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_water_intake_usecase.dart';
@@ -114,6 +117,14 @@ class _FakeGetWaterIntakeUsecase implements GetWaterIntakeUsecase {
       super.noSuchMethod(invocation);
 }
 
+class _FakeGetCustomTrackersUsecase extends Fake
+    implements GetCustomTrackersUsecase {
+  List<CustomTrackerCountsEntity> result = [];
+
+  @override
+  Future<List<CustomTrackerCountsEntity>> getDayCounts() async => result;
+}
+
 WeightLogEntity _wl(DateTime date, double kg) =>
     WeightLogEntity(date: date, weightKg: kg);
 
@@ -153,15 +164,24 @@ void main() {
     late _FakeGetUserUsecase user;
     late _FakeGetConfigUsecase config;
     late _FakeGetWaterIntakeUsecase water;
+    late _FakeGetCustomTrackersUsecase trackers;
     late TrendsBloc bloc;
 
     setUp(() {
+      trackers = _FakeGetCustomTrackersUsecase();
       trackedDay = _FakeGetTrackedDayUsecase();
       weightLog = _FakeGetWeightLogUsecase();
       user = _FakeGetUserUsecase();
       config = _FakeGetConfigUsecase();
       water = _FakeGetWaterIntakeUsecase();
-      bloc = TrendsBloc(trackedDay, weightLog, user, config, water);
+      bloc = TrendsBloc(
+        trackedDay,
+        weightLog,
+        user,
+        config,
+        water,
+        getCustomTrackersUsecase: trackers,
+      );
     });
 
     tearDown(() async {
@@ -200,6 +220,42 @@ void main() {
         trackedDay.rangeCalls.first.start,
         daysBack(29),
       );
+    });
+
+    test('"All" reaches back to the first entry on a custom tracker (#1304)',
+        () async {
+      CustomTrackerCountsEntity counts(String id, Map<String, int> days) =>
+          CustomTrackerCountsEntity(
+            tracker: CustomTrackerEntity(
+              id: id,
+              name: id,
+              icon: CustomTrackerIcon.cup,
+              createdAt: DateTime(2026),
+            ),
+            countByDay: days,
+          );
+      String key(int back) => DayBoundaryCalc.dayKeyOf(daysBack(back), 0);
+      trackers.result = [
+        counts('tea', {key(3): 1}),
+        counts('coffee', {key(0): 2, key(200): 1}),
+        counts('water', {}),
+      ];
+
+      final all =
+          (await load(const LoadTrendsEvent(rangeDays: 0))).last
+              as TrendsLoaded;
+      expect(all.windowDays, 201);
+      expect(all.customTrackers, trackers.result);
+
+      final week = (await load(const LoadTrendsEvent())).last as TrendsLoaded;
+      expect(week.windowDays, 7);
+
+      trackers.result = [];
+      final without =
+          (await load(const LoadTrendsEvent(rangeDays: 0))).last
+              as TrendsLoaded;
+      expect(without.windowDays, 30);
+      expect(without.customTrackers, isEmpty);
     });
 
     test('RefreshTrendsEvent before the first load does nothing', () async {

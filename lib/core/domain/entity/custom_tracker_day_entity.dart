@@ -30,3 +30,20 @@ class CustomTrackerDayEntity extends Equatable {
   @override
   List<Object?> get props => [tracker, events];
 }
+
+/// A custom tracker with how often it was logged on each day.
+class CustomTrackerCountsEntity extends Equatable {
+  final CustomTrackerEntity tracker;
+
+  /// By `DayBoundaryCalc.dayKeyOf`. A day without an entry is not in the map
+  /// rather than 0: nobody knows whether anything happened on it.
+  final Map<String, int> countByDay;
+
+  const CustomTrackerCountsEntity({
+    required this.tracker,
+    required this.countByDay,
+  });
+
+  @override
+  List<Object?> get props => [tracker, countByDay];
+}

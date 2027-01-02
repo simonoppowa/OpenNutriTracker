@@ -1,6 +1,8 @@
 // The figures that a Trends tile and the card on its page both show. Both
 // read them from here, so they cannot differ.
 
+import 'dart:math';
+
 import 'package:opennutritracker/core/domain/entity/tracked_day_entity.dart';
 import 'package:opennutritracker/core/utils/calc/calendar_day_calc.dart';
 import 'package:opennutritracker/core/utils/calc/day_boundary_calc.dart';
@@ -97,5 +99,28 @@ NutrientWindow nutrientWindow(
     average: known.isEmpty
         ? null
         : known.reduce((a, b) => a + b) / known.length,
+  );
+}
+
+/// How often one custom tracker was logged on each day of the window ending
+/// [today] (#1304). [countByDay] is by [DayBoundaryCalc.dayKeyOf]. [most] is
+/// the highest count of a day, 0 without any entry.
+({List<DateTime> window, List<int> counts, int loggedDays, int total, int most})
+trackerWindow(
+  Map<String, int> countByDay, {
+  required DateTime today,
+  required int windowDays,
+}) {
+  // One key per calendar day, as on the calorie card (#1224).
+  final window = CalendarDayCalc.daysEnding(today, windowDays);
+  final counts = [
+    for (final day in window) countByDay[DayBoundaryCalc.dayKeyOf(day, 0)] ?? 0,
+  ];
+  return (
+    window: window,
+    counts: counts,
+    loggedDays: counts.where((count) => count > 0).length,
+    total: counts.fold(0, (a, b) => a + b),
+    most: counts.fold(0, max),
   );
 }

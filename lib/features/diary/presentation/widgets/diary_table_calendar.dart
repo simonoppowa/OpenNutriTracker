@@ -21,6 +21,9 @@ class DiaryTableCalendar extends StatefulWidget {
   /// marked: a row can outlive its day's entries, kept for its goals.
   final Set<String> daysWithEntries;
 
+  /// The keys of the days with an entry on a custom tracker (#1304).
+  final Set<String> daysWithTrackerEntries;
+
   const DiaryTableCalendar({
     super.key,
     required this.onDateSelected,
@@ -30,7 +33,12 @@ class DiaryTableCalendar extends StatefulWidget {
     required this.selectedDate,
     required this.trackedDaysMap,
     required this.daysWithEntries,
+    this.daysWithTrackerEntries = const {},
   });
+
+  /// The mark of the day [dayKey] for its custom tracker entries.
+  @visibleForTesting
+  static Key trackerMarkerKey(String dayKey) => ValueKey('tracker-$dayKey');
 
   @override
   State<DiaryTableCalendar> createState() => _DiaryTableCalendarState();
@@ -163,24 +171,47 @@ class _DiaryTableCalendarState extends State<DiaryTableCalendar> {
               // that keeps its goals (#1440). Asked of the entries, not the
               // row's totals: a zero-calorie entry still counts as logged,
               // and a deleted entry can leave a rounding residue behind.
-              if (trackedDay != null && widget.daysWithEntries.contains(key)) {
-                return Container(
-                  margin: const EdgeInsets.only(top: 10),
-                  padding: const EdgeInsets.all(1),
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    // The rating colour says over or under the calorie
-                    // goal; hidden, a logged day is only a logged day.
-                    color: showsEnergyAndMacros(context)
-                        ? trackedDay.getCalendarDayRatingColor(context)
-                        : palette.textMuted,
-                  ),
-                  width: 5.0,
-                  height: 5.0,
-                );
-              } else {
-                return const SizedBox();
+              final rating =
+                  trackedDay != null && widget.daysWithEntries.contains(key)
+                  ? Container(
+                      margin: const EdgeInsets.only(top: 10),
+                      padding: const EdgeInsets.all(1),
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        // The rating colour says over or under the calorie
+                        // goal; hidden, a logged day is only a logged day.
+                        color: showsEnergyAndMacros(context)
+                            ? trackedDay.getCalendarDayRatingColor(context)
+                            : palette.textMuted,
+                      ),
+                      width: 5.0,
+                      height: 5.0,
+                    )
+                  : null;
+              if (!widget.daysWithTrackerEntries.contains(key)) {
+                return rating ?? const SizedBox();
               }
+              return Row(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  if (rating != null) ...[rating, const SizedBox(width: 3)],
+                  // An open ring in grey: the filled dot beside it rates the
+                  // day, and this says only that something was logged.
+                  Semantics(
+                    label: S.of(context).customTrackersLabel,
+                    child: Container(
+                      key: DiaryTableCalendar.trackerMarkerKey(key),
+                      width: 6,
+                      height: 6,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        border: Border.all(color: palette.textMuted, width: 1.5),
+                      ),
+                    ),
+                  ),
+                ],
+              );
             },
           ),
         ),

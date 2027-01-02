@@ -1,6 +1,7 @@
 import 'package:collection/collection.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
+import 'package:opennutritracker/core/domain/entity/custom_tracker_day_entity.dart';
 import 'package:opennutritracker/core/domain/entity/tracked_day_entity.dart';
 import 'package:opennutritracker/core/domain/entity/trends_chart.dart';
 import 'package:opennutritracker/core/presentation/widgets/app_card.dart';
@@ -15,6 +16,7 @@ import 'package:opennutritracker/features/trends/domain/entity/trends_nutrient.d
 import 'package:opennutritracker/features/trends/presentation/bloc/trends_bloc.dart';
 import 'package:opennutritracker/features/trends/presentation/trends_overview_calc.dart';
 import 'package:opennutritracker/features/trends/presentation/widgets/body_fat_card.dart';
+import 'package:opennutritracker/features/trends/presentation/widgets/custom_tracker_trend_card.dart';
 import 'package:opennutritracker/features/trends/presentation/widgets/nutrient_trend_card.dart';
 import 'package:opennutritracker/features/trends/presentation/widgets/period_balance_card.dart';
 import 'package:opennutritracker/features/trends/presentation/widgets/trends_loaded_builder.dart';
@@ -31,6 +33,9 @@ class TrendsOverview extends StatelessWidget {
   /// Null while calories and macros are hidden (#1312).
   final Widget? streak;
   final ValueNotifier<TrendsNutrient?> pickedNutrient;
+
+  /// The picked custom tracker's id, which a rename keeps.
+  final ValueNotifier<String?> pickedTrackerId;
   final TrendsCardBuilder caloriesCard;
   final TrendsCardBuilder macrosCard;
   final TrendsCardBuilder waterCard;
@@ -41,6 +46,7 @@ class TrendsOverview extends StatelessWidget {
     required this.state,
     required this.streak,
     required this.pickedNutrient,
+    required this.pickedTrackerId,
     required this.caloriesCard,
     required this.macrosCard,
     required this.waterCard,
@@ -167,6 +173,24 @@ class TrendsOverview extends StatelessWidget {
           ),
           child: _BodyFatHeadline(state: state),
         ),
+      // Not in the order either: the setting that sorts the tiles would name
+      // it to people who never switched the trackers on (#1304).
+      if (state.customTrackers.isNotEmpty)
+        TrendsTile(
+          id: 'trends-tile-custom-trackers',
+          title: s.customTrackersLabel,
+          page: _customTrackersPage,
+          child: ValueListenableBuilder(
+            valueListenable: pickedTrackerId,
+            builder: (context, pickedId, _) => _CustomTrackerHeadline(
+              state: state,
+              shown: CustomTrackerTrendCard.shownOf(
+                state.customTrackers,
+                pickedId,
+              ),
+            ),
+          ),
+        ),
     ];
   }
 
@@ -213,6 +237,26 @@ class TrendsOverview extends StatelessWidget {
         nutrients: nutrients,
         picked: picked,
         onPicked: (nutrient) => pickedNutrient.value = nutrient,
+        today: state.logicalToday,
+        windowDays: state.windowDays,
+        palette: palette,
+      ),
+    );
+  }
+
+  Widget _customTrackersPage(
+    BuildContext context,
+    TrendsLoaded state,
+    AppPalette palette,
+  ) {
+    // The last one can go behind an open page, with a profile switch.
+    if (state.customTrackers.isEmpty) return const SizedBox.shrink();
+    return ValueListenableBuilder(
+      valueListenable: pickedTrackerId,
+      builder: (context, pickedId, _) => CustomTrackerTrendCard(
+        trackers: state.customTrackers,
+        pickedId: pickedId,
+        onPicked: (id) => pickedTrackerId.value = id,
         today: state.logicalToday,
         windowDays: state.windowDays,
         palette: palette,
@@ -409,6 +453,32 @@ class _NutrientHeadline extends StatelessWidget {
           : average == null
           ? s.trendsNutrientNoValue
           : s.trendsPeriodBasedOnDays(totals.daysWithValue),
+    );
+  }
+}
+
+/// The custom trackers tile's picked tracker: its entries in the range, and on
+/// how many days. Without an entry it shows a dash, not a 0 (#1304).
+class _CustomTrackerHeadline extends StatelessWidget {
+  final TrendsLoaded state;
+  final CustomTrackerCountsEntity shown;
+
+  const _CustomTrackerHeadline({required this.state, required this.shown});
+
+  @override
+  Widget build(BuildContext context) {
+    final s = S.of(context);
+    final (:window, counts: _, :loggedDays, :total, :most) = trackerWindow(
+      shown.countByDay,
+      today: state.logicalToday,
+      windowDays: state.windowDays,
+    );
+    return TrendsTileValue(
+      label: shown.tracker.name,
+      value: loggedDays == 0 ? '–' : s.customTrackerEntryCountLabel(total),
+      caption: loggedDays == 0
+          ? s.customTrackerPeriodEmptyLabel
+          : s.customTrackerChartSummary(loggedDays, window.length, most),
     );
   }
 }

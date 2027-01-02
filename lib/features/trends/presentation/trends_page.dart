@@ -40,6 +40,7 @@ class _TrendsPageState extends State<TrendsPage> {
   // pokes it with LoadTrendsEvent when the body-weight unit changes.
   final TrendsBloc _trendsBloc = locator<TrendsBloc>();
   final _pickedNutrient = ValueNotifier<TrendsNutrient?>(null);
+  final _pickedTrackerId = ValueNotifier<String?>(null);
 
   @override
   void initState() {
@@ -50,6 +51,7 @@ class _TrendsPageState extends State<TrendsPage> {
   @override
   void dispose() {
     _pickedNutrient.dispose();
+    _pickedTrackerId.dispose();
     super.dispose();
   }
 
@@ -57,7 +59,10 @@ class _TrendsPageState extends State<TrendsPage> {
   Widget build(BuildContext context) {
     return BlocProvider<TrendsBloc>.value(
       value: _trendsBloc,
-      child: _TrendsView(pickedNutrient: _pickedNutrient),
+      child: _TrendsView(
+        pickedNutrient: _pickedNutrient,
+        pickedTrackerId: _pickedTrackerId,
+      ),
     );
   }
 }
@@ -67,7 +72,13 @@ class _TrendsView extends StatelessWidget {
   /// so the tile follows the pick and the page opens on it again.
   final ValueNotifier<TrendsNutrient?> pickedNutrient;
 
-  const _TrendsView({required this.pickedNutrient});
+  /// The id of the custom tracker picked on its page, kept the same way.
+  final ValueNotifier<String?> pickedTrackerId;
+
+  const _TrendsView({
+    required this.pickedNutrient,
+    required this.pickedTrackerId,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -75,6 +86,7 @@ class _TrendsView extends StatelessWidget {
       builder: (context, state, palette) => TrendsOverview(
         state: state,
         pickedNutrient: pickedNutrient,
+        pickedTrackerId: pickedTrackerId,
         // The streak counts days on track with the calorie goal.
         streak: showsEnergyAndMacros(context)
             ? _StreakCard(

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
@@ -56,6 +57,7 @@ import 'package:opennutritracker/features/diary/diary_page.dart';
 import 'package:opennutritracker/features/diary/presentation/bloc/calendar_day_bloc.dart';
 import 'package:opennutritracker/features/diary/presentation/bloc/diary_bloc.dart';
 import 'package:opennutritracker/features/diary/presentation/widgets/day_info_widget.dart';
+import 'package:opennutritracker/features/diary/presentation/widgets/diary_table_calendar.dart';
 import 'package:opennutritracker/features/home/presentation/bloc/home_bloc.dart';
 import 'package:opennutritracker/features/meal_detail/presentation/bloc/meal_detail_bloc.dart';
 import 'package:opennutritracker/generated/l10n.dart';
@@ -95,6 +97,19 @@ class _FakeHomeBloc extends Fake implements HomeBloc {
 
 class _FakeUpdateActivity extends Fake implements UpdateUserActivityUsecase {}
 
+/// Can hold a delete back, as a slow disk would.
+class _TrackerRepository extends CustomTrackerRepository {
+  _TrackerRepository(super.dataSource);
+
+  Completer<void>? heldDelete;
+
+  @override
+  Future<void> deleteEvent(String id) async {
+    await heldDelete?.future;
+    await super.deleteEvent(id);
+  }
+}
+
 class _SingleProfile implements GetProfilesUsecase {
   static final _profile = ProfileEntity(
     id: 'p1',
@@ -118,7 +133,7 @@ void main() {
   var boxTag = 0;
 
   late Box<TrackedDayDBO> trackedDayBox;
-  late CustomTrackerRepository trackers;
+  late _TrackerRepository trackers;
   late ConfigDataSource config;
   late FakeHiveDBProvider db;
 
@@ -156,7 +171,7 @@ void main() {
       TrackedDayDBO(day: today, calorieGoal: 2000, caloriesTracked: 500),
     );
 
-    trackers = CustomTrackerRepository(CustomTrackerDataSource(db));
+    trackers = _TrackerRepository(CustomTrackerDataSource(db));
     final configRepository = ConfigRepository(config);
     final intakes = IntakeRepository(IntakeDataSource(db));
     final activities = UserActivityRepository(UserActivityDataSource(db));
@@ -171,7 +186,12 @@ void main() {
     final getTrackers = GetCustomTrackersUsecase(trackers, configRepository);
     locator
       ..registerSingleton<DiaryBloc>(
-        DiaryBloc(getTrackedDay, getConfig, getIntake),
+        DiaryBloc(
+          getTrackedDay,
+          getConfig,
+          getIntake,
+          getCustomTrackersUsecase: getTrackers,
+        ),
       )
       ..registerSingleton<CalendarDayBloc>(
         CalendarDayBloc(
@@ -280,6 +300,10 @@ void main() {
 
   final section = find.byType(CustomTrackerDaySection);
 
+  /// The calendar's mark for the entries of [day].
+  Finder markOf(DateTime day) =>
+      find.byKey(DiaryTableCalendar.trackerMarkerKey(day.toParsedDay()));
+
   testWidgets('switched off, the Diary shows nothing of them and keeps what '
       'was logged', (tester) async {
     await setUpDiary(enabled: false);
@@ -288,6 +312,7 @@ void main() {
 
     expect(find.byType(DayInfoWidget), findsOneWidget);
     expect(section, findsNothing);
+    expect(markOf(today), findsNothing);
     expect(find.text('Tea'), findsNothing);
     expect(storedTimes(), [now]);
   });
@@ -409,6 +434,72 @@ void main() {
     expect(find.text('8:00 AM'), findsOneWidget);
     expect(find.text('9:00 AM'), findsNothing);
     expect(find.byTooltip(l10nEn.customTrackerLogLabel('Tea')), findsNothing);
+  });
+
+  testWidgets('the calendar marks a day from its first entry to its last, '
+      'and the Diary does not reload for it', (tester) async {
+    await setUpDiary();
+    await store('Tea');
+    await pumpDiary(tester);
+    expect(markOf(today), findsNothing);
+
+    final states = <DiaryState>[];
+    final subscription = locator<DiaryBloc>().stream.listen(states.add);
+    addTearDown(subscription.cancel);
+    final log = find.byTooltip(l10nEn.customTrackerLogLabel('Tea'));
+
+    await tap(tester, log);
+    expect(markOf(today), findsOneWidget);
+    await tap(tester, log);
+    // Trends reloads with each new state of the Diary, so the second entry of
+    // a day has to make one too.
+    expect(states, [isA<DiaryLoadedState>(), isA<DiaryLoadedState>()]);
+    expect((states.last as DiaryLoadedState).trackerCounts.single.countByDay, {
+      today.toParsedDay(): 2,
+    });
+
+    for (var left = 1; left >= 0; left--) {
+      await tap(tester, find.text('2:05 PM').first);
+      await tap(tester, find.text(l10nEn.dialogDeleteLabel));
+      expect(markOf(today), left == 0 ? findsNothing : findsOneWidget);
+    }
+  });
+
+  testWidgets('dismissing the dialog while an entry is being deleted leaves '
+      'no mark behind', (tester) async {
+    await setUpDiary();
+    await store('Tea', [now]);
+    await pumpDiary(tester);
+    await tap(tester, find.text('2:05 PM'));
+
+    final write = trackers.heldDelete = Completer<void>();
+    await tester.tap(find.text(l10nEn.dialogDeleteLabel));
+    await tap(tester, find.text(l10nEn.dialogCancelLabel));
+    expect(find.byType(AlertDialog), findsNothing);
+    expect(markOf(today), findsOneWidget);
+    write.complete();
+    await settle(tester);
+
+    expect(section, findsOneWidget);
+    expect(storedTimes(), isEmpty);
+    expect(markOf(today), findsNothing);
+  });
+
+  testWidgets('deleting the tracker takes its marks from the calendar', (
+    tester,
+  ) async {
+    await setUpDiary();
+    await store('Tea', [now]);
+    await pumpDiary(tester);
+    expect(markOf(today), findsOneWidget);
+
+    await tap(tester, find.byTooltip(l10nEn.manageCustomTrackersLabel));
+    await tap(tester, find.byIcon(Icons.delete_outline));
+    await tap(tester, find.text(l10nEn.dialogDeleteLabel));
+    await tester.pageBack();
+    await settle(tester);
+
+    expect(markOf(today), findsNothing);
   });
 
   testWidgets('a tap after midnight moves the Diary on to the new day', (

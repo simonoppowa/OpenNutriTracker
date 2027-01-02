@@ -3354,6 +3354,30 @@
   "customTrackerEntryTimeLabel": "Time",
   "customTrackerEntryFutureLabel": "This time has not come yet.",
   "customTrackerSaveErrorLabel": "Could not save. Try again.",
+  "customTrackerChartSummary": "{total, plural, one{Entries on {days} of {total} day. Most on one day: {most}.} other{Entries on {days} of {total} days. Most on one day: {most}.}}",
+  "@customTrackerChartSummary": {
+    "description": "Trends, under the chart that shows how often a custom tracker was logged on each day. total is the length of the period in days, days how many of them have an entry, most the highest number of entries on one of them.",
+    "placeholders": {
+      "days": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      },
+      "most": {
+        "type": "int"
+      }
+    }
+  },
+  "customTrackerChartGapNote": "A gap means nothing was logged that day, not that nothing happened.",
+  "@customTrackerChartGapNote": {
+    "description": "Trends, under customTrackerChartSummary, when at least one day of the period has no entry. A gap is a day without a bar in the chart."
+  },
+  "customTrackerNothingLoggedLabel": "Nothing logged",
+  "@customTrackerNothingLoggedLabel": {
+    "description": "Trends, for a day without an entry on a custom tracker, after its date. Not '0 entries': the app cannot know that nothing happened."
+  },
+  "customTrackerPeriodEmptyLabel": "Nothing logged in this period.",
   "customTrackerIconStar": "Star",
   "customTrackerIconCup": "Cup",
   "customTrackerIconPill": "Pill",

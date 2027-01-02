@@ -3,14 +3,18 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:opennutritracker/core/domain/entity/tracked_day_entity.dart';
+import 'package:opennutritracker/core/styles/app_palette.dart';
+import 'package:opennutritracker/core/utils/energy_macros_visibility.dart';
 import 'package:opennutritracker/features/diary/presentation/widgets/diary_table_calendar.dart';
 import 'package:opennutritracker/generated/l10n.dart';
+import 'package:provider/provider.dart';
 
 Widget _app({
   double textScale = 1.0,
   Locale locale = const Locale('en'),
   Map<String, TrackedDayEntity> trackedDaysMap = const {},
   Set<String> daysWithEntries = const {},
+  Set<String> daysWithTrackerEntries = const {},
 }) =>
     MediaQuery(
       data: MediaQueryData(textScaler: TextScaler.linear(textScale)),
@@ -32,6 +36,7 @@ Widget _app({
             selectedDate: DateTime(2026, 8, 24),
             trackedDaysMap: trackedDaysMap,
             daysWithEntries: daysWithEntries,
+            daysWithTrackerEntries: daysWithTrackerEntries,
           ),
         ),
       ),
@@ -146,6 +151,67 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(markers, findsOneWidget);
+  });
+
+  testWidgets('custom tracker entries have a mark of their own (#1304)',
+      (tester) async {
+    final semantics = tester.ensureSemantics();
+    await tester.pumpWidget(_app(
+      trackedDaysMap: {'2026-08-20': row(20, 1800), '2026-08-21': row(21, 900)},
+      daysWithEntries: {'2026-08-20', '2026-08-21'},
+      // The 5th has nothing else logged on it.
+      daysWithTrackerEntries: {'2026-08-05', '2026-08-20'},
+    ));
+    await tester.pumpAndSettle();
+
+    Finder mark(int day) => find.byKey(
+      DiaryTableCalendar.trackerMarkerKey(
+        '2026-08-${'$day'.padLeft(2, '0')}',
+      ),
+    );
+    expect(markers, findsNWidgets(2));
+    expect(mark(5), findsOneWidget);
+    expect(mark(20), findsOneWidget);
+    expect(mark(21), findsNothing);
+
+    // Beside the rating, not over it.
+    final rating = tester.getRect(
+      find.descendant(
+        of: find.ancestor(of: mark(20), matching: find.byType(Row)).first,
+        matching: markers,
+      ),
+    );
+    expect(rating.overlaps(tester.getRect(mark(20))), isFalse);
+
+    // Read out with the day it is on.
+    String label(int day) =>
+        tester.getSemantics(find.text('$day').first).label;
+    expect(label(5), contains('Custom trackers'));
+    expect(label(21), isNot(contains('Custom trackers')));
+    semantics.dispose();
+  });
+
+  testWidgets('beside a tracker mark too, hidden calories give no rating '
+      'colour (#1312)', (tester) async {
+    Future<Color?> colour({required bool shown}) async {
+      await tester.pumpWidget(
+        ChangeNotifierProvider(
+          key: ValueKey(shown),
+          create: (_) => EnergyMacrosVisibilityProvider(shown: shown),
+          child: _app(
+            trackedDaysMap: {'2026-08-20': row(20, 9000)},
+            daysWithEntries: {'2026-08-20'},
+            daysWithTrackerEntries: {'2026-08-20'},
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final dot = tester.widget<Container>(markers).decoration;
+      return (dot! as BoxDecoration).color;
+    }
+
+    expect(await colour(shown: false), AppPalette.light.textMuted);
+    expect(await colour(shown: true), isNot(AppPalette.light.textMuted));
   });
 
   testWidgets('a rounding residue on an emptied day leaves no marker',
