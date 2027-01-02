@@ -434,7 +434,7 @@
   "importActivitySuccessLabel": "S'ha importat l'entrenament",
   "importCustomFoodDataDescription": "Importeu els vostres àpats des d'un fitxer CSV o enganxant-hi JSON. Baixeu un exemple per veure el format esperat i els camps obligatoris.",
   "importCustomFoodDataLabel": "Importa dades d'àpats personalitzats",
-  "importMealConfirmContent": "Aquests elements s'afegiran a «{mealType}».",
+  "importMealConfirmContent": "Aquests aliments s'afegiran a «{mealType}».",
   "@importMealConfirmContent": {
     "placeholders": {
       "mealType": {
@@ -1620,7 +1620,7 @@
     "description": "Note under a model in the AI settings: it costs less than the first (recommended) model. A price fact only, no claim about quality."
   },
   "aiAssistNoKeyForProviderLabel": "No hi ha cap clau desada per a aquest proveïdor.",
-  "aiAssistKeyFieldLabel": "Clau de l'API de {provider}",
+  "aiAssistKeyFieldLabel": "Clau de l'API ({provider})",
   "@aiAssistKeyFieldLabel": {
     "placeholders": {
       "provider": {
