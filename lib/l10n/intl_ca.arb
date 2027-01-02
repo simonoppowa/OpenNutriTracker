@@ -1702,7 +1702,7 @@
   "logTrayEditAmountLabel": "Canvia la quantitat",
   "logTrayAddedLabel": "S'ha afegit a la llista",
   "logTrayLogFailedLabel": "No s'han pogut registrar aquests aliments. Torneu-ho a provar.",
-  "healthSyncAutoImportLabel": "Importa automàticament els entrenaments de {platform}",
+  "healthSyncAutoImportLabel": "Importa automàticament els entrenaments desats a {platform}",
   "@healthSyncAutoImportLabel": {
     "placeholders": {
       "platform": {
@@ -1754,7 +1754,7 @@
       }
     }
   },
-  "healthSyncDisclosureTitle": "Voleu importar entrenaments de {platform}?",
+  "healthSyncDisclosureTitle": "Voleu importar els entrenaments desats a {platform}?",
   "@healthSyncDisclosureTitle": {
     "placeholders": {
       "platform": {
@@ -1762,7 +1762,7 @@
       }
     }
   },
-  "healthSyncDisclosureBody": "OpenNutriTracker llegirà de {platform} els entrenaments que hàgiu acabat: el tipus, quan es van fer, quant van durar i l'energia que indiquen.\n\nEls entrenaments s'afegeixen al vostre diari com a activitats que podeu editar o suprimir, i l'energia que indiquen augmenta l'objectiu de calories d'aquell dia en la proporció que trieu.",
+  "healthSyncDisclosureBody": "OpenNutriTracker llegirà els entrenaments acabats que tingueu a {platform}: el tipus, quan es van fer, quant van durar i l'energia que indiquen.\n\nEls entrenaments s'afegeixen al vostre diari com a activitats que podeu editar o suprimir, i l'energia que indiquen augmenta l'objectiu de calories d'aquell dia en la proporció que trieu.",
   "@healthSyncDisclosureBody": {
     "placeholders": {
       "platform": {
@@ -3434,7 +3434,7 @@
       }
     }
   },
-  "healthSyncEntriesRemainLabel": "No s'han pogut eliminar de {platform} els àpats i l'aigua exportats des d'aquest perfil. Els podeu suprimir allà.",
+  "healthSyncEntriesRemainLabel": "Els àpats i l'aigua exportats des d'aquest perfil no s'han pogut eliminar i continuen a {platform}. Els podeu suprimir allà.",
   "@healthSyncEntriesRemainLabel": {
     "placeholders": {
       "platform": {
@@ -3458,7 +3458,7 @@
       }
     }
   },
-  "healthSyncExportDisclosureFooter": "Per a això no es llegeix res de {platform}, i l'exportació no envia res enlloc més. Un cop escrites, les entrades les conserva {platform}: les aplicacions a què permeteu llegir-hi dades de nutrició les poden veure, i {platform} les pot incloure a la seva pròpia còpia de seguretat o sincronització.\n\nPodeu desactivar-ho en qualsevol moment, i en fer-ho s'atura qualsevol escriptura posterior. Les entrades ja escrites es queden a {platform} fins que les suprimiu allà, o fins que restabliu o suprimiu aquest perfil aquí.",
+  "healthSyncExportDisclosureFooter": "Per a això no es llegeix res del que hi ha a {platform}, i l'exportació no envia res enlloc més. Un cop escrites, les entrades les conserva {platform}: les aplicacions a què permeteu llegir-hi dades de nutrició les poden veure, i {platform} les pot incloure a la seva pròpia còpia de seguretat o sincronització.\n\nPodeu desactivar-ho en qualsevol moment, i en fer-ho s'atura qualsevol escriptura posterior. Les entrades ja escrites es queden a {platform} fins que les suprimiu allà, o fins que restabliu o suprimiu aquest perfil aquí.",
   "@healthSyncExportDisclosureFooter": {
     "placeholders": {
       "platform": {
