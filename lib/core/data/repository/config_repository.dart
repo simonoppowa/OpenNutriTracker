@@ -5,6 +5,7 @@ import 'package:opennutritracker/core/domain/entity/app_theme_entity.dart';
 import 'package:opennutritracker/core/domain/entity/body_weight_unit_entity.dart';
 import 'package:opennutritracker/core/domain/entity/config_entity.dart';
 import 'package:opennutritracker/core/domain/entity/energy_equation_entity.dart';
+import 'package:opennutritracker/core/domain/entity/intake_type_entity.dart';
 import 'package:opennutritracker/core/domain/entity/trends_chart.dart';
 import 'package:opennutritracker/core/utils/energy_unit.dart';
 
@@ -231,11 +232,15 @@ class ConfigRepository {
     await _configDataSource.setConfigMealKcalSharesPct(shares);
   }
 
-  Future<void> setConfigExtraMeals(List<String> names) =>
-      _configDataSource.setConfigExtraMeals(names);
+  /// See [ConfigDataSource.setConfigMeals].
+  Future<void> setConfigMeals(
+    List<IntakeTypeEntity> meals, {
+    Map<String, String> renames = const {},
+  }) => _configDataSource.setConfigMeals(meals, renames: renames);
 
-  Future<void> addConfigExtraMeals(List<String> names) =>
-      _configDataSource.addConfigExtraMeals(names);
+  /// See [ConfigDataSource.addConfigMeals].
+  Future<void> addConfigMeals(List<IntakeTypeEntity> meals) =>
+      _configDataSource.addConfigMeals(meals);
 
   Future<String?> getCustomMealFormMode() async {
     return await _configDataSource.getCustomMealFormMode();

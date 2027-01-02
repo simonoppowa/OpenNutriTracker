@@ -17,6 +17,7 @@ import 'package:opennutritracker/features/recipes/presentation/widgets/ingredien
 import 'package:opennutritracker/features/recipes/presentation/widgets/keep_portions.dart';
 import 'package:opennutritracker/features/recipes/presentation/widgets/recipe_nutrition_summary.dart';
 import 'package:opennutritracker/features/recipes/util/missing_recipe_values.dart';
+import 'package:opennutritracker/features/add_meal/presentation/add_meal_type.dart';
 import 'package:opennutritracker/generated/l10n.dart';
 
 class RecipeDetailArguments {
@@ -285,7 +286,7 @@ class _RecipeDetailScreenState extends State<RecipeDetailScreen> {
     if (!context.mounted) return;
     final intakeType = await _pickIntakeType(
       context,
-      config?.extraMeals ?? const [],
+      config?.meals ?? IntakeTypeEntity.values,
     );
     if (intakeType == null || !context.mounted) return;
     Navigator.of(context).pushNamed(
@@ -301,15 +302,18 @@ class _RecipeDetailScreenState extends State<RecipeDetailScreen> {
 
   Future<IntakeTypeEntity?> _pickIntakeType(
     BuildContext context,
-    List<String> extraMeals,
+    List<IntakeTypeEntity> meals,
   ) {
-    final s = S.of(context);
+    final extraMeals = [
+      for (final type in meals)
+        if (type.isExtra) type,
+    ];
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final palette = isDark ? AppPalette.dark : AppPalette.light;
     return showModalBottomSheet<IntakeTypeEntity>(
       context: context,
       builder: (ctx) {
-        Widget tile(IntakeTypeEntity type, String label) {
+        Widget tile(IntakeTypeEntity type) {
           final accent = Theme.of(ctx).colorScheme.primary;
           return ListTile(
             leading: Container(
@@ -322,7 +326,7 @@ class _RecipeDetailScreenState extends State<RecipeDetailScreen> {
               child: Icon(type.getIconData(), color: accent, size: 22),
             ),
             title: Text(
-              label,
+              AddMealType(type).getTypeName(ctx),
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: Theme.of(ctx).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w600),
@@ -346,15 +350,15 @@ class _RecipeDetailScreenState extends State<RecipeDetailScreen> {
                   ),
                 ),
                 const SizedBox(height: Dimens.spacing8),
-                tile(IntakeTypeEntity.breakfast, s.breakfastLabel),
-                tile(IntakeTypeEntity.lunch, s.lunchLabel),
-                tile(IntakeTypeEntity.dinner, s.dinnerLabel),
-                tile(IntakeTypeEntity.snack, s.snackLabel),
-                for (final (index, name) in extraMeals.indexed)
-                  Semantics(
-                    identifier: 'recipe-log-extra-meal-${index + 1}',
-                    child: tile(IntakeTypeEntity.extra(name), name),
-                  ),
+                for (final type in meals)
+                  if (type.isExtra)
+                    Semantics(
+                      identifier:
+                          'recipe-log-extra-meal-${extraMeals.indexOf(type) + 1}',
+                      child: tile(type),
+                    )
+                  else
+                    tile(type),
               ],
             ),
           ),

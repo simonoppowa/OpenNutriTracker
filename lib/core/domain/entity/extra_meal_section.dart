@@ -4,14 +4,12 @@ import 'package:opennutritracker/core/domain/entity/intake_type_entity.dart';
 import 'package:opennutritracker/core/utils/extra_meal_name.dart';
 
 /// One extra meal (#1562) and its entries on one day, as Home and the Diary
-/// list it below the four usual meals.
+/// list it.
 class ExtraMealSection extends Equatable {
   final IntakeTypeEntity type;
   final List<IntakeEntity> intakes;
 
   const ExtraMealSection(this.type, this.intakes);
-
-  String get name => type.extraMeal!;
 
   /// A section for every meal in [configured], in that order, empty or not,
   /// then one for each other extra meal [dayIntakes] has entries in.
@@ -36,6 +34,13 @@ class ExtraMealSection extends Equatable {
     ];
   }
 
+  /// The meals to list on a day: [meals], and after them each other meal
+  /// with one of [sections], which [build] made.
+  static List<IntakeTypeEntity> mealsOfDay(
+    List<IntakeTypeEntity> meals,
+    List<ExtraMealSection> sections,
+  ) => {...meals, for (final section in sections) section.type}.toList();
+
   @override
-  List<Object?> get props => [type, name, intakes];
+  List<Object?> get props => [type, intakes];
 }

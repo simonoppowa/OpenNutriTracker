@@ -1189,7 +1189,7 @@ void main() {
             title: 'Supper',
             listIcon: Icons.restaurant_rounded,
             addMealType: supper,
-            extraMealTypes: [supper, brunch],
+            mealTypes: [brunch, ...AddMealType.values, supper],
             intakeList: lunch,
             usesImperialUnits: false,
             onDeleteIntakeCallback: (_, _) {},
@@ -1207,6 +1207,10 @@ void main() {
         find.descendant(of: dialog, matching: find.text(l10nEn.snackLabel)),
         findsOneWidget,
       );
+      double top(String meal) => tester
+          .getTopLeft(find.descendant(of: dialog, matching: find.text(meal)))
+          .dy;
+      expect(top('Brunch'), lessThan(top(l10nEn.breakfastLabel)));
       await tester.tap(find.text('Brunch'));
       await tester.pumpAndSettle();
 

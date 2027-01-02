@@ -18,6 +18,7 @@ import 'package:opennutritracker/features/add_meal/presentation/add_meal_type.da
 import 'package:opennutritracker/features/diary/presentation/widgets/day_info_widget.dart';
 import 'package:opennutritracker/features/home/presentation/bloc/home_bloc.dart';
 import 'package:opennutritracker/features/meal_detail/presentation/bloc/meal_detail_bloc.dart';
+import 'package:opennutritracker/features/home/presentation/widgets/intake_vertical_list.dart';
 import 'package:opennutritracker/generated/l10n.dart';
 import 'package:provider/provider.dart';
 import '../../../../helpers/test_l10n.dart';
@@ -91,6 +92,7 @@ Future<void> _pumpOmadDay(
   void Function(IntakeEntity intake)? onCopyIntake,
   void Function(IntakeEntity intake, AddMealType? meal)? onCopyIntakeTo,
   List<ExtraMealSection> extraMeals = const [],
+  List<IntakeTypeEntity> meals = IntakeTypeEntity.values,
   // A past day unless a test says otherwise.
   DateTime? currentDay,
   TrackedDayEntity? trackedDay,
@@ -135,6 +137,7 @@ Future<void> _pumpOmadDay(
               }
             },
             extraMeals: extraMeals,
+            meals: meals,
             onCopyActivity: (_, _) {},
             onCopyActivities: (_) {},
             breakfastSharePct: 0,
@@ -435,6 +438,55 @@ void main() {
 
       expect(find.text(long), findsOneWidget);
       expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('the sections and the copy dialog follow the order of the '
+        'meals, with one that is off the list last', (tester) async {
+      tallScreen(tester);
+      final early = IntakeTypeEntity.extra('Early');
+      await _pumpOmadDay(
+        tester,
+        breakfastIntake: [_intake(IntakeTypeEntity.breakfast, 'Egg')],
+        extraMeals: [
+          section('Early'),
+          section('Removed', [
+            _intake(IntakeTypeEntity.extra('Removed'), 'Toast'),
+          ]),
+        ],
+        meals: [
+          IntakeTypeEntity.breakfast,
+          early,
+          ...IntakeTypeEntity.values.skip(1),
+        ],
+      );
+      // Lunch and snack are at 0 % and empty, so they are hidden.
+      expect(
+        tester
+            .widgetList<IntakeVerticalList>(find.byType(IntakeVerticalList))
+            .map((list) => list.title),
+        [l10nEn.breakfastLabel, 'Early', l10nEn.dinnerLabel, 'Removed'],
+      );
+
+      await tester.tap(menuOf(l10nEn.dinnerLabel).first);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(l10nEn.dialogCopyLabel));
+      await tester.pumpAndSettle();
+      expect(
+        tester
+            .widget<DropdownButton<AddMealType>>(
+              find.byType(DropdownButton<AddMealType>),
+            )
+            .items!
+            .map((item) => (item.child as Text).data),
+        [
+          l10nEn.breakfastLabel,
+          'Early',
+          l10nEn.lunchLabel,
+          l10nEn.dinnerLabel,
+          l10nEn.snackLabel,
+          'Removed',
+        ],
+      );
     });
 
     testWidgets('a meal can be copied into an extra meal', (tester) async {

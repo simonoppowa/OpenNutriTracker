@@ -519,7 +519,7 @@ class ImportDataUsecase {
         );
         await _restoreUserGoalSettings(goalSettings);
         if (goalSettings.extraMeals.isNotEmpty) {
-          await _configRepository.addConfigExtraMeals(goalSettings.extraMeals);
+          await _configRepository.addConfigMeals(goalSettings.meals);
         }
       }
       // Last: a restore that fails takes the archive's rows for not stored.

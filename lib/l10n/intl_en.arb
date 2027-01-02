@@ -861,7 +861,7 @@
   },
   "trendsChartOrderMoveUp": "Move {chart} up",
   "@trendsChartOrderMoveUp": {
-    "description": "Tooltip and screen reader label of the up arrow beside a chart in Settings, Trends chart order. {chart} is the chart's heading, such as Weight.",
+    "description": "Tooltip and screen reader label of the up arrow beside a chart in Settings, Trends chart order. {chart} is the chart's heading, such as Weight. Also used beside an extra meal in Settings, Extra meals; {chart} is then the name of the meal.",
     "placeholders": {
       "chart": {
         "type": "String"
@@ -879,7 +879,7 @@
   },
   "trendsChartOrderPosition": "{chart}, {position} of {count}",
   "@trendsChartOrderPosition": {
-    "description": "Read by a screen reader only: a chart's heading and its place in the order, such as Weight, 1 of 4.",
+    "description": "Read by a screen reader only: a chart's heading and its place in the order, such as Weight, 1 of 4. Also used for an extra meal and its place among the meals.",
     "placeholders": {
       "chart": {
         "type": "String"
@@ -2027,6 +2027,21 @@
   "@settingsExtraMealsRemoveLabel": {
     "description": "Tooltip and screen reader label of the delete button beside an extra meal in Settings.",
     "placeholders": {"name": {"type": "String"}}
+  },
+  "settingsExtraMealsOptionsLabel": "Options for {name}",
+  "@settingsExtraMealsOptionsLabel": {
+    "description": "Tooltip and screen reader label of the menu beside an extra meal in Settings. It holds Rename and Remove.",
+    "placeholders": {"name": {"type": "String"}}
+  },
+  "settingsExtraMealsRenameLabel": "Rename {name}",
+  "@settingsExtraMealsRenameLabel": {
+    "description": "Menu item beside an extra meal in Settings, and the title of the dialog it opens.",
+    "placeholders": {"name": {"type": "String"}}
+  },
+  "settingsExtraMealsRenameHint": "The foods already logged in this meal stay in it, on all days.",
+  "settingsExtraMealsInDiaryError": "Your diary has foods in a meal with this name that you removed. Choose another name.",
+  "@settingsExtraMealsInDiaryError": {
+    "description": "Shown when an extra meal is renamed to a name that foods of a removed extra meal still have. Renaming would mix the foods of both meals."
   },
   "settingsPerMealKcalShareBreakfast": "Breakfast",
   "settingsPerMealKcalShareDescription": "Split your daily kcal goal across breakfast, lunch, dinner, and snacks. The shares must add up to 100%.",

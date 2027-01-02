@@ -237,6 +237,7 @@ void main() {
     bool entriesToday = false,
     List<IntakeEntity> Function(DateTime day)? moreEntries,
     Set<String> undeletable = const {},
+    List<IntakeTypeEntity>? meals,
   }) async {
     final tag = boxTag++;
     final configBox = await Hive.openBox<ConfigDBO>(
@@ -267,6 +268,7 @@ void main() {
     );
     final configDataSource = ConfigDataSource(db);
     await configDataSource.initializeConfig();
+    if (meals != null) await configDataSource.setConfigMeals(meals);
 
     final now = DateTime.now();
     today = DateTime(now.year, now.month, now.day);
@@ -766,6 +768,44 @@ void main() {
       expect(find.text(l10nEn.diaryEntriesDeletedSnackbar(2)), findsOneWidget);
       expect(find.byType(DiarySelectionBar), findsNothing);
       expect(find.byType(Checkbox), findsNothing);
+    });
+
+    testWidgets('an entry of an extra meal is selected and deleted like the '
+        'others (#1562)', (tester) async {
+      await setUpDiary(
+        yesterdayHasRow: true,
+        meals: [IntakeTypeEntity.extra('Supper'), ...IntakeTypeEntity.values],
+        moreEntries: (day) => [
+          IntakeEntity(
+            id: 'soup',
+            unit: 'g',
+            amount: 50,
+            type: IntakeTypeEntity.extra('Supper'),
+            meal: _mealNamed('Soup'),
+            dateTime: day,
+          ),
+        ],
+      );
+      await openYesterday(tester);
+      await trackedDayBox.put(
+        yesterday.toParsedDay(),
+        _row(yesterday, goal: 2150, kcal: 300),
+      );
+
+      expect(
+        tester.getTopLeft(find.text('Supper')).dy,
+        lessThan(tester.getTopLeft(find.text(l10nEn.breakfastLabel)).dy),
+        reason: 'in the order of the settings',
+      );
+
+      await startSelecting(tester);
+      await tapText(tester, 'Soup');
+      expect(find.text(l10nEn.selectionCountLabel(1)), findsOneWidget);
+      await confirmDelete(tester);
+
+      expect(storedIds(), isNot(contains('soup')));
+      expect(rowOf(yesterday)!.caloriesTracked, 200);
+      expect(find.byType(DiarySelectionBar), findsNothing);
     });
 
     testWidgets('one that fails keeps the others going and stays selected', (

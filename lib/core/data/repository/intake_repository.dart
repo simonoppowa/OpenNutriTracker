@@ -47,6 +47,16 @@ class IntakeRepository {
     return await _intakeDataSource.getAllIntakes();
   }
 
+  /// See [IntakeDataSource.getExtraMealNames].
+  Future<List<String>> getExtraMealNames() =>
+      _intakeDataSource.getExtraMealNames();
+
+  /// See [IntakeDataSource.renameExtraMeals].
+  Future<void> renameExtraMeals(
+    Map<String, String> renames, {
+    required Future<void> Function() andThen,
+  }) => _intakeDataSource.renameExtraMeals(renames, andThen: andThen);
+
   /// See [IntakeDataSource.moveIntake].
   Future<bool> moveIntake(String intakeId, IntakeTypeEntity type) =>
       _intakeDataSource.moveIntake(

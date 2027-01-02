@@ -165,10 +165,14 @@ class EatPreparedFoodDialog extends StatefulWidget {
   final PreparedFoodEntity food;
   final IntakeTypeEntity initialType;
 
+  /// The meals to choose from, in the user's order (#1562).
+  final List<IntakeTypeEntity> meals;
+
   const EatPreparedFoodDialog({
     super.key,
     required this.food,
     required this.initialType,
+    required this.meals,
   });
 
   @override
@@ -249,7 +253,7 @@ class _EatPreparedFoodDialogState extends State<EatPreparedFoodDialog> {
                 itemHeight: null,
                 initialValue: _type,
                 items: [
-                  for (final type in AddMealType.values)
+                  for (final type in widget.meals.map(AddMealType.new))
                     DropdownMenuItem(
                       value: type,
                       child: Text(

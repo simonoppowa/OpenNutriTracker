@@ -40,8 +40,9 @@ has one line per meal of a day, not per food.
   calories, or too few or too many cells. If no date can be read, the file is
   refused. So is one with a quotation mark that is never closed, or with an
   entry inside quotation marks: the end of a note cannot be told there.
-- **Meals** with MyFitnessPal's own names go to the matching meal. The user
-  chooses for any other name.
+- **Meals** go to the extra meal of the same name if the user has one, else
+  MyFitnessPal's own names go to the matching usual meal. The user chooses for
+  any other name, and can change each choice before importing.
 - **Days that have entries are skipped**, so a second import adds nothing.
   Entries get an id made from their line. A day that holds only a part of the
   file (an import was stopped, or an entry was deleted) is filled up only if

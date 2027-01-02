@@ -46,6 +46,7 @@ import 'package:opennutritracker/core/domain/usecase/get_water_intake_usecase.da
 import 'package:opennutritracker/core/domain/usecase/import_workouts_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/update_intake_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/update_user_activity_usecase.dart';
+import 'package:opennutritracker/core/presentation/widgets/copy_to_meal_dialog.dart';
 import 'package:opennutritracker/core/utils/energy_unit_provider.dart';
 import 'package:opennutritracker/core/utils/extensions.dart';
 import 'package:opennutritracker/core/utils/locator.dart';
@@ -63,6 +64,7 @@ import 'package:opennutritracker/features/diary/presentation/bloc/diary_bloc.dar
 import 'package:opennutritracker/features/fasting/presentation/bloc/fasting_bloc.dart';
 import 'package:opennutritracker/features/home/home_page.dart';
 import 'package:opennutritracker/features/home/presentation/bloc/home_bloc.dart';
+import 'package:opennutritracker/features/home/presentation/widgets/dashboard_widget.dart';
 import 'package:opennutritracker/features/home/presentation/widgets/intake_vertical_list.dart';
 import 'package:opennutritracker/features/meal_detail/presentation/bloc/meal_detail_bloc.dart';
 import 'package:opennutritracker/generated/l10n.dart';
@@ -72,6 +74,7 @@ import '../../fixture/user_entity_fixtures.dart';
 import '../../helpers/fake_hive_db_provider.dart';
 import '../../helpers/fake_kept_barcodes.dart';
 import '../../helpers/hive_test_setup.dart';
+import '../../helpers/meals.dart';
 import '../../helpers/no_health_export.dart';
 import '../../helpers/test_l10n.dart';
 
@@ -359,12 +362,15 @@ void main() {
       'day, and leaves the four targets as they were', () async {
     final before = await loadHome();
     final supper = IntakeTypeEntity.extra('Supper');
-    await config.setConfigExtraMeals(['Second breakfast', 'Supper']);
+    await config.setConfigMeals(mealsWith(['Second breakfast', 'Supper']));
     await log('Apple', IntakeTypeEntity.snack);
     await log('Toast', supper, grams: '150');
 
     final state = await loadHome();
-    expect(state.extraMeals.map((m) => m.name), ['Second breakfast', 'Supper']);
+    expect(state.extraMeals.map((m) => m.type.extraMeal), [
+      'Second breakfast',
+      'Supper',
+    ]);
     expect(state.extraMeals.first.intakes, isEmpty);
     expect(state.extraMeals.last.intakes.single.meal.name, 'Toast');
     expect(state.snackIntakeList.map((i) => i.meal.name), ['Apple']);
@@ -384,14 +390,27 @@ void main() {
     expect(day.extraMeals, state.extraMeals);
   });
 
+  test('a change of the order alone reaches Home and the Diary', () async {
+    final supper = IntakeTypeEntity.extra('Supper');
+    await config.setConfigMeals(mealsWith(['Supper']));
+    expect((await loadHome()).meals.last, supper);
+    expect((await loadDiary()).meals.last, supper);
+
+    final moved = [supper, ...mealsWith([])];
+    await config.setConfigMeals(moved);
+
+    expect((await loadHome()).meals, moved);
+    expect((await loadDiary()).meals, moved);
+  });
+
   test('taking a meal off the list keeps the day that has entries in it, '
       'until the last one is deleted', () async {
-    await config.setConfigExtraMeals(['Supper']);
+    await config.setConfigMeals(mealsWith(['Supper']));
     await log('Toast', IntakeTypeEntity.extra('Supper'));
-    await config.setConfigExtraMeals([]);
+    await config.setConfigMeals(mealsWith([]));
 
     var state = await loadHome();
-    expect(state.extraMeals.single.name, 'Supper');
+    expect(state.extraMeals.single.type.extraMeal, 'Supper');
     expect(state.totalKcalSupplied, 200);
 
     await home.deleteIntakeItem(state.extraMeals.single.intakes.single);
@@ -414,7 +433,7 @@ void main() {
   });
 
   test('the sort order of an extra meal is its own', () async {
-    await config.setConfigExtraMeals(['snack']);
+    await config.setConfigMeals(mealsWith(['snack']));
     await diary.setDiarySortPreference(IntakeTypeEntity.extra('snack').key, 1);
 
     expect((await loadDiary()).diarySortPreferences, {'extra:snack': 1});
@@ -426,7 +445,7 @@ void main() {
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     await tester.runAsync(() async {
-      await config.setConfigExtraMeals(['Supper']);
+      await config.setConfigMeals(mealsWith(['Supper']));
       await log('Toast', IntakeTypeEntity.snack);
       await loadHome();
     });
@@ -489,14 +508,22 @@ void main() {
     expect(today().caloriesTracked, 200);
   });
 
-  testWidgets('Home shows the extra meals below Snack, with a plus of their '
-      'own and no target', (tester) async {
+  testWidgets('Home shows the extra meals in their place, with a plus of '
+      'their own and no target', (tester) async {
     tester.view.physicalSize = const Size(800, 4000);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     await tester.runAsync(() async {
-      await config.setConfigExtraMeals(['Second breakfast', 'Supper']);
+      final usual = mealsWith([]);
+      await config.setConfigMeals([
+        usual.first,
+        IntakeTypeEntity.extra('Second breakfast'),
+        ...usual.skip(1),
+      ]);
+      // Off the list, but with an entry today.
       await log('Toast', IntakeTypeEntity.extra('Supper'));
+      await log('Soup', IntakeTypeEntity.lunch);
+      await log('Apple', IntakeTypeEntity.extra('Second breakfast'));
       await loadHome();
     });
 
@@ -513,8 +540,17 @@ void main() {
     await tester.pump();
 
     double top(String title) => tester.getTopLeft(find.text(title)).dy;
-    expect(top('Second breakfast'), greaterThan(top(l10nEn.snackLabel)));
-    expect(top('Supper'), greaterThan(top('Second breakfast')));
+    expect(
+      [
+        l10nEn.breakfastLabel,
+        'Second breakfast',
+        l10nEn.lunchLabel,
+        l10nEn.dinnerLabel,
+        l10nEn.snackLabel,
+        'Supper',
+      ].map(top),
+      isSorted<num>(),
+    );
     expect(find.text('Toast'), findsOneWidget);
     expect(find.text('0 / 200 kcal'), findsOneWidget, reason: 'snack');
     expect(find.textContaining('200 kcal'), findsWidgets);
@@ -523,5 +559,40 @@ void main() {
       findsOneWidget,
     );
     expect(find.text(l10nEn.homeFirstMealHint), findsNothing);
+
+    // The foods behind a macro (#1266) name their meals in the same order.
+    expect(
+      tester
+          .widget<DashboardWidget>(find.byType(DashboardWidget))
+          .intakes
+          .map((intake) => intake.meal.name),
+      ['Apple', 'Soup', 'Toast'],
+    );
+
+    // "Copy to other meal" (#842) offers them in the same order.
+    await tester.tap(find.byTooltip(l10nEn.sectionOptionsLabel('Supper')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(l10nEn.copyToOtherMealLabel));
+    await tester.pumpAndSettle();
+    expect(
+      tester
+          .widgetList<Text>(
+            find.descendant(
+              of: find.descendant(
+                of: find.byType(CopyToMealDialog),
+                matching: find.byType(ListTile),
+              ),
+              matching: find.byType(Text),
+            ),
+          )
+          .map((text) => text.data),
+      [
+        l10nEn.breakfastLabel,
+        'Second breakfast',
+        l10nEn.lunchLabel,
+        l10nEn.dinnerLabel,
+        l10nEn.snackLabel,
+      ],
+    );
   });
 }

@@ -41,7 +41,9 @@ import 'package:opennutritracker/core/data/repository/tracked_day_repository.dar
 import 'package:opennutritracker/core/data/repository/user_activity_repository.dart';
 import 'package:opennutritracker/core/data/repository/user_repository.dart';
 import 'package:opennutritracker/core/data/repository/weight_log_repository.dart';
+import 'package:opennutritracker/core/domain/entity/config_entity.dart';
 import 'package:opennutritracker/core/domain/entity/energy_equation_entity.dart';
+import 'package:opennutritracker/core/domain/entity/intake_type_entity.dart';
 import 'package:opennutritracker/core/domain/usecase/add_config_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/add_tracked_day_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_config_usecase.dart';
@@ -70,6 +72,7 @@ import 'package:plugin_platform_interface/plugin_platform_interface.dart';
 
 import '../helpers/fake_hive_db_provider.dart';
 import '../helpers/hive_test_setup.dart';
+import '../helpers/meals.dart';
 
 class _FakePathProvider extends PathProviderPlatform
     with MockPlatformInterfaceMixin {
@@ -470,7 +473,7 @@ void main() {
 
     test('a JSON backup restores the list and the entries, also those of a '
         'meal that is off the list', () async {
-      await config.setConfigExtraMeals(['Second breakfast', 'Supper']);
+      await config.setConfigMeals(mealsWith(['Second breakfast', 'Supper']));
       await intakeBox.addAll([
         logged('listed', extraMeal: 'Supper'),
         logged('removed', extraMeal: 'Brunch'),
@@ -495,8 +498,174 @@ void main() {
       ]);
     });
 
+    group('order and names', () {
+      final usual = mealsWith([]);
+      final early = IntakeTypeEntity.extra('Second breakfast');
+      final supper = IntakeTypeEntity.extra('Supper');
+      final ordered = [usual.first, early, ...usual.skip(1), supper];
+
+      Future<List<IntakeTypeEntity>> meals() async =>
+          ConfigEntity.fromConfigDBO(await config.getConfig()).meals;
+
+      Future<void> startFresh() async {
+        await intakeBox.clear();
+        await profileConfigBox.clear();
+        await config.initializeConfig();
+      }
+
+      test('a fresh profile gets the order of the backup', () async {
+        await config.setConfigMeals(ordered);
+        await intakeBox.add(logged('early', extraMeal: 'Second breakfast'));
+        writeArchive(await export(ExportFormat.json));
+        await startFresh();
+
+        expect(await importJson(), isTrue);
+        expect(await importJson(), isTrue);
+
+        expect(await meals(), ordered);
+        expect(mealById(), {'early': 'Second breakfast'});
+      });
+
+      test('a profile with meals of its own keeps their order and gets the '
+          'others in their place', () async {
+        await config.setConfigMeals(ordered);
+        writeArchive(await export(ExportFormat.json));
+        await startFresh();
+        final tea = IntakeTypeEntity.extra('Tea');
+        await config.setConfigMeals([
+          supper,
+          ...usual.take(2),
+          tea,
+          ...usual.skip(2),
+        ]);
+
+        expect(await importJson(), isTrue);
+
+        expect(await meals(), [
+          supper,
+          usual.first,
+          early,
+          usual[1],
+          tea,
+          ...usual.skip(2),
+        ]);
+      });
+
+      test('a CSV backup has no order: the meals on the device stay as they '
+          'are', () async {
+        await config.setConfigMeals(ordered);
+        await intakeBox.add(logged('early', extraMeal: 'Second breakfast'));
+        writeArchive(await export(ExportFormat.csv));
+        await intakeBox.clear();
+        expect(await importer.importDataCsv(), isTrue);
+        expect(await meals(), ordered);
+
+        await startFresh();
+        expect(await importer.importDataCsv(), isTrue);
+        expect(await meals(), usual);
+        expect(mealById(), {'early': 'Second breakfast'});
+      });
+
+      test('a backup from before a rename brings the old name back, without '
+          'a second copy of the entry', () async {
+        await config.setConfigMeals(ordered);
+        await intakeBox.add(logged('late', extraMeal: 'Supper'));
+        writeArchive(await export(ExportFormat.json));
+        await config.setConfigMeals(
+          [...ordered.take(5), IntakeTypeEntity.extra('Night')],
+          renames: {'supper': 'Night'},
+        );
+        await intakeBox.clear();
+        await intakeBox.add(logged('late', extraMeal: 'Night'));
+
+        expect(await importJson(), isTrue);
+
+        expect(mealById(), {'late': 'Supper'});
+        expect(intakeBox.length, 1);
+        expect((await config.getConfig()).extraMeals, [
+          'Second breakfast',
+          'Night',
+          'Supper',
+        ]);
+      });
+
+      test('an order that fits other meals is completed', () async {
+        writeZip({
+          ExportImportBloc.goalSettingsJsonFileName: jsonEncode({
+            ..._goalsJson(),
+            'extraMeals': ['Supper', 'Second breakfast'],
+            'mealOrder': [
+              'breakfast',
+              'extra:Second  Breakfast',
+              'extra:gone',
+              'elevenses',
+              'dinner',
+            ],
+          }),
+        });
+
+        expect(await importJson(), isTrue);
+
+        expect(await meals(), ordered);
+      });
+
+      test('the backup mentions the order only when there is one', () async {
+        Future<Map<String, dynamic>> exported() async =>
+            jsonDecode(
+                  utf8.decode(
+                    (await export(ExportFormat.json))
+                            .findFile(
+                              ExportImportBloc.goalSettingsJsonFileName,
+                            )!
+                            .content
+                        as List<int>,
+                  ),
+                )
+                as Map<String, dynamic>;
+
+        await config.setConfigMeals(mealsWith(['Supper']));
+        expect(await exported(), isNot(contains('mealOrder')));
+
+        await config.setConfigMeals(ordered);
+        expect((await exported())['mealOrder'], [
+          'breakfast',
+          'extra:second breakfast',
+          'lunch',
+          'dinner',
+          'snack',
+          'extra:supper',
+        ]);
+      });
+
+      for (final bad in <Object>[
+        'lunch',
+        [1],
+        {'lunch': 1},
+      ]) {
+        test('an order that is not a list of names ($bad) rejects the zip '
+            'before anything changes', () async {
+          await config.setConfigMeals(ordered);
+          writeZip({
+            ExportImportBloc.userIntakeJsonFileName: jsonEncode([
+              logged('new').toJson(),
+            ]),
+            ExportImportBloc.goalSettingsJsonFileName: jsonEncode({
+              ..._goalsJson(),
+              'extraMeals': ['Tea'],
+              'mealOrder': bad,
+            }),
+          });
+
+          await expectLater(importJson(), throwsA(isA<ExportImportFailure>()));
+
+          expect(intakeBox.isEmpty, isTrue);
+          expect(await meals(), ordered);
+        });
+      }
+    });
+
     test('a CSV backup restores the entries in their meals', () async {
-      await config.setConfigExtraMeals(['Supper']);
+      await config.setConfigMeals(mealsWith(['Supper']));
       await intakeBox.addAll([
         logged('listed', extraMeal: 'Supper'),
         logged('snack'),
@@ -554,7 +723,7 @@ void main() {
     test(
       'a restore adds to the list on the device and removes nothing',
       () async {
-        await config.setConfigExtraMeals(['Brunch', 'Supper']);
+        await config.setConfigMeals(mealsWith(['Brunch', 'Supper']));
         writeZip({
           ExportImportBloc.goalSettingsJsonFileName: jsonEncode(_goalsJson()),
         });
@@ -583,7 +752,7 @@ void main() {
     ]) {
       test('a list that is not one of names ($bad) rejects the zip before '
           'anything changes', () async {
-        await config.setConfigExtraMeals(['Brunch']);
+        await config.setConfigMeals(mealsWith(['Brunch']));
         final before = await goals();
         writeZip({
           ExportImportBloc.userIntakeJsonFileName: jsonEncode([

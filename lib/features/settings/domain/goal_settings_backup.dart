@@ -3,6 +3,8 @@ import 'package:opennutritracker/core/data/dbo/user_dbo.dart';
 import 'package:opennutritracker/core/domain/entity/config_entity.dart';
 import 'package:opennutritracker/core/domain/entity/energy_equation_entity.dart';
 import 'package:opennutritracker/core/utils/calc/macro_calc.dart';
+import 'package:opennutritracker/core/domain/entity/intake_type_entity.dart';
+import 'package:opennutritracker/core/domain/entity/meal_order.dart';
 import 'package:opennutritracker/core/domain/entity/nutrient_goal_keys.dart';
 import 'package:opennutritracker/core/utils/bounds/ranges_const.dart';
 import 'package:opennutritracker/core/utils/extra_meal_name.dart';
@@ -28,7 +30,8 @@ import 'package:opennutritracker/core/utils/extra_meal_name.dart';
 /// [weeklyWeightGoal] and [caloriesTaperEnabled], where it means the backup
 /// does not carry the setting and the device keeps its own. [extraMeals] is
 /// an exception too: a restore only adds to that list, so a backup without
-/// it takes no meal away.
+/// it takes no meal away. The order goes with it: a meal the restore adds
+/// takes its place from [mealOrder], and the meals on the device stay put.
 class GoalSettingsBackup {
   /// Bumped only for a change an older reader would misread. A reader
   /// that meets a newer version skips the file rather than guess.
@@ -77,6 +80,11 @@ class GoalSettingsBackup {
   final int? dailyWaterGoalMl;
   final List<String> extraMeals;
 
+  /// The stored order of all meals, as in `ConfigEntity.mealOrder`; null for
+  /// the four usual ones and then [extraMeals]. An older build ignores the
+  /// key and lists the extra meals last, so it came without a version bump.
+  final List<String>? mealOrder;
+
   /// #642: whether the gram goals below are in effect. Null or false means
   /// the macro split applies. An older build ignores these four keys and
   /// restores the split, which is why they came without a version bump.
@@ -115,6 +123,7 @@ class GoalSettingsBackup {
     this.nutrientGoals,
     this.weekdayKcalTargets,
     this.extraMeals = const [],
+    this.mealOrder,
   });
 
   /// The goals stored in [config] and [user], with any value [fromJson]
@@ -152,6 +161,10 @@ class GoalSettingsBackup {
         null;
     final pace = user?.weeklyWeightGoalKg;
     final nutrients = config.userNutrientGoals;
+    final meals = MealOrder.resolve(
+      config.mealOrder,
+      config.extraMeals ?? const [],
+    );
     final weekdayTargets = ConfigEntity.validWeekdayKcalTargets(
       config.weekdayKcalTargets,
     );
@@ -185,7 +198,8 @@ class GoalSettingsBackup {
           ? null
           : NutrientGoalKeys.sanitise(nutrients),
       weekdayKcalTargets: weekdayTargets.isEmpty ? null : weekdayTargets,
-      extraMeals: ExtraMealName.cleanAll(config.extraMeals ?? const []),
+      extraMeals: MealOrder.namesOf(meals),
+      mealOrder: MealOrder.toStored(meals),
     );
   }
 
@@ -227,7 +241,10 @@ class GoalSettingsBackup {
     final pace = _optionalDouble(json, _weeklyWeightGoalKey);
     final nutrients = _optionalNutrientGoals(json, 'nutrientGoals');
     final weekdayTargets = _optionalWeekdayTargets(json, 'weekdayKcalTargets');
-    final extraMeals = _extraMeals(json, 'extraMeals');
+    final extraMeals = ExtraMealName.cleanAll(
+      _optionalStrings(json, 'extraMeals') ?? const [],
+    );
+    final mealOrder = _optionalStrings(json, 'mealOrder');
 
     final error =
         _kcalAdjustmentError(kcal) ??
@@ -263,6 +280,7 @@ class GoalSettingsBackup {
       nutrientGoals: nutrients,
       weekdayKcalTargets: weekdayTargets,
       extraMeals: extraMeals,
+      mealOrder: mealOrder,
     );
   }
 
@@ -288,7 +306,11 @@ class GoalSettingsBackup {
       (weekday, kcal) => MapEntry('$weekday', kcal),
     ),
     if (extraMeals.isNotEmpty) 'extraMeals': extraMeals,
+    'mealOrder': ?mealOrder,
   };
+
+  /// All meals of the backup, in its order.
+  List<IntakeTypeEntity> get meals => MealOrder.resolve(mealOrder, extraMeals);
 
   static bool _boolOrFalse(Map<String, dynamic> json, String key) {
     final value = json[key];
@@ -341,13 +363,13 @@ class GoalSettingsBackup {
     return value;
   }
 
-  static List<String> _extraMeals(Map<String, dynamic> json, String key) {
+  static List<String>? _optionalStrings(Map<String, dynamic> json, String key) {
     final value = json[key];
-    if (value == null) return const [];
+    if (value == null) return null;
     if (value is! List || value.any((name) => name is! String)) {
       throw FormatException('$key must be a list of meal names, got $value');
     }
-    return ExtraMealName.cleanAll(value.cast<String>());
+    return value.cast<String>();
   }
 
   static Map<String, int>? _optionalShares(

@@ -7,7 +7,6 @@ import 'package:opennutritracker/core/data/repository/intake_repository.dart';
 import 'package:opennutritracker/core/domain/entity/config_entity.dart';
 import 'package:opennutritracker/core/domain/entity/extra_meal_section.dart';
 import 'package:opennutritracker/core/domain/entity/intake_entity.dart';
-import 'package:opennutritracker/core/domain/entity/intake_type_entity.dart';
 import 'package:opennutritracker/core/domain/usecase/get_config_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/hide_recent_meal_usecase.dart';
 import 'package:opennutritracker/core/presentation/widgets/copy_dialog.dart';
@@ -719,9 +718,11 @@ class _AddMealScreenState extends State<AddMealScreen> {
                       // A provider timeout or rate limit doesn't fail the
                       // bloc: the use case falls back to local matches and
                       // flags the gap on the loaded state instead.
-                      final productsFailed = ps is ProductsFailedState ||
+                      final productsFailed =
+                          ps is ProductsFailedState ||
                           (ps is ProductsLoadedState && ps.remoteSourceFailed);
-                      final foodFailed = fs is FoodFailedState ||
+                      final foodFailed =
+                          fs is FoodFailedState ||
                           (fs is FoodLoadedState && fs.remoteSourceFailed);
                       final VoidCallback retryFailed =
                           productsFailed && foodFailed
@@ -764,8 +765,7 @@ class _AddMealScreenState extends State<AddMealScreen> {
                           // which would overflow and push Retry off screen.
                           return SingleChildScrollView(
                             child: ErrorDialog(
-                              errorText:
-                                  S.of(context).errorFetchingProductData,
+                              errorText: S.of(context).errorFetchingProductData,
                               onRefreshPressed:
                                   _onAllSourcesRefreshButtonPressed,
                               retryIdentifier: 'search-all-retry',
@@ -936,7 +936,8 @@ class _AddMealScreenState extends State<AddMealScreen> {
                       container: true,
                       child: ListView.builder(
                         itemCount:
-                          state.food.length + (state.remoteSourceEmpty ? 1 : 0),
+                            state.food.length +
+                            (state.remoteSourceEmpty ? 1 : 0),
                         itemBuilder: (context, index) {
                           if (index == state.food.length) {
                             return const NoResultsWidget();
@@ -1488,10 +1489,7 @@ class _AddMealScreenState extends State<AddMealScreen> {
         builder: (_) => CopyDialog(
           initialValue: _mealType,
           destinationDay: today,
-          extraMealTypes: [
-            for (final name in config.extraMeals)
-              AddMealType(IntakeTypeEntity.extra(name)),
-          ],
+          mealTypes: [for (final meal in config.meals) AddMealType(meal)],
         ),
       );
       if (destination == null || !mounted) return;
@@ -1504,8 +1502,7 @@ class _AddMealScreenState extends State<AddMealScreen> {
     }
   }
 
-  /// What was logged on [day] by meal, the extra meals (#1562) after the four
-  /// usual ones.
+  /// What was logged on [day] by meal, in the user's order (#1562).
   Future<Map<AddMealType, List<IntakeEntity>>> _intakesOf(
     DateTime day,
     ConfigEntity config,
@@ -1519,15 +1516,19 @@ class _AddMealScreenState extends State<AddMealScreen> {
         dayStartOffsetMinutes: config.dayStartOffsetMinutes,
       ),
     );
+    final extraMealIntakes = {
+      for (final meal in extraMeals) meal.type: meal.intakes,
+    };
     return {
-      for (final type in AddMealType.values)
-        type: await repository.getIntakeByDateAndType(
-          type.getIntakeType(),
-          day,
-          dayStartOffsetHours: config.dayStartOffsetHours,
-          dayStartOffsetMinutes: config.dayStartOffsetMinutes,
-        ),
-      for (final meal in extraMeals) AddMealType(meal.type): meal.intakes,
+      for (final type in ExtraMealSection.mealsOfDay(config.meals, extraMeals))
+        AddMealType(type):
+            extraMealIntakes[type] ??
+            await repository.getIntakeByDateAndType(
+              type,
+              day,
+              dayStartOffsetHours: config.dayStartOffsetHours,
+              dayStartOffsetMinutes: config.dayStartOffsetMinutes,
+            ),
     };
   }
 
@@ -1547,9 +1548,7 @@ class _AddMealScreenState extends State<AddMealScreen> {
         day,
         startedOn: startedOn,
       );
-      report(
-        stored ? s.infoAddedIntakeLabel : s.infoIntakeProfileChangedLabel,
-      );
+      report(stored ? s.infoAddedIntakeLabel : s.infoIntakeProfileChangedLabel);
     } catch (error, stackTrace) {
       _log.severe('Copying the foods of yesterday failed', error, stackTrace);
       // Some of the copies are still there.

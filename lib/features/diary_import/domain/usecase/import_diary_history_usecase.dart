@@ -56,6 +56,10 @@ class ImportDiaryHistoryUsecase {
     this._getMacroGoalUsecase,
   );
 
+  /// The meals an entry can go to, in the user's order (#1562).
+  Future<List<IntakeTypeEntity>> getMeals() async =>
+      (await _configRepository.getConfig()).meals;
+
   /// Compares [entries] with what is logged now.
   Future<DiaryImportPlan> plan(List<MfpMealEntry> entries) async {
     final offset =

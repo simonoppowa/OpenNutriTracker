@@ -29,6 +29,12 @@ class KeptBarcodeRepository {
 
   Future<void> remove(int id) => _dataSource.remove(id);
 
+  /// See [KeptBarcodeDataSource.renameExtraMeals].
+  Future<void> renameExtraMeals(
+    Map<String, String> renames, {
+    required Future<void> Function() andThen,
+  }) => _dataSource.renameExtraMeals(renames, andThen: andThen);
+
   /// Oldest first.
   List<KeptBarcodeEntity> getAll() => [
     for (final MapEntry(:key, :value) in _dataSource.getAll().entries)

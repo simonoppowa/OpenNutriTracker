@@ -4,6 +4,8 @@ import 'package:opennutritracker/core/domain/entity/app_theme_entity.dart';
 import 'package:opennutritracker/core/domain/entity/body_weight_unit_entity.dart';
 import 'package:opennutritracker/core/domain/entity/calories_profile_entity.dart';
 import 'package:opennutritracker/core/domain/entity/energy_equation_entity.dart';
+import 'package:opennutritracker/core/domain/entity/intake_type_entity.dart';
+import 'package:opennutritracker/core/domain/entity/meal_order.dart';
 import 'package:opennutritracker/core/domain/entity/nutrient_goal_keys.dart';
 import 'package:opennutritracker/core/domain/entity/trends_chart.dart';
 import 'package:opennutritracker/core/domain/entity/user_gender_entity.dart';
@@ -78,6 +80,10 @@ class ConfigEntity extends Equatable {
   /// The meals the user added next to the four usual ones (#1562), in the
   /// order they are listed. Empty, the default, means none.
   final List<String> extraMeals;
+
+  /// The stored order of the meals, or null for the four usual ones and then
+  /// [extraMeals]. Use [meals].
+  final List<String>? mealOrder;
   final Map<String, int>? diarySortPreferences;
   // #160 follow-up: per-nutrient show/hide overrides for the daily panel.
   // Keys are nutrient identifiers (see `DailyNutrientPanel.nutrientKeys`),
@@ -349,10 +355,15 @@ class ConfigEntity extends Equatable {
     this.policyNoticeRevisionSeen = 0,
     this.defaultToRawFoodUnits = false,
     this.extraMeals = const <String>[],
+    this.mealOrder,
     this.shareRecentFoods = false,
     this.compactLayout = false,
     this.customTrackersEnabled = false,
   });
+
+  /// Every meal of the day in the user's order, for each list of meals in
+  /// the app.
+  List<IntakeTypeEntity> get meals => MealOrder.resolve(mealOrder, extraMeals);
 
   /// The multiplier the importer actually applies. Falls back to crediting
   /// every device-reported calorie, which is what a user who has never seen
@@ -505,6 +516,7 @@ class ConfigEntity extends Equatable {
         : const <String, String>{},
     defaultToRawFoodUnits: dbo.defaultToRawFoodUnits ?? false,
     extraMeals: ExtraMealName.cleanAll(dbo.extraMeals ?? const []),
+    mealOrder: dbo.mealOrder,
     shareRecentFoods: dbo.shareRecentFoods ?? false,
     compactLayout: dbo.compactLayout ?? false,
     customTrackersEnabled: dbo.customTrackersEnabled ?? false,
@@ -654,6 +666,7 @@ class ConfigEntity extends Equatable {
     policyNoticeRevisionSeen,
     defaultToRawFoodUnits,
     extraMeals,
+    mealOrder,
     shareRecentFoods,
     compactLayout,
     customTrackersEnabled,

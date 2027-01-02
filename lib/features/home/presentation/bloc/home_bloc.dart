@@ -302,6 +302,7 @@ class HomeBloc extends Bloc<HomeEvent, HomeState> {
             configured: configData.extraMeals,
             dayIntakes: extraMealIntakes,
           ),
+          meals: configData.meals,
           userActivityList: userActivities,
           usesImperialUnits: usesImperialUnits,
           bodyWeightUnit: bodyWeightUnit,

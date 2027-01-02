@@ -265,6 +265,7 @@ class _DiaryPageState extends State<DiaryPage> with WidgetsBindingObserver {
                 dinnerIntake: state.dinnerIntakeList,
                 snackIntake: state.snackIntakeList,
                 extraMeals: state.extraMeals,
+                meals: state.meals,
                 onDeleteIntake: _onDeleteIntakeItem,
                 onDeleteIntakes: _onDeleteIntakeItems,
                 onDeleteActivity: _onDeleteActivityItem,
@@ -312,6 +313,7 @@ class _DiaryPageState extends State<DiaryPage> with WidgetsBindingObserver {
                       ...state.lunchIntakeList,
                       ...state.dinnerIntakeList,
                       ...state.snackIntakeList,
+                      for (final meal in state.extraMeals) ...meal.intakes,
                     ]
                   : const <IntakeEntity>[];
               // Counted in the day's entries: a selected one can have been

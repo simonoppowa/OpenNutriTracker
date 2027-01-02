@@ -15,6 +15,7 @@ import 'package:opennutritracker/core/data/dbo/user_gender_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/user_pal_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/user_weight_goal_dbo.dart';
 import 'package:opennutritracker/core/data/repository/profile_repository.dart';
+import 'package:opennutritracker/core/domain/entity/intake_type_entity.dart';
 import 'package:opennutritracker/core/domain/usecase/delete_profile_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/switch_profile_usecase.dart';
 import 'package:opennutritracker/core/utils/calc/day_boundary_calc.dart';
@@ -176,8 +177,14 @@ void main() {
       await h.until(() => receiver.bodies.length == 5 + index);
     }
 
-    // Neither another setting nor the service's own state starts a delivery.
+    // Neither another setting nor the service's own state starts a delivery,
+    // nor do the names and the order of the meals (#1562): a day is sent as
+    // a whole.
     await config.setConfigDisclaimer(true);
+    await config.setConfigMeals([
+      IntakeTypeEntity.extra('Second breakfast'),
+      ...IntakeTypeEntity.values,
+    ]);
     await settle();
     await settle();
     expect(receiver.bodies, hasLength(9));

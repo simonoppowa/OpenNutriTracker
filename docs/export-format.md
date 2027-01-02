@@ -112,7 +112,7 @@ row's JSON and CSV copies get the same id; and a derived id never repeats an
 goal settings in `goal_settings.json`, when the zip has one, replace the active
 profile's, except that a weekly weight goal or calorie taper missing from the
 file stays as it is on the device, and its `extraMeals` are only added to the
-list there. After
+list there, in the place `mealOrder` gives them. After
 any import, today's kcal and macro goals are worked out again from the
 profile and goal settings now on the device, as Home shows them. This applies
 to today's row whether it was already on the device or came in the zip. Past
@@ -297,7 +297,13 @@ replaces it as usual.
 
 The name is the meal's identity: it is compared without regard to case and
 repeated spaces, and a blank one is the same as none. An entry whose meal is not
-in the list on the device is still shown, in a section of that name.
+in the list on the device is still shown, in a section of that name after the
+other meals.
+
+Renaming an extra meal in the app writes the new name to all its entries. A
+backup made before that still has the old name, so restoring it moves the entries
+it contains back to the old name and puts that meal on the list again. Entries it
+does not contain keep the new name.
 
 #### Micronutrient units on Open Food Facts rows
 
@@ -498,7 +504,13 @@ keeps its own goals. Those older builds ignore the file when they meet it.
     "1": 2400,                      //   to 7 = Sunday, 500..10000; a weekday that
     "6": 2800                       //   is not listed uses the normal goal
   },
-  "extraMeals": ["Supper"]          // names of the extra meals, only when there are any
+  "extraMeals": ["Second breakfast"], // names of the extra meals, only when there
+                                    //   are any
+  "mealOrder": [                    // the order of all meals, only when an extra
+    "breakfast",                    //   meal is not simply after the usual four;
+    "extra:second breakfast",       //   an extra meal is "extra:" and its name in
+    "lunch", "dinner", "snack"      //   lower case
+  ]
 }
 ```
 
@@ -518,7 +530,13 @@ the whole zip with it, before anything on the device changes.
 The tolerances
 allow for rounding in older builds. `extraMeals` is an exception: its names are
 added to the ones on the device, and a missing key changes nothing, so a restore
-never takes a meal off the list. Extra meals have no share of the kcal goal; the
+never takes a meal off the list. `mealOrder` goes with it: the meals on the device
+keep their order, and a meal the restore adds goes in front of the meal it precedes
+in the backup, or to the end. It only sorts: a key without a meal is ignored, and
+a meal without a key is still listed. A build that predates it ignores the key and
+lists the extra meals after Snack, in the order of `extraMeals`. The CSV export has
+no `goal_settings.json`, so it carries neither the list nor the order. Extra meals
+have no share of the kcal goal; the
 four shares above still add up to 100 without them. `version` goes up only for a change an
 older build would misread; a build that meets a newer version skips this file
 and imports the rest. Unknown keys are ignored.

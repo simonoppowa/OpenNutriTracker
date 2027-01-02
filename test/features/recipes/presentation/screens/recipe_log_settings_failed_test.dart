@@ -45,7 +45,7 @@ void main() {
 
   tearDown(() async => locator.reset());
 
-  Future<void> logForLunch(WidgetTester tester) async {
+  Future<void> openPicker(WidgetTester tester) async {
     tester.view.physicalSize = const Size(1080, 4000);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
@@ -84,6 +84,10 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text(l10nEn.recipeLogCtaLabel));
     await tester.pumpAndSettle();
+  }
+
+  Future<void> logForLunch(WidgetTester tester) async {
+    await openPicker(tester);
     await tester.tap(find.text(l10nEn.lunchLabel));
     await tester.pumpAndSettle();
   }
@@ -105,20 +109,50 @@ void main() {
 
     expect(opened.single.usesImperialUnits, isTrue);
   });
+
+  testWidgets('the meals are in the order of the settings (#1562)', (
+    tester,
+  ) async {
+    config
+      ..extraMeals = ['Early', 'Supper']
+      ..mealOrder = ['breakfast', 'extra:early', 'lunch'];
+    await openPicker(tester);
+
+    double top(String text) => tester.getTopLeft(find.text(text)).dy;
+    expect(
+      [
+        l10nEn.breakfastLabel,
+        'Early',
+        l10nEn.lunchLabel,
+        l10nEn.dinnerLabel,
+        l10nEn.snackLabel,
+        'Supper',
+      ].map(top),
+      isSorted<num>(),
+    );
+
+    await tester.tap(find.bySemanticsIdentifier('recipe-log-extra-meal-1'));
+    await tester.pumpAndSettle();
+    expect(opened.single.intakeTypeEntity, IntakeTypeEntity.extra('Early'));
+  });
 }
 
 class _Config extends Fake implements GetConfigUsecase {
   bool fails = false;
+  List<String> extraMeals = const [];
+  List<String>? mealOrder;
 
   @override
   Future<ConfigEntity> getConfig() async {
     if (fails) throw StateError('box closed');
-    return const ConfigEntity(
+    return ConfigEntity(
       true,
       true,
       false,
       AppThemeEntity.system,
       usesImperialFoodUnits: true,
+      extraMeals: extraMeals,
+      mealOrder: mealOrder,
     );
   }
 }

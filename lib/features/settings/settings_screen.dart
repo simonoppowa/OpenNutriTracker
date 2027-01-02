@@ -17,6 +17,7 @@ import 'package:opennutritracker/core/presentation/widgets/blocking_progress.dar
 import 'package:opennutritracker/core/presentation/widgets/disclaimer_dialog.dart';
 import 'package:opennutritracker/core/presentation/widgets/error_dialog.dart';
 import 'package:opennutritracker/core/domain/usecase/delete_all_user_data_usecase.dart';
+import 'package:opennutritracker/core/domain/usecase/edit_meals_usecase.dart';
 import 'package:opennutritracker/core/utils/app_const.dart';
 import 'package:opennutritracker/core/utils/app_locale_service.dart';
 import 'package:opennutritracker/core/data/repository/config_repository.dart';
@@ -1334,7 +1335,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
     showDialog(
       context: context,
       builder: (context) => ExtraMealsDialog(
-        settingsBloc: _settingsBloc,
+        editMeals: locator<EditMealsUsecase>(),
         homeBloc: _homeBloc,
         calendarDayBloc: _calendarDayBloc,
       ),

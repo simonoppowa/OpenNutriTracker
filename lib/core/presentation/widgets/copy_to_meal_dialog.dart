@@ -8,13 +8,13 @@ import 'package:opennutritracker/generated/l10n.dart';
 class CopyToMealDialog extends StatelessWidget {
   final AddMealType source;
 
-  /// The extra meals (#1562) offered below the four usual ones.
-  final List<AddMealType> extraMealTypes;
+  /// The meals to choose from, in the user's order (#1562).
+  final List<AddMealType> mealTypes;
 
   const CopyToMealDialog({
     super.key,
     required this.source,
-    this.extraMealTypes = const [],
+    this.mealTypes = AddMealType.values,
   });
 
   /// The Semantics identifier of the option for [type].
@@ -32,7 +32,7 @@ class CopyToMealDialog extends StatelessWidget {
       content: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          for (final type in [...AddMealType.values, ...extraMealTypes])
+          for (final type in mealTypes)
             if (type != source)
               Semantics(
                 identifier: semanticsIdFor(type),

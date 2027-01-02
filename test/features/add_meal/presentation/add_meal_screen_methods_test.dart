@@ -59,12 +59,14 @@ class _FakeGetConfigUsecase implements GetConfigUsecase {
   final int offsetHours;
   final int offsetMinutes;
   final List<String> extraMeals;
+  final List<String> mealOrder;
 
   _FakeGetConfigUsecase({
     this.imperial = false,
     this.offsetHours = 0,
     this.offsetMinutes = 0,
     this.extraMeals = const [],
+    this.mealOrder = const [],
   });
 
   @override
@@ -77,6 +79,7 @@ class _FakeGetConfigUsecase implements GetConfigUsecase {
     dayStartOffsetHours: offsetHours,
     dayStartOffsetMinutes: offsetMinutes,
     extraMeals: extraMeals,
+    mealOrder: mealOrder,
   );
 
   @override
@@ -208,18 +211,20 @@ IntakeEntity _yesterdayFood(
   unit: unit,
   amount: amount,
   type: type,
-  meal: meal ?? MealEntity(
-    code: id,
-    name: id,
-    url: null,
-    mealQuantity: null,
-    mealUnit: 'g',
-    servingQuantity: 30,
-    servingUnit: 'g',
-    servingSize: '1 slice (30 g)',
-    nutriments: MealEntity.empty().nutriments,
-    source: MealSourceEntity.custom,
-  ),
+  meal:
+      meal ??
+      MealEntity(
+        code: id,
+        name: id,
+        url: null,
+        mealQuantity: null,
+        mealUnit: 'g',
+        servingQuantity: 30,
+        servingUnit: 'g',
+        servingSize: '1 slice (30 g)',
+        nutriments: MealEntity.empty().nutriments,
+        source: MealSourceEntity.custom,
+      ),
   dateTime: DateTime(2026, 10, 17, 20),
 );
 
@@ -273,6 +278,7 @@ Future<void> _register({
   int offsetMinutes = 0,
   List<IntakeEntity> yesterday = const [],
   List<String> extraMeals = const [],
+  List<String> mealOrder = const [],
 }) async {
   await getIt.reset();
   if (aiHidden) {
@@ -285,6 +291,7 @@ Future<void> _register({
     offsetHours: offsetHours,
     offsetMinutes: offsetMinutes,
     extraMeals: extraMeals,
+    mealOrder: mealOrder,
   );
   getIt.registerSingleton<GetConfigUsecase>(config);
   _intakes = _YesterdayIntakes(yesterday);
@@ -761,6 +768,43 @@ void main() {
     expect(_copies.written.single.type, IntakeTypeEntity.extra('Tea'));
   });
 
+  testWidgets('yesterday lists the meals in the order of the user', (
+    tester,
+  ) async {
+    await _register(
+      extraMeals: ['Brunch'],
+      mealOrder: ['breakfast', 'extra:brunch', 'lunch', 'dinner', 'snack'],
+      yesterday: [
+        _yesterdayFood('Waffles', type: IntakeTypeEntity.extra('Brunch')),
+        // Taken off the list since.
+        _yesterdayFood('Soup', type: IntakeTypeEntity.extra('Supper')),
+      ],
+    );
+    await tester.pumpWidget(_app([]));
+    await tester.pumpAndSettle();
+    List<String> offered(String identifier) => [
+      for (final item
+          in tester
+              .widget<DropdownButton<AddMealType>>(
+                find.descendant(
+                  of: find.bySemanticsIdentifier(identifier),
+                  matching: find.byType(DropdownButton<AddMealType>),
+                ),
+              )
+              .items!)
+        item.value!.getIntakeType().key,
+    ];
+    final order = ['breakfast', 'extra:brunch', 'lunch', 'dinner', 'snack'];
+
+    await _openYesterday(tester);
+    expect(offered('yesterday-source-meal'), [...order, 'extra:supper']);
+    await _chooseMeal(tester, 'yesterday-source-meal', 'Brunch');
+    await tester.tap(find.text('Waffles'));
+    await tester.pump();
+    await _confirm(tester);
+    expect(offered('copy-destination-meal'), order);
+  });
+
   testWidgets('foods without a weight and AI estimates say what they are', (
     tester,
   ) async {
@@ -835,8 +879,7 @@ void main() {
   });
 
   group('Reuse yesterday shows only where the day is today:', () {
-    Finder button() =>
-        find.bySemanticsIdentifier('add-meal-reuse-yesterday');
+    Finder button() => find.bySemanticsIdentifier('add-meal-reuse-yesterday');
 
     for (final (name, day, hours, shown) in [
       ('the Diary on today', DateTime.utc(2026, 10, 18), 0, true),
@@ -878,7 +921,9 @@ void main() {
         await tester.pumpAndSettle();
         final picker = find.byType(DatePickerDialog);
         await tester.tap(find.descendant(of: picker, matching: find.text(day)));
-        await tester.tap(find.descendant(of: picker, matching: find.text('OK')));
+        await tester.tap(
+          find.descendant(of: picker, matching: find.text('OK')),
+        );
         await tester.pumpAndSettle();
       }
 
