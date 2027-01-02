@@ -178,6 +178,8 @@ class _EmptyConfigRepository extends ConfigRepository {
     required double? fatGoalGrams,
     required Map<String, double>? nutrientGoals,
     required Map<int, int>? weekdayKcalTargets,
+    required bool? weekdayKcalTargetsPaused,
+    required Map<String, int?>? dateKcalTargets,
   }) async {}
 }
 

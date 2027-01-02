@@ -5,6 +5,7 @@ import 'package:opennutritracker/core/domain/entity/app_theme_entity.dart';
 import 'package:opennutritracker/core/domain/entity/body_weight_unit_entity.dart';
 import 'package:opennutritracker/core/domain/entity/config_entity.dart';
 import 'package:opennutritracker/core/domain/entity/energy_equation_entity.dart';
+import 'package:opennutritracker/core/domain/entity/kcal_schedule_entity.dart';
 import 'package:opennutritracker/core/domain/entity/trends_chart.dart';
 import 'package:opennutritracker/core/utils/energy_unit.dart';
 
@@ -152,6 +153,8 @@ class ConfigRepository {
     required double? fatGoalGrams,
     required Map<String, double>? nutrientGoals,
     required Map<int, int>? weekdayKcalTargets,
+    required bool? weekdayKcalTargetsPaused,
+    required Map<String, int?>? dateKcalTargets,
   }) async {
     await _configDataSource.setConfigGoalSettings(
       kcalAdjustment: kcalAdjustment,
@@ -168,11 +171,17 @@ class ConfigRepository {
       fatGoalGrams: fatGoalGrams,
       nutrientGoals: nutrientGoals,
       weekdayKcalTargets: weekdayKcalTargets,
+      weekdayKcalTargetsPaused: weekdayKcalTargetsPaused,
+      dateKcalTargets: dateKcalTargets,
     );
   }
 
-  Future<void> setConfigWeekdayKcalTargets(Map<int, int> targets) async {
-    await _configDataSource.setConfigWeekdayKcalTargets(targets);
+  Future<void> setConfigKcalSchedule(KcalScheduleEntity schedule) async {
+    await _configDataSource.setConfigWeekdayKcalTargets(
+      schedule.weekdayTargets,
+      dateTargets: schedule.dateTargets,
+      paused: schedule.paused,
+    );
   }
 
   Future<void> setNotificationsEnabled(bool enabled) async {

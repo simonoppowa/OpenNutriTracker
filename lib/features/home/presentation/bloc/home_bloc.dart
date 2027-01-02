@@ -237,6 +237,9 @@ class HomeBloc extends Bloc<HomeEvent, HomeState> {
         userEntity: user,
         day: dayLabel,
       );
+      final kcalSchedule = configData.kcalSchedule;
+      final hasKcalTarget = kcalSchedule.targetOn(dayLabel) != null;
+      final isKcalTargetForDate = kcalSchedule.isException(dayLabel);
       final totalCarbsGoal = await _getMacroGoalUsecase.getCarbsGoal(
         totalKcalGoal,
       );
@@ -281,10 +284,10 @@ class HomeBloc extends Bloc<HomeEvent, HomeState> {
         HomeLoadedState(
           showDisclaimerDialog: showDisclaimerDialog,
           totalKcalDaily: totalKcalGoal,
-          kcalTargetWeekday:
-              configData.weekdayKcalTargets.containsKey(dayLabel.weekday)
+          kcalTargetWeekday: hasKcalTarget && !isKcalTargetForDate
               ? dayLabel.weekday
               : null,
+          isKcalTargetForDate: hasKcalTarget && isKcalTargetForDate,
           totalKcalLeft: totalKcalLeft,
           totalKcalSupplied: totalKcalIntake,
           totalKcalBurned: totalKcalActivities,

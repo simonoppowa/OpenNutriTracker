@@ -293,6 +293,8 @@ void main() {
     int? waterGoalMl,
     bool showMealKcalTargets = true,
     Map<int, int> weekdayKcalTargets = const {},
+    Map<String, int?> dateKcalTargets = const {},
+    bool targetsPaused = false,
     GetMacroGoalUsecase? macroGoals,
     List<IntakeEntity> breakfast = const [],
     List<IntakeEntity> lunch = const [],
@@ -313,7 +315,11 @@ void main() {
       await configs.setConfigDailyWaterGoalMl(waterGoalMl);
     }
     await configs.setConfigShowMealKcalTargets(showMealKcalTargets);
-    await configs.setConfigWeekdayKcalTargets(weekdayKcalTargets);
+    await configs.setConfigWeekdayKcalTargets(
+      weekdayKcalTargets,
+      dateTargets: dateKcalTargets,
+      paused: targetsPaused,
+    );
     if (nutrientVisibility != null) {
       await configs.setConfigNutrientPanelVisibility(nutrientVisibility);
     }
@@ -455,6 +461,41 @@ void main() {
       expect(kcalGoal.requestedDays, [DateTime.utc(2026, 10, 4)]);
       expect((bloc.state as HomeLoadedState).kcalTargetWeekday, weekday);
     }
+  });
+
+  test('tells a target for the date from one for the weekday (#749)', () async {
+    DayBoundaryCalc.clock = () => DateTime(2026, 10, 5, 12);
+    for (final (dates, paused, weekday, isForDate) in [
+      ({'2026-10-05': 2500}, false, null, true),
+      ({'2026-10-05': null}, false, null, false),
+      ({'2026-10-06': 2500}, false, DateTime.monday, false),
+      ({'2026-10-05': 2500}, true, null, false),
+    ]) {
+      final bloc = await home(
+        _RecordingStore(),
+        weekdayKcalTargets: {DateTime.monday: 2000},
+        dateKcalTargets: dates,
+        targetsPaused: paused,
+      );
+      await load(bloc);
+
+      final state = bloc.state as HomeLoadedState;
+      expect(state.kcalTargetWeekday, weekday, reason: '$dates');
+      expect(state.isKcalTargetForDate, isForDate, reason: '$dates');
+    }
+  });
+
+  test('names no weekday while the targets are paused (#749)', () async {
+    DayBoundaryCalc.clock = () => DateTime(2026, 10, 5, 12);
+    final bloc = await home(
+      _RecordingStore(),
+      weekdayKcalTargets: {DateTime.monday: 2000},
+      targetsPaused: true,
+    );
+
+    await load(bloc);
+
+    expect((bloc.state as HomeLoadedState).kcalTargetWeekday, isNull);
   });
 
   test(

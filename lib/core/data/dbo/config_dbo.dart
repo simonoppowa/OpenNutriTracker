@@ -374,6 +374,18 @@ class ConfigDBO extends HiveObject {
   @HiveField(79)
   int? energyUnitIndex;
 
+  // #749: whether [weekdayKcalTargets] are paused, so that the normal goal
+  // applies on every day while they are kept. Per profile, like them. Null
+  // means they are in effect.
+  @HiveField(89)
+  bool? weekdayKcalTargetsPaused;
+
+  // #749: the exceptions to [weekdayKcalTargets] for single dates, in kcal,
+  // keyed by `yyyy-MM-dd`. A null value means the normal goal on that date.
+  // Null or an empty map means there are none. Per profile, like them.
+  @HiveField(90)
+  Map<String, int?>? dateKcalTargets;
+
   ConfigDBO(
     this.hasAcceptedDisclaimer,
     this.hasAcceptedPolicy,
@@ -433,6 +445,8 @@ class ConfigDBO extends HiveObject {
     this.customTrackersEnabled,
     this.autoExportFolder,
     this.autoExportState,
+    this.weekdayKcalTargetsPaused,
+    this.dateKcalTargets,
     this.showEnergyAndMacros,
     this.dailyTotalsEnabled,
     this.dailyTotalsState,

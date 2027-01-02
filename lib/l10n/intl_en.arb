@@ -2773,6 +2773,8 @@
   "settingsWeekdayKcalTargetsLabel": "Calorie targets by weekday",
   "weekdayKcalTargetsDescription": "Set a target of its own for chosen weekdays, for example a higher one on training days. It replaces the calculated goal and the manual adjustment on that day. Logged activities are added on top as usual. Leave a weekday empty to use your normal goal.",
   "weekdayKcalTargetsScopeNote": "Changes apply from today on. Past days keep the goal they had.",
+  "weekdayKcalTargetsPauseLabel": "Pause targets",
+  "weekdayKcalTargetsPauseDescription": "Your normal goal applies every day until you turn this off. The targets are kept.",
   "weekdayKcalTargetNormalGoalHint": "Normal goal",
   "weekdayKcalTargetRangeError": "Enter {min} to {max} {unit}, or leave it empty",
   "@weekdayKcalTargetRangeError": {
@@ -2789,6 +2791,11 @@
     "description": "Shown on Home and in the goal breakdown when today's calorie goal is the one set for its weekday. weekday is a full weekday name.",
     "placeholders": {"weekday": {"type": "String"}}
   },
+  "homeDateKcalTargetLabel": "Target for today",
+  "dateKcalTargetsLabel": "Single dates",
+  "dateKcalTargetsDescription": "For days that are different, such as a holiday. The target of a date replaces the one of its weekday. Leave it empty to use your normal goal on that date.",
+  "dateKcalTargetsAddLabel": "Add a date",
+  "kcalGoalInfoDateTargetExplanation": "You set a calorie target for this date in Settings. Today it replaces steps 1 to 3, which are shown for reference only.",
   "kcalGoalInfoWeekdayTargetExplanation": "You set a calorie target for this weekday in Settings. Today it replaces steps 1 to 3, which are shown for reference only.",
   "calendarPreviousMonthLabel": "Previous month",
   "@calendarPreviousMonthLabel": {

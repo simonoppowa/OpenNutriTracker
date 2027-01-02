@@ -41,7 +41,9 @@ import 'package:opennutritracker/core/data/repository/tracked_day_repository.dar
 import 'package:opennutritracker/core/data/repository/user_activity_repository.dart';
 import 'package:opennutritracker/core/data/repository/user_repository.dart';
 import 'package:opennutritracker/core/data/repository/weight_log_repository.dart';
+import 'package:opennutritracker/core/domain/entity/config_entity.dart';
 import 'package:opennutritracker/core/domain/entity/energy_equation_entity.dart';
+import 'package:opennutritracker/core/domain/entity/kcal_schedule_entity.dart';
 import 'package:opennutritracker/core/domain/usecase/add_config_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/add_tracked_day_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_config_usecase.dart';
@@ -349,7 +351,11 @@ void main() {
     });
     await config.setConfigDailyWaterGoalMl(3100);
     await config.setConfigUserNutrientGoals({'iron': 30, 'sugars': 0});
-    await config.setConfigWeekdayKcalTargets({2: 2100, 7: 1900});
+    await config.setConfigWeekdayKcalTargets(
+      {2: 2100, 7: 1900},
+      dateTargets: {'2026-12-24': 2800, '2026-12-31': null},
+      paused: true,
+    );
   }
 
   Future<Map<String, Object?>> goals() async {
@@ -365,6 +371,8 @@ void main() {
       'dailyWaterGoalMl': c.dailyWaterGoalMl,
       'nutrientGoals': c.userNutrientGoals,
       'weekdayKcalTargets': c.weekdayKcalTargets,
+      'weekdayKcalTargetsPaused': c.weekdayKcalTargetsPaused,
+      'dateKcalTargets': c.dateKcalTargets,
     };
   }
 
@@ -766,6 +774,25 @@ void main() {
     final restored = await goals();
     expect(restored['kcalAdjustment'], -300);
     expect(restored['weekdayKcalTargets'], isNull);
+    expect(restored['weekdayKcalTargetsPaused'], isNull);
+  });
+
+  test('a backup from before the targets could be paused or have exceptions '
+      'restores them in effect and without any', () async {
+    await setCustomGoals();
+    writeZip({
+      ExportImportBloc.goalSettingsJsonFileName: jsonEncode(_goalsJson()),
+    });
+
+    expect(await importJson(), isTrue);
+
+    final schedule = ConfigEntity.fromConfigDBO(
+      await config.getConfig(),
+    ).kcalSchedule;
+    expect(
+      schedule,
+      const KcalScheduleEntity(weekdayTargets: {1: 2400, 6: 2800}),
+    );
   });
 
   test('goal settings from a newer format are skipped and the rest of the '
@@ -906,6 +933,30 @@ void main() {
       'weekday target not a whole number': jsonEncode({
         ..._goalsJson(),
         'weekdayKcalTargets': {'1': 2400.5},
+      }),
+      'date targets not an object': jsonEncode({
+        ..._goalsJson(),
+        'dateKcalTargets': ['2026-12-24'],
+      }),
+      'date target under a date that does not exist': jsonEncode({
+        ..._goalsJson(),
+        'dateKcalTargets': {'2026-02-30': 2400},
+      }),
+      'date target under a moment': jsonEncode({
+        ..._goalsJson(),
+        'dateKcalTargets': {'2026-12-24T00:00:00': 2400},
+      }),
+      'date target out of range': jsonEncode({
+        ..._goalsJson(),
+        'dateKcalTargets': {'2026-12-24': 2400, '2026-12-25': 0},
+      }),
+      'date target is text': jsonEncode({
+        ..._goalsJson(),
+        'dateKcalTargets': {'2026-12-24': '2400'},
+      }),
+      'weekday targets paused is text': jsonEncode({
+        ..._goalsJson(),
+        'weekdayKcalTargetsPaused': 'yes',
       }),
     };
     final intake = jsonEncode([
@@ -1264,6 +1315,29 @@ void main() {
       expect(row.caloriesTracked, 640);
     });
 
+    test('a day logged ahead loses its target when the backup restores the '
+        'targets paused (#749)', () async {
+      final ahead = today.add(const Duration(days: 9));
+      final label = DateTime.utc(ahead.year, ahead.month, ahead.day);
+      await config.setConfigWeekdayKcalTargets({label.weekday: 2744});
+      await trackedDayBox.put(
+        label.toParsedDay(),
+        TrackedDayDBO(day: label, calorieGoal: 2744, caloriesTracked: 640),
+      );
+      writeZip({
+        ExportImportBloc.goalSettingsJsonFileName: jsonEncode({
+          ..._goalsJson(),
+          'weekdayKcalTargets': {'${label.weekday}': 2350},
+          'weekdayKcalTargetsPaused': true,
+        }),
+      });
+
+      expect(await runImport(), isA<ExportImportSuccess>());
+
+      // The fixed goal of the backup.
+      expect(trackedDayBox.get(label.toParsedDay())!.calorieGoal, 1750);
+    });
+
     test("a rejected archive leaves today's row alone", () async {
       await trackedDayBox.put(today.toParsedDay(), staleToday());
       writeZip({ExportImportBloc.goalSettingsJsonFileName: '[]'});
@@ -1377,7 +1451,8 @@ void main() {
         ..userFatGoalPct = 0.6
         ..mealKcalSharesPct = {'breakfast': 100}
         ..dailyWaterGoalMl = 20
-        ..weekdayKcalTargets = {0: 2000, 1: 2400, 2: 3};
+        ..weekdayKcalTargets = {0: 2000, 1: 2400, 2: 3}
+        ..dateKcalTargets = {'2026-12-24': 3, 'x': 2000, '2026-12-25': null};
 
       final backup = GoalSettingsBackup.fromConfigDBO(stored);
       final reread = GoalSettingsBackup.fromJson(
@@ -1392,6 +1467,7 @@ void main() {
       expect(reread.mealKcalSharesPct, isNull);
       expect(reread.dailyWaterGoalMl, isNull);
       expect(reread.weekdayKcalTargets, {1: 2400});
+      expect(reread.dateKcalTargets, {'2026-12-25': null});
     });
 
     test('writes a non-finite stored kcal adjustment or macro as null, so '

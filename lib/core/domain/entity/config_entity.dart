@@ -4,11 +4,13 @@ import 'package:opennutritracker/core/domain/entity/app_theme_entity.dart';
 import 'package:opennutritracker/core/domain/entity/body_weight_unit_entity.dart';
 import 'package:opennutritracker/core/domain/entity/calories_profile_entity.dart';
 import 'package:opennutritracker/core/domain/entity/energy_equation_entity.dart';
+import 'package:opennutritracker/core/domain/entity/kcal_schedule_entity.dart';
 import 'package:opennutritracker/core/domain/entity/nutrient_goal_keys.dart';
 import 'package:opennutritracker/core/domain/entity/trends_chart.dart';
 import 'package:opennutritracker/core/domain/entity/user_gender_entity.dart';
 import 'package:opennutritracker/core/utils/bounds/ranges_const.dart';
 import 'package:opennutritracker/core/utils/calc/macro_calc.dart';
+import 'package:opennutritracker/core/utils/extensions.dart';
 import 'package:opennutritracker/core/utils/extra_meal_name.dart';
 import 'package:opennutritracker/core/utils/off_const.dart';
 import 'package:opennutritracker/core/utils/energy_unit.dart';
@@ -104,6 +106,14 @@ class ConfigEntity extends Equatable {
   /// (1 = Monday), as stored (#749). A weekday without an entry uses the
   /// normal goal; empty means no schedule.
   final Map<int, int> weekdayKcalTargets;
+
+  /// Whether [weekdayKcalTargets] are paused (#749). Read the target of a
+  /// day from [kcalSchedule], which applies this.
+  final bool weekdayKcalTargetsPaused;
+
+  /// The exceptions to [weekdayKcalTargets] for single dates in kcal, keyed
+  /// by `yyyy-MM-dd`; null means the normal goal (#749).
+  final Map<String, int?> dateKcalTargets;
   // #84: whether the user has acknowledged the one-time content warning
   // shown before the fasting timer becomes usable. Defaults to false; the
   // warning is shown until the user explicitly taps "I understand, enable
@@ -332,6 +342,8 @@ class ConfigEntity extends Equatable {
     this.dailyWaterGoalMl,
     this.userNutrientGoals,
     this.weekdayKcalTargets = const <int, int>{},
+    this.weekdayKcalTargetsPaused = false,
+    this.dateKcalTargets = const <String, int?>{},
     this.fastingWarningAcknowledged = false,
     this.useMaterialYou = true,
     this.accentColor,
@@ -478,6 +490,8 @@ class ConfigEntity extends Equatable {
         ? null
         : NutrientGoalKeys.sanitise(dbo.userNutrientGoals),
     weekdayKcalTargets: validWeekdayKcalTargets(dbo.weekdayKcalTargets),
+    weekdayKcalTargetsPaused: dbo.weekdayKcalTargetsPaused ?? false,
+    dateKcalTargets: validDateKcalTargets(dbo.dateKcalTargets),
     fastingWarningAcknowledged: dbo.fastingWarningAcknowledged ?? false,
     useMaterialYou: dbo.useMaterialYou ?? true,
     accentColor: _normaliseAccentColor(dbo.accentColor),
@@ -519,6 +533,13 @@ class ConfigEntity extends Equatable {
     fat: userFatGoalGrams,
   );
 
+  /// The calorie targets of chosen days, as they apply (#749).
+  KcalScheduleEntity get kcalSchedule => KcalScheduleEntity(
+    weekdayTargets: weekdayKcalTargets,
+    dateTargets: dateKcalTargets,
+    paused: weekdayKcalTargetsPaused,
+  );
+
   /// Returns the recommended kcal target for [mealKey] given a daily goal.
   /// 0 means the meal has no target to show: its share is 0 %, or the user
   /// turned the per-meal targets off (#1642). The shares themselves are
@@ -545,10 +566,24 @@ class ConfigEntity extends Equatable {
     for (final MapEntry(key: weekday, value: kcal) in (raw ?? const {}).entries)
       if (weekday >= DateTime.monday &&
           weekday <= DateTime.sunday &&
-          kcal >= Ranges.minStoredWeekdayKcalTarget &&
-          kcal <= Ranges.maxWeekdayKcalTarget)
+          _isUsableKcalTarget(kcal))
         weekday: kcal,
   };
+
+  /// The entries of [raw] that name a date and hold a usable target, or null
+  /// for the normal goal. The rest is damaged and dropped, so those dates
+  /// follow their weekday (#749).
+  static Map<String, int?> validDateKcalTargets(Map<String, int?>? raw) => {
+    for (final MapEntry(key: date, value: kcal) in (raw ?? const {}).entries)
+      // Parsing accepts 30 February and gives 2 March.
+      if (DateTime.tryParse(date)?.toParsedDay() == date &&
+          (kcal == null || _isUsableKcalTarget(kcal)))
+        date: kcal,
+  };
+
+  static bool _isUsableKcalTarget(int kcal) =>
+      kcal >= Ranges.minStoredWeekdayKcalTarget &&
+      kcal <= Ranges.maxWeekdayKcalTarget;
 
   static int _normaliseOffsetHours(int? raw) {
     if (raw == null) return 0;
@@ -637,6 +672,8 @@ class ConfigEntity extends Equatable {
     dailyWaterGoalMl,
     userNutrientGoals,
     weekdayKcalTargets,
+    weekdayKcalTargetsPaused,
+    dateKcalTargets,
     fastingWarningAcknowledged,
     useMaterialYou,
     accentColor,

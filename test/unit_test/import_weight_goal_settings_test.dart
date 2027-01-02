@@ -38,6 +38,7 @@ import 'package:opennutritracker/core/data/repository/tracked_day_repository.dar
 import 'package:opennutritracker/core/data/repository/user_activity_repository.dart';
 import 'package:opennutritracker/core/data/repository/user_repository.dart';
 import 'package:opennutritracker/core/data/repository/weight_log_repository.dart';
+import 'package:opennutritracker/core/domain/entity/kcal_schedule_entity.dart';
 import 'package:opennutritracker/core/domain/usecase/add_tracked_day_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/add_user_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_config_usecase.dart';
@@ -129,10 +130,10 @@ class _SettingsBloc extends Fake implements SettingsBloc {
   Future<void> applyUserNutrientGoals(DateTime day) async {}
 
   @override
-  Future<Map<int, int>> getWeekdayKcalTargets() async => const {};
+  Future<KcalScheduleEntity> getKcalSchedule() async => KcalScheduleEntity.none;
 
   @override
-  Future<void> updateDaysWithWeekdayTargets(Map<int, int> previous) async {}
+  Future<void> updateDaysWithKcalTargets(KcalScheduleEntity previous) async {}
 }
 
 /// The profile as onboarding saves it. It asks for the goal and the target

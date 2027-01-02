@@ -75,6 +75,8 @@ class ConfigDBOAdapter extends TypeAdapter<ConfigDBO> {
         customTrackersEnabled: fields[76] as bool?,
         autoExportFolder: fields[71] as String?,
         autoExportState: (fields[72] as Map?)?.cast<String, String>(),
+        weekdayKcalTargetsPaused: fields[89] as bool?,
+        dateKcalTargets: (fields[90] as Map?)?.cast<String, int?>(),
         showEnergyAndMacros: fields[64] as bool?,
         dailyTotalsEnabled: fields[74] as bool?,
         dailyTotalsState: (fields[75] as Map?)?.cast<String, String>(),
@@ -91,7 +93,7 @@ class ConfigDBOAdapter extends TypeAdapter<ConfigDBO> {
   @override
   void write(BinaryWriter writer, ConfigDBO obj) {
     writer
-      ..writeByte(68)
+      ..writeByte(70)
       ..writeByte(0)
       ..write(obj.hasAcceptedDisclaimer)
       ..writeByte(1)
@@ -227,7 +229,11 @@ class ConfigDBOAdapter extends TypeAdapter<ConfigDBO> {
       ..writeByte(76)
       ..write(obj.customTrackersEnabled)
       ..writeByte(79)
-      ..write(obj.energyUnitIndex);
+      ..write(obj.energyUnitIndex)
+      ..writeByte(89)
+      ..write(obj.weekdayKcalTargetsPaused)
+      ..writeByte(90)
+      ..write(obj.dateKcalTargets);
   }
 
   @override
@@ -332,6 +338,9 @@ ConfigDBO _$ConfigDBOFromJson(Map<String, dynamic> json) =>
         autoExportFolder: json['autoExportFolder'] as String?,
         autoExportState: (json['autoExportState'] as Map<String, dynamic>?)
             ?.map((k, e) => MapEntry(k, e as String)),
+        weekdayKcalTargetsPaused: json['weekdayKcalTargetsPaused'] as bool?,
+        dateKcalTargets: (json['dateKcalTargets'] as Map<String, dynamic>?)
+            ?.map((k, e) => MapEntry(k, (e as num?)?.toInt())),
         showEnergyAndMacros: json['showEnergyAndMacros'] as bool?,
         dailyTotalsEnabled: json['dailyTotalsEnabled'] as bool?,
         dailyTotalsState: (json['dailyTotalsState'] as Map<String, dynamic>?)
@@ -423,6 +432,8 @@ Map<String, dynamic> _$ConfigDBOToJson(ConfigDBO instance) => <String, dynamic>{
   'healthLastExportAt': instance.healthLastExportAt?.toIso8601String(),
   'healthExportedDays': instance.healthExportedDays,
   'energyUnitIndex': instance.energyUnitIndex,
+  'weekdayKcalTargetsPaused': instance.weekdayKcalTargetsPaused,
+  'dateKcalTargets': instance.dateKcalTargets,
 };
 
 const _$AppThemeDBOEnumMap = {

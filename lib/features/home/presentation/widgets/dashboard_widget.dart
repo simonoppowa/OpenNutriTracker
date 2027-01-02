@@ -31,12 +31,16 @@ class DashboardWidget extends StatefulWidget {
 
   /// The ISO weekday whose own target [totalKcalDaily] is, or null (#749).
   final int? kcalTargetWeekday;
+
   /// The day's logged foods, which a macro tile breaks its total into
   /// (#1266).
   final List<IntakeEntity> intakes;
 
   /// For a food's details, opened from a macro's contributions.
   final bool usesImperialUnits;
+
+  /// Whether [totalKcalDaily] is a target set for this date only (#749).
+  final bool isKcalTargetForDate;
 
   const DashboardWidget({
     super.key,
@@ -51,6 +55,7 @@ class DashboardWidget extends StatefulWidget {
     required this.totalFatsGoal,
     required this.totalProteinsGoal,
     this.kcalTargetWeekday,
+    this.isKcalTargetForDate = false,
     this.intakes = const [],
     this.usesImperialUnits = false,
   });
@@ -109,6 +114,14 @@ class _DashboardWidgetState extends State<DashboardWidget> {
       gaugeValue =
           (widget.totalKcalDaily - widget.totalKcalLeft) / widget.totalKcalDaily;
     }
+    final kcalTargetLabel = switch (widget.kcalTargetWeekday) {
+      final weekday? => S.of(context).homeWeekdayKcalTargetLabel(
+          weekdayName(context, weekday),
+        ),
+      null when widget.isKcalTargetForDate =>
+        S.of(context).homeDateKcalTargetLabel,
+      null => null,
+    };
     final displayValue = energyUnit.fromKcal(kcalValue);
     final displaySupplied = energyUnit.fromKcal(widget.totalKcalSupplied);
     final displayBurned = energyUnit.fromKcal(widget.totalKcalBurned);
@@ -242,12 +255,10 @@ class _DashboardWidgetState extends State<DashboardWidget> {
                     ),
                   ),
                 ),
-                if (widget.kcalTargetWeekday case final weekday?) ...[
+                if (kcalTargetLabel != null) ...[
                   const SizedBox(height: Dimens.spacing12),
                   Text(
-                    S.of(context).homeWeekdayKcalTargetLabel(
-                          weekdayName(context, weekday),
-                        ),
+                    kcalTargetLabel,
                     textAlign: TextAlign.center,
                     style: textTheme.bodySmall
                         ?.copyWith(color: palette.textMuted),

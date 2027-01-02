@@ -1,6 +1,7 @@
 import 'package:equatable/equatable.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:logging/logging.dart';
+import 'package:opennutritracker/core/domain/entity/kcal_schedule_entity.dart';
 import 'package:opennutritracker/core/utils/day_range.dart';
 import 'package:opennutritracker/core/utils/locator.dart';
 import 'package:opennutritracker/core/utils/reload_diary_and_trends.dart';
@@ -99,11 +100,11 @@ class ExportImportBloc extends Bloc<ExportImportEvent, ExportImportState> {
     });
 
     on<ImportDataEvent>((event, emit) async {
-      var previousTargets = const <int, int>{};
+      var previousTargets = KcalScheduleEntity.none;
       try {
         emit(ExportImportLoadingState());
 
-        previousTargets = await _weekdayKcalTargets();
+        previousTargets = await _kcalSchedule();
         final result = event.format == ExportFormat.csv
             ? await _importDataUsecase.importDataCsv(filePath: event.filePath)
             : await _importDataUsecase.importData(
@@ -305,12 +306,12 @@ class ExportImportBloc extends Bloc<ExportImportEvent, ExportImportState> {
 
   /// Only used to bring days logged ahead in line afterwards, so failing to
   /// read them does not fail the import.
-  Future<Map<int, int>> _weekdayKcalTargets() async {
+  Future<KcalScheduleEntity> _kcalSchedule() async {
     try {
-      return await _settingsBloc.getWeekdayKcalTargets();
+      return await _settingsBloc.getKcalSchedule();
     } catch (e, stackTrace) {
       _log.warning('Could not read the weekday targets', e, stackTrace);
-      return const {};
+      return KcalScheduleEntity.none;
     }
   }
 
@@ -329,14 +330,14 @@ class ExportImportBloc extends Bloc<ExportImportEvent, ExportImportState> {
   /// boundary still refreshes the day Home and the Diary show (#1394).
   /// Resolved once, so both writes land on the same row.
   ///
-  /// Days logged ahead of time follow when their weekday has a calorie
-  /// target now or had one before, in [previousTargets] (#749).
-  Future<void> _syncTodayGoals(Map<int, int> previousTargets) async {
+  /// Days logged ahead of time follow when a calorie target of their own is
+  /// in effect now or was before, in [previousTargets] (#749).
+  Future<void> _syncTodayGoals(KcalScheduleEntity previousTargets) async {
     try {
       final day = await _settingsBloc.getCurrentLogicalDay();
       await _settingsBloc.updateTrackedDay(day);
       await _settingsBloc.applyUserNutrientGoals(day);
-      await _settingsBloc.updateDaysWithWeekdayTargets(previousTargets);
+      await _settingsBloc.updateDaysWithKcalTargets(previousTargets);
     } catch (e, stackTrace) {
       // The data is already imported. A stale goal on today's row is not
       // worth reporting the whole import as failed.
