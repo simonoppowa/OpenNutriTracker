@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:opennutritracker/features/settings/domain/entity/auto_export_settings_entity.dart';
 
@@ -25,6 +26,15 @@ abstract class AutoExportFolder {
   /// Gives up the access [pick] kept. Files stay as they are.
   Future<void> release(String folder);
 
+  /// What the folder is called now, where the access follows a folder that
+  /// was renamed or moved; null where it does not.
+  Future<String?> currentName(String folder);
+
+  /// Runs [work] and asks the system to let it finish if the user leaves the
+  /// app meanwhile. Not a promise: [work] may still be cut off at any point.
+  /// Calls may overlap.
+  Future<void> keepRunning(Future<void> Function() work);
+
   /// Which of [names] exist in the folder.
   Future<Set<String>> list(String folder, Set<String> names);
 
@@ -38,8 +48,9 @@ abstract class AutoExportFolder {
   Future<void> delete(String folder, String name);
 }
 
-/// Android's Storage Access Framework, through `AutoExportFolderChannel.kt`.
-class AndroidAutoExportFolder implements AutoExportFolder {
+/// Android's Storage Access Framework, through `AutoExportFolderChannel.kt`,
+/// and iOS's document picker, through `AutoExportFolderChannel.swift`.
+class PlatformAutoExportFolder implements AutoExportFolder {
   static const _channel = MethodChannel('com.opennutritracker/auto_export');
 
   /// How long the folder's app may take for one step. Long enough for a
@@ -48,7 +59,9 @@ class AndroidAutoExportFolder implements AutoExportFolder {
   /// harm, since the platform side runs one after the other.
   static const _patience = Duration(minutes: 2);
 
-  const AndroidAutoExportFolder();
+  const PlatformAutoExportFolder();
+
+  static bool get _isIOS => defaultTargetPlatform == TargetPlatform.iOS;
 
   @override
   Future<({String folder, String name})?> pick() async {
@@ -64,6 +77,32 @@ class AndroidAutoExportFolder implements AutoExportFolder {
 
   @override
   Future<void> release(String folder) => _invoke('release', {'folder': folder});
+
+  // Android's access is to a path: a renamed folder counts as missing there.
+  @override
+  Future<String?> currentName(String folder) async =>
+      _isIOS ? await _invoke<String>('name', {'folder': folder}) : null;
+
+  // iOS suspends an app within seconds of leaving the screen; Android lets a
+  // write of this size finish.
+  @override
+  Future<void> keepRunning(Future<void> Function() work) async {
+    if (!_isIOS) return work();
+    await _bestEffort('keepRunning');
+    try {
+      await work();
+    } finally {
+      await _bestEffort('stopRunning');
+    }
+  }
+
+  Future<void> _bestEffort(String method) async {
+    try {
+      await _invoke<void>(method, const {});
+    } on AutoExportFolderException {
+      // The export itself does not depend on it.
+    }
+  }
 
   @override
   Future<Set<String>> list(String folder, Set<String> names) async {

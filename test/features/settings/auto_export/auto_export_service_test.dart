@@ -151,6 +151,52 @@ void main() {
     expect(h.exported('sync')!['weights'], [71.0]);
   });
 
+  test('building and writing are both covered by the request to let the app '
+      'finish, and it ends with the export', () async {
+    final running = <int>[];
+    h.onAssemble = () => running.add(folder.keptRunning);
+    folder.onCreate = () async => running.add(folder.keptRunning);
+    h.service.start();
+    await h.service.chooseFolder();
+    expect(running, [1, 1]);
+    expect(folder.keptRunning, 0);
+
+    h.assembleError = StateError('no');
+    await h.service.exportNow();
+    expect(folder.keptRunning, 0);
+  });
+
+  test('an export that waits for another one has already asked for its '
+      'time', () async {
+    h.service.start();
+    await h.service.chooseFolder();
+    Future<void>? second;
+    int? running;
+    folder.onCreate = () async {
+      if (second != null) return;
+      second = h.service.exportNow();
+      running = folder.keptRunning;
+    };
+    await h.service.exportNow();
+    await second;
+    expect(running, 2);
+    expect(folder.keptRunning, 0);
+  });
+
+  test('a renamed folder shows its new name after the next export', () async {
+    h.service.start();
+    await h.service.chooseFolder();
+    expect(stored().folderName, 'name of sync');
+    folder.renamed['sync'] = 'Backup';
+    await h.service.exportNow();
+    expect(stored().folderName, 'Backup');
+
+    folder.failures['name'] = AutoExportError.writeFailed;
+    await h.service.exportNow();
+    expect(stored().folderName, 'Backup');
+    expect(stored().lastError, isNull, reason: 'the file is written');
+  });
+
   test('its own bookkeeping is not a change, but a new goal is', () async {
     h.service.start();
     await h.service.chooseFolder();

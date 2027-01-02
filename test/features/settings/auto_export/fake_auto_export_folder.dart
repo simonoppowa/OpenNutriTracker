@@ -19,6 +19,9 @@ class FakeAutoExportFolder implements AutoExportFolder {
   /// Fails the steps whose text starts with a key.
   final failures = <String, AutoExportError>{};
 
+  /// Steps that are done but reported as failed, as after a timeout.
+  final doneTooLate = <String>{};
+
   /// Every step after this many more fails, as if the process were gone.
   int? stepsUntilKilled;
 
@@ -62,6 +65,28 @@ class FakeAutoExportFolder implements AutoExportFolder {
     _granted.remove(folder);
   }
 
+  /// What a renamed folder is called now.
+  final renamed = <String, String>{};
+
+  @override
+  Future<String?> currentName(String folder) async {
+    _step(folder, 'name');
+    return renamed[folder];
+  }
+
+  /// How many exports run with the request to let them finish.
+  int keptRunning = 0;
+
+  @override
+  Future<void> keepRunning(Future<void> Function() work) async {
+    keptRunning++;
+    try {
+      await work();
+    } finally {
+      keptRunning--;
+    }
+  }
+
   @override
   Future<Set<String>> list(String folder, Set<String> names) async =>
       _step(folder, 'list').keys.toSet().intersection(names);
@@ -83,6 +108,9 @@ class FakeAutoExportFolder implements AutoExportFolder {
       throw const AutoExportFolderException(AutoExportError.writeFailed);
     }
     files[to] = files.remove(from)!;
+    if (doneTooLate.contains('rename $from $to')) {
+      throw const AutoExportFolderException(AutoExportError.writeFailed);
+    }
   }
 
   @override

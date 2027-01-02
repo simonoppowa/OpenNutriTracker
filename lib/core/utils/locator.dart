@@ -876,7 +876,7 @@ Future<void> initLocator({
       locator(),
       locator(),
       locator(),
-      const AndroidAutoExportFolder(),
+      const PlatformAutoExportFolder(),
       () => locator<ExportDataUsecase>().assembleArchive(
         format: ExportFormat.json,
         userActivityJsonFileName: ExportImportBloc.userActivityJsonFileName,

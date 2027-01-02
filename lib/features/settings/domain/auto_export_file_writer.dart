@@ -12,8 +12,8 @@ import 'package:opennutritracker/features/settings/data/auto_export_folder.dart'
 /// 3. rename `<name>.part` to the real name,
 /// 4. delete `<name>.old`.
 ///
-/// A failure in step 1 leaves the current file alone; one in step 3 renames
-/// it back. An app killed between 2 and 3 leaves the last good file as
+/// A failure in step 1 leaves the current file alone; one in step 2 or 3
+/// renames it back. An app killed between 2 and 3 leaves the last good file as
 /// `.old`, and the next export puts it back before doing anything else. The
 /// real name therefore only ever holds a file step 1 completed.
 ///
@@ -43,13 +43,12 @@ class AutoExportFileWriter {
     await _folder.create(folder, part, bytes);
     try {
       if (hasCurrent) await _folder.rename(folder, name, old);
-      try {
-        await _folder.rename(folder, part, name);
-      } catch (_) {
-        if (hasCurrent) await _bestEffort(_folder.rename(folder, old, name));
-        rethrow;
-      }
+      await _folder.rename(folder, part, name);
     } catch (_) {
+      // Also after the first of the two: a step that took too long counts as
+      // failed but may still have been done. It cannot replace the new file,
+      // because a rename never replaces one.
+      if (hasCurrent) await _bestEffort(_folder.rename(folder, old, name));
       await _bestEffort(_folder.delete(folder, part));
       rethrow;
     }

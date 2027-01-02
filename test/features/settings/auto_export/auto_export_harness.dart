@@ -143,6 +143,9 @@ class AutoExportHarness {
   /// Runs while the service stores its state.
   Future<void> Function()? onStateStored;
 
+  /// Runs when the diary is read for an export.
+  void Function()? onAssemble;
+
   /// Thrown instead of building the export.
   Object? assembleError;
 
@@ -160,6 +163,7 @@ class AutoExportHarness {
     folder,
     () async {
       assembled++;
+      onAssemble?.call();
       if (assembleError case final error?) throw error;
       final content = utf8.encode(
         jsonEncode({

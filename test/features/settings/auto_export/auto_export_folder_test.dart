@@ -7,7 +7,7 @@ import 'package:opennutritracker/features/settings/domain/entity/auto_export_set
 
 void main() {
   const channel = MethodChannel('com.opennutritracker/auto_export');
-  const folder = AndroidAutoExportFolder();
+  const folder = PlatformAutoExportFolder();
 
   void never(WidgetTester tester) {
     final messenger = tester.binding.defaultBinaryMessenger;
@@ -44,5 +44,62 @@ void main() {
     unawaited(folder.pick().whenComplete(() => done = true));
     await tester.pump(const Duration(hours: 1));
     expect(done, isFalse);
+  });
+
+  group('leaving the app during an export', () {
+    final calls = <String>[];
+    Object? failure;
+
+    setUp(() {
+      calls.clear();
+      failure = null;
+    });
+
+    void record(WidgetTester tester) {
+      final messenger = tester.binding.defaultBinaryMessenger;
+      messenger.setMockMethodCallHandler(channel, (call) async {
+        calls.add(call.method);
+        if (failure case final failure?) throw failure;
+        return call.method == 'name' ? 'Renamed' : null;
+      });
+      addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+    }
+
+    Future<void> work() async => calls.add('work');
+
+    testWidgets('iOS is asked for time, and told when it is over', (
+      tester,
+    ) async {
+      record(tester);
+      await folder.keepRunning(work);
+      expect(calls, ['keepRunning', 'work', 'stopRunning']);
+
+      calls.clear();
+      await expectLater(
+        folder.keepRunning(() async => throw StateError('no')),
+        throwsStateError,
+      );
+      expect(calls, ['keepRunning', 'stopRunning']);
+    }, variant: TargetPlatformVariant.only(TargetPlatform.iOS));
+
+    testWidgets('an export runs even if iOS refuses the time', (tester) async {
+      record(tester);
+      failure = PlatformException(code: 'x');
+      await folder.keepRunning(work);
+      expect(calls, ['keepRunning', 'work', 'stopRunning']);
+    }, variant: TargetPlatformVariant.only(TargetPlatform.iOS));
+
+    testWidgets('iOS names a folder that was renamed', (tester) async {
+      record(tester);
+      expect(await folder.currentName('id'), 'Renamed');
+    }, variant: TargetPlatformVariant.only(TargetPlatform.iOS));
+
+    // Its channel has neither method.
+    testWidgets('Android is asked for nothing', (tester) async {
+      record(tester);
+      await folder.keepRunning(work);
+      expect(await folder.currentName('id'), isNull);
+      expect(calls, ['work']);
+    }, variant: TargetPlatformVariant.only(TargetPlatform.android));
   });
 }
