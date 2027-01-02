@@ -14,6 +14,9 @@ import 'package:opennutritracker/core/utils/notification_service.dart';
 import 'package:opennutritracker/core/utils/widget/calorie_widget_writer.dart';
 import 'package:opennutritracker/features/settings/domain/auto_export_service.dart';
 import 'package:opennutritracker/features/settings/domain/daily_totals_service.dart';
+import 'package:opennutritracker/core/utils/widget/water_widget_queue.dart';
+
+import '../helpers/fake_water_widget_queue.dart';
 
 class _FakeExport extends Fake implements ExportDiaryToHealthUsecase {
   final cleared = <String>[];
@@ -94,8 +97,13 @@ void main() {
   late GetIt getIt;
   late _FakeExport export;
   late List<String> stopped;
+  late FakeWaterWidgetQueue queue;
 
   setUp(() {
+    queue = FakeWaterWidgetQueue()
+      ..install()
+      ..tap('tap a', profile: 'a')
+      ..tap('tap b', profile: 'b');
     getIt = GetIt.asNewInstance();
     export = _FakeExport();
     stopped = [];
@@ -109,15 +117,19 @@ void main() {
       ..registerSingleton<CalorieWidgetStore>(_FakeWidgetStore())
       ..registerSingleton<NotificationService>(_FakeNotifications())
       ..registerSingleton<AutoExportService>(_FakeAutoExport(stopped))
-      ..registerSingleton<DailyTotalsService>(_FakeDailyTotals(stopped));
+      ..registerSingleton<DailyTotalsService>(_FakeDailyTotals(stopped))
+      ..registerSingleton<WaterWidgetQueue>(WaterWidgetQueue());
     registerDeletionUsecases(getIt);
   });
+
+  tearDown(() => queue.uninstall());
 
   test('deleting a profile clears what it exported', () async {
     final profile = _FakeProfiles().getAllProfiles().last;
     expect(await getIt<DeleteProfileUsecase>().deleteProfile(profile), isFalse);
     expect(export.cleared, ['b']);
     expect(stopped, ['totals b', 'export b']);
+    expect(queue.values.keys, ['tap a']);
   });
 
   test('a reset clears what the active profile exported', () async {
@@ -128,5 +140,6 @@ void main() {
     );
     expect(export.cleared, ['a']);
     expect(stopped, ['export active', 'totals active']);
+    expect(queue.values.keys, ['tap b']);
   });
 }

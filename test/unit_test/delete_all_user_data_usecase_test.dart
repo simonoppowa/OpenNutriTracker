@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/services.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -29,6 +31,7 @@ import 'package:opennutritracker/core/utils/ai_credential_storage.dart';
 import 'package:opennutritracker/core/utils/daily_reminder_scheduler.dart';
 import 'package:opennutritracker/core/utils/notification_service.dart';
 import 'package:opennutritracker/core/utils/hive_db_provider.dart';
+import 'package:opennutritracker/core/utils/tracked_day_lock.dart';
 import 'package:opennutritracker/features/add_meal/domain/entity/meal_entity.dart';
 import 'package:opennutritracker/core/utils/tracked_day_reconciler.dart';
 import 'package:opennutritracker/core/utils/widget/calorie_widget_labels.dart';
@@ -113,6 +116,7 @@ class _SilentNotificationService extends NotificationService {
 class _RecordingWidgetStore implements CalorieWidgetStore {
   final bool fails;
   int clears = 0;
+  void Function()? onClear;
 
   _RecordingWidgetStore({this.fails = false});
 
@@ -143,6 +147,7 @@ class _RecordingWidgetStore implements CalorieWidgetStore {
   @override
   Future<void> clear() async {
     clears++;
+    onClear?.call();
     if (fails) throw MissingPluginException('home_widget');
   }
 
@@ -341,6 +346,71 @@ void main() {
         throwsException,
       );
       expect(await credentials.readApiKey(), isNull);
+    });
+  });
+
+  group('the water still queued on the widget (#532)', () {
+    DeleteAllUserDataUsecase usecase(Future<void> Function(String) clear) =>
+        DeleteAllUserDataUsecase(
+          provider,
+          DailyReminderScheduler(
+            ConfigRepository(ConfigDataSource(provider)),
+            _SilentNotificationService(),
+          ),
+          credentials,
+          calorieWidgetStore: widgetStore,
+          clearQueuedWater: clear,
+        );
+
+    test('goes before the diary, and again once the button is gone', () async {
+      await provider.trackedDay.put('2026-12-24', _row(DateTime(2026, 12, 24)));
+      final seen = <(String, bool, int)>[];
+      await usecase(
+        (id) async =>
+            seen.add((id, provider.trackedDay.isEmpty, widgetStore.clears)),
+      ).deleteAll();
+      expect(seen, [
+        (provider.activeProfileId, false, 0),
+        (provider.activeProfileId, true, 1),
+      ]);
+    });
+
+    test(
+      'cannot be booked between the wipe and the end of the button',
+      () async {
+        final order = <String>[];
+        late Future<void> booking;
+        widgetStore.onClear = () =>
+            // As from Home: outside the zone that holds the lock.
+            booking = Zone.root.run(
+              () => withTrackedDayLock(() async => order.add('booking')),
+            );
+        await usecase((_) async {
+          await pumpEventQueue();
+          order.add('cleared');
+        }).deleteAll();
+        await booking;
+        expect(order, ['cleared', 'cleared', 'booking']);
+      },
+    );
+
+    test('that cannot be cleared does not keep the data, but shows', () async {
+      await provider.trackedDay.put('2026-12-24', _row(DateTime(2026, 12, 24)));
+      await credentials.writeApiKey('test-key');
+      await expectLater(
+        usecase((_) async => throw Exception('no channel')).deleteAll(),
+        throwsException,
+      );
+      expect(provider.trackedDay.isEmpty, isTrue);
+      expect(await credentials.readApiKey(), isNull);
+    });
+
+    test('that is cleared at the second try is no failure', () async {
+      var tries = 0;
+      await usecase((_) async {
+        if (++tries == 1) throw Exception('no channel');
+      }).deleteAll();
+      expect(tries, 2);
     });
   });
 

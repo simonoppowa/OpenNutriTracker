@@ -54,6 +54,7 @@ import 'package:opennutritracker/core/domain/usecase/add_user_activity_usercase.
 import 'package:opennutritracker/core/domain/usecase/add_user_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/add_waist_log_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/add_water_intake_usecase.dart';
+import 'package:opennutritracker/core/domain/usecase/book_queued_water_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/add_body_fat_log_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/add_weight_log_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/delete_body_fat_log_usecase.dart';
@@ -139,6 +140,7 @@ import 'package:opennutritracker/core/utils/profile_bootstrap.dart';
 import 'package:opennutritracker/core/utils/ont_image_cache_manager.dart';
 import 'package:opennutritracker/core/utils/secure_app_storage_provider.dart';
 import 'package:opennutritracker/core/utils/widget/calorie_widget_writer.dart';
+import 'package:opennutritracker/core/utils/widget/water_widget_queue.dart';
 import 'package:opennutritracker/features/activity_detail/presentation/bloc/activity_detail_bloc.dart';
 import 'package:opennutritracker/features/trends/domain/usecase/get_nutrient_days_usecase.dart';
 import 'package:opennutritracker/features/trends/presentation/bloc/trends_bloc.dart';
@@ -335,6 +337,7 @@ Future<void> initLocator({
       getTrackedDayUsecase: locator<GetTrackedDayUsecase>(),
       deleteIntakes: locator(),
       moveIntakeTotals: locator<MoveIntakeTotalsUsecase>(),
+      bookQueuedWater: locator(),
     ),
   );
   locator.registerLazySingleton(
@@ -825,6 +828,10 @@ Future<void> initLocator({
   locator.registerLazySingleton<AddWaterIntakeUsecase>(
     () => AddWaterIntakeUsecase(locator()),
   );
+  locator.registerLazySingleton<WaterWidgetQueue>(WaterWidgetQueue.new);
+  locator.registerLazySingleton<BookQueuedWaterUsecase>(
+    () => BookQueuedWaterUsecase(locator(), locator(), locator()),
+  );
   locator.registerLazySingleton<GetWaterIntakeUsecase>(
     () => GetWaterIntakeUsecase(locator()),
   );
@@ -1259,6 +1266,8 @@ Future<TrackedDayGoals> _goalsBeforeActivities({
 void registerDeletionUsecases(GetIt locator) {
   Future<bool> clearHealthExport(String profileId) =>
       locator<ExportDiaryToHealthUsecase>().clearProfile(profileId);
+  Future<void> clearQueuedWater(String profileId) =>
+      locator<WaterWidgetQueue>().removeProfile(profileId);
 
   locator.registerLazySingleton<DeleteAllUserDataUsecase>(
     () => DeleteAllUserDataUsecase(
@@ -1270,6 +1279,7 @@ void registerDeletionUsecases(GetIt locator) {
       stopAutoExport: () => locator<AutoExportService>().forgetActiveProfile(),
       forgetDailyTotals: () => locator<DailyTotalsService>().turnOff(),
       clearHealthExport: clearHealthExport,
+      clearQueuedWater: clearQueuedWater,
     ),
   );
   locator.registerLazySingleton<DeleteProfileUsecase>(
@@ -1284,6 +1294,7 @@ void registerDeletionUsecases(GetIt locator) {
       forgetDailyTotals: (profile) =>
           locator<DailyTotalsService>().forgetProfile(profile),
       clearHealthExport: clearHealthExport,
+      clearQueuedWater: clearQueuedWater,
     ),
   );
 }

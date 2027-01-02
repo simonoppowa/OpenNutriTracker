@@ -44,7 +44,8 @@ class WaterIntakeDBO extends HiveObject {
       id: entity.id,
       dateTime: entity.dateTime,
       amountMl: entity.amountMl,
-      loggedUtcOffsetMinutes: LoggedTime.offsetOf(entity.dateTime),
+      loggedUtcOffsetMinutes:
+          entity.loggedUtcOffsetMinutes ?? LoggedTime.offsetOf(entity.dateTime),
     );
   }
 

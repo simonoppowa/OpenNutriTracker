@@ -29,12 +29,14 @@ void main() {
     int goalMl = 2000,
     int offsetMinutes = 0,
     bool usesFluidOunces = false,
+    String? profileId = 'me',
   }) => WaterWidgetSnapshot.fromHome(
     intakeMl: intakeMl,
     goalMl: goalMl,
     offsetMinutes: offsetMinutes,
     logicalDay: DateTime(2026, 9, 23),
     usesFluidOunces: usesFluidOunces,
+    profileId: profileId,
   );
 
   Map<String, Object?> json(WaterWidgetSnapshot water, S s) =>
@@ -73,47 +75,56 @@ void main() {
   });
 
   group('the stored value', () {
-    test('holds the figures and the texts for today and for an empty day', () {
+    test('holds the figures, the texts and what the button logs', () {
       expect(json(snapshot(), english), {
         'day': '2026-09-23',
         'offsetMinutes': 0,
         'ml': 750,
         'goalMl': 2000,
         'flOz': false,
+        'mlPerUnit': 1,
+        'profile': 'me',
+        'addMl': 250,
         'texts': {
-          'amount': '750 ml',
+          'unit': 'ml',
           'goal': 'of 2000 ml',
-          'accessibility': 'Water: 750 ml of 2000 ml',
-        },
-        'nextDayTexts': {
-          'amount': '0 ml',
-          'goal': 'of 2000 ml',
-          'accessibility': 'Water: 0 ml of 2000 ml',
+          'accessibility': 'Water: {amount} of 2000 ml',
+          'add': '+250 ml',
+          'addAccessibility': english.logWaterAmountLabel(250),
         },
       });
+    });
+
+    test('without a profile to log for has no button', () {
+      final value = json(snapshot(profileId: null), english);
+      expect(value.keys, isNot(contains('addMl')));
+      expect((value['texts']! as Map).keys, ['unit', 'goal', 'accessibility']);
     });
 
     test('is written in fluid ounces, rounded as on Home', () {
       final value = json(snapshot(usesFluidOunces: true), english);
 
       expect(value['ml'], 750, reason: 'the bar still measures millilitres');
+      // 750 ml is 25 of these, as the provider divides it.
+      expect((750 / (value['mlPerUnit']! as num)).round(), 25);
+      expect(value['addMl'], 237);
       expect(value['texts'], {
-        'amount': '25 fl.oz',
+        'unit': 'fl.oz',
         'goal': 'of 68 fl.oz',
-        'accessibility': 'Water: 25 fl.oz of 68 fl.oz',
+        'accessibility': 'Water: {amount} of 68 fl.oz',
+        'add': '+8 fl.oz',
+        'addAccessibility': english.logWaterAmountLabelFlOz(8),
       });
-      expect((value['nextDayTexts'] as Map)['amount'], '0 fl.oz');
     });
 
     test('names no goal when there is none', () {
       for (final goal in [0, -5]) {
         final value = json(snapshot(goalMl: goal), english);
         expect(value['goalMl'], 0);
-        expect(value['texts'], {
-          'amount': '750 ml',
-          'goal': '',
-          'accessibility': 'Water: 750 ml',
-        });
+        final texts = value['texts']! as Map;
+        expect(texts['goal'], '');
+        expect(texts['accessibility'], 'Water: {amount}');
+        expect(texts['add'], '+250 ml');
       }
     });
 
@@ -124,11 +135,15 @@ void main() {
     });
 
     test('reads back, and anything else reads as nothing stored', () {
-      final water = snapshot(offsetMinutes: 240, usesFluidOunces: true);
-      expect(
-        WaterWidgetSnapshot.decode(water.encode(german))!.encode(english),
-        water.encode(english),
-      );
+      for (final water in [
+        snapshot(offsetMinutes: 240, usesFluidOunces: true),
+        snapshot(profileId: null),
+      ]) {
+        expect(
+          WaterWidgetSnapshot.decode(water.encode(german))!.encode(english),
+          water.encode(english),
+        );
+      }
       for (final broken in [
         null,
         '',
@@ -242,14 +257,17 @@ void main() {
       snapshotKey,
       labelsKey,
       'texts',
-      'nextDayTexts',
       ...(value['texts']! as Map).keys,
       ...(jsonDecode(WaterWidgetSnapshot.encodeLabels(english)) as Map).keys,
       'ml',
       'goalMl',
+      'mlPerUnit',
+      'profile',
+      'addMl',
     ]) {
       expect(provider, contains('"$name"'));
     }
+    expect(provider, contains('"${WaterWidgetSnapshot.amountPlaceholder}"'));
     expect(provider, contains('QuickAction.WATER.pendingIntent(context)'));
     expect(manifest, contains('android:name=".WaterWidgetProvider"'));
     expect(

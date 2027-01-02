@@ -31,6 +31,10 @@ class DeleteProfileUsecase {
   /// says whether all of it is gone.
   final Future<bool> Function(String profileId)? _clearHealthExport;
 
+  /// Drops what was logged for the profile of this id on the water widget and
+  /// is not in its diary yet (#532).
+  final Future<void> Function(String profileId)? _clearQueuedWater;
+
   DeleteProfileUsecase(
     this._profileRepository,
     this._hiveDBProvider,
@@ -40,11 +44,13 @@ class DeleteProfileUsecase {
     Future<void> Function(ProfileEntity profile)? stopAutoExport,
     Future<void> Function(ProfileEntity profile)? forgetDailyTotals,
     Future<bool> Function(String profileId)? clearHealthExport,
+    Future<void> Function(String profileId)? clearQueuedWater,
   }) : _calorieWidgetStore = calorieWidgetStore ?? HomeWidgetCalorieStore(),
        _notificationService = notificationService ?? NotificationService(),
        _stopAutoExport = stopAutoExport,
        _forgetDailyTotals = forgetDailyTotals,
-       _clearHealthExport = clearHealthExport;
+       _clearHealthExport = clearHealthExport,
+       _clearQueuedWater = clearQueuedWater;
 
   /// One deletion at a time: two at once would each count the other's
   /// profile as the one that remains.
@@ -96,6 +102,12 @@ class DeleteProfileUsecase {
           await UserImageStorage.delete(imagePath);
         }
         await _profileRepository.deleteProfile(profile.id);
+        try {
+          await _clearQueuedWater?.call(profile.id);
+        } catch (error, stackTrace) {
+          // The next booking drops what belongs to no profile.
+          _log.warning('Could not clear the queued water', error, stackTrace);
+        }
         return true;
       });
       if (deleted) return exportCleared;

@@ -14,6 +14,7 @@ import 'package:opennutritracker/core/data/dbo/user_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/user_gender_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/user_pal_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/user_weight_goal_dbo.dart';
+import 'package:opennutritracker/core/data/dbo/water_intake_dbo.dart';
 import 'package:opennutritracker/core/data/repository/profile_repository.dart';
 import 'package:opennutritracker/core/domain/usecase/delete_profile_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/switch_profile_usecase.dart';
@@ -136,6 +137,27 @@ void main() {
     await h.until(() => receiver.bodies.length == 3);
     expect(receiver.dates.last, yesterday);
     expect(receiver.bodies.last['water_ml'], 0);
+  });
+
+  test('water logged in another time zone counts on the day it was logged '
+      'on', () async {
+    h.service = h.newService(delay: const Duration(milliseconds: 20))..start();
+    await h.turnOn(receiver.url);
+
+    // 21:00 on the 23rd where it was logged, 02:00 on the 24th here.
+    final here = DateTime(2026, 12, 24, 2);
+    await h.db.waterIntakeBox.put(
+      'tap',
+      WaterIntakeDBO(
+        id: 'tap',
+        dateTime: here,
+        amountMl: 250,
+        loggedUtcOffsetMinutes: here.timeZoneOffset.inMinutes - 5 * 60,
+      ),
+    );
+    await h.until(() => receiver.bodies.length == 2);
+    expect(receiver.dates.last, yesterday);
+    expect(receiver.bodies.last['water_ml'], 250);
   });
 
   test('goals and the start of the day are sent on a day without a '

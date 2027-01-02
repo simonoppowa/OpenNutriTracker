@@ -52,6 +52,10 @@ class DeleteAllUserDataUsecase {
   /// neither a health store nor an export.
   final Future<bool> Function(String profileId)? _clearHealthExport;
 
+  /// Drops what was logged for the profile of this id on the water widget and
+  /// is not in its diary yet (#532).
+  final Future<void> Function(String profileId)? _clearQueuedWater;
+
   DeleteAllUserDataUsecase(
     this._hiveDBProvider,
     this._reminders,
@@ -61,12 +65,14 @@ class DeleteAllUserDataUsecase {
     Future<void> Function()? stopAutoExport,
     Future<void> Function()? forgetDailyTotals,
     Future<bool> Function(String profileId)? clearHealthExport,
+    Future<void> Function(String profileId)? clearQueuedWater,
   }) : _calorieWidgetStore =
            calorieWidgetStore ?? HomeWidgetCalorieStore(),
        _forgetTipRecord = forgetTipRecord,
        _stopAutoExport = stopAutoExport,
        _forgetDailyTotals = forgetDailyTotals,
-       _clearHealthExport = clearHealthExport;
+       _clearHealthExport = clearHealthExport,
+       _clearQueuedWater = clearQueuedWater;
 
   /// Returns false when meals and water this profile exported may still be in
   /// the health store, which the user then has to remove there. That never
@@ -136,7 +142,9 @@ class DeleteAllUserDataUsecase {
     //
     // Every switch takes the same lock, so which profile is active cannot
     // change between the check and the clear.
+    (Object, StackTrace)? stillQueued;
     final stillActive = await withTrackedDayLock(() async {
+      stillQueued = await _dropQueuedWater(profileId);
       if (_hiveDBProvider.activeProfileId != profileId) {
         // Its boxes are closed. Without them it is as a new profile is,
         // which records its boundary when it is next switched to.
@@ -162,24 +170,29 @@ class DeleteAllUserDataUsecase {
         _hiveDBProvider.customTrackerEventBox.clear(),
       ]);
       await recordTrackedDayBoundary(ConfigDataSource(_hiveDBProvider));
+
+      // The iOS widget reads its own copy of today's figures from the App
+      // Group, not from Hive, so it would keep showing the deleted profile
+      // until the next day boundary. Best effort for the same reason as the
+      // reminder: a widget plugin failing must not keep the data. After a
+      // switch it shows the profile switched to, which clears it itself.
+      try {
+        await _calorieWidgetStore.clear();
+      } catch (error, stackTrace) {
+        _log.severe(
+          'Could not clear the home-screen widget; it may show the deleted '
+          'figures until the day ends',
+          error,
+          stackTrace,
+        );
+      }
+
+      // Until the widget was cleared, its button could still be tapped. Under
+      // the lock the booking takes as well, or it could put such a tap into
+      // the emptied diary first.
+      stillQueued = await _dropQueuedWater(profileId);
       return true;
     });
-
-    // The iOS widget reads its own copy of today's figures from the App
-    // Group, not from Hive, so it would keep showing the deleted profile
-    // until the next day boundary. Best effort for the same reason as the
-    // reminder: a widget plugin failing must not keep the data. After a
-    // switch it shows the profile switched to, which clears it itself.
-    try {
-      if (stillActive) await _calorieWidgetStore.clear();
-    } catch (error, stackTrace) {
-      _log.severe(
-        'Could not clear the home-screen widget; it may show the deleted '
-        'figures until the day ends',
-        error,
-        stackTrace,
-      );
-    }
 
     // Nothing to do unless the call above failed. Not caught here: a reset
     // may not report success while the address and the secret are still
@@ -195,7 +208,27 @@ class DeleteAllUserDataUsecase {
     } finally {
       if (!keepShared) await _clearShared();
     }
+    // The next booking would put that water into the emptied diary.
+    if (stillQueued case (final error, final stackTrace)) {
+      Error.throwWithStackTrace(error, stackTrace);
+    }
     return exportCleared;
+  }
+
+  /// Returns what went wrong instead of throwing it: a queue that cannot be
+  /// reached must not keep the data.
+  Future<(Object, StackTrace)?> _dropQueuedWater(String profileId) async {
+    try {
+      await _clearQueuedWater?.call(profileId);
+      return null;
+    } catch (error, stackTrace) {
+      _log.severe(
+        'Could not clear the water queued on the widget',
+        error,
+        stackTrace,
+      );
+      return (error, stackTrace);
+    }
   }
 
   Future<void> _clearShared() async {

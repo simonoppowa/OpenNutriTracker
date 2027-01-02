@@ -97,6 +97,7 @@ void main() {
     bool widgetsFail = false,
     Future<void> Function(ProfileEntity profile)? stopAutoExport,
     Future<void> Function(ProfileEntity profile)? forgetDailyTotals,
+    Future<void> Function(String profileId)? clearQueuedWater,
   }) => DeleteProfileUsecase(
     _FakeProfileRepository(profiles, log),
     provider,
@@ -104,6 +105,7 @@ void main() {
     calorieWidgetStore: _FakeWidgetStore(log, fails: widgetsFail),
     stopAutoExport: stopAutoExport,
     forgetDailyTotals: forgetDailyTotals,
+    clearQueuedWater: clearQueuedWater,
     clearHealthExport: (id) async {
       log.add('clear $id');
       await whileClearing?.call();
@@ -128,6 +130,24 @@ void main() {
   test('widgets that cannot be cleared do not keep the profile', () async {
     await usecase(widgetsFail: true).deleteProfile(profiles.first);
     expect(log, containsAllInOrder(['switch b', 'clear widgets', 'delete a']));
+  });
+
+  test('the water still queued on the widget goes with its profile', () async {
+    await usecase(
+      clearQueuedWater: (id) async => log.add('queue $id'),
+    ).deleteProfile(profiles.first);
+    // After the widget, whose button could still be tapped until then.
+    expect(log, containsAllInOrder(['clear widgets', 'delete a', 'queue a']));
+  });
+
+  test('a queue that cannot be cleared does not fail the deletion', () async {
+    expect(
+      await usecase(
+        clearQueuedWater: (_) async => throw StateError('no channel'),
+      ).deleteProfile(profiles.last),
+      isTrue,
+    );
+    expect(profiles.map((profile) => profile.id), ['a']);
   });
 
   test('the daily totals and the automatic export stop before anything else, '

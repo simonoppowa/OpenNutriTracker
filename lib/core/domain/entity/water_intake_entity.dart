@@ -6,10 +6,15 @@ class WaterIntakeEntity extends Equatable {
   final DateTime dateTime;
   final int amountMl;
 
+  /// The zone [dateTime] was logged in, for an entry that is stored later
+  /// than it was logged. Null for the zone the device is in now.
+  final int? loggedUtcOffsetMinutes;
+
   const WaterIntakeEntity({
     required this.id,
     required this.dateTime,
     required this.amountMl,
+    this.loggedUtcOffsetMinutes,
   });
 
   factory WaterIntakeEntity.fromWaterIntakeDBO(WaterIntakeDBO dbo) {
@@ -21,5 +26,5 @@ class WaterIntakeEntity extends Equatable {
   }
 
   @override
-  List<Object?> get props => [id, dateTime, amountMl];
+  List<Object?> get props => [id, dateTime, amountMl, loggedUtcOffsetMinutes];
 }

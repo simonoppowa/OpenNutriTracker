@@ -1,7 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- The water widget. The three texts share the height by weight and shrink
      to fit it, so a large system font or a long translation is never cut
-     off at the smallest size. -->
+     off at the smallest size. A low widget shows only the amount above the
+     button (WaterWidgetProvider.kt). -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/water_widget_root"
     android:layout_width="match_parent"
@@ -11,6 +12,7 @@
     android:padding="12dp">
 
     <LinearLayout
+        android:id="@+id/water_widget_header"
         android:layout_width="match_parent"
         android:layout_height="0dp"
         android:layout_weight="2"
@@ -75,5 +77,10 @@
         android:importantForAccessibility="no"
         android:indeterminate="false"
         android:progressDrawable="@drawable/water_widget_bar"
+        android:visibility="gone" />
+
+    <Button
+        android:id="@+id/water_widget_add"
+        style="@style/WaterWidgetAdd"
         android:visibility="gone" />
 </LinearLayout>
