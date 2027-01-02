@@ -73,13 +73,19 @@ abstract class HealthService {
   Future<double?> readLatestBodyFatPercent();
 
   /// Asks the user for write access to meals, water and weight. Returns whether
-  /// all of it is held afterwards.
+  /// all of it is held afterwards, the [writableNutrients] aside.
   Future<bool> requestExportPermissions();
 
   /// Whether every write grant the export needs is held now, without asking
   /// the user. Throws [HealthStoreSilentException] when the health store does
   /// not answer.
   Future<bool> hasExportPermissions();
+
+  /// The further nutrients a meal may be written with now, without asking the
+  /// user. HealthKit asks for each on its own and refuses a whole meal over
+  /// one that is not allowed, so the others have to be left out of it. Throws
+  /// as [hasExportPermissions] does.
+  Future<Set<ExportedNutrient>> writableNutrients();
 
   /// Replaces this app's own meal, water and weight records starting in
   /// `[from, to)` with [meals], [water] and [weights]. Throws if the platform

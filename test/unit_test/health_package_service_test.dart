@@ -17,6 +17,9 @@ class _FakeHealth extends Fake implements Health {
   bool authorizationGranted = true;
   bool? workoutPermissions;
 
+  /// The types whose own HealthKit switch is off.
+  final deniedTypes = <HealthDataType>{};
+
   List<HealthDataType>? requestedTypes;
   List<HealthDataType>? recheckedTypes;
 
@@ -56,6 +59,7 @@ class _FakeHealth extends Fake implements Health {
   }) async {
     recheckedTypes = types;
     if (unansweredPermissions) await Completer<void>().future;
+    if (types.any(deniedTypes.contains)) return false;
     return workoutPermissions;
   }
 
@@ -1662,6 +1666,26 @@ void main() {
       kilograms: 80.4,
     );
 
+    const iosNutrientTypes = {
+      ExportedNutrient.monounsaturatedFat:
+          HealthDataType.DIETARY_FAT_MONOUNSATURATED,
+      ExportedNutrient.polyunsaturatedFat:
+          HealthDataType.DIETARY_FAT_POLYUNSATURATED,
+      ExportedNutrient.cholesterol: HealthDataType.DIETARY_CHOLESTEROL,
+      ExportedNutrient.potassium: HealthDataType.DIETARY_POTASSIUM,
+      ExportedNutrient.magnesium: HealthDataType.DIETARY_MAGNESIUM,
+      ExportedNutrient.calcium: HealthDataType.DIETARY_CALCIUM,
+      ExportedNutrient.iron: HealthDataType.DIETARY_IRON,
+      ExportedNutrient.zinc: HealthDataType.DIETARY_ZINC,
+      ExportedNutrient.phosphorus: HealthDataType.DIETARY_PHOSPHORUS,
+      ExportedNutrient.vitaminA: HealthDataType.DIETARY_VITAMIN_A,
+      ExportedNutrient.vitaminC: HealthDataType.DIETARY_VITAMIN_C,
+      ExportedNutrient.vitaminD: HealthDataType.DIETARY_VITAMIN_D,
+      ExportedNutrient.vitaminB6: HealthDataType.DIETARY_VITAMIN_B6,
+      ExportedNutrient.vitaminB12: HealthDataType.DIETARY_VITAMIN_B12,
+      ExportedNutrient.niacin: HealthDataType.DIETARY_NIACIN,
+    };
+
     HealthPackageService serviceOn(HealthTargetPlatform platform) =>
         HealthPackageService(
           health,
@@ -1692,7 +1716,13 @@ void main() {
           HealthDataType.WEIGHT,
         ]),
       );
-      expect(health.recheckedTypes, health.requestedTypes);
+      // The further nutrients are asked for, but not needed.
+      expect(
+        health.requestedTypes!.toSet().difference(
+          health.recheckedTypes!.toSet(),
+        ),
+        iosNutrientTypes.values.toSet(),
+      );
 
       health.recheckedTypes = null;
       expect(
@@ -1745,6 +1775,154 @@ void main() {
       expect(await ios.hasExportPermissions(), isTrue);
 
       expect(health.requestedTypes, isNull);
+    });
+
+    group('the further nutrients', () {
+      test(
+        'on Android all may be written, and the store is not asked',
+        () async {
+          health.workoutPermissions = false;
+          expect(
+            await serviceOn(HealthTargetPlatform.android).writableNutrients(),
+            ExportedNutrient.values.toSet(),
+          );
+          expect(health.recheckedTypes, isNull);
+        },
+      );
+
+      test('on iOS all but trans fat, which HealthKit does not have', () async {
+        health.workoutPermissions = true;
+        expect(
+          await serviceOn(HealthTargetPlatform.ios).writableNutrients(),
+          iosNutrientTypes.keys.toSet(),
+        );
+        expect(
+          ExportedNutrient.values.toSet().difference(
+            iosNutrientTypes.keys.toSet(),
+          ),
+          {ExportedNutrient.transFat},
+        );
+      });
+
+      for (final MapEntry(key: nutrient, value: type)
+          in iosNutrientTypes.entries) {
+        test(
+          'on iOS ${nutrient.name} switched off costs only itself',
+          () async {
+            health
+              ..workoutPermissions = true
+              ..deniedTypes.add(type);
+            final ios = serviceOn(HealthTargetPlatform.ios);
+
+            expect(await ios.requestExportPermissions(), isTrue);
+            expect(await ios.hasExportPermissions(), isTrue);
+            expect(
+              await ios.writableNutrients(),
+              iosNutrientTypes.keys.toSet()..remove(nutrient),
+            );
+          },
+        );
+      }
+
+      test('each is written under its own name', () async {
+        // A figure of its own for each, so that no two can be swapped.
+        await serviceOn(HealthTargetPlatform.android).replaceExportedDay(
+          from: from,
+          to: to,
+          meals: [
+            ExportedMeal(
+              slot: ExportedMealSlot.lunch,
+              time: from,
+              nutrients: {
+                for (final nutrient in ExportedNutrient.values)
+                  nutrient: nutrient.index + 1,
+              },
+            ),
+          ],
+          water: const [],
+          weights: const [],
+        );
+
+        final written = callsTo(#writeMeal).single;
+        for (final (argument, nutrient) in [
+          (#fatMonounsaturated, ExportedNutrient.monounsaturatedFat),
+          (#fatPolyunsaturated, ExportedNutrient.polyunsaturatedFat),
+          (#fatTransMonoenoic, ExportedNutrient.transFat),
+          (#cholesterol, ExportedNutrient.cholesterol),
+          (#potassium, ExportedNutrient.potassium),
+          (#magnesium, ExportedNutrient.magnesium),
+          (#calcium, ExportedNutrient.calcium),
+          (#iron, ExportedNutrient.iron),
+          (#zinc, ExportedNutrient.zinc),
+          (#phosphorus, ExportedNutrient.phosphorus),
+          (#vitaminA, ExportedNutrient.vitaminA),
+          (#vitaminC, ExportedNutrient.vitaminC),
+          (#vitaminD, ExportedNutrient.vitaminD),
+          (#b6Pyridoxine, ExportedNutrient.vitaminB6),
+          (#b12Cobalamin, ExportedNutrient.vitaminB12),
+          (#b3Niacin, ExportedNutrient.niacin),
+        ]) {
+          expect(written[argument], nutrient.index + 1, reason: nutrient.name);
+        }
+      });
+
+      test('on iOS a meal that gives nothing else is written', () async {
+        await serviceOn(HealthTargetPlatform.ios).replaceExportedDay(
+          from: from,
+          to: to,
+          meals: [
+            ExportedMeal(
+              slot: ExportedMealSlot.lunch,
+              time: from,
+              nutrients: const {ExportedNutrient.iron: 0.01},
+            ),
+          ],
+          water: const [],
+          weights: const [],
+        );
+        expect(callsTo(#writeMeal), hasLength(1));
+      });
+
+      for (final allowed in [false, true]) {
+        test(
+          'on iOS one that cannot be cleared '
+          '${allowed ? 'stops the day when it is allowed' : 'does not stop the day when it is not allowed'}',
+          () async {
+            health
+              ..workoutPermissions = true
+              ..respond = (call) async =>
+                  call.namedArguments[#type] != HealthDataType.DIETARY_IRON;
+            if (!allowed) health.deniedTypes.add(HealthDataType.DIETARY_IRON);
+
+            final replaced = serviceOn(HealthTargetPlatform.ios)
+                .replaceExportedDay(
+                  from: from,
+                  to: to,
+                  meals: [meal],
+                  water: const [],
+                  weights: const [],
+                );
+
+            await (allowed
+                ? expectLater(replaced, throwsStateError)
+                : expectLater(replaced, completes));
+            expect(callsTo(#writeMeal), hasLength(allowed ? 0 : 1));
+          },
+        );
+      }
+
+      test('on iOS one that was not allowed any more is reported when it '
+          'cannot be cleared for good', () async {
+        health
+          ..workoutPermissions = true
+          ..deniedTypes.add(HealthDataType.DIETARY_IRON)
+          ..respond = (call) async =>
+              call.namedArguments[#type] != HealthDataType.DIETARY_IRON;
+        await expectLater(
+          serviceOn(HealthTargetPlatform.ios).clearExported(from: from, to: to),
+          throwsStateError,
+        );
+      });
     });
 
     group('clearing for good', () {

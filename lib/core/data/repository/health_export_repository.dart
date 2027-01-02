@@ -15,6 +15,9 @@ class HealthExportRepository {
 
   Future<bool> hasPermissions() => _healthService.hasExportPermissions();
 
+  Future<Set<ExportedNutrient>> writableNutrients() =>
+      _healthService.writableNutrients();
+
   Future<void> replaceDay({
     required DateTime from,
     required DateTime to,

@@ -42,6 +42,10 @@ class _FakeHealthService extends Fake implements HealthService {
   Future<bool> hasExportPermissions() async => permitted;
 
   @override
+  Future<Set<ExportedNutrient>> writableNutrients() async =>
+      ExportedNutrient.values.toSet();
+
+  @override
   Future<void> replaceExportedDay({
     required DateTime from,
     required DateTime to,

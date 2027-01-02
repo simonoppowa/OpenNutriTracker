@@ -27,8 +27,7 @@ import 'package:opennutritracker/core/utils/id_generator.dart';
 /// Each run fingerprints what every diary day would tell the store and
 /// rewrites only the days whose fingerprint differs from the one saved after
 /// their last write. Adds, edits, deletions and imports all reach the store
-/// through this one path, and a run with nothing changed never touches the
-/// platform.
+/// through this one path, and a run with nothing changed writes nothing.
 ///
 /// Of the weight log, only what is saved while the export is on goes along
 /// (#1639): [weightSaved] marks it. A restored backup and a weight imported
@@ -477,6 +476,12 @@ class ExportDiaryToHealthUsecase {
       );
     }
 
+    // Left out of the fingerprint as well: one that is allowed or refused
+    // later in the health app brings back the days it has a figure for.
+    final writable = intakesByDay.isEmpty
+        ? const <ExportedNutrient>{}
+        : await _healthExportRepository.writableNutrients();
+
     // A day is cleared before it is rewritten, so a grant that has gone
     // missing would cost the day what it held: with water refused and meals
     // still allowed, the meals would be deleted and nothing written. Asked
@@ -571,7 +576,7 @@ class ExportDiaryToHealthUsecase {
       // the day back on the first run after its time.
       final meals = [
         for (final intake in intakesByDay[day] ?? const <IntakeEntity>[])
-          _meal(intake, from, to),
+          _meal(intake, from, to, writable),
       ].where((meal) => !meal.time.isAfter(now)).toList();
       final water = [
         for (final entry in waterByDay[day] ?? const <WaterIntakeEntity>[])
@@ -836,7 +841,12 @@ class ExportDiaryToHealthUsecase {
     );
   }
 
-  static ExportedMeal _meal(IntakeEntity intake, DateTime from, DateTime to) {
+  static ExportedMeal _meal(
+    IntakeEntity intake,
+    DateTime from,
+    DateTime to,
+    Set<ExportedNutrient> writable,
+  ) {
     final nutriments = intake.meal.nutriments;
     double? perIntake(
       double? per100, {
@@ -845,6 +855,33 @@ class ExportDiaryToHealthUsecase {
     }) => per100 == null
         ? null
         : _inRange(intake.amount * per100 / 100 / unitsPerGram, max);
+    double? ofMilligrams(double? per100) =>
+        perIntake(per100, unitsPerGram: 1e3, max: _maxMicronutrientGram);
+    double? ofMicrograms(double? per100) =>
+        perIntake(per100, unitsPerGram: 1e6, max: _maxMicronutrientGram);
+    // In the units MealNutrimentsEntity keeps each in.
+    final nutrients = {
+      ExportedNutrient.monounsaturatedFat: perIntake(
+        nutriments.monounsaturatedFat100,
+      ),
+      ExportedNutrient.polyunsaturatedFat: perIntake(
+        nutriments.polyunsaturatedFat100,
+      ),
+      ExportedNutrient.transFat: perIntake(nutriments.transFat100),
+      ExportedNutrient.cholesterol: ofMilligrams(nutriments.cholesterol100),
+      ExportedNutrient.potassium: ofMilligrams(nutriments.potassium100),
+      ExportedNutrient.magnesium: ofMilligrams(nutriments.magnesium100),
+      ExportedNutrient.calcium: ofMilligrams(nutriments.calcium100),
+      ExportedNutrient.iron: ofMilligrams(nutriments.iron100),
+      ExportedNutrient.zinc: ofMilligrams(nutriments.zinc100),
+      ExportedNutrient.phosphorus: ofMilligrams(nutriments.phosphorus100),
+      ExportedNutrient.vitaminA: ofMicrograms(nutriments.vitaminA100),
+      ExportedNutrient.vitaminC: ofMilligrams(nutriments.vitaminC100),
+      ExportedNutrient.vitaminD: ofMicrograms(nutriments.vitaminD100),
+      ExportedNutrient.vitaminB6: ofMilligrams(nutriments.vitaminB6100),
+      ExportedNutrient.vitaminB12: ofMicrograms(nutriments.vitaminB12100),
+      ExportedNutrient.niacin: ofMilligrams(nutriments.niacin100),
+    };
     final logged = intake.dateTime;
     final time = DayBoundaryCalc.isDayLabel(logged)
         ? DateTime(
@@ -866,11 +903,11 @@ class ExportDiaryToHealthUsecase {
       fiberGram: perIntake(nutriments.fiber100),
       sugarGram: perIntake(nutriments.sugars100),
       saturatedFatGram: perIntake(nutriments.saturatedFat100),
-      sodiumGram: perIntake(
-        nutriments.sodium100,
-        unitsPerGram: 1000, // stored in mg
-        max: _maxSodiumGram,
-      ),
+      sodiumGram: ofMilligrams(nutriments.sodium100),
+      nutrients: {
+        for (final MapEntry(key: nutrient, value: grams) in nutrients.entries)
+          if (grams != null && writable.contains(nutrient)) nutrient: grams,
+      },
     );
   }
 
@@ -879,7 +916,7 @@ class ExportDiaryToHealthUsecase {
   /// value outside refuses the whole record, and with it the rest of its day.
   static const _maxEnergyKcal = 100000.0;
   static const _maxNutrientGram = 100000.0;
-  static const _maxSodiumGram = 100.0;
+  static const _maxMicronutrientGram = 100.0;
   static const _maxWaterMl = 100000;
   static const _maxWeightKg = 1000.0;
 

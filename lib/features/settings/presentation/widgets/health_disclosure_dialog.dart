@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:opennutritracker/features/settings/presentation/widgets/health_sync_screen.dart'
-    show healthPlatformName, healthStoreReadsBodyFat;
+    show
+        healthPlatformName,
+        healthStoreAsksPerNutrient,
+        healthStoreReadsBodyFat;
 import 'package:opennutritracker/generated/l10n.dart';
 
 /// Says what the health import will read, and what for, before the platform is
@@ -74,6 +77,8 @@ class HealthDisclosureDialog extends StatelessWidget {
 
   String _exportBody(S s) => [
     s.healthSyncExportDisclosureBody(healthPlatformName),
+    if (healthStoreAsksPerNutrient)
+      s.healthSyncExportDisclosureOptionalAddendum(healthPlatformName),
     s.healthSyncExportDisclosureFooter(healthPlatformName),
   ].join('\n\n');
 }

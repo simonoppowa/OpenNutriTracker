@@ -36,6 +36,9 @@ class NoopHealthService implements HealthService {
   Future<bool> hasExportPermissions() async => false;
 
   @override
+  Future<Set<ExportedNutrient>> writableNutrients() async => const {};
+
+  @override
   Future<void> replaceExportedDay({
     required DateTime from,
     required DateTime to,

@@ -863,6 +863,42 @@ void main() {
       expect(body, contains('Weights already in your log are not'));
     });
 
+    test('names every nutrient a meal is written with', () {
+      for (final nutrient in [
+        'energy',
+        'carbohydrates',
+        'protein',
+        'fibre',
+        'sugar',
+        'saturated fat',
+        'sodium',
+        'monounsaturated and polyunsaturated fat',
+        'trans fat',
+        'cholesterol',
+        'potassium',
+        'magnesium',
+        'calcium',
+        'iron',
+        'zinc',
+        'phosphorus',
+        'niacin',
+        'vitamins A, B6, B12, C and D',
+      ]) {
+        expect(body, contains(nutrient));
+      }
+    });
+
+    testWidgets('a store with one permission for all nutrients is not said to '
+        'ask for each', (tester) async {
+      // The host is not iOS, so this is the Android branch.
+      storeConfig(healthImportEnabled: false);
+      await pumpScreen(tester);
+      await tester.tap(_byIdentifier('health-sync-export'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('$body\n\n$footer'), findsOneWidget);
+    });
+
     test('says that a second profile replaces the entries of the first', () {
       expect(body, contains('more than one profile'));
       expect(body, contains('only the entries of the profile that exported'));

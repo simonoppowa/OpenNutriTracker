@@ -63,6 +63,13 @@ void showHealthEntriesRemain(ScaffoldMessengerState messenger, S s) {
 /// penalises.
 bool get healthStoreReadsBodyFat => Platform.isIOS;
 
+/// Whether the platform health store asks for each nutrient on its own, which
+/// decides whether the export's disclosure says which of them can stay off.
+///
+/// Only HealthKit does: Health Connect has one permission for all of them.
+/// Kept in step with `HealthPackageService.requestExportPermissions`.
+bool get healthStoreAsksPerNutrient => Platform.isIOS;
+
 /// Settings → Health sync: opts into importing finished workouts from Health
 /// Connect / Apple Health, and tunes how much of the energy those workouts
 /// report is credited toward the daily calorie goal.
