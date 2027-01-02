@@ -7,7 +7,8 @@ import 'package:opennutritracker/core/domain/entity/active_energy_reading.dart';
 /// this app's further health permissions (#1123).
 ///
 /// Apart from `HealthService`, so that the workout import never asks for
-/// this type. Not used by the app yet, see `docs/active-energy-goal.md`.
+/// this type. `RefreshActiveEnergyUsecase` decides when it is asked, see
+/// `docs/active-energy-goal.md`.
 class HealthActiveEnergyReader {
   static const _types = [HealthDataType.ACTIVE_ENERGY_BURNED];
 

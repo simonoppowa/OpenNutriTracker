@@ -38,13 +38,14 @@ class TrackedDayDBOAdapter extends TypeAdapter<TrackedDayDBO> {
       magnesiumGoal: (fields[18] as num?)?.toDouble(),
       macroGoalsInGrams: fields[19] as bool?,
       weightGoal: fields[20] as UserWeightGoalDBO?,
+      goalFromActiveEnergy: fields[21] as bool?,
     );
   }
 
   @override
   void write(BinaryWriter writer, TrackedDayDBO obj) {
     writer
-      ..writeByte(21)
+      ..writeByte(22)
       ..writeByte(0)
       ..write(obj.day)
       ..writeByte(1)
@@ -86,7 +87,9 @@ class TrackedDayDBOAdapter extends TypeAdapter<TrackedDayDBO> {
       ..writeByte(19)
       ..write(obj.macroGoalsInGrams)
       ..writeByte(20)
-      ..write(obj.weightGoal);
+      ..write(obj.weightGoal)
+      ..writeByte(21)
+      ..write(obj.goalFromActiveEnergy);
   }
 
   @override
@@ -131,6 +134,7 @@ TrackedDayDBO _$TrackedDayDBOFromJson(Map<String, dynamic> json) =>
         json['weightGoal'],
         unknownValue: JsonKey.nullForUndefinedEnumValue,
       ),
+      goalFromActiveEnergy: json['goalFromActiveEnergy'] as bool?,
     );
 
 Map<String, dynamic> _$TrackedDayDBOToJson(TrackedDayDBO instance) =>
@@ -156,6 +160,7 @@ Map<String, dynamic> _$TrackedDayDBOToJson(TrackedDayDBO instance) =>
       'magnesiumGoal': instance.magnesiumGoal,
       'macroGoalsInGrams': instance.macroGoalsInGrams,
       'weightGoal': _$UserWeightGoalDBOEnumMap[instance.weightGoal],
+      'goalFromActiveEnergy': instance.goalFromActiveEnergy,
     };
 
 const _$UserWeightGoalDBOEnumMap = {

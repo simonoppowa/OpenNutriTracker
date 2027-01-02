@@ -43,15 +43,21 @@ class RefreshTodayGoalsUsecase {
   Future<void> refreshOnAppStart(GetTrackedDayUsecase getTrackedDay) =>
       withTrackedDayLock(() async {
         try {
-          if (await _isUpToDate(getTrackedDay)) {
+          if (!await refreshIfOutdated(getTrackedDay)) {
             await _addMissingWeightGoal(getTrackedDay);
-          } else {
-            await refreshTodayGoals();
           }
         } catch (e, stack) {
           _log.warning('Could not refresh the goals of today', e, stack);
         }
       });
+
+  /// [refreshTodayGoals] unless today's row has those goals already. Returns
+  /// whether it wrote them.
+  Future<bool> refreshIfOutdated(GetTrackedDayUsecase getTrackedDay) async {
+    if (await _isUpToDate(getTrackedDay)) return false;
+    await refreshTodayGoals();
+    return true;
+  }
 
   /// A row an older build wrote has no weight goal to rate the day by (#548).
   /// Writing its calorie goal again adds it, and leaves the macros as they
@@ -71,12 +77,16 @@ class RefreshTodayGoalsUsecase {
   /// default split instead of the user's is not up to date.
   Future<bool> _isUpToDate(GetTrackedDayUsecase getTrackedDay) async {
     final config = await _getConfigUsecase.getConfig();
-    final row = await getTrackedDay.getTrackedDay(
-      DayBoundaryCalc.currentLogicalDayMinutes(
-        config.dayStartOffsetTotalMinutes,
-      ),
+    final today = DayBoundaryCalc.currentLogicalDayMinutes(
+      config.dayStartOffsetTotalMinutes,
     );
+    final row = await getTrackedDay.getTrackedDay(today);
     if (row == null) return true;
+    // The same number can come from active energy or not (#1756).
+    if ((row.goalFromActiveEnergy ?? false) !=
+        config.isGoalFromActiveEnergyOn(today)) {
+      return false;
+    }
     final nutrients = config.userNutrientGoals;
     if (nutrients != null && !mapEquals(row.nutrientGoals, nutrients)) {
       return false;

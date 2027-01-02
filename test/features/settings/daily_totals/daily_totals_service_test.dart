@@ -209,6 +209,26 @@ void main() {
     },
   );
 
+  test('a goal from active energy is not sent on a day without a row, and '
+      'switching it off sends the goal again (#1756)', () async {
+    h.service = h.newService(delay: const Duration(milliseconds: 20))..start();
+    await h.turnOn(receiver.url);
+    expect(receiver.bodies.last['energy_goal_kcal'], isNotNull);
+    final config = ConfigDataSource(h.db);
+
+    await config.setConfigActiveEnergyGoalEnabled(true);
+    await config.setConfigActiveEnergyOfDay({
+      'day': today,
+      'dayStart': '0',
+      'kcal': '650',
+    });
+    await h.until(() => receiver.bodies.last['energy_goal_kcal'] == null);
+    expect(receiver.bodies.last['carbs_goal_g'], isNull);
+
+    await config.setConfigActiveEnergyGoalEnabled(false);
+    await h.until(() => receiver.bodies.last['energy_goal_kcal'] != null);
+  });
+
   test('sends no history: only today and the six days before', () async {
     h.service.start();
     await h.turnOn(receiver.url);

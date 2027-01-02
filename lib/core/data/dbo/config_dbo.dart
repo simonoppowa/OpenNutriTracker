@@ -374,6 +374,17 @@ class ConfigDBO extends HiveObject {
   @HiveField(79)
   int? energyUnitIndex;
 
+  // #1756: whether the calorie goal goes by Apple Health's active energy
+  // instead of the activity level. iOS only. Per profile, and in no backup:
+  // the permission it needs belongs to the device. Null means off. Fields up
+  // to 104 are used or reserved by open PRs.
+  @HiveField(105)
+  bool? activeEnergyGoalEnabled;
+  // The last active energy read, with the day it is for, as
+  // `ActiveEnergyOfDay` reads and writes it. Per profile like the switch.
+  @HiveField(106)
+  Map<String, String>? activeEnergyOfDay;
+
   ConfigDBO(
     this.hasAcceptedDisclaimer,
     this.hasAcceptedPolicy,
@@ -440,6 +451,8 @@ class ConfigDBO extends HiveObject {
     this.healthLastExportAt,
     this.healthExportedDays,
     this.energyUnitIndex,
+    this.activeEnergyGoalEnabled,
+    this.activeEnergyOfDay,
   });
 
   factory ConfigDBO.empty() =>

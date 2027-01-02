@@ -22,8 +22,10 @@ import 'package:opennutritracker/core/presentation/widgets/delete_dialog.dart';
 import 'package:opennutritracker/core/presentation/widgets/disclaimer_dialog.dart';
 import 'package:opennutritracker/core/presentation/widgets/try_entry_change.dart';
 import 'package:opennutritracker/core/domain/usecase/import_workouts_usecase.dart';
+import 'package:opennutritracker/core/domain/usecase/refresh_active_energy_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/export_diary_to_health_usecase.dart';
 import 'package:opennutritracker/core/utils/locator.dart';
+import 'package:opennutritracker/core/utils/reload_diary_and_trends.dart';
 import 'package:opennutritracker/core/utils/tracked_day_lock.dart';
 import 'package:opennutritracker/features/add_meal/presentation/add_meal_type.dart';
 import 'package:opennutritracker/features/diary/presentation/bloc/calendar_day_bloc.dart';
@@ -59,6 +61,9 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
   bool _disclaimerOpen = false;
   bool get _isDragging => _isIntakeDragging || _isActivityDragging;
 
+  /// Whether the next load of Home is there to show a new active energy.
+  bool _loadsNewActiveEnergy = false;
+
   @override
   void initState() {
     WidgetsBinding.instance.addObserver(this);
@@ -68,6 +73,9 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     // same diary refresh a resume import does.
     unawaited(_importHealthWorkouts());
     unawaited(locator<ExportDiaryToHealthUsecase>().exportIfDue());
+    // Loaded before this page was there to hear of it, as after a profile
+    // switch.
+    if (_homeBloc.state is HomeLoadedState) unawaited(_refreshActiveEnergy());
     super.initState();
   }
 
@@ -81,8 +89,10 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
   Widget build(BuildContext context) => HomeViewport(child: _getContent());
 
   Widget _getContent() {
-    return BlocBuilder<HomeBloc, HomeState>(
+    return BlocConsumer<HomeBloc, HomeState>(
       bloc: _homeBloc,
+      listenWhen: (_, state) => state is HomeLoadedState,
+      listener: (_, _) => unawaited(_refreshActiveEnergy()),
       builder: (context, state) {
         if (state is HomeInitial) {
           _homeBloc.add(const LoadItemsEvent());
@@ -757,6 +767,25 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
   /// and it is correct under any boundary setting.
   void _refreshPageOnDayChange() {
     _homeBloc.add(const LoadItemsEvent());
+  }
+
+  /// Reads the active energy today's goal goes by, when it does (#1756), after
+  /// every load of Home: at the start, on a resume, after a profile switch and
+  /// on a new day. Shows the new goal when there is one.
+  ///
+  /// The load that shows it does not read again. The energy grows with every
+  /// step, so that could go on for as long as the user walks.
+  Future<void> _refreshActiveEnergy() async {
+    if (_loadsNewActiveEnergy) {
+      _loadsNewActiveEnergy = false;
+      return;
+    }
+    if (!locator.isRegistered<RefreshActiveEnergyUsecase>()) return;
+    final changed = await locator<RefreshActiveEnergyUsecase>().refresh();
+    if (!changed || !mounted) return;
+    _loadsNewActiveEnergy = true;
+    _homeBloc.add(const LoadItemsEvent());
+    reloadDiaryAndTrends();
   }
 
   /// Picks up workouts that landed in the platform health store while the app

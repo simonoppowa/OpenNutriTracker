@@ -49,6 +49,7 @@ class GetKcalGoalBreakdownUsecase {
       macroGramGoals: config.macroGramGoals,
       scheduledKcalTarget: config.weekdayKcalTargets[today.weekday],
       scheduledWeekday: today.weekday,
+      activeEnergy: config.activeEnergyFor(today),
     );
   }
 }

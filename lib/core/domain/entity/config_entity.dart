@@ -1,5 +1,6 @@
 import 'package:equatable/equatable.dart';
 import 'package:opennutritracker/core/data/dbo/config_dbo.dart';
+import 'package:opennutritracker/core/domain/entity/active_energy_reading.dart';
 import 'package:opennutritracker/core/domain/entity/app_theme_entity.dart';
 import 'package:opennutritracker/core/domain/entity/body_weight_unit_entity.dart';
 import 'package:opennutritracker/core/domain/entity/calories_profile_entity.dart';
@@ -8,7 +9,11 @@ import 'package:opennutritracker/core/domain/entity/nutrient_goal_keys.dart';
 import 'package:opennutritracker/core/domain/entity/trends_chart.dart';
 import 'package:opennutritracker/core/domain/entity/user_gender_entity.dart';
 import 'package:opennutritracker/core/utils/bounds/ranges_const.dart';
+import 'package:opennutritracker/core/utils/calc/active_energy_goal_calc.dart';
+import 'package:opennutritracker/core/utils/calc/calorie_goal_calc.dart';
+import 'package:opennutritracker/core/utils/calc/day_boundary_calc.dart';
 import 'package:opennutritracker/core/utils/calc/macro_calc.dart';
+import 'package:opennutritracker/core/utils/extensions.dart';
 import 'package:opennutritracker/core/utils/extra_meal_name.dart';
 import 'package:opennutritracker/core/utils/off_const.dart';
 import 'package:opennutritracker/core/utils/energy_unit.dart';
@@ -230,6 +235,13 @@ class ConfigEntity extends Equatable {
   /// the user switches them on; off again keeps what was logged.
   final bool customTrackersEnabled;
 
+  /// #1756: whether the calorie goal goes by Apple Health's active energy.
+  /// Ask [activeEnergyFor] whether it does on a given day.
+  final bool activeEnergyGoalEnabled;
+
+  /// The last active energy read, of whichever day that was.
+  final ActiveEnergyOfDay? activeEnergyOfDay;
+
   /// Which revision of the privacy policy the user has been shown a *notice*
   /// about. Zero for every install that predates the field, which is exactly
   /// who the notice is for.
@@ -352,6 +364,8 @@ class ConfigEntity extends Equatable {
     this.shareRecentFoods = false,
     this.compactLayout = false,
     this.customTrackersEnabled = false,
+    this.activeEnergyGoalEnabled = false,
+    this.activeEnergyOfDay,
   });
 
   /// The multiplier the importer actually applies. Falls back to crediting
@@ -508,6 +522,8 @@ class ConfigEntity extends Equatable {
     shareRecentFoods: dbo.shareRecentFoods ?? false,
     compactLayout: dbo.compactLayout ?? false,
     customTrackersEnabled: dbo.customTrackersEnabled ?? false,
+    activeEnergyGoalEnabled: dbo.activeEnergyGoalEnabled ?? false,
+    activeEnergyOfDay: ActiveEnergyOfDay.fromStored(dbo.activeEnergyOfDay),
   );
 
   /// The gram macro goals in effect (#642), or null when the percentage
@@ -518,6 +534,41 @@ class ConfigEntity extends Equatable {
     protein: userProteinGoalGrams,
     fat: userFatGoalGrams,
   );
+
+  /// What Apple Health says about [day] when active energy decides its
+  /// calorie goal in place of the activity level (#1756), else null.
+  ///
+  /// The one place that says when it does: the switch is on, [day] is the
+  /// current logical day, and no goal the user set themselves applies to it.
+  /// The goal, its breakdown and the marker on the day's row all ask here.
+  /// [day] is a day label; only its date counts.
+  ///
+  /// A day nothing was read for yet counts as one without data.
+  ActiveEnergyReading? activeEnergyFor(DateTime day) {
+    if (!activeEnergyGoalEnabled ||
+        weekdayKcalTargets[day.weekday] != null ||
+        CalorieGoalCalc.validFixedKcalGoal(userFixedKcalGoal) != null) {
+      return null;
+    }
+    final dayKey = day.toParsedDay();
+    final today = DayBoundaryCalc.currentLogicalDayMinutes(
+      dayStartOffsetTotalMinutes,
+    );
+    if (dayKey != today.toParsedDay()) return null;
+    final last = activeEnergyOfDay;
+    return last != null &&
+            last.day == dayKey &&
+            last.dayStartMinutes == dayStartOffsetTotalMinutes
+        ? last.reading
+        : const ActiveEnergyReading.missing(ActiveEnergyFallback.noData);
+  }
+
+  /// Whether the calorie goal of [day] is made from active energy: it is to
+  /// decide it, and there is a value to do so with.
+  bool isGoalFromActiveEnergyOn(DateTime day) {
+    final reading = activeEnergyFor(day);
+    return reading != null && ActiveEnergyGoalCalc.isUsable(reading);
+  }
 
   /// Returns the recommended kcal target for [mealKey] given a daily goal.
   /// 0 means the meal has no target to show: its share is 0 %, or the user
@@ -657,5 +708,7 @@ class ConfigEntity extends Equatable {
     shareRecentFoods,
     compactLayout,
     customTrackersEnabled,
+    activeEnergyGoalEnabled,
+    activeEnergyOfDay,
   ];
 }

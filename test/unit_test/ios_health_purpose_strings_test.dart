@@ -28,6 +28,17 @@ void main() {
       expect(share, contains('workouts'));
     });
 
+    test('the read string says what active energy is for, and that it is '
+        'opt-in (#1756)', () {
+      expect(
+        valueFor('NSHealthShareUsageDescription'),
+        contains(
+          'If you turn it on, your active energy is read to set your daily '
+          'calorie goal in place of your activity level.',
+        ),
+      );
+    });
+
     test('the write string is present and says what is written', () {
       final update = valueFor('NSHealthUpdateUsageDescription');
       expect(

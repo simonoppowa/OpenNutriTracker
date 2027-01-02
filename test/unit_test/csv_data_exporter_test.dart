@@ -431,7 +431,7 @@ void main() {
     });
 
     // #642: without it, moving an activity after a restore changes gram goals.
-    test('the macro goal mode survives the round-trip in the last column', () {
+    test('the macro goal mode survives the round-trip', () {
       TrackedDayDBO day(bool? inGrams) => TrackedDayDBO(
         day: DateTime.utc(2026, 5, 14),
         calorieGoal: 2000,
@@ -446,10 +446,12 @@ void main() {
       ]);
       final lines = csv.trim().split('\n');
 
-      expect(lines[0], endsWith(',protein_tracked,macro_goals_in_grams'));
-      expect(lines[1], endsWith(',1'));
-      expect(lines[2], endsWith(',0'));
-      expect(lines[3], endsWith(','));
+      expect(lines[0], endsWith(
+          ',protein_tracked,macro_goals_in_grams,goal_from_active_energy',
+        ));
+      expect(lines[1], endsWith(',1,'));
+      expect(lines[2], endsWith(',0,'));
+      expect(lines[3], endsWith(',,'));
       expect(
         CsvDataExporter.parseTrackedDaysFromCsv(
           csv,

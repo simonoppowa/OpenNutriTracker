@@ -181,6 +181,24 @@ void main() {
     expect(h.assembled, before);
   });
 
+  test('neither is the active energy read from Apple Health, nor the switch '
+      'for it (#1756)', () async {
+    h.service.start();
+    await h.service.chooseFolder();
+    await pumpEventQueue();
+
+    final config = ConfigDataSource(db);
+    await config.setConfigActiveEnergyGoalEnabled(true);
+    await config.setConfigActiveEnergyOfDay({
+      'day': '2026-05-23',
+      'dayStart': '0',
+      'kcal': '650',
+    });
+    await pumpEventQueue();
+
+    expect(h.service.settings.pending, isFalse);
+  });
+
   test('a new weekly weight goal is a change: it is in the goal settings '
       'of the export (#1395)', () async {
     h.service.start();

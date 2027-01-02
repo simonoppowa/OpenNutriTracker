@@ -59,7 +59,11 @@ class LogUserActivityUsecase {
       // Last, so that a failure never leaves an activity to take back out.
       await _addUserActivityUsecase.addUserActivity(activity);
     } catch (_) {
-      if (before != null) await _restoreDayGoals(day, before);
+      // Goals from active energy were not moved (#1756), and writing those of
+      // a past day again would take the marker off it.
+      if (before != null && before.goalFromActiveEnergy != true) {
+        await _restoreDayGoals(day, before);
+      }
       rethrow;
     }
   });

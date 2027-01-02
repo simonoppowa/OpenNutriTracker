@@ -1,6 +1,7 @@
 import 'package:opennutritracker/core/data/data_source/config_data_source.dart';
 import 'package:opennutritracker/core/data/dbo/app_theme_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/config_dbo.dart';
+import 'package:opennutritracker/core/domain/entity/active_energy_reading.dart';
 import 'package:opennutritracker/core/domain/entity/app_theme_entity.dart';
 import 'package:opennutritracker/core/domain/entity/body_weight_unit_entity.dart';
 import 'package:opennutritracker/core/domain/entity/config_entity.dart';
@@ -312,6 +313,12 @@ class ConfigRepository {
   Future<void> setConfigHealthLastImportAt(DateTime? importedAt) async {
     await _configDataSource.setConfigHealthLastImportAt(importedAt);
   }
+
+  Future<void> setConfigActiveEnergyGoalEnabled(bool enabled) =>
+      _configDataSource.setConfigActiveEnergyGoalEnabled(enabled);
+
+  Future<void> setConfigActiveEnergyOfDay(ActiveEnergyOfDay activeEnergy) =>
+      _configDataSource.setConfigActiveEnergyOfDay(activeEnergy.toStored());
 
   Future<void> setConfigHealthExportEnabled(bool enabled) async {
     await _configDataSource.setConfigHealthExportEnabled(enabled);
