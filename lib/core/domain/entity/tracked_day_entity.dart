@@ -62,6 +62,10 @@ class TrackedDayEntity extends Equatable {
   /// was stored; those keep the limits they were always rated by.
   final UserWeightGoalEntity? weightGoal;
 
+  /// Whether the goals came from the day's active energy (#1756), so that
+  /// its activities do not change them; see [TrackedDayDBO].
+  final bool? goalFromActiveEnergy;
+
   const TrackedDayEntity({
     required this.day,
     required this.calorieGoal,
@@ -84,6 +88,7 @@ class TrackedDayEntity extends Equatable {
     this.magnesiumGoal,
     this.macroGoalsInGrams,
     this.weightGoal,
+    this.goalFromActiveEnergy,
   });
 
   factory TrackedDayEntity.fromTrackedDayDBO(TrackedDayDBO trackedDayDBO) {
@@ -120,6 +125,7 @@ class TrackedDayEntity extends Equatable {
           : UserWeightGoalEntity.fromUserWeightGoalDBO(
               trackedDayDBO.weightGoal!,
             ),
+      goalFromActiveEnergy: trackedDayDBO.goalFromActiveEnergy,
     );
   }
 
@@ -236,5 +242,6 @@ class TrackedDayEntity extends Equatable {
     magnesiumGoal,
     macroGoalsInGrams,
     weightGoal,
+    goalFromActiveEnergy,
   ];
 }

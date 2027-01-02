@@ -1,11 +1,13 @@
 import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:flutter_cache_manager/flutter_cache_manager.dart';
 import 'package:get_it/get_it.dart';
+import 'package:health/health.dart' show Health;
 import 'package:opennutritracker/core/data/data_source/body_fat_log_data_source.dart';
 import 'package:opennutritracker/core/data/data_source/config_data_source.dart';
 import 'package:opennutritracker/core/data/data_source/custom_activity_template_data_source.dart';
 import 'package:opennutritracker/core/data/data_source/favourite_meal_data_source.dart';
 import 'package:opennutritracker/core/data/data_source/kept_barcode_data_source.dart';
+import 'package:opennutritracker/core/data/data_source/health/health_active_energy_reader.dart';
 import 'package:opennutritracker/core/data/data_source/health/health_service.dart';
 import 'package:opennutritracker/core/data/data_source/health/health_service_factory.dart';
 import 'package:opennutritracker/core/data/data_source/hidden_recent_data_source.dart';
@@ -101,6 +103,7 @@ import 'package:opennutritracker/core/domain/usecase/get_weight_log_usecase.dart
 import 'package:opennutritracker/core/domain/usecase/import_workouts_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/log_user_activity_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/move_intake_totals_usecase.dart';
+import 'package:opennutritracker/core/domain/usecase/refresh_active_energy_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/refresh_today_goals_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/save_recipe_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/save_custom_tracker_usecase.dart';
@@ -1131,8 +1134,26 @@ Future<void> initLocator({
   // service that reports itself unavailable instead of failing startup.
   final healthService = await createHealthService();
   locator.registerLazySingleton<HealthService>(() => healthService);
+  registerActiveEnergyGoal(HealthActiveEnergyReader(Health()));
 
   await prepareActiveProfile();
+}
+
+/// The calorie goal from active energy (#1756), registered only where
+/// [reader] can read it: on iOS. Whoever asks for
+/// [RefreshActiveEnergyUsecase] checks first whether it is there, and offers
+/// or does nothing when not.
+@visibleForTesting
+void registerActiveEnergyGoal(HealthActiveEnergyReader reader) {
+  if (!reader.isSupported) return;
+  locator.registerLazySingleton<RefreshActiveEnergyUsecase>(
+    () => RefreshActiveEnergyUsecase(
+      reader,
+      locator(),
+      RefreshTodayGoalsUsecase(locator(), locator(), locator(), locator()),
+      locator(),
+    ),
+  );
 }
 
 /// What the open profile needs before any screen reads it: at a start, and

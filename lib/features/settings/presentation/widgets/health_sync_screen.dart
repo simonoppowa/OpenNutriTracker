@@ -8,16 +8,21 @@ import 'package:opennutritracker/core/data/data_source/health/health_connect_wor
 import 'package:opennutritracker/core/data/data_source/health/health_service.dart';
 import 'package:opennutritracker/core/data/repository/health_export_repository.dart';
 import 'package:opennutritracker/core/data/repository/health_import_repository.dart';
+import 'package:opennutritracker/core/domain/entity/active_energy_reading.dart';
 import 'package:opennutritracker/core/domain/entity/config_entity.dart';
 import 'package:opennutritracker/core/domain/entity/workout_import_report.dart';
 import 'package:opennutritracker/core/domain/usecase/export_diary_to_health_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_config_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_user_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/import_workouts_usecase.dart';
+import 'package:opennutritracker/core/domain/usecase/refresh_active_energy_usecase.dart';
 import 'package:opennutritracker/core/presentation/sources_screen.dart';
 import 'package:opennutritracker/core/styles/dimens.dart';
+import 'package:opennutritracker/core/utils/calc/day_boundary_calc.dart';
 import 'package:opennutritracker/core/utils/calc/workout_compensation_calc.dart';
+import 'package:opennutritracker/core/utils/energy_display.dart';
 import 'package:opennutritracker/core/utils/locator.dart';
+import 'package:opennutritracker/core/utils/reload_diary_and_trends.dart';
 import 'package:opennutritracker/core/utils/url_const.dart';
 import 'package:opennutritracker/features/diary/presentation/bloc/calendar_day_bloc.dart';
 import 'package:opennutritracker/features/diary/presentation/bloc/diary_bloc.dart';
@@ -25,6 +30,8 @@ import 'package:opennutritracker/features/home/presentation/bloc/home_bloc.dart'
 import 'package:opennutritracker/features/settings/presentation/bloc/settings_bloc.dart';
 import 'package:opennutritracker/features/settings/presentation/widgets/health_disclosure_dialog.dart';
 import 'package:opennutritracker/features/settings/presentation/widgets/health_sync_report.dart';
+import 'package:opennutritracker/features/settings/presentation/widgets/kcal_goal_info_screen.dart'
+    show activeEnergyFallbackReason;
 import 'package:opennutritracker/generated/l10n.dart';
 import 'package:opennutritracker/core/utils/safe_url_launcher.dart';
 
@@ -120,10 +127,32 @@ class _HealthSyncScreenState extends State<HealthSyncScreen> {
   bool _exportEnabled = false;
   DateTime? _lastExportAt;
 
+  /// Makes the calorie goal from active energy (#1756). Null where active
+  /// energy cannot be read, on Android, and the switch is then not shown.
+  final RefreshActiveEnergyUsecase? _activeEnergyGoal =
+      locator.isRegistered<RefreshActiveEnergyUsecase>()
+      ? locator<RefreshActiveEnergyUsecase>()
+      : null;
+
+  bool _activeEnergyEnabled = false;
+
+  /// What decides today's goal, null when a goal of the user's own does.
+  ActiveEnergyReading? _activeEnergy;
+  bool _isGoalFromActiveEnergy = false;
+
+  late final AppLifecycleListener _lifecycle;
+
   @override
   void initState() {
     super.initState();
+    _lifecycle = AppLifecycleListener(onResume: _onResume);
     _load();
+  }
+
+  @override
+  void dispose() {
+    _lifecycle.dispose();
+    super.dispose();
   }
 
   Future<void> _load() async {
@@ -138,6 +167,7 @@ class _HealthSyncScreenState extends State<HealthSyncScreen> {
       _lastImportAt = config.healthLastImportAt;
       _exportEnabled = config.healthExportEnabled;
       _lastExportAt = config.healthLastExportAt;
+      _takeActiveEnergyFrom(config);
       _loading = false;
     });
     // Only meaningful once the user has opted in: the body fat reading the
@@ -392,6 +422,83 @@ class _HealthSyncScreenState extends State<HealthSyncScreen> {
     }
   }
 
+  void _takeActiveEnergyFrom(ConfigEntity config) {
+    final today = DayBoundaryCalc.currentLogicalDayMinutes(
+      config.dayStartOffsetTotalMinutes,
+    );
+    _activeEnergyEnabled = config.activeEnergyGoalEnabled;
+    _activeEnergy = config.activeEnergyFor(today);
+    _isGoalFromActiveEnergy = config.isGoalFromActiveEnergyOn(today);
+  }
+
+  /// Shows what is stored now, here and where the goal is shown.
+  Future<void> _showActiveEnergyGoal() async {
+    // Before anything that needs this screen, which may be closed by now.
+    locator<HomeBloc>().add(const LoadItemsEvent());
+    reloadDiaryAndTrends();
+    final config = await locator<GetConfigUsecase>().getConfig();
+    if (mounted) setState(() => _takeActiveEnergyFrom(config));
+  }
+
+  /// The user may have been in Apple Health to change the access.
+  Future<void> _onResume() async {
+    if (_busy || !_activeEnergyEnabled) return;
+    if (await _activeEnergyGoal?.refresh() ?? false) {
+      await _showActiveEnergyGoal();
+    }
+  }
+
+  Future<void> _onActiveEnergyGoalChanged(
+    RefreshActiveEnergyUsecase goal,
+    bool enabled,
+  ) async {
+    // On every opt-in and before the system asks, as for the import.
+    if (enabled &&
+        !await _confirmDisclosure(
+          const HealthDisclosureDialog.activeEnergy(),
+        )) {
+      return;
+    }
+    if (!mounted) return;
+    setState(() => _busy = true);
+    try {
+      if (!enabled) {
+        await goal.turnOff();
+      } else if (!await goal.turnOn()) {
+        if (mounted) _showActiveEnergyFailed();
+        return;
+      }
+      await _showActiveEnergyGoal();
+    } catch (error, stackTrace) {
+      _log.warning('Changing the active energy goal failed', error, stackTrace);
+      if (mounted) _showActiveEnergyFailed();
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  void _showActiveEnergyFailed() => _showMessage(
+    S.of(context).healthSyncActiveEnergyFailedLabel(healthPlatformName),
+  );
+
+  String _activeEnergyStatus(BuildContext context, S s) {
+    if (!_activeEnergyEnabled) {
+      return s.healthSyncActiveEnergyNote(healthPlatformName);
+    }
+    final reading = _activeEnergy;
+    if (reading == null) return s.healthSyncActiveEnergyOwnGoalLabel;
+    if (_isGoalFromActiveEnergy) {
+      return s.healthSyncActiveEnergyTodayLabel(
+        EnergyDisplay.formatWithUnit(context, reading.kcal!),
+      );
+    }
+    final reason = activeEnergyFallbackReason(
+      s,
+      reading.fallback ?? ActiveEnergyFallback.implausible,
+    );
+    return '$reason ${s.kcalGoalInfoActiveEnergyFallbackNote}';
+  }
+
   void _showExportDenied() => _showMessage(
     S.of(context).healthSyncExportPermissionDeniedLabel(healthPlatformName),
   );
@@ -520,7 +627,11 @@ class _HealthSyncScreenState extends State<HealthSyncScreen> {
                     vertical: Dimens.spacing8,
                   ),
                   child: Text(
-                    s.healthSyncEverydayMovementNote(healthPlatformName),
+                    _isGoalFromActiveEnergy
+                        ? s.healthSyncActiveEnergyWorkoutsNote(
+                            healthPlatformName,
+                          )
+                        : s.healthSyncEverydayMovementNote(healthPlatformName),
                     style: textTheme.bodySmall,
                   ),
                 ),
@@ -557,6 +668,33 @@ class _HealthSyncScreenState extends State<HealthSyncScreen> {
                     report: report,
                     platformName: healthPlatformName,
                   ),
+                if (_activeEnergyGoal case final goal?) ...[
+                  const Divider(),
+                  Semantics(
+                    identifier: 'health-sync-active-energy',
+                    child: SwitchListTile(
+                      secondary: const Icon(Icons.directions_walk_rounded),
+                      title: Text(s.healthSyncActiveEnergyLabel),
+                      value: _activeEnergyEnabled,
+                      // Off stays possible when the store is gone.
+                      onChanged:
+                          (_isAvailable || _activeEnergyEnabled) && !_busy
+                          ? (enabled) =>
+                                _onActiveEnergyGoalChanged(goal, enabled)
+                          : null,
+                    ),
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: Dimens.spacing16,
+                      vertical: Dimens.spacing8,
+                    ),
+                    child: Text(
+                      _activeEnergyStatus(context, s),
+                      style: textTheme.bodySmall,
+                    ),
+                  ),
+                ],
                 const Divider(),
                 Semantics(
                   identifier: 'health-sync-export',

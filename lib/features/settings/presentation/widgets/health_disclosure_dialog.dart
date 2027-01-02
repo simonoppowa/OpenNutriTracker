@@ -22,13 +22,19 @@ import 'package:opennutritracker/generated/l10n.dart';
 /// disclosure that appeared on one platform and not the other would be a
 /// strange thing to explain and a worse thing to maintain.
 class HealthDisclosureDialog extends StatelessWidget {
-  final bool export;
+  final _Disclosure _about;
 
-  const HealthDisclosureDialog({super.key}) : export = false;
+  const HealthDisclosureDialog({super.key}) : _about = _Disclosure.workouts;
 
   /// The nutrition export's disclosure: what is written rather than read, and
   /// that the health store holds it from then on.
-  const HealthDisclosureDialog.export({super.key}) : export = true;
+  const HealthDisclosureDialog.export({super.key})
+    : _about = _Disclosure.export;
+
+  /// The calorie goal from active energy (#1756): also what it does to the
+  /// goal, which the system prompt has no room for.
+  const HealthDisclosureDialog.activeEnergy({super.key})
+    : _about = _Disclosure.activeEnergy;
 
   @override
   Widget build(BuildContext context) {
@@ -39,12 +45,18 @@ class HealthDisclosureDialog extends StatelessWidget {
       // short viewport, so the whole thing scrolls rather than just the
       // content (see PolicyChangeDialog, which had exactly this bug).
       scrollable: true,
-      title: Text(
-        export
-            ? s.healthSyncExportDisclosureTitle(healthPlatformName)
-            : s.healthSyncDisclosureTitle(healthPlatformName),
-      ),
-      content: Text(export ? _exportBody(s) : _body(s)),
+      title: Text(switch (_about) {
+        _Disclosure.workouts => s.healthSyncDisclosureTitle(healthPlatformName),
+        _Disclosure.export => s.healthSyncExportDisclosureTitle(
+          healthPlatformName,
+        ),
+        _Disclosure.activeEnergy => s.healthSyncActiveEnergyDisclosureTitle,
+      }),
+      content: Text(switch (_about) {
+        _Disclosure.workouts => _body(s),
+        _Disclosure.export => _exportBody(s),
+        _Disclosure.activeEnergy => _activeEnergyBody(s),
+      }),
       actions: [
         TextButton(
           onPressed: () => Navigator.of(context).pop(false),
@@ -76,4 +88,11 @@ class HealthDisclosureDialog extends StatelessWidget {
     s.healthSyncExportDisclosureBody(healthPlatformName),
     s.healthSyncExportDisclosureFooter(healthPlatformName),
   ].join('\n\n');
+
+  String _activeEnergyBody(S s) => [
+    s.healthSyncActiveEnergyDisclosureBody(healthPlatformName),
+    s.healthSyncActiveEnergyDisclosureFooter(healthPlatformName),
+  ].join('\n\n');
 }
+
+enum _Disclosure { workouts, export, activeEnergy }

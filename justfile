@@ -180,6 +180,7 @@ test_dst:
     test/unit_test/trends_overview_calc_test.dart \
     test/unit_test/trends_bloc_test.dart \
     test/unit_test/logical_day_window_test.dart \
+    test/unit_test/refresh_active_energy_usecase_test.dart \
     test/unit_test/demo_seeder_weight_log_test.dart \
     test/features/trends/trends_page_calendar_days_test.dart \
     test/features/trends/trends_streak_count_test.dart \

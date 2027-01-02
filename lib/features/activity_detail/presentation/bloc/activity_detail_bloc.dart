@@ -294,6 +294,11 @@ class ActivityDetailBloc
         ))
           activity,
     ];
+    if (before?.goalFromActiveEnergy ?? false) {
+      // Nothing was added to goals from active energy (#1756), and writing
+      // those of a past day again would take the marker off it.
+      return left.isEmpty;
+    }
     if (before != null) {
       final kcal = _burnedKcalOf(left);
       // A goal the day never had stays unset, unless there is credit for it.

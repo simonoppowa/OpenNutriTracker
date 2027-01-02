@@ -205,6 +205,33 @@ void main() {
       });
     }
 
+    // Its goal already holds the movement Apple Health measured, so nothing
+    // was added that would have to go back (#1756).
+    for (final keepsActivity in [false, true]) {
+      test('a day whose goal came from active energy keeps goals and marker '
+          'after a failed save'
+          '${keepsActivity ? ' that left the activity behind' : ''}', () async {
+        await (days.values.single..goalFromActiveEnergy = true).save();
+        addTrackedDay.failCalories = true;
+        deleteActivity.fail = keepsActivity;
+
+        await expectLater(
+          persist(),
+          keepsActivity
+              ? throwsA(isA<ActivityNotUndoneException>())
+              : throwsStateError,
+        );
+
+        expect(activities.values, hasLength(keepsActivity ? 1 : 0));
+        final row = days.values.single;
+        expect(row.goalFromActiveEnergy, isTrue);
+        expect(row.calorieGoal, 1800);
+        expect(row.carbsGoal, 200);
+        expect(row.fatGoal, 60);
+        expect(row.proteinGoal, 90);
+      });
+    }
+
     // The day keeps the mode its goals were set in, or a later delete would
     // take off the wrong share (#642).
     test('a percentage day stays one after a failed save under gram '

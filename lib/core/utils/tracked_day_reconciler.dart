@@ -195,6 +195,11 @@ bool _differs(double? stored, double value) =>
 /// A row without a goal (`TrackedDayDBO.hasNoGoal`, #1641) keeps none:
 /// burned energy is not added to it, and a new row beside it gets none.
 ///
+/// A row whose goal came from active energy (#1756) keeps that goal: the
+/// energy of its activities is in it already. It is the goal of that one day,
+/// so a new row never starts from it. With no other row and no
+/// [currentGoals], the new row gets no goal.
+///
 /// Whether activity energy moves a row's macro goals goes by the mode the
 /// row records (#642), so it does not matter what the setting is now. A new
 /// row takes that of the row its goals come from, or
@@ -282,7 +287,9 @@ Future<int> reconcileTrackedDays(
       changed = true;
     }
     final burnedMoved = day.burned - burnedOn(key);
-    if (movesCredit && !row.hasNoGoal && burnedMoved.abs() > _epsilon) {
+    if (movesCredit &&
+        row.goalMovesWithActivities &&
+        burnedMoved.abs() > _epsilon) {
       row.calorieGoal += burnedMoved;
       final macros = _moveMacros(
         (
@@ -310,7 +317,8 @@ Future<int> reconcileTrackedDays(
 /// The row of [date], which lists [day] but has none: base goals from the
 /// nearest row (or [currentGoals] when there is none), raised by its own
 /// activities, and totals summed from its intakes. A row on a weekday with
-/// another of the [weekdayKcalTargets] is only used when no other is left.
+/// another of the [weekdayKcalTargets] is only used when no other is left,
+/// and one whose goal came from active energy (#1756) not at all.
 TrackedDayDBO? _newRow(
   DateTime date,
   _ListedDay day,
@@ -331,9 +339,9 @@ TrackedDayDBO? _newRow(
   String? nearestKey;
   int? nearestDistance;
   var nearestHasSameTarget = false;
-  for (final key in rows.keys) {
+  for (final MapEntry(:key, value: row) in rows.entries) {
     final rowDate = key is String ? DateTime.tryParse(key) : null;
-    if (rowDate == null) continue;
+    if (rowDate == null || row.goalFromActiveEnergy == true) continue;
     final distance = (dayNumber(rowDate) - target).abs();
     final hasSameTarget =
         weekdayKcalTargets[rowDate.weekday] == weekdayKcalTargets[date.weekday];
@@ -351,8 +359,11 @@ TrackedDayDBO? _newRow(
 
   final nearest = nearestKey == null ? null : rows[nearestKey];
   // Beside a day without a goal (#1641) the goal of that period is not
-  // known either, so the new row gets none.
-  if (nearest != null && nearest.hasNoGoal) {
+  // known either, so the new row gets none. The same goes when only days
+  // with a goal from active energy are left (#1756).
+  if (nearest == null
+      ? currentGoals == null && rows.isNotEmpty
+      : nearest.hasNoGoal) {
     return TrackedDayDBO(
       day: date,
       calorieGoal: 0,

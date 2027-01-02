@@ -9,6 +9,8 @@ void main() {
   Map<String, Object?> payload({
     TrackedDayDBO? row,
     TrackedDayGoals? emptyDayGoals,
+    bool emptyDayGoalFromActiveEnergy = false,
+    bool emptyDayMacroGoalsInGrams = false,
     double importedWorkoutKcal = 0,
     ({double? carbs, double? fat, double? protein}) macroSplit = (
       carbs: null,
@@ -20,6 +22,8 @@ void main() {
     dayStartMinutes: 4 * 60 + 5,
     row: row,
     emptyDayGoals: emptyDayGoals,
+    emptyDayGoalFromActiveEnergy: emptyDayGoalFromActiveEnergy,
+    emptyDayMacroGoalsInGrams: emptyDayMacroGoalsInGrams,
     importedWorkoutKcal: importedWorkoutKcal,
     macroSplit: macroSplit,
     waterMl: 750,
@@ -105,6 +109,69 @@ void main() {
     expect(sent['carbs_goal_g'], 200.0);
     expect(sent['fat_goal_g'], 60.0);
     expect(sent['protein_goal_g'], 140.0);
+  });
+
+  group('a goal made from active energy (#1756), which was read from Apple '
+      'Health', () {
+    TrackedDayDBO marked({bool inGrams = false}) => TrackedDayDBO(
+      day: DateTime(2026, 9, 12),
+      calorieGoal: 1930,
+      caloriesTracked: 900,
+      carbsGoal: 289.5,
+      fatGoal: 53.6,
+      proteinGoal: 72.4,
+      macroGoalsInGrams: inGrams,
+      goalFromActiveEnergy: true,
+    );
+    const goals = (
+      kcal: 1930.0,
+      carbs: 289.5,
+      fat: 53.6,
+      protein: 72.4,
+      weightGoal: null,
+    );
+    const goalFields = [
+      'energy_goal_kcal',
+      'carbs_goal_g',
+      'fat_goal_g',
+      'protein_goal_g',
+    ];
+
+    test('is not sent, nor the macro goals that follow from it', () {
+      final sent = payload(row: marked(), importedWorkoutKcal: 300);
+      expect(
+        [for (final field in goalFields) sent[field]],
+        [null, null, null, null],
+      );
+      expect(sent['energy_kcal'], 900);
+    });
+
+    test('macro goals set in grams are the user\'s own and are sent', () {
+      final sent = payload(row: marked(inGrams: true));
+      expect(
+        [for (final field in goalFields) sent[field]],
+        [null, 289.5, 53.6, 72.4],
+      );
+    });
+
+    test('the same goes for a day without entries', () {
+      var sent = payload(
+        emptyDayGoals: goals,
+        emptyDayGoalFromActiveEnergy: true,
+      );
+      expect(
+        [for (final field in goalFields) sent[field]],
+        [null, null, null, null],
+      );
+
+      sent = payload(
+        emptyDayGoals: goals,
+        emptyDayGoalFromActiveEnergy: true,
+        emptyDayMacroGoalsInGrams: true,
+      );
+      expect(sent['energy_goal_kcal'], isNull);
+      expect(sent['carbs_goal_g'], 289.5);
+    });
   });
 
   test('never sends a negative goal', () {

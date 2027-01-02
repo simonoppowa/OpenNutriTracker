@@ -4,9 +4,9 @@ Issue [#1756](https://github.com/simonoppowa/OpenNutriTracker/issues/1756),
 step 2. iOS only: Google refused this app's further health permissions
 ([#1123](https://github.com/simonoppowa/OpenNutriTracker/issues/1123)).
 
-**Status:** the calculation and the read from Apple Health exist and are
-tested. Nothing in the app calls them yet: no switch, no permission request, no
-changed goal. [What is left](#what-is-left-to-connect) says why and what to do.
+**Status:** built, off by default, per profile. The switch is under Settings →
+Health sync on iOS. [Before a release](#before-a-release-with-the-switch) lists
+what has to happen outside this repository first.
 
 ## The calculation
 
@@ -64,7 +64,7 @@ still appears.
 
 ## When there is no usable value
 
-The goal is then exactly today's, logged activities included, and
+The goal is then the one by activity level, logged activities included, and
 `ActiveEnergyGoal.fallback` holds the reason for the screen to show.
 
 | Case | Reason |
@@ -72,8 +72,11 @@ The goal is then exactly today's, logged activities included, and
 | Android, desktop | `unavailable` |
 | Permission refused, or taken away later | `noData` |
 | No watch and nothing recorded for a week | `noData` |
-| Never asked, or HealthKit answers with an error | `readFailed` |
+| HealthKit answers with an error or not within 30 seconds, and no value was read earlier that day | `readFailed` |
 | Negative, not finite, or above 10,000 kcal | `implausible` |
+
+After a failed read, a value read earlier the same day stays in use: an error
+says nothing about it, and the goal would jump.
 
 iOS never says that a read was refused; it answers with nothing. A new day has
 nothing either, so `HealthActiveEnergyReader` looks at the seven days before it.
@@ -118,46 +121,61 @@ Checked on the iOS 27 simulator with two apps writing the same three samples:
 
 Not checked: a real iPhone with a real Apple Watch.
 
-## What is left to connect
+## How it is connected
 
-The rest changes code that open PRs change too. Connect it after them.
-
-1. **Goal by day**, after #1790. It adds `getKcalGoal(day:)` where a day's row
-   is created. Only the current day may use active energy; a past day without a
-   row uses the activity level.
-2. **A marker on the day's row**, after #1555, next to its `macroGoalsInGrams`.
-   A row does not say what its goal was made from, and adding, editing or
-   deleting an activity changes the goal of that day. On a day whose goal came
-   from active energy it must not. That covers `TrackedDayDataSource`,
-   `tracked_day_reconciler.dart` and the export format.
-3. **A setting per profile**, off by default, and the last value read with its
-   day, so the goal does not wait for Apple Health. The value is read on start,
-   on resume and when Home loads; `RefreshTodayGoalsUsecase` then writes the
-   row. Past rows keep the goal of the last time the app was open that day.
-4. **The switch**, on the Health sync screen on iOS. It explains that the
-   activity level is replaced and that logged activities no longer add to the
-   goal, then asks for the permission. "How your calorie goal is calculated"
-   shows the new parts or the reason for the fallback.
-5. **Other goal settings.** A fixed goal (#1553) or a weekday target (#1790)
-   wins, and active energy is not used. With #1773, `getGoal` has to pass the
-   chosen equation to both `getTotalKcalGoal` and `getTdee`.
+- **One rule** says whether active energy decides a day's goal:
+  `ConfigEntity.activeEnergyFor`. The switch is on, the day is the current
+  logical day, and no fixed goal or weekday target applies to it. The
+  goal (`GetKcalGoalUsecase`), the page that explains it and the marker below
+  all ask there.
+- **The setting and the last value read** are in `ConfigDBO`, per profile. The
+  value is kept with its day and the "Day starts at" it was read for, and is not
+  used for any other. Neither is in a backup: the permission belongs to the
+  device.
+- **Reading:** `RefreshActiveEnergyUsecase`, each time Home has loaded. That is
+  at the start, on a resume, after a profile switch, on a new day and after a
+  change. Apple Health is asked outside the tracked-day lock, and the answer is
+  dropped if the profile, the day, "Day starts at", the switch or the user's own
+  goal changed meanwhile.
+- **Until the first read of a day** the goal is the one by activity level.
+- **The marker** `TrackedDayDBO.goalFromActiveEnergy` is set on a day's row
+  together with its goal. Adding, changing or deleting an activity leaves the
+  goals of a marked row alone, and so does moving "Day starts at". It is part of
+  the backup ([format](export-format.md#user_tracked_dayjson)); rows from older
+  backups have none and keep moving with their activities.
+- **Past days** keep the goal of the last time the app was open that day. They
+  are not read again. A past day that gets its first entry later goes by the
+  activity level.
+- **Switching off** gives today the goal by activity level again and deletes the
+  stored value.
+- **Nothing is sent.** The daily totals a user can send to their own server
+  leave such a goal out ([format](daily-totals-format.md)). A backup file the
+  user makes holds the day's goal, but not the active energy.
 
 ## Before a release with the switch
 
-Not needed as long as nothing calls the reader.
+`NSHealthShareUsageDescription` and the README name active energy already.
 
-1. **`NSHealthShareUsageDescription`**: add this before the last sentence. It
-   fits the text on `develop` and the one in #1825:
+1. **Privacy policy** (hosted, all languages). The copies in
+   `docs/privacy-policy/` are snapshots of it and follow by themselves. Proposed
+   text for the section on health data, after the list of what is read:
 
-   > If you turn it on, your active energy is read to set your daily calorie
-   > goal in place of your activity level.
+   > On iOS, this Application can also set your daily calorie goal from your
+   > active energy. This is off until you switch it on in Settings → Health
+   > sync, and only then does iOS ask for access. When enabled, this Application
+   > reads the active energy Apple Health holds for the current day and, to tell
+   > a quiet morning from missing access, for the seven days before it. It is
+   > used only to calculate your calorie goal. It stays on your device.
 
-2. **`NSHealthUpdateUsageDescription`**: on `develop` it says the app only reads
-   workouts and body fat, which would no longer be true. #1825 replaces that
-   text, and its version needs no change.
-3. **Privacy policy** (hosted, all languages; copies in `docs/privacy-policy/`):
-   add active energy to the Apple Health data that is read, what it is used for,
-   and that it stays on the device.
-4. **App Store Connect**: check the app's privacy details and mention the new
+   > Unter iOS kann diese Anwendung außerdem Ihr tägliches Kalorienziel aus
+   > Ihrer Aktivitätsenergie bestimmen. Die Funktion ist deaktiviert, bis Sie
+   > sie unter Einstellungen → Gesundheitsdaten-Sync einschalten; erst dann
+   > fragt iOS nach dem Zugriff. Wenn sie aktiviert ist, liest diese Anwendung
+   > die Aktivitätsenergie, die Apple Health für den aktuellen Tag enthält, und
+   > für die sieben Tage davor, um einen ruhigen Morgen von fehlendem Zugriff zu
+   > unterscheiden. Sie wird nur verwendet, um Ihr Kalorienziel zu berechnen,
+   > und bleibt auf Ihrem Gerät.
+
+2. **App Store Connect**: check the app's privacy details and mention the new
    type in the review notes. The value does not leave the device.
-5. **README**: its permissions paragraph names the health data that is read.
+3. **A real iPhone with a real Apple Watch**, see above.

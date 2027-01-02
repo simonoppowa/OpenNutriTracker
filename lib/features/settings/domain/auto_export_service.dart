@@ -319,10 +319,10 @@ class AutoExportService extends ChangeNotifier {
   }
 
   /// The profile's config without what an export never carries but every
-  /// export, workout import or export to the health app writes. Everything
-  /// else counts, so that a setting the export starts to include is not
-  /// forgotten here; the content comparison sorts out the ones it does not
-  /// include.
+  /// export, workout import, export to the health app or read of active energy
+  /// writes. Everything else counts, so that a setting the export starts to
+  /// include is not forgotten here; the content comparison sorts out the ones
+  /// it does not include.
   String _exportedPartOfConfig() => jsonEncode(
     _config.getConfigNow().toJson()
       ..remove('autoExportFolder')
@@ -330,7 +330,9 @@ class AutoExportService extends ChangeNotifier {
       ..remove('healthLastImportAt')
       ..remove('healthExportEnabled')
       ..remove('healthLastExportAt')
-      ..remove('healthExportedDays'),
+      ..remove('healthExportedDays')
+      ..remove('activeEnergyGoalEnabled')
+      ..remove('activeEnergyOfDay'),
   );
 
   void _onChange() {

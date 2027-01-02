@@ -825,10 +825,11 @@ void main() {
       expect(text(csv, 'user_tracked_day.csv').trim().split('\n'), [
         'day,calorie_goal,calories_tracked,carbs_goal,carbs_tracked,'
             'fat_goal,fat_tracked,protein_goal,protein_tracked,'
-            'macro_goals_in_grams',
-        // Empty: these rows never recorded a macro mode (#642).
-        '2026-10-04T00:00:00.000,2000,200,250,40,70,2,100,6,',
-        '2026-10-06T00:00:00.000,2000,200,250,40,70,2,100,6,',
+            'macro_goals_in_grams,goal_from_active_energy',
+        // Empty: these rows never recorded a macro mode (#642), and their
+        // goals are not from active energy (#1756).
+        '2026-10-04T00:00:00.000,2000,200,250,40,70,2,100,6,,',
+        '2026-10-06T00:00:00.000,2000,200,250,40,70,2,100,6,,',
       ]);
       expect(text(csv, 'user_intake.csv').trim().split('\n'), hasLength(3));
       expect(text(csv, 'user_activity.csv').trim().split('\n'), hasLength(2));

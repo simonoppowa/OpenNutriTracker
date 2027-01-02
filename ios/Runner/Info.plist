@@ -73,7 +73,7 @@
 	<key>NSPhotoLibraryUsageDescription</key>
     <string>Used to attach a photo to a custom meal so it's easier to recognise in your saved list, for exporting data, and — only if you turn on AI meal assistance — to choose a meal photo from your library so the provider you configured can read what is in it. That photo is sent for that one request; the app saves no copy of its own.</string>
 	<key>NSHealthShareUsageDescription</key>
-	<string>Read access to your workouts and body fat percentage is used to import workouts into your diary and to suggest how much of their energy to credit toward your daily goal. The data stays on your device.</string>
+	<string>Read access to your workouts and body fat percentage is used to import workouts into your diary and to suggest how much of their energy to credit toward your daily goal. If you turn it on, your active energy is read to set your daily calorie goal in place of your activity level. The data stays on your device.</string>
 	<key>NSLocalNetworkUsageDescription</key>
 	<string>Local network access is used only when you enter the address of a server you run yourself, for AI meal logging (Ollama, LM Studio, llama.cpp or vLLM) or to send your daily totals to. Nothing is sent unless you enter that address, and the app never discovers or contacts any other device on your network.</string>
 	<key>NSHealthUpdateUsageDescription</key>

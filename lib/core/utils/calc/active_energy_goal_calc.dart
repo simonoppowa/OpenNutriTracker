@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:equatable/equatable.dart';
 import 'package:opennutritracker/core/domain/entity/active_energy_reading.dart';
 import 'package:opennutritracker/core/domain/entity/calories_profile_entity.dart';
+import 'package:opennutritracker/core/domain/entity/energy_equation_entity.dart';
 import 'package:opennutritracker/core/domain/entity/user_entity.dart';
 import 'package:opennutritracker/core/domain/entity/user_gender_entity.dart';
 import 'package:opennutritracker/core/utils/calc/calorie_goal_calc.dart';
@@ -40,8 +41,8 @@ class ActiveEnergyGoal extends Equatable {
 }
 
 /// The calorie goal with the day's active energy in place of the activity
-/// level (#1756). Not used by the app yet: see `docs/active-energy-goal.md`
-/// for the reasoning, an example and what is left to connect.
+/// level (#1756). See `docs/active-energy-goal.md` for the reasoning and an
+/// example, and `ConfigEntity.activeEnergyFor` for the days it is used on.
 class ActiveEnergyGoalCalc {
   /// More than this in a day is a broken record, not a person. The app's own
   /// limit, not a published one: high enough for an ultra-endurance race.
@@ -59,20 +60,25 @@ class ActiveEnergyGoalCalc {
   /// go below the recommended daily minimum for that, unless the user's own
   /// settings put it there with the activity level too; then it stays where
   /// they put it, and the low-calorie warning still sees it.
+  ///
+  /// [energyEquation] only matters for that lower limit and the fallback. The
+  /// measured goal has no estimate of the whole day in it.
   static ActiveEnergyGoal getGoal(
     UserEntity user, {
     required ActiveEnergyReading reading,
     required double loggedActivitiesKcal,
     double? kcalUserAdjustment,
+    EnergyEquationEntity energyEquation = EnergyEquationEntity.defaultEquation,
   }) {
     final activityLevelGoal = CalorieGoalCalc.getTotalKcalGoal(
       user,
       0,
       kcalUserAdjustment: kcalUserAdjustment,
       caloriesTaperEnabled: user.caloriesTaperEnabled,
+      energyEquation: energyEquation,
     );
     final active = reading.kcal;
-    if (active == null || !_isPlausible(active)) {
+    if (active == null || !isUsable(reading)) {
       return ActiveEnergyGoal(
         totalKcal: activityLevelGoal + loggedActivitiesKcal,
         fallback: reading.fallback ?? ActiveEnergyFallback.implausible,
@@ -80,7 +86,9 @@ class ActiveEnergyGoalCalc {
     }
 
     final resting = getRestingKcal(user);
-    final adjustments = activityLevelGoal - CalorieGoalCalc.getTdee(user);
+    final adjustments =
+        activityLevelGoal -
+        CalorieGoalCalc.getTdee(user, energyEquation: energyEquation);
     final measuredGoal = resting + active + adjustments;
     final minimum = math.min(
       activityLevelGoal,
@@ -97,8 +105,15 @@ class ActiveEnergyGoalCalc {
     );
   }
 
-  static bool _isPlausible(double kcal) =>
-      kcal.isFinite && kcal >= 0 && kcal <= maxPlausibleActiveKcal;
+  /// Whether [getGoal] makes the goal from [reading], rather than falling
+  /// back to the activity level.
+  static bool isUsable(ActiveEnergyReading reading) {
+    final kcal = reading.kcal;
+    return kcal != null &&
+        kcal.isFinite &&
+        kcal >= 0 &&
+        kcal <= maxPlausibleActiveKcal;
+  }
 
   /// Energy a whole day at rest takes, by Mifflin-St Jeor.
   ///
@@ -112,19 +127,28 @@ class ActiveEnergyGoalCalc {
   ///
   /// Gender and calorie profile pick the constant, or the mean of both, as
   /// in `TDEECalc.getTDEEKcalIOM2005`.
-  static double getRestingKcal(UserEntity user) {
+  static double getRestingKcal(UserEntity user) =>
+      10 * user.weightKG +
+      6.25 * user.heightCM -
+      5 * user.age +
+      getRestingConstant(user.gender, user.caloriesProfile);
+
+  /// The last term of [getRestingKcal], which the goal screen shows too.
+  static double getRestingConstant(
+    UserGenderEntity gender,
+    CaloriesProfileEntity? caloriesProfile,
+  ) {
     const male = 5.0;
     const female = -161.0;
-    final constant = switch (user.gender) {
+    return switch (gender) {
       UserGenderEntity.male => male,
       UserGenderEntity.female => female,
-      UserGenderEntity.nonBinary => switch (user.caloriesProfile ??
+      UserGenderEntity.nonBinary => switch (caloriesProfile ??
           CaloriesProfileEntity.averaged) {
         CaloriesProfileEntity.testosteroneTypical => male,
         CaloriesProfileEntity.estrogenTypical => female,
         CaloriesProfileEntity.averaged => (male + female) / 2,
       },
     };
-    return 10 * user.weightKG + 6.25 * user.heightCM - 5 * user.age + constant;
   }
 }

@@ -1,10 +1,12 @@
 import 'package:equatable/equatable.dart';
+import 'package:opennutritracker/core/domain/entity/active_energy_reading.dart';
 import 'package:opennutritracker/core/domain/entity/calories_profile_entity.dart';
 import 'package:opennutritracker/core/domain/entity/energy_equation_entity.dart';
 import 'package:opennutritracker/core/domain/entity/user_entity.dart';
 import 'package:opennutritracker/core/domain/entity/user_gender_entity.dart';
 import 'package:opennutritracker/core/domain/entity/user_pal_entity.dart';
 import 'package:opennutritracker/core/domain/entity/user_weight_goal_entity.dart';
+import 'package:opennutritracker/core/utils/calc/active_energy_goal_calc.dart';
 import 'package:opennutritracker/core/utils/calc/calorie_goal_calc.dart';
 import 'package:opennutritracker/core/utils/calc/macro_calc.dart';
 import 'package:opennutritracker/core/utils/calc/pal_calc.dart';
@@ -73,10 +75,16 @@ class KcalGoalBreakdownEntity extends Equatable {
   /// The ISO weekday [scheduledKcalTarget] is set for.
   final int? scheduledWeekday;
 
+  /// The goal from active energy (#1756), null while it is not in use today.
+  /// Its parts replace step 1 and leave [activityKcal] out, unless its
+  /// `fallback` says why the goal goes by the activity level after all.
+  final ActiveEnergyGoal? activeEnergyGoal;
+
   /// The resulting goal: [scheduledKcalTarget], or without one
   /// [fixedKcalGoal], or without either
   /// TDEE + effective adjustment + manual offset, plus activity kcal. Always
-  /// equals [CalorieGoalCalc.getTotalKcalGoal] for the same inputs.
+  /// equals [CalorieGoalCalc.getTotalKcalGoal] for the same inputs, or
+  /// [ActiveEnergyGoalCalc.getGoal] when that decides.
   final double totalKcalGoal;
 
   // Macronutrient split derived from [totalKcalGoal]. The fractions are the
@@ -119,6 +127,7 @@ class KcalGoalBreakdownEntity extends Equatable {
     this.fixedKcalGoal,
     this.scheduledKcalTarget,
     this.scheduledWeekday,
+    this.activeEnergyGoal,
     required this.totalKcalGoal,
     required this.carbsFractionGoal,
     required this.fatsFractionGoal,
@@ -136,6 +145,9 @@ class KcalGoalBreakdownEntity extends Equatable {
   /// Whether a fixed daily goal replaces the calculated one.
   bool get usesFixedGoal =>
       fixedKcalGoal != null && scheduledKcalTarget == null;
+
+  /// Whether resting and active energy replace the activity level (#1756).
+  bool get usesActiveEnergy => activeEnergyGoal?.activeKcal != null;
 
   /// Whether the averaged non-binary midpoint is in effect.
   bool get usesAveragedReference =>
@@ -159,22 +171,35 @@ class KcalGoalBreakdownEntity extends Equatable {
   /// [scheduledKcalTarget] replaces the first three terms with a single row,
   /// as it does in the calculation (#749). So does a fixed daily goal (#671)
   /// on a day without a target. The activity row stays.
+  ///
+  /// With [usesActiveEnergy], resting and active energy replace the first
+  /// term and there is no activity row. What the daily minimum adds to them
+  /// is a row of its own.
   KcalGoalSummary summary([EnergyUnit energyUnit = EnergyUnit.kcal]) {
     int toUnit(double kcal) => energyUnit.fromKcal(kcal).round();
 
     final scheduled = scheduledKcalTarget;
     final fixed = fixedKcalGoal;
+    final measured = usesActiveEnergy ? activeEnergyGoal : null;
     final terms = <(KcalGoalSummaryTerm, double)>[
       if (scheduled != null)
         (KcalGoalSummaryTerm.weekdayTarget, scheduled)
       else if (fixed != null)
         (KcalGoalSummaryTerm.fixedGoal, fixed)
       else ...[
-        (KcalGoalSummaryTerm.maintenance, tdeeKcal),
+        if (measured != null) ...[
+          (KcalGoalSummaryTerm.restingEnergy, measured.restingKcal!),
+          (KcalGoalSummaryTerm.activeEnergy, measured.activeKcal!),
+        ] else
+          (KcalGoalSummaryTerm.maintenance, tdeeKcal),
         (KcalGoalSummaryTerm.weightGoal, effectiveAdjustmentKcal),
         (KcalGoalSummaryTerm.manualAdjustment, manualKcalAdjustment),
       ],
-      (KcalGoalSummaryTerm.activities, activityKcal),
+      if (measured == null)
+        (KcalGoalSummaryTerm.activities, activityKcal)
+      else if (measured.raisedToMinimum)
+        // The last term takes what is left to the total, see below.
+        (KcalGoalSummaryTerm.dailyMinimum, 0),
     ];
     final total = toUnit(totalKcalGoal);
     final rows = <KcalGoalSummaryRow>[];
@@ -188,7 +213,9 @@ class KcalGoalBreakdownEntity extends Equatable {
       final shownRunning = i == terms.length - 1 ? total : toUnit(runningKcal);
       final value = shownRunning - shownSoFar;
       shownSoFar = shownRunning;
-      if (term.isBase || value != 0) {
+      if (term.isBase ||
+          term == KcalGoalSummaryTerm.activeEnergy ||
+          value != 0) {
         rows.add(KcalGoalSummaryRow(term: term, value: value));
       }
     }
@@ -207,6 +234,7 @@ class KcalGoalBreakdownEntity extends Equatable {
     MacroGrams? macroGramGoals,
     int? scheduledKcalTarget,
     int? scheduledWeekday,
+    ActiveEnergyReading? activeEnergy,
   }) {
     // Resolve which reference formula sides participate, mirroring
     // TDEECalc exactly.
@@ -280,15 +308,26 @@ class KcalGoalBreakdownEntity extends Equatable {
       taperEnabled: user.caloriesTaperEnabled,
     );
 
-    final totalGoal = CalorieGoalCalc.getTotalKcalGoal(
-      user,
-      totalKcalActivities,
-      kcalUserAdjustment: userKcalAdjustment,
-      caloriesTaperEnabled: user.caloriesTaperEnabled,
-      fixedKcalGoal: fixedKcalGoal,
-      energyEquation: energyEquation,
-      scheduledKcalTarget: scheduledKcalTarget,
-    );
+    final activeEnergyGoal = activeEnergy == null
+        ? null
+        : ActiveEnergyGoalCalc.getGoal(
+            user,
+            reading: activeEnergy,
+            loggedActivitiesKcal: totalKcalActivities,
+            kcalUserAdjustment: userKcalAdjustment,
+            energyEquation: energyEquation,
+          );
+    final totalGoal =
+        activeEnergyGoal?.totalKcal ??
+        CalorieGoalCalc.getTotalKcalGoal(
+          user,
+          totalKcalActivities,
+          kcalUserAdjustment: userKcalAdjustment,
+          caloriesTaperEnabled: user.caloriesTaperEnabled,
+          fixedKcalGoal: fixedKcalGoal,
+          energyEquation: energyEquation,
+          scheduledKcalTarget: scheduledKcalTarget,
+        );
 
     final carbsGrams = MacroCalc.getTotalCarbsGoal(
       totalGoal,
@@ -334,6 +373,7 @@ class KcalGoalBreakdownEntity extends Equatable {
               caloriesProfile: user.caloriesProfile,
             ),
       scheduledWeekday: scheduledKcalTarget == null ? null : scheduledWeekday,
+      activeEnergyGoal: activeEnergyGoal,
       totalKcalGoal: totalGoal,
       carbsFractionGoal: userCarbsGoalPct ?? MacroCalc.defaultCarbsPercentageGoal,
       fatsFractionGoal: userFatsGoalPct ?? MacroCalc.defaultFatsPercentageGoal,
@@ -372,6 +412,7 @@ class KcalGoalBreakdownEntity extends Equatable {
     fixedKcalGoal,
     scheduledKcalTarget,
     scheduledWeekday,
+    activeEnergyGoal,
     totalKcalGoal,
     carbsFractionGoal,
     fatsFractionGoal,
@@ -391,6 +432,13 @@ enum KcalGoalSummaryTerm {
   /// Estimated maintenance energy (TDEE).
   maintenance,
 
+  /// Energy of a whole day at rest. With [activeEnergy] it replaces
+  /// [maintenance] when the goal goes by active energy (#1756).
+  restingEnergy,
+
+  /// Active energy from Apple Health, so far today.
+  activeEnergy,
+
   /// Deficit or surplus for the weight goal, after the taper.
   weightGoal,
 
@@ -402,12 +450,18 @@ enum KcalGoalSummaryTerm {
   fixedGoal,
 
   /// Energy burned by activities logged today.
-  activities;
+  activities,
+
+  /// What lifts a goal from active energy to the recommended daily minimum.
+  dailyMinimum;
 
   /// Whether the other terms are added to this one. Always has a row, and
   /// is a figure of its own rather than a change.
   bool get isBase =>
-      this == weekdayTarget || this == fixedGoal || this == maintenance;
+      this == weekdayTarget ||
+      this == fixedGoal ||
+      this == maintenance ||
+      this == restingEnergy;
 }
 
 /// A row of [KcalGoalSummary]: a term and what it adds, in whole display

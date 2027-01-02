@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:opennutritracker/core/domain/entity/active_energy_reading.dart';
 import 'package:opennutritracker/core/domain/entity/calories_profile_entity.dart';
 import 'package:opennutritracker/core/domain/entity/energy_equation_entity.dart';
 import 'package:opennutritracker/core/domain/entity/kcal_goal_breakdown_entity.dart';
@@ -7,6 +8,7 @@ import 'package:opennutritracker/core/domain/usecase/get_kcal_goal_breakdown_use
 import 'package:opennutritracker/core/presentation/sources_screen.dart';
 import 'package:opennutritracker/core/presentation/widgets/app_card.dart';
 import 'package:opennutritracker/core/styles/dimens.dart';
+import 'package:opennutritracker/core/utils/calc/active_energy_goal_calc.dart';
 import 'package:opennutritracker/core/utils/calc/macro_calc.dart';
 import 'package:opennutritracker/core/utils/calc/tdee_calc.dart';
 import 'package:opennutritracker/core/utils/energy_display.dart';
@@ -87,6 +89,11 @@ class _KcalGoalInfoScreenState extends State<KcalGoalInfoScreen> {
               // each row.
               _SummaryCard(breakdown: breakdown),
               const SizedBox(height: Dimens.spacing12),
+              if (breakdown.activeEnergyGoal?.fallback
+                  case final fallback?) ...[
+                _ActiveEnergyFallbackCard(fallback: fallback),
+                const SizedBox(height: Dimens.spacing12),
+              ],
               if (breakdown.scheduledKcalTarget != null) ...[
                 _WeekdayTargetCard(breakdown: breakdown),
                 const SizedBox(height: Dimens.spacing12),
@@ -97,14 +104,19 @@ class _KcalGoalInfoScreenState extends State<KcalGoalInfoScreen> {
                 _FixedGoalCard(breakdown: breakdown),
                 const SizedBox(height: Dimens.spacing12),
               ],
-              _TdeeCard(breakdown: breakdown),
+              if (breakdown.usesActiveEnergy)
+                _ActiveEnergyCard(breakdown: breakdown)
+              else
+                _TdeeCard(breakdown: breakdown),
               const SizedBox(height: Dimens.spacing12),
               _AdjustmentCard(breakdown: breakdown),
               const SizedBox(height: Dimens.spacing12),
               _ManualAdjustmentCard(breakdown: breakdown),
               const SizedBox(height: Dimens.spacing12),
-              _ActivityCard(breakdown: breakdown),
-              const SizedBox(height: Dimens.spacing12),
+              if (!breakdown.usesActiveEnergy) ...[
+                _ActivityCard(breakdown: breakdown),
+                const SizedBox(height: Dimens.spacing12),
+              ],
               _MacroCard(breakdown: breakdown),
               const SizedBox(height: Dimens.spacing16),
               Text(
@@ -217,10 +229,11 @@ class _InputsCard extends StatelessWidget {
           label: l10n.weightLabel,
           value: '${breakdown.weightKG.toStringAsFixed(1)} ${l10n.kgLabel}',
         ),
-        _ValueRow(
-          label: l10n.activityLabel,
-          value: breakdown.palCategory.getName(context),
-        ),
+        if (!breakdown.usesActiveEnergy)
+          _ValueRow(
+            label: l10n.activityLabel,
+            value: breakdown.palCategory.getName(context),
+          ),
         _ValueRow(
           label: l10n.goalLabel,
           value: breakdown.goal.getName(context),
@@ -361,6 +374,86 @@ class _TdeeCard extends StatelessWidget {
       '× ${b.palValue.toStringAsFixed(2)}';
 }
 
+/// Why active energy does not decide the goal although it is switched on
+/// (#1756). The Health sync screen says it too.
+String activeEnergyFallbackReason(S l10n, ActiveEnergyFallback fallback) =>
+    switch (fallback) {
+      ActiveEnergyFallback.noData =>
+        l10n.kcalGoalInfoActiveEnergyFallbackNoData,
+      ActiveEnergyFallback.implausible =>
+        l10n.kcalGoalInfoActiveEnergyFallbackImplausible,
+      // Nothing offers it where it is unavailable.
+      ActiveEnergyFallback.readFailed || ActiveEnergyFallback.unavailable =>
+        l10n.kcalGoalInfoActiveEnergyFallbackReadFailed,
+    };
+
+class _ActiveEnergyFallbackCard extends StatelessWidget {
+  final ActiveEnergyFallback fallback;
+
+  const _ActiveEnergyFallbackCard({required this.fallback});
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = S.of(context);
+    final style = Theme.of(context).textTheme.bodyMedium;
+    return _SectionCard(
+      title: l10n.kcalGoalInfoActiveEnergyFallbackSection,
+      children: [
+        Text(activeEnergyFallbackReason(l10n, fallback), style: style),
+        const SizedBox(height: Dimens.spacing8),
+        Text(l10n.kcalGoalInfoActiveEnergyFallbackNote, style: style),
+      ],
+    );
+  }
+}
+
+/// Step 1 when the goal goes by active energy (#1756): what takes the place
+/// of the TDEE by activity level.
+class _ActiveEnergyCard extends StatelessWidget {
+  final KcalGoalBreakdownEntity breakdown;
+
+  const _ActiveEnergyCard({required this.breakdown});
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = S.of(context);
+    final goal = breakdown.activeEnergyGoal!;
+    final constant = ActiveEnergyGoalCalc.getRestingConstant(
+      breakdown.gender,
+      breakdown.caloriesProfile,
+    ).round();
+    return _SectionCard(
+      title: l10n.kcalGoalInfoActiveEnergySection,
+      children: [
+        Text(
+          l10n.kcalGoalInfoActiveEnergyExplanation,
+          style: Theme.of(context).textTheme.bodyMedium,
+        ),
+        const SizedBox(height: Dimens.spacing12),
+        _FormulaText(
+          formula:
+              '10 × ${breakdown.weightKG.toStringAsFixed(1)} '
+              '+ 6.25 × ${breakdown.heightCM.toStringAsFixed(1)} '
+              '− 5 × ${breakdown.age} '
+              '${constant < 0 ? '−' : '+'} ${constant.abs()}',
+          resultKcal: goal.restingKcal!,
+        ),
+        const Divider(height: Dimens.spacing20),
+        _ValueRow(
+          label: l10n.kcalGoalInfoRestingEnergyRow,
+          value: EnergyDisplay.formatWithUnit(context, goal.restingKcal!),
+          emphasized: true,
+        ),
+        _ValueRow(
+          label: l10n.kcalGoalInfoActiveEnergyRow,
+          value: EnergyDisplay.formatWithUnit(context, goal.activeKcal!),
+          emphasized: true,
+        ),
+      ],
+    );
+  }
+}
+
 /// Step 2 — deficit / surplus for the weight goal, including the taper.
 class _AdjustmentCard extends StatelessWidget {
   final KcalGoalBreakdownEntity breakdown;
@@ -491,7 +584,8 @@ class _ActivityCard extends StatelessWidget {
 /// Today's target in a few rows (#1308): maintenance, the weight-goal
 /// deficit or surplus, the manual offset and logged activities, each only
 /// when it changes the number. A weekday target (#749) takes the place of
-/// all but the activities. The rows come from
+/// all but the activities. Resting and active energy take the place of
+/// maintenance and the activities (#1756). The rows come from
 /// [KcalGoalBreakdownEntity.summary], so they add up to the total shown
 /// here, which is the goal Home uses.
 class _SummaryCard extends StatelessWidget {
@@ -563,8 +657,17 @@ class _SummaryCard extends StatelessWidget {
             ),
             const SizedBox(height: Dimens.spacing4),
           ],
+          if (breakdown.activeEnergyGoal?.raisedToMinimum ?? false) ...[
+            Text(
+              l10n.kcalGoalInfoActiveEnergyMinimumNote,
+              style: theme.textTheme.bodySmall,
+            ),
+            const SizedBox(height: Dimens.spacing4),
+          ],
           Text(
-            l10n.kcalGoalInfoActivityExplanation,
+            breakdown.usesActiveEnergy
+                ? l10n.kcalGoalInfoActiveEnergyActivitiesNote
+                : l10n.kcalGoalInfoActivityExplanation,
             style: theme.textTheme.bodySmall,
           ),
           const SizedBox(height: Dimens.spacing4),
@@ -577,7 +680,7 @@ class _SummaryCard extends StatelessWidget {
               ),
               onPressed: () => _launchEquationSource(context),
               icon: const Icon(Icons.open_in_new_rounded, size: 18),
-              label: Text(switch (breakdown.energyEquation) {
+              label: Text(switch (_shownEquation) {
                 EnergyEquationEntity.iom2005 =>
                   l10n.kcalGoalInfoSummaryEquationLink,
                 EnergyEquationEntity.mifflinStJeor =>
@@ -589,6 +692,12 @@ class _SummaryCard extends StatelessWidget {
       ),
     );
   }
+
+  /// Resting energy is always by Mifflin-St Jeor, whichever equation the user
+  /// picked for the whole day.
+  EnergyEquationEntity get _shownEquation => breakdown.usesActiveEnergy
+      ? EnergyEquationEntity.mifflinStJeor
+      : breakdown.energyEquation;
 
   String _termLabel(BuildContext context, KcalGoalSummaryTerm term) {
     final l10n = S.of(context);
@@ -611,6 +720,12 @@ class _SummaryCard extends StatelessWidget {
         return l10n.fixedKcalGoalLabel;
       case KcalGoalSummaryTerm.activities:
         return l10n.kcalGoalInfoSummaryActivitiesRow;
+      case KcalGoalSummaryTerm.restingEnergy:
+        return l10n.kcalGoalInfoRestingEnergyRow;
+      case KcalGoalSummaryTerm.activeEnergy:
+        return l10n.kcalGoalInfoActiveEnergyRow;
+      case KcalGoalSummaryTerm.dailyMinimum:
+        return l10n.kcalGoalInfoDailyMinimumRow;
     }
   }
 
@@ -618,7 +733,7 @@ class _SummaryCard extends StatelessWidget {
   Future<void> _launchEquationSource(BuildContext context) async {
     final messenger = ScaffoldMessenger.of(context);
     final errorText = S.of(context).errorOpeningBrowser;
-    final url = switch (breakdown.energyEquation) {
+    final url = switch (_shownEquation) {
       EnergyEquationEntity.iom2005 => URLConst.sourceEnergyIomDriURL,
       EnergyEquationEntity.mifflinStJeor =>
         URLConst.sourceEnergyMifflin1990URL,

@@ -77,6 +77,12 @@ class TrackedDayDBO extends HiveObject {
   @HiveField(20)
   @JsonKey(unknownEnumValue: JsonKey.nullForUndefinedEnumValue)
   UserWeightGoalDBO? weightGoal;
+  // #1756: true when the calorie goal above was made from the day's active
+  // energy. The day's workouts are part of that energy, so logging, editing
+  // or deleting an activity must not change the goals. Null on every other
+  // row, and on those from before the field existed.
+  @HiveField(21)
+  bool? goalFromActiveEnergy;
 
   TrackedDayDBO({
     required this.day,
@@ -100,6 +106,7 @@ class TrackedDayDBO extends HiveObject {
     this.magnesiumGoal,
     this.macroGoalsInGrams,
     this.weightGoal,
+    this.goalFromActiveEnergy,
   });
 
   /// The calendar day this row holds (#1309): [day], unless its date in
@@ -146,6 +153,7 @@ class TrackedDayDBO extends HiveObject {
       weightGoal: entity.weightGoal == null
           ? null
           : UserWeightGoalDBO.fromUserWeightGoalEntity(entity.weightGoal!),
+      goalFromActiveEnergy: entity.goalFromActiveEnergy,
     );
   }
 
@@ -163,4 +171,11 @@ class TrackedDayDBO extends HiveObject {
 /// goal, or the day would be rated against a number nobody set.
 extension TrackedDayGoalPresence on TrackedDayDBO {
   bool get hasNoGoal => calorieGoal == 0;
+
+  /// Whether the day's goals include the energy of its activities, and so
+  /// move when one is added, changed or taken away. A day without a goal
+  /// stays without one. One whose goal came from active energy has its
+  /// workouts in it already (#1756).
+  bool get goalMovesWithActivities =>
+      !hasNoGoal && goalFromActiveEnergy != true;
 }

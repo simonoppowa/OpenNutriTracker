@@ -49,6 +49,17 @@ class TrackedDayDataSource {
       ).macroGramGoals !=
       null;
 
+  /// What a row of [day] records about a calorie goal written now: true when
+  /// it is made from active energy (#1756), else null. Read without a yield,
+  /// like [_macroGoalsInGramsNow], and by the rule `GetKcalGoalUsecase` makes
+  /// the goal with.
+  bool? _goalFromActiveEnergyNow(DateTime day) =>
+      ConfigEntity.fromConfigDBO(
+        ConfigDataSource(_db).getConfigNow(),
+      ).isGoalFromActiveEnergyOn(day)
+      ? true
+      : null;
+
   /// The weight goal of the profile these rows belong to (#548). A row gets
   /// it whenever it gets a calorie goal computed from the profile, so the day
   /// is rated by the goal it was tracked under, also after the goal changes.
@@ -69,6 +80,9 @@ class TrackedDayDataSource {
     // Stored as the label too: the Diary calendar keys its map by `day`.
     trackedDayDBO.day = await _diaryDayOf(trackedDayDBO.day);
     trackedDayDBO.macroGoalsInGrams = _macroGoalsInGramsNow();
+    trackedDayDBO.goalFromActiveEnergy = _goalFromActiveEnergyNow(
+      trackedDayDBO.day,
+    );
     trackedDayDBO.weightGoal ??= _currentWeightGoal;
     await _trackedDayBox.put(trackedDayDBO.day.toParsedDay(), trackedDayDBO);
   }
@@ -110,6 +124,9 @@ class TrackedDayDataSource {
     if (_trackedDayBox.containsKey(key)) return false;
     log.fine('Creating tracked day in db');
     trackedDayDBO.macroGoalsInGrams = _macroGoalsInGramsNow();
+    trackedDayDBO.goalFromActiveEnergy = _goalFromActiveEnergyNow(
+      trackedDayDBO.day,
+    );
     trackedDayDBO.weightGoal ??= _currentWeightGoal;
     await _trackedDayBox.put(key, trackedDayDBO);
     return true;
@@ -180,6 +197,7 @@ class TrackedDayDataSource {
       :fatTracked,
       :proteinGoal,
       :proteinTracked,
+      :goalFromActiveEnergy,
     ) = row;
     return () => row
       ..calorieGoal = calorieGoal
@@ -189,7 +207,8 @@ class TrackedDayDataSource {
       ..fatGoal = fatGoal
       ..fatTracked = fatTracked
       ..proteinGoal = proteinGoal
-      ..proteinTracked = proteinTracked;
+      ..proteinTracked = proteinTracked
+      ..goalFromActiveEnergy = goalFromActiveEnergy;
   }
 
   Future<void> updateDayCalorieGoal(DateTime day, double calorieGoal) async {
@@ -199,19 +218,20 @@ class TrackedDayDataSource {
     if (updateDay != null) {
       updateDay
         ..calorieGoal = calorieGoal
+        ..goalFromActiveEnergy = _goalFromActiveEnergyNow(updateDay.calendarDay)
         ..weightGoal = _currentWeightGoal ?? updateDay.weightGoal;
       await updateDay.save();
     }
   }
 
-  // The four increase/reduce methods add burned energy to a goal. A row
-  // without one (`hasNoGoal`) stays without one: the burned energy alone is
-  // not a goal.
+  // These two and [addDayActivityMacroGoals] add burned energy to a goal. A
+  // row without one (`hasNoGoal`) stays without one: the burned energy alone
+  // is not a goal. One made from active energy has it already (#1756).
   Future<void> increaseDayCalorieGoal(DateTime day, double amount) async {
     log.fine('Increasing tracked day total calories');
     final updateDay = await getTrackedDay(day);
 
-    if (updateDay != null && !updateDay.hasNoGoal) {
+    if (updateDay != null && updateDay.goalMovesWithActivities) {
       updateDay.calorieGoal += amount;
       await updateDay.save();
     }
@@ -221,7 +241,7 @@ class TrackedDayDataSource {
     log.fine('Reducing tracked day total calories');
     final updateDay = await getTrackedDay(day);
 
-    if (updateDay != null && !updateDay.hasNoGoal) {
+    if (updateDay != null && updateDay.goalMovesWithActivities) {
       updateDay.calorieGoal -= amount;
       await updateDay.save();
     }
@@ -267,6 +287,9 @@ class TrackedDayDataSource {
       if (calorieGoal != null) {
         updateDay
           ..calorieGoal = calorieGoal
+          ..goalFromActiveEnergy = _goalFromActiveEnergyNow(
+            updateDay.calendarDay,
+          )
           ..weightGoal = _currentWeightGoal ?? updateDay.weightGoal;
       }
       if (carbsGoal != null) {
@@ -318,7 +341,7 @@ class TrackedDayDataSource {
     log.fine('Moving tracked day macro goals with an activity');
     final updateDay = await getTrackedDay(day);
     if (updateDay == null ||
-        updateDay.hasNoGoal ||
+        !updateDay.goalMovesWithActivities ||
         updateDay.macroGoalsInGrams == true) {
       return;
     }

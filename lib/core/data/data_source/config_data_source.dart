@@ -93,6 +93,8 @@ class ConfigDataSource {
       merged.shareRecentFoods = profile.shareRecentFoods;
       merged.dailyTotalsEnabled = profile.dailyTotalsEnabled;
       merged.dailyTotalsState = profile.dailyTotalsState;
+      merged.activeEnergyGoalEnabled = profile.activeEnergyGoalEnabled;
+      merged.activeEnergyOfDay = profile.activeEnergyOfDay;
     } else {
       // Explicitly clear personal fields so they don't leak from the
       // app box after a profile reset. A fresh profile therefore reads as
@@ -128,6 +130,8 @@ class ConfigDataSource {
       merged.shareRecentFoods = null;
       merged.dailyTotalsEnabled = null;
       merged.dailyTotalsState = null;
+      merged.activeEnergyGoalEnabled = null;
+      merged.activeEnergyOfDay = null;
     }
     return merged;
   }
@@ -684,6 +688,16 @@ class ConfigDataSource {
   Future<void> setConfigHealthLastImportAt(DateTime? importedAt) async {
     await _update((c) => c.healthLastImportAt = importedAt);
   }
+
+  /// Switches the goal from active energy on or off (#1756). The last value
+  /// read is dropped either way, so that one from before is never used.
+  Future<void> setConfigActiveEnergyGoalEnabled(bool enabled) => _update((c) {
+    c.activeEnergyGoalEnabled = enabled;
+    c.activeEnergyOfDay = null;
+  });
+
+  Future<void> setConfigActiveEnergyOfDay(Map<String, String> stored) =>
+      _update((c) => c.activeEnergyOfDay = stored);
 
   Future<void> setConfigHealthExportEnabled(bool enabled) async {
     await _update((c) => c.healthExportEnabled = enabled);

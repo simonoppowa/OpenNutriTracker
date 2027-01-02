@@ -294,7 +294,16 @@ class DailyTotalsService extends ChangeNotifier {
     config.userCarbGoalGrams,
     config.userFatGoalGrams,
     config.userProteinGoalGrams,
+    // Not the energy itself, which is not sent.
+    _isGoalFromActiveEnergyToday(ConfigEntity.fromConfigDBO(config)),
   ].join('|');
+
+  static bool _isGoalFromActiveEnergyToday(ConfigEntity config) =>
+      config.isGoalFromActiveEnergyOn(
+        DayBoundaryCalc.currentLogicalDayMinutes(
+          config.dayStartOffsetTotalMinutes,
+        ),
+      );
 
   void _stopWatching() {
     for (final box in _boxes) {
@@ -504,6 +513,7 @@ class DailyTotalsService extends ChangeNotifier {
   Future<Map<String, Object?>> _payload(String day) async {
     final offset = _offset;
     final config = _config.getConfigNow();
+    final settings = ConfigEntity.fromConfigDBO(config);
     final row = _hive.trackedDayBox.get(day);
     var importedKcal = 0.0;
     for (final activity in _hive.userActivityBox.values) {
@@ -531,6 +541,8 @@ class DailyTotalsService extends ChangeNotifier {
       emptyDayGoals: row == null && day == _today()
           ? await _currentGoals()
           : null,
+      emptyDayGoalFromActiveEnergy: _isGoalFromActiveEnergyToday(settings),
+      emptyDayMacroGoalsInGrams: settings.macroGramGoals != null,
       importedWorkoutKcal: importedKcal,
       macroSplit: (
         carbs: config.userCarbGoalPct,

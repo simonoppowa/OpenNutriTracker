@@ -128,6 +128,7 @@ class CsvDataExporter {
     'protein_tracked',
     // Appended for #642, so older readers still find their columns.
     'macro_goals_in_grams',
+    'goal_from_active_energy',
   ];
 
   /// Build the intakes CSV string from a list of [IntakeDBO]. Each row
@@ -249,6 +250,7 @@ class CsvDataExporter {
         _num(d.proteinGoal),
         _num(d.proteinTracked),
         _flag(d.macroGoalsInGrams),
+        _flag(d.goalFromActiveEnergy),
       ];
       buf.writeln(cells.join(','));
     }
@@ -388,6 +390,7 @@ class CsvDataExporter {
           proteinGoal: _double(row['protein_goal']),
           proteinTracked: _double(row['protein_tracked']),
           macroGoalsInGrams: _parseFlag(row['macro_goals_in_grams']),
+          goalFromActiveEnergy: _parseFlag(row['goal_from_active_energy']),
         ),
       );
     }

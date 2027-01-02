@@ -3,6 +3,7 @@ import 'package:opennutritracker/core/data/repository/config_repository.dart';
 import 'package:opennutritracker/core/data/repository/user_activity_repository.dart';
 import 'package:opennutritracker/core/data/repository/user_repository.dart';
 import 'package:opennutritracker/core/domain/entity/user_entity.dart';
+import 'package:opennutritracker/core/utils/calc/active_energy_goal_calc.dart';
 import 'package:opennutritracker/core/utils/calc/calorie_goal_calc.dart';
 import 'package:opennutritracker/core/utils/calc/day_boundary_calc.dart';
 
@@ -24,7 +25,12 @@ class GetKcalGoalUsecase {
   /// reads it, so the weekday is always that of the row the goal is written
   /// to. The activities counted are those of the same day.
   ///
-  /// [applySchedule] false gives the normal goal, whatever the weekday.
+  /// On the current logical day the goal can go by active energy instead of
+  /// the activity level (#1756), see `ConfigEntity.activeEnergyFor`. The
+  /// activities are then not added.
+  ///
+  /// [applySchedule] false gives the normal goal, whatever the weekday and
+  /// without active energy: it is what past days start from.
   Future<double> getKcalGoal({
     UserEntity? userEntity,
     double? totalKcalActivitiesParam,
@@ -52,6 +58,18 @@ class GetKcalGoalUsecase {
           dayStartOffsetHours: config.dayStartOffsetHours,
           dayStartOffsetMinutes: config.dayStartOffsetMinutes,
         )).map((activity) => activity.burnedKcal).toList().sum;
+    final activeEnergy = applySchedule
+        ? config.activeEnergyFor(dayLabel)
+        : null;
+    if (activeEnergy != null) {
+      return ActiveEnergyGoalCalc.getGoal(
+        user,
+        reading: activeEnergy,
+        loggedActivitiesKcal: totalKcalActivities,
+        kcalUserAdjustment: config.userKcalAdjustment,
+        energyEquation: config.energyEquation,
+      ).totalKcal;
+    }
     return CalorieGoalCalc.getTotalKcalGoal(
       user,
       totalKcalActivities,

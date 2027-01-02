@@ -17,22 +17,36 @@ import 'package:opennutritracker/core/utils/tracked_day_reconciler.dart';
 /// whether its workouts were added at that split or at the default one, so
 /// neither can be taken out of it exactly. Goals set in grams stay as they
 /// are: a workout does not raise them.
+///
+/// For the same reason a calorie goal made from active energy (#1756) is not
+/// sent, nor the macro goals that are a share of it. Unlike a workout, the
+/// energy cannot be taken out: there is no goal without it. On a day without
+/// entries, [emptyDayGoalFromActiveEnergy] says that, and
+/// [emptyDayMacroGoalsInGrams] whether its macro goals are the user's own.
 Map<String, Object?> dailyTotalsPayload({
   required String day,
   required int dayStartMinutes,
   required TrackedDayDBO? row,
   required TrackedDayGoals? emptyDayGoals,
+  required bool emptyDayGoalFromActiveEnergy,
+  required bool emptyDayMacroGoalsInGrams,
   required double importedWorkoutKcal,
   required ({double? carbs, double? fat, double? protein}) macroSplit,
   required int waterMl,
 }) {
   // Without a row the goals hold no workouts yet.
   final imported = row == null ? 0.0 : importedWorkoutKcal;
-  final kcalGoal = _goal(
-    row == null ? emptyDayGoals?.kcal : row.calorieGoal - imported,
-  );
+  final fromActiveEnergy = row == null
+      ? emptyDayGoalFromActiveEnergy
+      : row.goalFromActiveEnergy ?? false;
+  final macrosInGrams = row == null
+      ? emptyDayMacroGoalsInGrams
+      : row.macroGoalsInGrams ?? false;
+  final kcalGoal = fromActiveEnergy
+      ? null
+      : _goal(row == null ? emptyDayGoals?.kcal : row.calorieGoal - imported);
   // Macro goals set in grams are not raised by a workout (#642).
-  final keepsMacros = imported == 0 || (row?.macroGoalsInGrams ?? false);
+  final keepsMacros = macrosInGrams || imported == 0 && !fromActiveEnergy;
   double? macroGoal(double? stored, double Function(double kcal) ofKcal) =>
       stored == null || keepsMacros
       ? _goal(stored)

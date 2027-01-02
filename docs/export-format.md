@@ -413,7 +413,8 @@ Array of per-day calorie/macro totals:
     "proteinGoal": 110.0,
     "proteinTracked": 95.0,
     "macroGoalsInGrams": false,
-    "weightGoal": "gainWeight"
+    "weightGoal": "gainWeight",
+    "goalFromActiveEnergy": null
   }
 ]
 ```
@@ -430,6 +431,13 @@ a missing key, as in older exports, means the percentage split.
 goal the day may end, so a restored past day keeps its rating; today's row
 takes the goal of the profile it is imported into. It is `null` or missing on
 days from builds that did not store it, and an unknown value reads as `null`.
+
+`goalFromActiveEnergy`
+([#1756](https://github.com/simonoppowa/OpenNutriTracker/issues/1756)) is `true`
+on a day whose goals were made from Apple Health's active energy, which
+includes workouts. An activity added to, moved to or deleted from such a day
+does not change its goals. `null` or a missing key, as in older exports, means
+that activities raise the goals as described above. Older builds ignore the key.
 Such a row keeps the weight goal already stored for its day on the device, or
 else uses the limits of the other two goals. Importing never changes the goal
 in the profile.
@@ -572,6 +580,9 @@ Only goals that belong to a profile are in the file:
   switching it on needs the system's permission on the new device, and the
   multiplier is suggested again when it is. The workouts you deleted do travel,
   in [`health_deletions.json`](#health_deletionsjson).
+- **The calorie goal from active energy** (iOS, #1756) is left out for the same
+  reason, switch and last value alike. What it did to past days is in
+  [`user_tracked_day.json`](#user_tracked_dayjson).
 
 ### `health_deletions.json`
 
@@ -909,6 +920,7 @@ Header lookup is case-insensitive.
 | `protein_goal`      | number | no       | g.                                   |
 | `protein_tracked`   | number | no       | g.                                   |
 | `macro_goals_in_grams` | number | no    | `1` when the day's macro goals were set in grams, `0` for the percentage split. `true` / `false` are read too. Empty or missing, as in older exports, means the split. |
+| `goal_from_active_energy` | number | no | `1` when the day's goals were made from Apple Health's active energy, so that activities do not change them. Empty or missing, as in older exports, means they do. |
 
 ## Opening a file from another app (Android)
 
