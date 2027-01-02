@@ -106,16 +106,34 @@ void main() {
         }
       }
 
+      /// Settles until [done], which takes longer on a busy machine. The
+      /// caller checks the outcome.
+      Future<void> settleUntil(
+        WidgetTester tester,
+        bool Function() done,
+      ) async {
+        final waited = Stopwatch()..start();
+        do {
+          await settle(tester);
+        } while (!done() && waited.elapsed < const Duration(seconds: 20));
+      }
+
+      /// A save closes the editor last, after its work on the files.
+      Future<void> expectClosed(WidgetTester tester) async {
+        final open = find.byType(editor.type);
+        await settleUntil(tester, () => open.evaluate().isEmpty);
+        expect(open, findsNothing);
+      }
+
       /// Waits for the files to be [expected], then checks that they stay so.
       Future<void> expectPictures(
         WidgetTester tester,
         Map<String?, String> expected,
       ) async {
-        final waited = Stopwatch()..start();
-        while (!mapEquals<String?, String>(pictures(), expected) &&
-            waited.elapsed < const Duration(seconds: 20)) {
-          await settle(tester);
-        }
+        await settleUntil(
+          tester,
+          () => mapEquals<String?, String>(pictures(), expected),
+        );
         await settle(tester);
         expect(pictures(), expected);
       }
@@ -166,8 +184,10 @@ void main() {
       }
 
       Future<void> failingSave(WidgetTester tester) async {
+        final writes = store.writes;
         store.fails = true;
         await save(tester);
+        await settleUntil(tester, () => store.writes > writes);
         store.fails = false;
         expect(find.byType(editor.type), findsOneWidget);
       }
@@ -222,10 +242,10 @@ void main() {
       testEditor('removing the picture, then Save, deletes it', (tester) async {
         await remove(tester);
         await save(tester);
+        await expectClosed(tester);
 
         expect(store.saved, [null]);
         await expectPictures(tester, {});
-        expect(find.byType(editor.type), findsNothing);
       });
 
       testEditor('replacing the picture, then Back, keeps the old one only', (
@@ -243,6 +263,7 @@ void main() {
       ) async {
         await pick(tester, 'new');
         await save(tester);
+        await expectClosed(tester);
 
         expect(store.saved, [slug]);
         await expectPictures(tester, {slug: 'new'});
@@ -254,6 +275,7 @@ void main() {
         await pick(tester, 'new');
         store.gate = Completer<void>();
         await save(tester);
+        await settleUntil(tester, () => store.writes > 0);
         expect(pictures(), containsPair(slug, 'old'));
 
         store.gate!.complete();
@@ -272,11 +294,10 @@ void main() {
         await save(tester);
         disk.complete();
         await picking;
-        await settle(tester);
+        await expectClosed(tester);
 
         await expectPictures(tester, {slug: 'new'});
         expect(store.saved, [slug]);
-        expect(find.byType(editor.type), findsNothing);
       }, hasPicture: false);
 
       testEditor('picking twice, then Save, keeps the second one only', (
@@ -285,6 +306,7 @@ void main() {
         await pick(tester, 'first');
         await pick(tester, 'second');
         await save(tester);
+        await expectClosed(tester);
 
         expect(store.saved, [slug]);
         await expectPictures(tester, {slug: 'second'});
@@ -306,6 +328,7 @@ void main() {
         await pick(tester, 'new');
         await remove(tester);
         await save(tester);
+        await expectClosed(tester);
 
         expect(store.saved, [null]);
         await expectPictures(tester, {});
@@ -349,6 +372,7 @@ void main() {
         await pick(tester, 'new');
         store.gate = Completer<void>();
         await save(tester);
+        await settleUntil(tester, () => store.writes > 0);
         await goBack(tester);
         expect(pictures(), containsPair(slug, 'old'));
 
@@ -363,6 +387,7 @@ void main() {
         await pick(tester, 'new');
         store.gate = Completer<void>();
         await save(tester);
+        await settleUntil(tester, () => store.writes > 0);
         await goBack(tester);
 
         store.fails = true;
@@ -387,6 +412,7 @@ void main() {
       testEditor('a first picture, then Save, is stored', (tester) async {
         await pick(tester, 'new');
         await save(tester);
+        await expectClosed(tester);
 
         expect(store.saved, [slug]);
         await expectPictures(tester, {slug: 'new'});
@@ -405,6 +431,7 @@ void main() {
         tester,
       ) async {
         await save(tester);
+        await expectClosed(tester);
 
         expect(store.saved, [slug]);
         await expectPictures(tester, {slug: 'old'});
@@ -420,11 +447,7 @@ void main() {
         await save(tester);
         expect(store.saved, isEmpty);
         final detail = find.byType(_MealDetailStub);
-        final waited = Stopwatch()..start();
-        while (detail.evaluate().isEmpty &&
-            waited.elapsed < const Duration(seconds: 20)) {
-          await settle(tester);
-        }
+        await settleUntil(tester, () => detail.evaluate().isNotEmpty);
         return tester.widget<_MealDetailStub>(detail).meal;
       }
 
@@ -605,12 +628,16 @@ class _Store {
   /// The picture path of every write that succeeded.
   final saved = <String?>[];
 
+  /// Every write that was started, also one that failed.
+  int writes = 0;
+
   bool fails = false;
 
   /// When set, a write waits for it.
   Completer<void>? gate;
 
   Future<void> write(String? picture) async {
+    writes++;
     await gate?.future;
     if (fails) throw StateError('box is closed');
     saved.add(picture);
