@@ -53,6 +53,12 @@ phone. They are then lower than the ones the app shows. On such a day the macro
 goals are worked out from the remaining energy goal and your current macro
 split. Macro goals set in grams stay as they are.
 
+**A goal made from Apple Health's active energy is not sent**
+([#1756](https://github.com/simonoppowa/OpenNutriTracker/issues/1756)). On an
+iPhone where that is switched on, `energy_goal_kcal` is `null` for the days
+whose goal was made that way, and so are the macro goals, unless they are set in
+grams.
+
 ## Store it by date: the last one replaces
 
 **`date` is the key.** The app sends a day again whenever something in it
