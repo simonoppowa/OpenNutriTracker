@@ -5,6 +5,7 @@ import 'package:opennutritracker/core/domain/entity/body_weight_unit_entity.dart
 import 'package:opennutritracker/core/domain/entity/calories_profile_entity.dart';
 import 'package:opennutritracker/core/domain/entity/energy_equation_entity.dart';
 import 'package:opennutritracker/core/domain/entity/nutrient_goal_keys.dart';
+import 'package:opennutritracker/core/domain/entity/shown_nutrients.dart';
 import 'package:opennutritracker/core/domain/entity/trends_chart.dart';
 import 'package:opennutritracker/core/domain/entity/user_gender_entity.dart';
 import 'package:opennutritracker/core/utils/bounds/ranges_const.dart';
@@ -62,7 +63,9 @@ class ConfigEntity extends Equatable {
   final bool showActivityTracking;
   final bool showMealMacros;
   final bool showBmiCard; // #1753
-  final bool showEnergyAndMacros; // #1312
+  // #1312: as stored. Read [shownNutrients], which puts the two together.
+  final bool showEnergyAndMacros;
+  final List<dynamic>? shownNutrientKeys;
   final bool showMealKcalTargets; // #1642
   final bool notificationsEnabled;
   final int notificationHour;
@@ -315,6 +318,7 @@ class ConfigEntity extends Equatable {
     this.showMealMacros = true,
     this.showBmiCard = true,
     this.showEnergyAndMacros = true,
+    this.shownNutrientKeys,
     this.showMealKcalTargets = true,
     this.notificationsEnabled = false,
     this.notificationHour = 8,
@@ -399,6 +403,12 @@ class ConfigEntity extends Equatable {
     }
   }
 
+  /// The nutrients to show on screen (#1312), see `shownNutrients(context)`.
+  ShownNutrients get shownNutrients => ShownNutrients.read(
+    shownNutrientKeys,
+    showEnergyAndMacros: showEnergyAndMacros,
+  );
+
   /// Whether a particular nutrient on the daily panel should be rendered.
   /// All nutrients default to visible; the user can hide individual ones
   /// from Settings → Nutrients.
@@ -454,6 +464,7 @@ class ConfigEntity extends Equatable {
     showMealMacros: dbo.showMealMacros ?? true,
     showBmiCard: dbo.showBmiCard ?? true,
     showEnergyAndMacros: dbo.showEnergyAndMacros ?? true,
+    shownNutrientKeys: dbo.shownNutrients,
     showMealKcalTargets: dbo.showMealKcalTargets ?? true,
     notificationsEnabled: dbo.notificationsEnabled ?? false,
     notificationHour: dbo.notificationHour ?? 8,
@@ -620,6 +631,7 @@ class ConfigEntity extends Equatable {
     showMealMacros,
     showBmiCard,
     showEnergyAndMacros,
+    shownNutrientKeys,
     showMealKcalTargets,
     notificationsEnabled,
     notificationHour,

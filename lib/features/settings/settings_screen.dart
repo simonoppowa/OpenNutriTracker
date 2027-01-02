@@ -23,7 +23,6 @@ import 'package:opennutritracker/core/data/repository/config_repository.dart';
 import 'package:opennutritracker/core/utils/app_locale_sync.dart';
 import 'package:opennutritracker/core/utils/navigation_options.dart';
 import 'package:opennutritracker/core/utils/compact_layout_provider.dart';
-import 'package:opennutritracker/core/utils/energy_macros_visibility.dart';
 import 'package:opennutritracker/core/utils/energy_unit.dart';
 import 'package:opennutritracker/core/utils/energy_unit_provider.dart';
 import 'package:opennutritracker/core/utils/hive_db_provider.dart';
@@ -40,6 +39,7 @@ import 'package:opennutritracker/features/diary_import/presentation/diary_import
 import 'package:opennutritracker/features/home/presentation/bloc/home_bloc.dart';
 import 'package:opennutritracker/features/profile/presentation/bloc/profile_bloc.dart';
 import 'package:opennutritracker/features/settings/presentation/bloc/settings_bloc.dart';
+import 'package:opennutritracker/features/settings/presentation/widgets/shown_nutrients_screen.dart';
 import 'package:opennutritracker/features/trends/presentation/bloc/trends_bloc.dart';
 import 'package:opennutritracker/features/settings/domain/auto_export_service.dart';
 import 'package:opennutritracker/features/settings/presentation/widgets/auto_export_screen.dart';
@@ -435,22 +435,18 @@ class _SettingsScreenState extends State<SettingsScreen> {
               SettingsGroup(
                 palette: palette,
                 tiles: [
-                  _SettingsSwitchTile(
-                    identifier: 'settings-show-energy-and-macros',
+                  SettingsTile(
+                    identifier: 'settings-shown-nutrients',
                     palette: palette,
                     icon: Icons.visibility_rounded,
-                    title: S.of(context).settingsShowEnergyAndMacrosLabel,
-                    subtitle: S.of(context).settingsShowEnergyAndMacrosSubtitle,
-                    value: state.showEnergyAndMacros,
-                    onChanged: (bool value) async {
-                      final visibility =
-                          context.read<EnergyMacrosVisibilityProvider>();
-                      // Stored first: Home reads it back for the widget.
-                      await _settingsBloc.setShowEnergyAndMacros(value);
-                      visibility.update(value);
-                      _settingsBloc.add(LoadSettingsEvent());
-                      _homeBloc.add(LoadItemsEvent());
-                    },
+                    title: S.of(context).settingsShownNutrientsLabel,
+                    subtitle: ShownNutrientsScreen.summary(context),
+                    showChevron: true,
+                    onTap: () => Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                        builder: (_) => const ShownNutrientsScreen(),
+                      ),
+                    ),
                   ),
                   _SettingsSwitchTile(
                     palette: palette,

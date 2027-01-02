@@ -56,7 +56,10 @@ private struct StoredLanguageLabels: Decodable {
     /// "Open the app", also while the calories are hidden and `openApp`
     /// says that instead. Absent in a write from an older app.
     var openAppHint: String?
-    /// True while the person hides calories, carbs and fat in the app.
+    /// The ids of the calories and macros the person hides in the app.
+    var hidden: Lossy<[String]>?
+    /// What an app from before there was a choice for each of them wrote:
+    /// true while calories, carbs and fat are hidden together.
     var figuresHidden: Bool?
     var description: String?
     // Added for the one-row widget. Absent in a write from an older app.
@@ -161,9 +164,10 @@ private struct CalorieLabels {
     var accessibility: String
     var openApp: String
     var openAppHint: String
-    /// Calories, carbs and fat are hidden in the app. Their figures are not
-    /// written then. Protein, water and the other nutrients are not hidden.
-    var figuresHidden: Bool
+    /// The ids of the calories and macros that are hidden in the app. Their
+    /// figures are not written then. Water and the other nutrients do not
+    /// depend on it.
+    var hidden: Set<String>
     var description: String
     // The one-row widget. Read from the same stored values.
     var protein: String
@@ -218,7 +222,8 @@ private struct CalorieLabels {
             accessibility: accessibility,
             openApp: stored(language?.openApp, or: "Open the app"),
             openAppHint: stored(language?.openAppHint, or: "Open the app"),
-            figuresHidden: language?.figuresHidden ?? false,
+            hidden: language?.hidden?.value.map(Set.init)
+                ?? (language?.figuresHidden == true ? NutrientId.hiddenTogether : []),
             description: stored(
                 language?.description,
                 or: "Today's calories eaten and your goal."
@@ -351,9 +356,8 @@ private enum NutrientId {
     static let carbs = "carbs"
     static let fat = "fat"
 
-    /// What the app's setting "Show calories and macros" hides. The rule is
-    /// the app's: `showsEnergyAndMacros` in Dart.
-    static let hideable: Set<String> = [calories, carbs, fat]
+    /// What one switch hid before the app had a choice for each of them.
+    static let hiddenTogether: Set<String> = [calories, carbs, fat]
 }
 
 // MARK: - Readings and figures
@@ -619,15 +623,18 @@ private enum SampleReading {
     )
 
     /// The sample without what the person hides in the app, made-up or not.
-    static let withoutHidden: CalorieReading = {
+    static func without(_ hidden: Set<String>) -> CalorieReading {
         var sample = reading
-        sample.hasData = false
-        sample.consumed = 0
-        sample.goal = 0
-        sample.carbs = nil
-        sample.fat = nil
+        if hidden.contains(NutrientId.calories) {
+            sample.hasData = false
+            sample.consumed = 0
+            sample.goal = 0
+        }
+        if hidden.contains(NutrientId.carbs) { sample.carbs = nil }
+        if hidden.contains(NutrientId.fat) { sample.fat = nil }
+        if hidden.contains(NutrientId.protein) { sample.protein = nil }
         return sample
-    }()
+    }
 }
 
 /// The one place the day boundary and the placeholder are decided. The
@@ -671,9 +678,9 @@ private enum CalorieEntries {
         let reading = CalorieReading.load()
         let now = Date()
         let current = reading.isCurrent(at: now)
-        let hidden = CalorieLabels.load().figuresHidden
-        if isPreview && !(current && (reading.hasCalories || hidden)) {
-            let sample = hidden ? SampleReading.withoutHidden : SampleReading.reading
+        let hidden = CalorieLabels.load().hidden
+        if isPreview && !(current && (reading.hasCalories || hidden.contains(NutrientId.calories))) {
+            let sample = SampleReading.without(hidden)
             return CalorieEntry(
                 date: now,
                 reading: sample,
@@ -942,16 +949,19 @@ private struct RingFigureView: View {
 private struct CalorieWidgetView: View {
     var entry: CalorieEntry
 
-    /// What stands in for a missing figure. Calories, carbs and fat say that
-    /// they are hidden while they are. Any other nutrient that is not in
-    /// today's figures says so instead of asking to open the app.
+    /// What stands in for a missing figure. While the calories are hidden,
+    /// `openApp` says so, for a hidden macro as well. Any other nutrient that
+    /// is hidden or not in today's figures says that it is not shown instead
+    /// of asking to open the app.
     private var placeholderMessage: String {
         let labels = entry.labels
+        let isHidden = labels.hidden.contains(entry.nutrientId)
         if entry.nutrientId == NutrientId.calories
-            || (labels.figuresHidden && NutrientId.hideable.contains(entry.nutrientId)) {
+            || (isHidden && labels.hidden.contains(NutrientId.calories)) {
             return labels.openApp
         }
-        return (entry.showsNumbers ? labels.nutrientNotShown : nil) ?? labels.openAppHint
+        let notShown = entry.showsNumbers || isHidden
+        return (notShown ? labels.nutrientNotShown : nil) ?? labels.openAppHint
     }
 
     var body: some View {
@@ -1382,7 +1392,8 @@ private struct NutritionRowView: View {
     private var hasFigures: Bool {
         let reading = entry.reading
         return entry.showsNumbers
-            && (reading.hasCalories || reading.protein != nil || reading.water != nil)
+            && (reading.hasCalories || reading.protein != nil || reading.carbs != nil
+                || reading.fat != nil || reading.water != nil)
     }
 
     var body: some View {
@@ -1577,8 +1588,8 @@ private struct MacroRow: View {
     }
 }
 
-/// Protein, fat and carbs as three stacked rows, or the protein alone while
-/// carbs and fat are hidden in the app. It reads the same macros
+/// Protein, fat and carbs as stacked rows, without those that are hidden in
+/// the app. It reads the same macros
 /// the one-row widget reads. If the app wrote none, it shows the same
 /// placeholder as the other widgets.
 private struct MacrosSmallView: View {
@@ -1886,15 +1897,14 @@ struct NutrientQuery: EntityQuery {
     }
 
     /// Calories, the three macros, and the nutrients that are in the
-    /// snapshot now, so the picker does not list ones the app hides, nor
-    /// calories, carbs and fat while the app hides those. The
+    /// snapshot now, so the picker does not list ones the app hides. The
     /// order is the app's. Before the app has written a list, only
     /// calories and the macros are offered.
     func suggestedEntities() async throws -> [NutrientEntity] {
         let labels = CalorieLabels.load()
         let present = Set(CalorieReading.load().nutrients.keys)
         let fixed = [NutrientId.calories, NutrientId.protein, NutrientId.carbs, NutrientId.fat]
-            .filter { !(labels.figuresHidden && NutrientId.hideable.contains($0)) }
+            .filter { !labels.hidden.contains($0) }
         var ids = fixed
         for entry in labels.nutrientNames where present.contains(entry.id) && !ids.contains(entry.id) {
             ids.append(entry.id)

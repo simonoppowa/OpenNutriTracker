@@ -104,9 +104,9 @@ class IntakeCard extends StatelessWidget {
     final radius = BorderRadius.circular(Dimens.radiusM);
     final spacing = DaySpacing.of(context);
     final s = S.of(context);
-    final showEnergyAndMacros = showsEnergyAndMacros(context);
+    final shown = shownNutrients(context);
     final macro = switch (sortType) {
-      final sort? when sort.ranksEnergyOrMacros && !showEnergyAndMacros => null,
+      final sort? when !sort.isShownBy(shown) => null,
       DiarySortType.protein => (intake.totalProteinsGram, s.proteinLabel),
       DiarySortType.carbs => (intake.totalCarbsGram, s.carbsLabel),
       DiarySortType.fat => (intake.totalFatsGram, s.fatLabel),
@@ -204,7 +204,7 @@ class IntakeCard extends StatelessWidget {
                             fontWeight: FontWeight.w700,
                           ),
                         ),
-                      if (showEnergyAndMacros)
+                      if (shown.energy)
                         Text(
                           EnergyDisplay.formatWithUnit(
                             context,

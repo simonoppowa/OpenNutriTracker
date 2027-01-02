@@ -4,6 +4,7 @@ import 'dart:ui' show Locale;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:opennutritracker/core/domain/entity/shown_nutrients.dart';
 import 'package:opennutritracker/core/utils/app_locale.dart';
 import 'package:opennutritracker/core/utils/locale_provider.dart';
 import 'package:opennutritracker/core/utils/widget/calorie_widget_labels.dart';
@@ -550,7 +551,7 @@ void main() {
         consumedKcal: 777,
         goalKcal: 2222,
         offsetMinutes: 0,
-        figuresHidden: true,
+        shown: const ShownNutrients.ofSwitch(false),
         macros: const CalorieWidgetMacros(
           proteinIntakeG: 91,
           proteinGoalG: 75,
@@ -595,13 +596,100 @@ void main() {
       expectStored(de);
     });
 
+    test('one hidden macro is in no number, sentence or list, and the rest is '
+        '(#1312)', () async {
+      final store = HomeWidgetCalorieStore();
+      final snapshot = CalorieWidgetSnapshot.fromHome(
+        consumedKcal: 777,
+        goalKcal: 2222,
+        offsetMinutes: 0,
+        shown: const ShownNutrients(carbs: false),
+        macros: const CalorieWidgetMacros(
+          proteinIntakeG: 91,
+          proteinGoalG: 75,
+          carbsIntakeG: 333,
+          carbsGoalG: 222,
+          fatsIntakeG: 55,
+          fatsGoalG: 66,
+        ),
+        water: const CalorieWidgetWater(intakeMl: 750, goalMl: 1900),
+      );
+      final en = lookupS(const Locale('en'));
+      final de = lookupS(const Locale('de'));
+
+      void expectStored(S s) {
+        final json = jsonDecode(stored[snapshotKey]! as String) as Map;
+        final labels = json['labels'] as Map;
+        expect(jsonEncode(json), isNot(contains('333')));
+        expect(jsonEncode(json), isNot(contains(s.carbsLabel)));
+        expect((labels['nutrients'] as Map).keys, ['protein', 'fat']);
+        final row = labels['rowAccessibility'] as String;
+        for (final figure in ['777', '91', '55', '750']) {
+          expect(row, contains(figure));
+        }
+        expect(labels['macrosAccessibility'], contains('55'));
+        final language = jsonDecode(stored[labelsKey]! as String) as Map;
+        expect(language['hidden'], ['carbs']);
+        // The calories are there, so nothing says that they are hidden.
+        expect(language['title'], s.trendsCaloriesLabel);
+        expect(language['openApp'], s.calorieWidgetOpenAppHint);
+      }
+
+      await store.write(snapshot, CalorieWidgetLabels.of(en, snapshot));
+      expectStored(en);
+      await store.relabel(de);
+      expectStored(de);
+    });
+
+    test('with calories alone the row sentence still says the water (#1312)',
+        () {
+      final snapshot = CalorieWidgetSnapshot.fromHome(
+        consumedKcal: 777,
+        goalKcal: 2222,
+        offsetMinutes: 0,
+        shown: const ShownNutrients(carbs: false, fat: false, protein: false),
+        macros: const CalorieWidgetMacros(
+          proteinIntakeG: 91,
+          proteinGoalG: 75,
+          carbsIntakeG: 333,
+          carbsGoalG: 444,
+          fatsIntakeG: 555,
+          fatsGoalG: 66,
+        ),
+        water: const CalorieWidgetWater(intakeMl: 750, goalMl: 1900),
+      );
+      final labels = CalorieWidgetLabels.of(
+        lookupS(const Locale('en')),
+        snapshot,
+      );
+
+      expect(labels.rowAccessibility, allOf(contains('777'), contains('750')));
+      expect(labels.macrosAccessibility, isEmpty);
+      expect(labels.nutrientFigures, isEmpty);
+    });
+
+    test('a language change after the update keeps hidden what the older app '
+        'had hidden (#1312)', () async {
+      final store = HomeWidgetCalorieStore();
+      stored[labelsKey] = jsonEncode({'title': 'x', 'figuresHidden': true});
+
+      await store.relabel(lookupS(const Locale('de')));
+
+      final language = jsonDecode(stored[labelsKey]! as String) as Map;
+      expect(language['hidden'], ['calories', 'carbs', 'fat']);
+      expect(
+        language['openApp'],
+        lookupS(const Locale('de')).calorieWidgetHiddenHint,
+      );
+    });
+
     test('relabel keeps hidden figures and the neutral title (#1312)', () async {
       final store = HomeWidgetCalorieStore();
       final hidden = CalorieWidgetSnapshot.fromHome(
         consumedKcal: 777,
         goalKcal: 2222,
         offsetMinutes: 0,
-        figuresHidden: true,
+        shown: const ShownNutrients.ofSwitch(false),
       );
       final en = lookupS(const Locale('en'));
       final de = lookupS(const Locale('de'));

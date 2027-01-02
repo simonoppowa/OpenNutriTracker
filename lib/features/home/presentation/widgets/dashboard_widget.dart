@@ -10,10 +10,13 @@ import 'package:opennutritracker/core/styles/dimens.dart';
 import 'package:opennutritracker/core/utils/energy_macros_visibility.dart';
 import 'package:opennutritracker/core/utils/energy_unit.dart';
 import 'package:opennutritracker/core/utils/energy_unit_provider.dart';
+import 'package:opennutritracker/core/utils/highlighted_nutrients.dart';
 import 'package:opennutritracker/core/utils/weekday_name.dart';
+import 'package:opennutritracker/core/utils/widget/calorie_widget_nutrients.dart';
 import 'package:opennutritracker/features/home/domain/entity/nutrient_contribution_entity.dart';
 import 'package:opennutritracker/features/home/presentation/screens/nutrient_contributions_screen.dart';
 import 'package:opennutritracker/features/settings/presentation/widgets/kcal_goal_info_screen.dart';
+import 'package:opennutritracker/features/trends/presentation/widgets/nutrient_trend_card.dart';
 import 'package:opennutritracker/generated/l10n.dart';
 import 'package:provider/provider.dart';
 
@@ -35,6 +38,9 @@ class DashboardWidget extends StatefulWidget {
   /// (#1266).
   final List<IntakeEntity> intakes;
 
+  /// The day's totals of the nutrients the user put at a glance (#1312).
+  final List<CalorieWidgetNutrient> highlights;
+
   /// For a food's details, opened from a macro's contributions.
   final bool usesImperialUnits;
 
@@ -52,6 +58,7 @@ class DashboardWidget extends StatefulWidget {
     required this.totalProteinsGoal,
     this.kcalTargetWeekday,
     this.intakes = const [],
+    this.highlights = const [],
     this.usesImperialUnits = false,
   });
 
@@ -85,7 +92,7 @@ class _DashboardWidgetState extends State<DashboardWidget> {
 
   @override
   Widget build(BuildContext context) {
-    if (!showsEnergyAndMacros(context)) return _buildProteinOnly(context);
+    if (!shownNutrients(context).energy) return _buildTilesOnly(context);
 
     double kcalValue = 0;
     double gaugeValue = 0;
@@ -112,8 +119,7 @@ class _DashboardWidgetState extends State<DashboardWidget> {
     final displayValue = energyUnit.fromKcal(kcalValue);
     final displaySupplied = energyUnit.fromKcal(widget.totalKcalSupplied);
     final displayBurned = energyUnit.fromKcal(widget.totalKcalBurned);
-    final stackMacros = MediaQuery.textScalerOf(context).scale(10) > 13;
-    Widget fit(Widget tile) => stackMacros ? tile : Expanded(child: tile);
+    final tiles = _tiles(context);
 
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final palette = isDark ? AppPalette.dark : AppPalette.light;
@@ -270,62 +276,123 @@ class _DashboardWidgetState extends State<DashboardWidget> {
               ],
             ),
           ),
-          SizedBox(height: spacing.tilesTop),
-          // At a large font the tiles stack, so their labels and values are
-          // not broken mid-word.
-          Flex(
-            direction: stackMacros ? Axis.vertical : Axis.horizontal,
-            crossAxisAlignment: stackMacros
-                ? CrossAxisAlignment.stretch
-                : CrossAxisAlignment.center,
-            children: [
-              fit(
-                _MacroTile(
-                  label: S.of(context).carbsLabel,
-                  intake: widget.totalCarbsIntake,
-                  goal: widget.totalCarbsGoal,
-                  color: palette.carbs,
-                  palette: palette,
-                  identifier: 'home-macro-carbs',
-                  onTap: () => _openNutrientContributions(MacroNutrient.carbs, widget.totalCarbsIntake, widget.totalCarbsGoal),
-                ),
-              ),
-              const SizedBox(width: Dimens.spacing12, height: Dimens.spacing12),
-              fit(
-                _MacroTile(
-                  label: S.of(context).fatLabel,
-                  intake: widget.totalFatsIntake,
-                  goal: widget.totalFatsGoal,
-                  color: palette.fat,
-                  palette: palette,
-                  identifier: 'home-macro-fat',
-                  onTap: () => _openNutrientContributions(MacroNutrient.fat, widget.totalFatsIntake, widget.totalFatsGoal),
-                ),
-              ),
-              const SizedBox(width: Dimens.spacing12, height: Dimens.spacing12),
-              fit(
-                _MacroTile(
-                  label: S.of(context).proteinLabel,
-                  intake: widget.totalProteinsIntake,
-                  goal: widget.totalProteinsGoal,
-                  color: palette.protein,
-                  palette: palette,
-                  identifier: 'home-macro-protein',
-                  onTap: () => _openNutrientContributions(MacroNutrient.protein, widget.totalProteinsIntake, widget.totalProteinsGoal),
-                ),
-              ),
-            ],
-          ),
+          if (tiles.isNotEmpty) ...[
+            SizedBox(height: spacing.tilesTop),
+            _tileRows(context, tiles),
+          ],
         ],
       ),
     );
   }
 
-  /// What is left of the dashboard while calories, carbs and fat are hidden
-  /// (#1312): the protein tile over the full width, with no empty gauge.
-  Widget _buildProteinOnly(BuildContext context) {
+  /// The rows of tiles: the macros that are shown, then the nutrients put at
+  /// a glance (#1312).
+  List<List<Widget>> _tiles(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final palette = isDark ? AppPalette.dark : AppPalette.light;
+    final s = S.of(context);
+    final shown = shownNutrients(context);
+    final highlighted = highlightedNutrients(context);
+    final totals = {
+      for (final total in widget.highlights) total.id: total,
+    };
+
+    Widget macro(
+      MacroNutrient nutrient,
+      String label,
+      Color color,
+      double intake,
+      double goal,
+    ) => _MacroTile(
+      label: label,
+      amount: '${intake.toInt()}/${goal.toInt()} g',
+      progress: goal <= 0 ? 0 : (intake / goal).clamp(0.0, 1.0),
+      color: color,
+      palette: palette,
+      identifier: 'home-macro-${nutrient.name}',
+      onTap: () => _openNutrientContributions(nutrient, intake, goal),
+    );
+
+    final macros = [
+      if (shown.carbs)
+        macro(
+          MacroNutrient.carbs,
+          s.carbsLabel,
+          palette.carbs,
+          widget.totalCarbsIntake,
+          widget.totalCarbsGoal,
+        ),
+      if (shown.fat)
+        macro(
+          MacroNutrient.fat,
+          s.fatLabel,
+          palette.fat,
+          widget.totalFatsIntake,
+          widget.totalFatsGoal,
+        ),
+      if (shown.protein)
+        macro(
+          MacroNutrient.protein,
+          s.proteinLabel,
+          palette.protein,
+          widget.totalProteinsIntake,
+          widget.totalProteinsGoal,
+        ),
+    ];
+    final others = [
+      for (final nutrient in highlighted)
+        // Missing only until Home has reloaded for a new choice.
+        if (totals[nutrient.key] case final total?)
+          _MacroTile(
+            label: NutrientTrendCard.labelOf(s, nutrient),
+            amount: highlightAmountText(s, total),
+            progress: highlightProgress(total),
+            color: Theme.of(context).colorScheme.primary,
+            palette: palette,
+            identifier: 'home-nutrient-${total.id}',
+          ),
+    ];
+    return [
+      if (macros.isNotEmpty) macros,
+      ...inPairs(others, fill: !_stacksTiles(context)),
+    ];
+  }
+
+  /// At a large font the tiles stack, so their labels and values are not
+  /// broken mid-word.
+  bool _stacksTiles(BuildContext context) =>
+      MediaQuery.textScalerOf(context).scale(10) > 13;
+
+  Widget _tileRows(BuildContext context, List<List<Widget>> rows) {
+    final stack = _stacksTiles(context);
+    const gap = SizedBox(width: Dimens.spacing12, height: Dimens.spacing12);
+    Widget line(List<Widget> tiles) => Flex(
+      direction: stack ? Axis.vertical : Axis.horizontal,
+      crossAxisAlignment: stack
+          ? CrossAxisAlignment.stretch
+          : CrossAxisAlignment.center,
+      children: [
+        for (final (index, tile) in tiles.indexed) ...[
+          if (index > 0) gap,
+          stack ? tile : Expanded(child: tile),
+        ],
+      ],
+    );
+    return Column(
+      children: [
+        for (final (index, row) in rows.indexed) ...[
+          if (index > 0) gap,
+          line(row),
+        ],
+      ],
+    );
+  }
+
+  /// The dashboard while the calories are hidden (#1312): the tiles alone,
+  /// with no empty gauge, or nothing when there are none either.
+  Widget _buildTilesOnly(BuildContext context) {
+    final tiles = _tiles(context);
+    if (tiles.isEmpty) return const SizedBox.shrink();
     return Padding(
       padding: const EdgeInsets.fromLTRB(
         Dimens.spacing16,
@@ -333,15 +400,7 @@ class _DashboardWidgetState extends State<DashboardWidget> {
         Dimens.spacing16,
         Dimens.spacing4,
       ),
-      child: _MacroTile(
-        label: S.of(context).proteinLabel,
-        intake: widget.totalProteinsIntake,
-        goal: widget.totalProteinsGoal,
-        color: palette.protein,
-        palette: palette,
-        identifier: 'home-macro-protein',
-        onTap: () => _openNutrientContributions(MacroNutrient.protein, widget.totalProteinsIntake, widget.totalProteinsGoal),
-      ),
+      child: _tileRows(context, tiles),
     );
   }
 }
@@ -384,32 +443,37 @@ class _MiniStat extends StatelessWidget {
 
 class _MacroTile extends StatelessWidget {
   final String label;
-  final double intake;
-  final double goal;
+  final String amount;
+
+  /// 0 to 1.
+  final double progress;
   final Color color;
   final AppPalette palette;
   final String identifier;
-  final VoidCallback onTap;
+
+  /// Opens what the total is made of. Null for a tile that only shows.
+  final VoidCallback? onTap;
 
   const _MacroTile({
     required this.label,
-    required this.intake,
-    required this.goal,
+    required this.amount,
+    required this.progress,
     required this.color,
     required this.palette,
     required this.identifier,
-    required this.onTap,
+    this.onTap,
   });
 
   @override
   Widget build(BuildContext context) {
     final textTheme = Theme.of(context).textTheme;
     final spacing = DaySpacing.of(context);
-    final pct = (goal <= 0) ? 0.0 : (intake / goal).clamp(0.0, 1.0);
     return Semantics(
       identifier: identifier,
-      hint: S.of(context).nutrientContributionsHint,
-      button: true,
+      hint: onTap == null ? null : S.of(context).nutrientContributionsHint,
+      button: onTap == null ? null : true,
+      // A tile that only shows is one thing to a screen reader too.
+      container: onTap == null,
       child: AppCard(
       onTap: onTap,
       borderRadius: Dimens.radiusM,
@@ -442,7 +506,7 @@ class _MacroTile extends StatelessWidget {
           ClipRRect(
             borderRadius: BorderRadius.circular(8),
             child: LinearProgressIndicator(
-              value: pct,
+              value: progress,
               minHeight: 8,
               backgroundColor: palette.surfaceMuted,
               valueColor: AlwaysStoppedAnimation(color),
@@ -460,7 +524,7 @@ class _MacroTile extends StatelessWidget {
                 fit: BoxFit.scaleDown,
                 alignment: AlignmentDirectional.centerStart,
                 child: Text(
-                  '${intake.toInt()}/${goal.toInt()} g',
+                  amount,
                   maxLines: 1,
                   style: textTheme.bodySmall?.copyWith(color: palette.textStrong, fontWeight: FontWeight.w700),
                 ),

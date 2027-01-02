@@ -396,26 +396,27 @@ class _EditDialogState extends State<EditDialog> {
     final nutriments = widget.intakeEntity.meal.nutriments;
     final amount = _previewAmount();
     final kcal = _total(amount, nutriments.energyPerUnit);
-    final showEnergyAndMacros = showsEnergyAndMacros(context);
+    final shown = shownNutrients(context);
 
     final macros = [
-      if (showEnergyAndMacros) ...[
+      if (shown.carbs)
         MealDetailMacroNutrients(
           typeString: S.of(context).carbsLabel,
           value: _total(amount, nutriments.carbohydratesPerUnit),
           color: palette.carbs,
         ),
+      if (shown.fat)
         MealDetailMacroNutrients(
           typeString: S.of(context).fatLabel,
           value: _total(amount, nutriments.fatPerUnit),
           color: palette.fat,
         ),
-      ],
-      MealDetailMacroNutrients(
-        typeString: S.of(context).proteinLabel,
-        value: _total(amount, nutriments.proteinsPerUnit),
-        color: palette.protein,
-      ),
+      if (shown.protein)
+        MealDetailMacroNutrients(
+          typeString: S.of(context).proteinLabel,
+          value: _total(amount, nutriments.proteinsPerUnit),
+          color: palette.protein,
+        ),
     ];
     // Side by side the three share a narrow dialog; at a large font they
     // stack, as the home macro rings do. Either way a label too long for
@@ -428,7 +429,7 @@ class _EditDialogState extends State<EditDialog> {
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        if (showEnergyAndMacros) ...[
+        if (shown.energy) ...[
           FittedBox(
             fit: BoxFit.scaleDown,
             child: Text(

@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart' show DateFormat;
+import 'package:opennutritracker/core/domain/entity/shown_nutrients.dart';
 import 'package:opennutritracker/core/styles/app_palette.dart';
 import 'package:opennutritracker/core/styles/dimens.dart';
 import 'package:opennutritracker/core/utils/ai_credential_storage.dart';
@@ -362,11 +363,9 @@ class _DailyTotalsScreenState extends State<DailyTotalsScreen> {
 
 /// The JSON as it is sent. Left to right in every language.
 ///
-/// With calories and macros hidden (#1312) their fields are named without the
+/// The fields of a nutrient the user hides (#1312) are named without the
 /// figures, and a note says that the figures are sent all the same.
 class _Payload extends StatelessWidget {
-  static final _hiddenFigure = RegExp(r'("(?:energy|carbs|fat)_\w+": )[^,\s]+');
-
   final String json;
 
   const _Payload(this.json);
@@ -374,18 +373,24 @@ class _Payload extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
-    final shown = showsEnergyAndMacros(context);
+    final shown = shownNutrients(context);
+    // The fields start with the nutrient's key: `carbs_g`, `energy_goal_kcal`.
+    final hidden = [
+      for (final key in ShownNutrients.macroKeys)
+        if (!shown.shows(key)) key,
+    ];
+    final hiddenFigure = RegExp('("(?:${hidden.join('|')})_\\w+": )[^,\\s]+');
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
-          shown
+          hidden.isEmpty
               ? json
-              : json.replaceAllMapped(_hiddenFigure, (m) => '${m[1]}…'),
+              : json.replaceAllMapped(hiddenFigure, (m) => '${m[1]}…'),
           textDirection: TextDirection.ltr,
           style: text.bodySmall?.copyWith(fontFamily: 'monospace'),
         ),
-        if (!shown) ...[
+        if (hidden.isNotEmpty) ...[
           const SizedBox(height: Dimens.spacing8),
           Text(S.of(context).dailyTotalsHiddenFiguresNote),
         ],

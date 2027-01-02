@@ -7,6 +7,7 @@ import 'package:opennutritracker/core/presentation/widgets/app_card.dart';
 import 'package:opennutritracker/core/styles/app_palette.dart';
 import 'package:opennutritracker/core/styles/dimens.dart';
 import 'package:opennutritracker/core/utils/energy_display.dart';
+import 'package:opennutritracker/core/utils/energy_macros_visibility.dart';
 import 'package:opennutritracker/features/trends/presentation/period_balance_calc.dart';
 import 'package:opennutritracker/generated/l10n.dart';
 
@@ -48,6 +49,8 @@ class PeriodBalanceCard extends StatelessWidget {
       days: energy.days,
       incomplete: energy.incomplete,
     );
+    // The calories are the page's own and not shown without them.
+    final shown = shownNutrients(context);
     final rows = [
       (
         s.trendsCaloriesLabel,
@@ -55,9 +58,10 @@ class PeriodBalanceCard extends StatelessWidget {
         EnergyDisplay.unitLabel(context),
         Theme.of(context).colorScheme.primary,
       ),
-      (s.carbsLabel, balance.carbs, s.gramUnit, palette.carbs),
-      (s.fatLabel, balance.fat, s.gramUnit, palette.fat),
-      (s.proteinLabel, balance.protein, s.gramUnit, palette.protein),
+      if (shown.carbs) (s.carbsLabel, balance.carbs, s.gramUnit, palette.carbs),
+      if (shown.fat) (s.fatLabel, balance.fat, s.gramUnit, palette.fat),
+      if (shown.protein)
+        (s.proteinLabel, balance.protein, s.gramUnit, palette.protein),
     ];
 
     return AppCard(

@@ -150,7 +150,7 @@ class _LogTrayRow extends StatelessWidget {
                     Text(
                       [
                         item.amountLabel,
-                        if (showsEnergyAndMacros(context))
+                        if (shownNutrients(context).energy)
                           logTrayKcalLabel(context, item.kcal),
                       ].join(' · '),
                       maxLines: 1,
@@ -236,7 +236,7 @@ class LogTrayLogButton extends StatelessWidget {
                 Flexible(child: Text(label)),
               ],
             ),
-            if (showsEnergyAndMacros(context))
+            if (shownNutrients(context).energy)
               Text(kcal, style: const TextStyle(fontWeight: FontWeight.w600)),
           ],
         ),

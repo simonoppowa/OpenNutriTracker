@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:math' as math;
 
+import 'package:opennutritracker/core/domain/entity/shown_nutrients.dart';
 import 'package:opennutritracker/core/utils/calc/day_boundary_calc.dart';
 import 'package:opennutritracker/core/utils/widget/calorie_widget_labels.dart';
 import 'package:opennutritracker/core/utils/widget/calorie_widget_nutrients.dart';
@@ -17,9 +18,11 @@ class CalorieWidgetMacros {
   final int fatsIntakeG;
   final int fatsGoalG;
 
-  /// True for the protein alone, while carbs and fat are hidden (#1312).
-  /// Their figures are zero here and are not written.
-  final bool proteinOnly;
+  /// False for a macro the user hides (#1312). Its figures are zero here
+  /// and are not written.
+  final bool showsProtein;
+  final bool showsCarbs;
+  final bool showsFat;
 
   const CalorieWidgetMacros({
     required this.proteinIntakeG,
@@ -28,59 +31,76 @@ class CalorieWidgetMacros {
     required this.carbsGoalG,
     required this.fatsIntakeG,
     required this.fatsGoalG,
-  }) : proteinOnly = false;
+  }) : showsProtein = true,
+       showsCarbs = true,
+       showsFat = true;
 
-  const CalorieWidgetMacros.protein({
-    required this.proteinIntakeG,
-    required this.proteinGoalG,
-  }) : carbsIntakeG = 0,
-       carbsGoalG = 0,
-       fatsIntakeG = 0,
-       fatsGoalG = 0,
-       proteinOnly = true;
+  const CalorieWidgetMacros._some({
+    required this.showsProtein,
+    required this.showsCarbs,
+    required this.showsFat,
+    required int proteinIntakeG,
+    required int proteinGoalG,
+    required int carbsIntakeG,
+    required int carbsGoalG,
+    required int fatsIntakeG,
+    required int fatsGoalG,
+  }) : proteinIntakeG = showsProtein ? proteinIntakeG : 0,
+       proteinGoalG = showsProtein ? proteinGoalG : 0,
+       carbsIntakeG = showsCarbs ? carbsIntakeG : 0,
+       carbsGoalG = showsCarbs ? carbsGoalG : 0,
+       fatsIntakeG = showsFat ? fatsIntakeG : 0,
+       fatsGoalG = showsFat ? fatsGoalG : 0;
 
-  CalorieWidgetMacros withoutCarbsAndFat() => CalorieWidgetMacros.protein(
-    proteinIntakeG: proteinIntakeG,
-    proteinGoalG: proteinGoalG,
-  );
+  bool get showsAll => showsProtein && showsCarbs && showsFat;
+
+  /// Only the macros in [shown], or null when that leaves none.
+  CalorieWidgetMacros? only(ShownNutrients shown) => shown.showsAnyMacro
+      ? CalorieWidgetMacros._some(
+          showsProtein: showsProtein && shown.protein,
+          showsCarbs: showsCarbs && shown.carbs,
+          showsFat: showsFat && shown.fat,
+          proteinIntakeG: proteinIntakeG,
+          proteinGoalG: proteinGoalG,
+          carbsIntakeG: carbsIntakeG,
+          carbsGoalG: carbsGoalG,
+          fatsIntakeG: fatsIntakeG,
+          fatsGoalG: fatsGoalG,
+        )
+      : null;
 
   /// One value is one write ([CalorieWidgetSnapshot.storageKey]), so a
-  /// reader either sees all the rows or none of them.
+  /// reader either sees all the rows that are shown or none of them.
   Map<String, Object> toJson() => {
-    'protein': {'g': proteinIntakeG, 'goalG': proteinGoalG},
-    if (!proteinOnly) ...{
-      'carbs': {'g': carbsIntakeG, 'goalG': carbsGoalG},
-      'fat': {'g': fatsIntakeG, 'goalG': fatsGoalG},
-    },
+    if (showsProtein) 'protein': {'g': proteinIntakeG, 'goalG': proteinGoalG},
+    if (showsCarbs) 'carbs': {'g': carbsIntakeG, 'goalG': carbsGoalG},
+    if (showsFat) 'fat': {'g': fatsIntakeG, 'goalG': fatsGoalG},
   };
 
   /// Reads the shape [toJson] wrote; older snapshots without a `macros`
-  /// key read as null, so a reader falls back to the ring alone.
+  /// key read as null, so a reader falls back to the ring alone. A row that
+  /// is absent is hidden; one of another shape makes the whole unreadable.
   static CalorieWidgetMacros? fromJson(Object? value) {
     if (value is! Map<String, Object?>) return null;
-    Map<String, Object?>? row(String name) {
-      final row = value[name];
-      return row is Map<String, Object?> ? row : null;
+    final rows = [value['protein'], value['carbs'], value['fat']];
+    if (rows.every((row) => row == null)) return null;
+    if (rows.any((row) => row != null && row is! Map<String, Object?>)) {
+      return null;
     }
-
-    final protein = row('protein');
-    final carbs = row('carbs');
-    final fat = row('fat');
-    if (protein == null) return null;
-    if (value['carbs'] == null && value['fat'] == null) {
-      return CalorieWidgetMacros.protein(
-        proteinIntakeG: _nonNegative(protein['g']),
-        proteinGoalG: _nonNegative(protein['goalG']),
-      );
-    }
-    if (carbs == null || fat == null) return null;
-    return CalorieWidgetMacros(
-      proteinIntakeG: _nonNegative(protein['g']),
-      proteinGoalG: _nonNegative(protein['goalG']),
-      carbsIntakeG: _nonNegative(carbs['g']),
-      carbsGoalG: _nonNegative(carbs['goalG']),
-      fatsIntakeG: _nonNegative(fat['g']),
-      fatsGoalG: _nonNegative(fat['goalG']),
+    int figure(int row, String key) => switch (rows[row]) {
+      final Map<String, Object?> figures => _nonNegative(figures[key]),
+      _ => 0,
+    };
+    return CalorieWidgetMacros._some(
+      showsProtein: rows[0] != null,
+      showsCarbs: rows[1] != null,
+      showsFat: rows[2] != null,
+      proteinIntakeG: figure(0, 'g'),
+      proteinGoalG: figure(0, 'goalG'),
+      carbsIntakeG: figure(1, 'g'),
+      carbsGoalG: figure(1, 'goalG'),
+      fatsIntakeG: figure(2, 'g'),
+      fatsGoalG: figure(2, 'goalG'),
     );
   }
 
@@ -99,7 +119,9 @@ class CalorieWidgetMacros {
       other.carbsGoalG == carbsGoalG &&
       other.fatsIntakeG == fatsIntakeG &&
       other.fatsGoalG == fatsGoalG &&
-      other.proteinOnly == proteinOnly;
+      other.showsProtein == showsProtein &&
+      other.showsCarbs == showsCarbs &&
+      other.showsFat == showsFat;
 
   @override
   int get hashCode => Object.hash(
@@ -109,7 +131,9 @@ class CalorieWidgetMacros {
         carbsGoalG,
         fatsIntakeG,
         fatsGoalG,
-        proteinOnly,
+        showsProtein,
+        showsCarbs,
+        showsFat,
       );
 }
 
@@ -187,22 +211,22 @@ class CalorieWidgetSnapshot {
   static const storageKey = 'ont_calorie_snapshot';
 
   /// Whether there are calorie figures: false without a calorie goal and
-  /// while [figuresHidden].
+  /// while the calories are hidden.
   final bool hasData;
   final String dayId;
   final int offsetMinutes;
   final int consumedKcal;
   final int goalKcal;
 
-  /// Null when Home had no macro figures or no calorie goal. The protein
-  /// alone while [figuresHidden].
+  /// The macros in [shown]. Null when there are none, when Home had no
+  /// macro figures, and when calories are shown but have no goal.
   final CalorieWidgetMacros? macros;
 
-  /// True while the user hides calories, carbs and fat (#1312). None of
-  /// those is written then, so nothing hidden is left in the shared storage
-  /// and the calorie widget shows its placeholder. Protein, water and the
-  /// nutrients are not hidden and are written, see `showsEnergyAndMacros`.
-  final bool figuresHidden;
+  /// What the user wants to see (#1312). A figure that is hidden is not
+  /// written, so none is left in the shared storage, and without calories
+  /// the calorie widget shows its placeholder. Water and [nutrients] do not
+  /// depend on it, see `shownNutrients`.
+  final ShownNutrients shown;
 
   /// Null when Home had no water figures, or when the water goal is zero or
   /// less. Does not depend on [hasData].
@@ -219,7 +243,7 @@ class CalorieWidgetSnapshot {
     required this.consumedKcal,
     required this.goalKcal,
     this.macros,
-    this.figuresHidden = false,
+    this.shown = const ShownNutrients(),
     this.water,
     this.nutrients = const [],
   });
@@ -239,7 +263,7 @@ class CalorieWidgetSnapshot {
     required double goalKcal,
     required int offsetMinutes,
     CalorieWidgetMacros? macros,
-    bool figuresHidden = false,
+    ShownNutrients shown = const ShownNutrients(),
     CalorieWidgetWater? water,
     List<CalorieWidgetNutrient> nutrients = const [],
     DateTime? logicalDay,
@@ -250,19 +274,15 @@ class CalorieWidgetSnapshot {
         logicalDay ??
         DayBoundaryCalc.logicalDayOfMinutes(now ?? DateTime.now(), offset);
     final goal = goalKcal.round();
-    final hasData = goal > 0 && !figuresHidden;
+    final hasData = goal > 0 && shown.energy;
     return CalorieWidgetSnapshot(
       hasData: hasData,
       dayId: formatDayId(day),
       offsetMinutes: offset,
       consumedKcal: hasData ? consumedKcal.round() : 0,
       goalKcal: hasData ? goal : 0,
-      macros: hasData
-          ? macros
-          : figuresHidden
-          ? macros?.withoutCarbsAndFat()
-          : null,
-      figuresHidden: figuresHidden,
+      macros: hasData || !shown.energy ? macros?.only(shown) : null,
+      shown: shown,
       water: water != null && water.goalMl > 0 ? water : null,
       nutrients: nutrients,
     );

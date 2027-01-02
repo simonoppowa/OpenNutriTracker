@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:opennutritracker/core/domain/entity/shown_nutrients.dart';
 import 'package:opennutritracker/core/utils/calc/day_boundary_calc.dart';
 import 'package:opennutritracker/core/utils/widget/calorie_widget_nutrients.dart';
 import 'package:opennutritracker/core/utils/widget/calorie_widget_snapshot.dart';
@@ -13,7 +14,7 @@ void main() {
             consumedKcal: 777,
             goalKcal: 2222,
             offsetMinutes: 0,
-            figuresHidden: hidden,
+            shown: ShownNutrients.ofSwitch(!hidden),
           );
 
       expect(snapshot(hidden: false).toJson()['consumed'], 777);
@@ -32,7 +33,7 @@ void main() {
         goalKcal: 2222,
         offsetMinutes: 0,
         now: DateTime(2026, 9, 23, 13, 0),
-        figuresHidden: true,
+        shown: const ShownNutrients.ofSwitch(false),
         macros: const CalorieWidgetMacros(
           proteinIntakeG: 9,
           proteinGoalG: 75,
@@ -68,11 +69,64 @@ void main() {
       );
     });
 
-    test('macros with only one of carbs and fat are not read', () {
+    test('each hidden value is left out, whatever else is hidden (#1312)', () {
+      const macros = CalorieWidgetMacros(
+        proteinIntakeG: 9,
+        proteinGoalG: 75,
+        carbsIntakeG: 20,
+        carbsGoalG: 300,
+        fatsIntakeG: 4,
+        fatsGoalG: 67,
+      );
+      for (final energy in [true, false]) {
+        for (final carbs in [true, false]) {
+          for (final fat in [true, false]) {
+            for (final protein in [true, false]) {
+              final shown = ShownNutrients(
+                energy: energy,
+                carbs: carbs,
+                fat: fat,
+                protein: protein,
+              );
+              final json = CalorieWidgetSnapshot.fromHome(
+                consumedKcal: 777,
+                goalKcal: 2222,
+                offsetMinutes: 0,
+                shown: shown,
+                macros: macros,
+              ).toJson();
+
+              expect(json['hasData'], energy, reason: '$shown');
+              expect(json['consumed'], energy ? 777 : 0, reason: '$shown');
+              expect(json['goal'], energy ? 2222 : 0, reason: '$shown');
+              final rows = {
+                if (protein) 'protein': {'g': 9, 'goalG': 75},
+                if (carbs) 'carbs': {'g': 20, 'goalG': 300},
+                if (fat) 'fat': {'g': 4, 'goalG': 67},
+              };
+              expect(
+                json['macros'],
+                rows.isEmpty ? isNull : rows,
+                reason: '$shown',
+              );
+              // Read back for a language change, nothing is added.
+              expect(
+                CalorieWidgetMacros.fromJson(json['macros'])?.toJson(),
+                json['macros'],
+                reason: '$shown',
+              );
+            }
+          }
+        }
+      }
+    });
+
+    test('macros with a row of another shape are not read', () {
+      expect(CalorieWidgetMacros.fromJson(<String, Object?>{}), isNull);
       expect(
         CalorieWidgetMacros.fromJson({
           'protein': {'g': 9, 'goalG': 75},
-          'carbs': {'g': 20, 'goalG': 300},
+          'carbs': 20,
         }),
         isNull,
       );

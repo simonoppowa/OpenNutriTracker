@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get_it/get_it.dart';
+import 'package:opennutritracker/core/domain/entity/shown_nutrients.dart';
 import 'package:opennutritracker/core/utils/day_range.dart';
 import 'package:opennutritracker/core/utils/energy_macros_visibility.dart';
 import 'package:opennutritracker/core/utils/energy_unit_provider.dart';
@@ -85,6 +86,7 @@ void main() {
     double textScale = 1,
     bool settle = true,
     bool showsEnergy = true,
+    ShownNutrients? nutrients,
   }) async {
     await tester.pumpWidget(
       MultiProvider(
@@ -93,7 +95,9 @@ void main() {
             create: (_) => EnergyUnitProvider(usesKilojoules: usesKilojoules),
           ),
           ChangeNotifierProvider(
-            create: (_) => EnergyMacrosVisibilityProvider(shown: showsEnergy),
+            create: (_) => EnergyMacrosVisibilityProvider.of(
+              nutrients ?? ShownNutrients.ofSwitch(showsEnergy),
+            ),
           ),
         ],
         child: MaterialApp(
@@ -165,6 +169,37 @@ void main() {
     // A logged day does not read as one without food.
     expect(find.text(l10nEn.periodSummaryNotLoggedLabel), findsNWidgets(6));
   });
+
+  for (final (shown, line) in [
+    (const ShownNutrients(protein: false), '201 g carbs · 61 g fat'),
+    (const ShownNutrients(fat: false), '201 g carbs · 91 g protein'),
+    (const ShownNutrients(carbs: false, fat: false, protein: false), null),
+  ]) {
+    testWidgets('shows the calories and ${line ?? 'no macros'} when only those '
+        'are chosen (#1312)', (tester) async {
+      summaries.answer = (range) async => _summaryOf(range, const {
+        10: PeriodFiguresEntity(kcal: 1701, carbs: 201, fat: 61, protein: 91),
+      });
+      tester.view.physicalSize = const Size(1200, 4000);
+      addTearDown(tester.view.reset);
+      await open(tester, nutrients: shown);
+
+      expect(find.textContaining('1701'), findsWidgets);
+      if (line != null) expect(find.text(line), findsNWidgets(3));
+      for (final (isShown, figure) in [
+        (shown.carbs, '201'),
+        (shown.fat, '61 g'),
+        (shown.protein, '91'),
+      ]) {
+        expect(
+          find.textContaining(figure),
+          isShown ? findsNWidgets(3) : findsNothing,
+          reason: figure,
+        );
+      }
+      expect(find.text(''), findsNothing);
+    });
+  }
 
   testWidgets('starts with the week that ends on the selected day', (
     tester,

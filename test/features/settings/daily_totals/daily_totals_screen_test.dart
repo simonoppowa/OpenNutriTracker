@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:opennutritracker/core/data/data_source/config_data_source.dart';
 import 'package:opennutritracker/core/data/data_source/profile_data_source.dart';
 import 'package:opennutritracker/core/data/repository/profile_repository.dart';
+import 'package:opennutritracker/core/domain/entity/shown_nutrients.dart';
 import 'package:opennutritracker/core/styles/app_palette.dart';
 import 'package:opennutritracker/features/settings/data/daily_totals_sender.dart';
 import 'package:opennutritracker/features/settings/data/daily_totals_target_storage.dart';
@@ -179,6 +180,28 @@ void main() {
       expect(
         shownStrings(tester).where(RegExp('777|88|44|176|66').hasMatch),
         isEmpty,
+      );
+    });
+
+    testWidgets('leaves out the one that is hidden and no other', (
+      tester,
+    ) async {
+      service.payload = payload(hidden: false);
+      await tester.pumpWidget(
+        appShowingEnergyAndMacros(
+          DailyTotalsScreen(service: service),
+          nutrients: const ShownNutrients(protein: false),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final s = S.of(tester.element(find.byType(DailyTotalsScreen)));
+      final text = payload(hidden: false)
+          .replaceFirst('"protein_g": 11.0', '"protein_g": …')
+          .replaceFirst('"protein_goal_g": 99.0', '"protein_goal_g": …');
+      expect(find.text(text, skipOffstage: false), findsOneWidget);
+      expect(
+        find.text(s.dailyTotalsHiddenFiguresNote, skipOffstage: false),
+        findsOneWidget,
       );
     });
 

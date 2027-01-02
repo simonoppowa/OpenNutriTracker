@@ -4,8 +4,11 @@ import 'package:intl/intl.dart';
 import 'package:opennutritracker/core/domain/entity/extra_meal_section.dart';
 import 'package:opennutritracker/core/domain/entity/intake_entity.dart';
 import 'package:opennutritracker/core/domain/entity/intake_type_entity.dart';
+import 'package:opennutritracker/core/domain/entity/shown_nutrients.dart';
 import 'package:opennutritracker/core/domain/entity/tracked_day_entity.dart';
 import 'package:opennutritracker/core/domain/entity/user_activity_entity.dart';
+import 'package:opennutritracker/core/domain/entity/user_entity.dart';
+import 'package:opennutritracker/core/domain/usecase/get_user_usecase.dart';
 import 'package:opennutritracker/core/presentation/widgets/activity_vertial_list.dart';
 import 'package:opennutritracker/core/presentation/widgets/copy_or_delete_dialog.dart';
 import 'package:opennutritracker/core/presentation/widgets/macro_nutriments_widget.dart';
@@ -19,8 +22,10 @@ import 'package:opennutritracker/core/styles/dimens.dart';
 import 'package:opennutritracker/core/utils/custom_icons.dart';
 import 'package:opennutritracker/core/utils/energy_macros_visibility.dart';
 import 'package:opennutritracker/core/utils/energy_unit_provider.dart';
+import 'package:opennutritracker/core/utils/highlighted_nutrients.dart';
 import 'package:opennutritracker/core/utils/locator.dart';
 import 'package:opennutritracker/core/utils/tracked_day_lock.dart';
+import 'package:opennutritracker/core/utils/widget/calorie_widget_nutrients.dart';
 import 'package:opennutritracker/features/add_meal/presentation/add_meal_type.dart';
 import 'package:opennutritracker/features/custom_trackers/presentation/widgets/custom_tracker_day_section.dart';
 import 'package:opennutritracker/features/diary/presentation/bloc/calendar_day_bloc.dart';
@@ -172,14 +177,18 @@ class _DayInfoWidgetState extends State<DayInfoWidget> {
   // calendar-day reload.
   late Map<String, DiarySortType> _storedSortByMeal;
 
-  /// The order as applied: while calories, carbs and fat are hidden, an order
-  /// by one of them reads as "time added" (#1312). The stored choice stays,
-  /// so it is back once they are shown again.
+  /// For the goals of the nutrients at a glance, which depend on age and
+  /// gender. Only read while there are any.
+  Future<UserEntity?>? _user;
+
+  /// The order as applied: one by a nutrient that is hidden reads as "time
+  /// added" (#1312). The stored choice stays, so it is back once the nutrient
+  /// is shown again.
   DiarySortType _sortFor(IntakeTypeEntity mealType) {
     final stored = _storedSortByMeal[mealType.key] ?? DiarySortType.timeAdded;
-    return stored.ranksEnergyOrMacros && !showsEnergyAndMacros(context)
-        ? DiarySortType.timeAdded
-        : stored;
+    return stored.isShownBy(shownNutrients(context))
+        ? stored
+        : DiarySortType.timeAdded;
   }
 
   @override
@@ -191,6 +200,8 @@ class _DayInfoWidgetState extends State<DayInfoWidget> {
   @override
   void didUpdateWidget(covariant DayInfoWidget oldWidget) {
     super.didUpdateWidget(oldWidget);
+    // Another day, or another profile.
+    _user = null;
     // If the bloc emits an updated preference map (for example because the
     // user switched days and the freshly loaded config has a different
     // breakfast sort), reseed so the picker reflects what's persisted.
@@ -226,6 +237,9 @@ class _DayInfoWidgetState extends State<DayInfoWidget> {
     final trackedDay = widget.trackedDayEntity;
     final textTheme = Theme.of(context).textTheme;
     final spacing = DaySpacing.of(context);
+    final shown = shownNutrients(context);
+    final hasRings =
+        shown.showsAnyMacro || highlightedNutrients(context).isNotEmpty;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -253,7 +267,8 @@ class _DayInfoWidgetState extends State<DayInfoWidget> {
                     title: S.of(context).nothingAddedLabel,
                   )
                 : const SizedBox(),
-            trackedDay != null
+            // With everything hidden there is no card to show (#1312).
+            trackedDay != null && (shown.energy || hasRings)
                 ? Padding(
                     padding: const EdgeInsets.symmetric(horizontal: Dimens.spacing16),
                     child: AppCard(
@@ -264,7 +279,7 @@ class _DayInfoWidgetState extends State<DayInfoWidget> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          if (showsEnergyAndMacros(context)) ...[
+                          if (shown.energy) ...[
                             Row(
                               children: [
                                 Flexible(
@@ -310,19 +325,9 @@ class _DayInfoWidgetState extends State<DayInfoWidget> {
                                   style: textTheme.bodySmall,
                                 ),
                               ),
-                            SizedBox(height: spacing.cardGap),
+                            if (hasRings) SizedBox(height: spacing.cardGap),
                           ],
-                          MacroNutrientsView(
-                            totalCarbsIntake: _allIntakes
-                                .fold(0.0, (sum, i) => sum + i.totalCarbsGram),
-                            totalFatsIntake: _allIntakes
-                                .fold(0.0, (sum, i) => sum + i.totalFatsGram),
-                            totalProteinsIntake: _allIntakes
-                                .fold(0.0, (sum, i) => sum + i.totalProteinsGram),
-                            totalCarbsGoal: trackedDay.carbsGoal ?? 0.0,
-                            totalFatsGoal: trackedDay.fatGoal ?? 0.0,
-                            totalProteinsGoal: trackedDay.proteinGoal ?? 0.0,
-                          ),
+                          if (hasRings) _buildRings(trackedDay, shown),
                         ],
                       ),
                     ),
@@ -511,6 +516,43 @@ class _DayInfoWidgetState extends State<DayInfoWidget> {
         ),
       ],
     );
+  }
+
+  Widget _buildRings(TrackedDayEntity trackedDay, ShownNutrients shown) {
+    Widget rings(List<CalorieWidgetNutrient> highlights) => MacroNutrientsView(
+      totalCarbsIntake: _allIntakes.fold(0.0, (sum, i) => sum + i.totalCarbsGram),
+      totalFatsIntake: _allIntakes.fold(0.0, (sum, i) => sum + i.totalFatsGram),
+      totalProteinsIntake: _allIntakes.fold(
+        0.0,
+        (sum, i) => sum + i.totalProteinsGram,
+      ),
+      totalCarbsGoal: trackedDay.carbsGoal ?? 0.0,
+      totalFatsGoal: trackedDay.fatGoal ?? 0.0,
+      totalProteinsGoal: trackedDay.proteinGoal ?? 0.0,
+      highlights: highlights,
+    );
+    if (shown.highlights.isEmpty) return rings(const []);
+    return FutureBuilder<UserEntity?>(
+      future: _user ??= _loadUser(),
+      builder: (context, user) => rings(
+        highlightTotals(
+          shown.highlights,
+          intakes: _allIntakes,
+          user: user.data,
+          trackedDay: trackedDay,
+        ),
+      ),
+    );
+  }
+
+  /// Null when it cannot be read: the general references are used then, as on
+  /// the nutrient panel.
+  Future<UserEntity?> _loadUser() async {
+    try {
+      return await locator<GetUserUsecase>().getUserData();
+    } catch (_) {
+      return null;
+    }
   }
 
   // #182: Compute from actual intakes instead of stale cached values

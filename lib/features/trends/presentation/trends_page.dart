@@ -76,7 +76,7 @@ class _TrendsView extends StatelessWidget {
         state: state,
         pickedNutrient: pickedNutrient,
         // The streak counts days on track with the calorie goal.
-        streak: showsEnergyAndMacros(context)
+        streak: shownNutrients(context).energy
             ? _StreakCard(
                 days: state.days,
                 today: state.logicalToday,
@@ -534,14 +534,16 @@ class _MacrosTrendCard extends StatelessWidget {
     final goalDays = allHaveGoals
         ? days.where((d) => d.hasGoal)
         : const <TrackedDayEntity>[];
+    final shown = shownNutrients(context);
     final rows = [
-      if (showsEnergyAndMacros(context)) ...[
+      if (shown.carbs)
         (S.of(context).carbsLabel, _avg(days.map((d) => d.carbsTracked)),
             _avgGoal(goalDays.map((d) => d.carbsGoal)), palette.carbs),
+      if (shown.fat)
         (S.of(context).fatLabel, _avg(days.map((d) => d.fatTracked)),
             _avgGoal(goalDays.map((d) => d.fatGoal)), palette.fat),
-      ],
-      (S.of(context).proteinLabel, _avg(days.map((d) => d.proteinTracked)),
+      if (shown.protein)
+        (S.of(context).proteinLabel, _avg(days.map((d) => d.proteinTracked)),
           _avgGoal(goalDays.map((d) => d.proteinGoal)), palette.protein),
     ];
     return AppCard(

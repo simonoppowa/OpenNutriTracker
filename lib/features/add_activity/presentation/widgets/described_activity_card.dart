@@ -81,7 +81,7 @@ class _DescribedActivityCardState extends State<DescribedActivityCard> {
         : AppPalette.light;
     final kcal = widget.burnedKcal;
     final energy = Text(
-      !showsEnergyAndMacros(context)
+      !shownNutrients(context).energy
           ? ''
           : kcal == null
           ? '–'

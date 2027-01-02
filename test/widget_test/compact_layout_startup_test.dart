@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:opennutritracker/core/domain/entity/app_theme_entity.dart';
+import 'package:opennutritracker/core/domain/entity/shown_nutrients.dart';
 import 'package:opennutritracker/core/presentation/splash_screen.dart';
 import 'package:opennutritracker/core/utils/compact_layout_provider.dart';
 import 'package:opennutritracker/core/utils/energy_unit.dart';
@@ -26,7 +27,7 @@ void main() {
         EnergyUnit.kcal,
         false,
         null,
-        showEnergyAndMacros: true,
+        shownNutrients: const ShownNutrients(),
         compactLayout: saved,
       );
       await tester.pump();

@@ -3,6 +3,9 @@ import 'package:opennutritracker/core/presentation/widgets/progress_ring.dart';
 import 'package:opennutritracker/core/styles/app_palette.dart';
 import 'package:opennutritracker/core/styles/dimens.dart';
 import 'package:opennutritracker/core/utils/energy_macros_visibility.dart';
+import 'package:opennutritracker/core/utils/highlighted_nutrients.dart';
+import 'package:opennutritracker/core/utils/widget/calorie_widget_nutrients.dart';
+import 'package:opennutritracker/features/trends/presentation/widgets/nutrient_trend_card.dart';
 import 'package:opennutritracker/generated/l10n.dart';
 
 class MacroNutrientsView extends StatefulWidget {
@@ -13,6 +16,9 @@ class MacroNutrientsView extends StatefulWidget {
   final double totalFatsGoal;
   final double totalProteinsGoal;
 
+  /// The day's totals of the nutrients the user put at a glance (#1312).
+  final List<CalorieWidgetNutrient> highlights;
+
   const MacroNutrientsView({
     super.key,
     required this.totalCarbsIntake,
@@ -21,6 +27,7 @@ class MacroNutrientsView extends StatefulWidget {
     required this.totalCarbsGoal,
     required this.totalFatsGoal,
     required this.totalProteinsGoal,
+    this.highlights = const [],
   });
 
   @override
@@ -34,43 +41,65 @@ class _MacroNutrientsViewState extends State<MacroNutrientsView> {
     final palette = isDark ? AppPalette.dark : AppPalette.light;
     // At a large font the rings stack, so their values are not cut off.
     final stack = MediaQuery.textScalerOf(context).scale(10) > 13;
-    final showEnergyAndMacros = showsEnergyAndMacros(context);
-    Widget fit(Widget ring) => stack ? ring : Expanded(child: ring);
-    return Flex(
-      direction: stack ? Axis.vertical : Axis.horizontal,
-      crossAxisAlignment:
-          stack ? CrossAxisAlignment.start : CrossAxisAlignment.center,
-      mainAxisAlignment: MainAxisAlignment.spaceAround,
-      children: [
-        if (showEnergyAndMacros) ...[
-          fit(
-            _MacroRing(
-              intake: widget.totalCarbsIntake,
-              goal: widget.totalCarbsGoal,
-              label: S.of(context).carbsLabel,
-              color: palette.carbs,
-              palette: palette,
-            ),
-          ),
-          fit(
-            _MacroRing(
-              intake: widget.totalFatsIntake,
-              goal: widget.totalFatsGoal,
-              label: S.of(context).fatLabel,
-              color: palette.fat,
-              palette: palette,
-            ),
-          ),
-        ],
-        fit(
+    final shown = shownNutrients(context);
+    final s = S.of(context);
+    final totals = {for (final total in widget.highlights) total.id: total};
+    final macros = [
+      if (shown.carbs)
+        _MacroRing(
+          intake: widget.totalCarbsIntake,
+          goal: widget.totalCarbsGoal,
+          label: s.carbsLabel,
+          color: palette.carbs,
+          palette: palette,
+        ),
+      if (shown.fat)
+        _MacroRing(
+          intake: widget.totalFatsIntake,
+          goal: widget.totalFatsGoal,
+          label: s.fatLabel,
+          color: palette.fat,
+          palette: palette,
+        ),
+      if (shown.protein)
+        _MacroRing(
+          intake: widget.totalProteinsIntake,
+          goal: widget.totalProteinsGoal,
+          label: s.proteinLabel,
+          color: palette.protein,
+          palette: palette,
+        ),
+    ];
+    final others = [
+      for (final nutrient in highlightedNutrients(context))
+        if (totals[nutrient.key] case final total?)
           _MacroRing(
-            intake: widget.totalProteinsIntake,
-            goal: widget.totalProteinsGoal,
-            label: S.of(context).proteinLabel,
-            color: palette.protein,
+            intake: total.consumed,
+            goal: total.goal ?? 0,
+            amounts: highlightAmountText(s, total),
+            label: NutrientTrendCard.labelOf(s, nutrient),
+            color: Theme.of(context).colorScheme.primary,
             palette: palette,
           ),
-        ),
+    ];
+    Widget line(List<Widget> rings) => Flex(
+      direction: stack ? Axis.vertical : Axis.horizontal,
+      crossAxisAlignment: stack
+          ? CrossAxisAlignment.start
+          : CrossAxisAlignment.center,
+      mainAxisAlignment: MainAxisAlignment.spaceAround,
+      children: [
+        for (final ring in rings) stack ? ring : Expanded(child: ring),
+      ],
+    );
+    if (stack) return line([...macros, ...others]);
+    final rows = [if (macros.isNotEmpty) macros, ...inPairs(others, fill: true)];
+    return Column(
+      children: [
+        for (final (index, row) in rows.indexed) ...[
+          if (index > 0) const SizedBox(height: Dimens.spacing8),
+          line(row),
+        ],
       ],
     );
   }
@@ -79,6 +108,9 @@ class _MacroNutrientsViewState extends State<MacroNutrientsView> {
 class _MacroRing extends StatelessWidget {
   final double intake;
   final double goal;
+
+  /// Instead of whole grams of [intake] and [goal].
+  final String? amounts;
   final String label;
   final Color color;
   final AppPalette palette;
@@ -86,6 +118,7 @@ class _MacroRing extends StatelessWidget {
   const _MacroRing({
     required this.intake,
     required this.goal,
+    this.amounts,
     required this.label,
     required this.color,
     required this.palette,
@@ -103,10 +136,15 @@ class _MacroRing extends StatelessWidget {
 
   /// "eaten/goal g", or only what was eaten on a day without a goal (#1641).
   String get _amounts {
+    if (amounts case final amounts?) return amounts;
     final eaten = intake.isFinite ? intake.toInt() : 0;
     if (goal == 0) return '$eaten g';
     return '$eaten/${goal.isFinite ? goal.toInt() : 0} g';
   }
+
+  Widget _fit(Widget text) => amounts == null
+      ? text
+      : FittedBox(fit: BoxFit.scaleDown, child: text);
 
   @override
   Widget build(BuildContext context) {
@@ -126,13 +164,16 @@ class _MacroRing extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  _amounts,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: textTheme.titleSmall?.copyWith(
-                    color: palette.textStrong,
-                    fontWeight: FontWeight.w700,
+                // A longer amount shrinks before its unit is cut off.
+                _fit(
+                  Text(
+                    _amounts,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: textTheme.titleSmall?.copyWith(
+                      color: palette.textStrong,
+                      fontWeight: FontWeight.w700,
+                    ),
                   ),
                 ),
                 Text(

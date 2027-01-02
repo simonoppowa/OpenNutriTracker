@@ -1306,6 +1306,7 @@ class _BulkAddScreenState extends State<BulkAddScreen> {
     final estimate = row.estimate;
     if (estimate == null) return const SizedBox.shrink();
 
+    final shown = shownNutrients(context);
     String macro(String label, double grams) =>
         '${label.toUpperCase()} ${_oneDecimal(grams)}';
     return Column(
@@ -1318,20 +1319,19 @@ class _BulkAddScreenState extends State<BulkAddScreen> {
           Text(
             [
               _estimatedAmountLabel(context, row),
-              if (showsEnergyAndMacros(context))
+              if (shown.energy)
                 EnergyDisplay.formatWithUnit(context, estimate.kcal),
             ].join(' · '),
           ),
-          Text(
-            [
-              macro(s.proteinLabelShort, estimate.protein),
-              if (showsEnergyAndMacros(context)) ...[
-                macro(s.carbsLabelShort, estimate.carbs),
-                macro(s.fatLabelShort, estimate.fat),
-              ],
-            ].join(' · '),
-            style: style,
-          ),
+          if (shown.showsAnyMacro)
+            Text(
+              [
+                if (shown.protein) macro(s.proteinLabelShort, estimate.protein),
+                if (shown.carbs) macro(s.carbsLabelShort, estimate.carbs),
+                if (shown.fat) macro(s.fatLabelShort, estimate.fat),
+              ].join(' · '),
+              style: style,
+            ),
         ],
         Wrap(
           spacing: 8,
@@ -1635,7 +1635,7 @@ class _BulkAddScreenState extends State<BulkAddScreen> {
   /// Empty when the amount is not yet usable, the food has no energy value or
   /// energy is hidden.
   String _energyLabel(BuildContext context, BulkAddRow row) {
-    if (!showsEnergyAndMacros(context)) return '';
+    if (!shownNutrients(context).energy) return '';
     final meal = row.meal;
     if (meal == null) return '';
     final quantity = double.tryParse(row.amountText.replaceAll(',', '.'));
@@ -1662,12 +1662,11 @@ class _BulkAddScreenState extends State<BulkAddScreen> {
     String part(String label, double? per100) => per100 == null
         ? ''
         : '${label.toUpperCase()} ${_oneDecimal(per100 * base / 100)}';
+    final shown = shownNutrients(context);
     return [
-      part(s.proteinLabelShort, n.proteins100),
-      if (showsEnergyAndMacros(context)) ...[
-        part(s.carbsLabelShort, n.carbohydrates100),
-        part(s.fatLabelShort, n.fat100),
-      ],
+      if (shown.protein) part(s.proteinLabelShort, n.proteins100),
+      if (shown.carbs) part(s.carbsLabelShort, n.carbohydrates100),
+      if (shown.fat) part(s.fatLabelShort, n.fat100),
     ].where((p) => p.isNotEmpty).join(' · ');
   }
 
@@ -1769,7 +1768,7 @@ class _BulkAddScreenState extends State<BulkAddScreen> {
                 final label = _args.logTray == null
                     ? S.of(context).bulkAddSubmitLabel(count)
                     : S.of(context).bulkAddToListLabel(count);
-                final kcal = count > 0 && showsEnergyAndMacros(context)
+                final kcal = count > 0 && shownNutrients(context).energy
                     ? EnergyDisplay.formatSumWithUnit(context, rowKcals)
                     : null;
                 final style = Theme.of(context).textTheme.labelLarge;

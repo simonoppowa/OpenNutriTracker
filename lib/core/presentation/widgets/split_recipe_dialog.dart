@@ -32,7 +32,7 @@ class SplitRecipeDialog extends StatelessWidget {
             Text(
               before == after
                   ? s.splitRecipeNutrientsChangedLabel
-                  : showsEnergyAndMacros(context)
+                  : shownNutrients(context).energy
                   ? s.splitRecipeChangedLabel(before, after)
                   : s.splitRecipeChangedNoFigureLabel,
               style: const TextStyle(fontWeight: FontWeight.w700),

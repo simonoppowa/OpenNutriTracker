@@ -18,6 +18,7 @@ import 'package:opennutritracker/core/utils/calc/unit_calc.dart';
 import 'package:opennutritracker/core/utils/energy_display.dart';
 import 'package:opennutritracker/core/utils/energy_macros_visibility.dart';
 import 'package:opennutritracker/core/utils/extensions.dart';
+import 'package:opennutritracker/core/utils/highlighted_nutrients.dart';
 import 'package:opennutritracker/core/utils/locator.dart';
 import 'package:opennutritracker/core/utils/demo/unsplash_attribution.dart';
 import 'package:opennutritracker/core/utils/navigation_options.dart';
@@ -41,6 +42,7 @@ import 'package:opennutritracker/features/meal_detail/presentation/widgets/off_d
 import 'package:opennutritracker/features/meal_detail/util/default_amount.dart';
 import 'package:opennutritracker/features/meal_detail/util/last_portion.dart';
 import 'package:opennutritracker/features/meal_detail/util/package_portion.dart';
+import 'package:opennutritracker/features/trends/presentation/widgets/nutrient_trend_card.dart';
 import 'package:opennutritracker/generated/l10n.dart';
 
 class MealDetailScreen extends StatefulWidget {
@@ -483,7 +485,7 @@ class _MealDetailScreenState extends State<MealDetailScreen> {
               state.dayKcalConsumed,
               // Without a goal the bar with the day's calories and the
               // space it takes are left out.
-              showsEnergyAndMacros(context) ? state.dayKcalGoal : 0,
+              shownNutrients(context).energy ? state.dayKcalGoal : 0,
               state.isHydrating,
             );
           }
@@ -564,7 +566,8 @@ class _MealDetailScreenState extends State<MealDetailScreen> {
         : 0;
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final palette = isDark ? AppPalette.dark : AppPalette.light;
-    final showEnergyAndMacros = showsEnergyAndMacros(context);
+    final shown = shownNutrients(context);
+    final highlighted = highlightedNutrients(context);
     return CustomScrollView(
       controller: _scrollController,
       slivers: [
@@ -700,7 +703,7 @@ class _MealDetailScreenState extends State<MealDetailScreen> {
                   OverflowBar(
                     alignment: MainAxisAlignment.start,
                     children: [
-                      if (showEnergyAndMacros)
+                      if (shown.energy)
                         Text(
                           // A value the food lacks shows as missing, not as
                           // the bloc's 0 (#1474).
@@ -723,7 +726,7 @@ class _MealDetailScreenState extends State<MealDetailScreen> {
                                 : selectedUnit,
                         usesImperialUnits: _usesImperialUnits,
                         textStyle: Theme.of(context).textTheme.bodyMedium,
-                        prefix: showEnergyAndMacros ? ' / ' : '',
+                        prefix: shown.energy ? ' / ' : '',
                       ),
                     ],
                   ),
@@ -734,7 +737,7 @@ class _MealDetailScreenState extends State<MealDetailScreen> {
                     overflowAlignment: OverflowBarAlignment.center,
                     overflowSpacing: Dimens.spacing16,
                     children: [
-                      if (showEnergyAndMacros) ...[
+                      if (shown.carbs)
                         MealDetailMacroNutrients(
                           typeString: S.of(context).carbsLabel,
                           value: meal.nutriments.carbohydrates100 == null
@@ -742,6 +745,7 @@ class _MealDetailScreenState extends State<MealDetailScreen> {
                               : totalCarbs,
                           color: palette.carbs,
                         ),
+                      if (shown.fat)
                         MealDetailMacroNutrients(
                           typeString: S.of(context).fatLabel,
                           value: meal.nutriments.fat100 == null
@@ -749,16 +753,45 @@ class _MealDetailScreenState extends State<MealDetailScreen> {
                               : totalFat,
                           color: palette.fat,
                         ),
-                      ],
-                      MealDetailMacroNutrients(
-                        typeString: S.of(context).proteinLabel,
-                        value: meal.nutriments.proteins100 == null
-                            ? null
-                            : totalProtein,
-                        color: palette.protein,
-                      ),
+                      if (shown.protein)
+                        MealDetailMacroNutrients(
+                          typeString: S.of(context).proteinLabel,
+                          value: meal.nutriments.proteins100 == null
+                              ? null
+                              : totalProtein,
+                          color: palette.protein,
+                        ),
                     ],
                   ),
+                  if (highlighted.isNotEmpty) ...[
+                    if (shown.showsAnyMacro)
+                      const SizedBox(height: Dimens.spacing16),
+                    SizedBox(
+                      width: double.infinity,
+                      child: Wrap(
+                        alignment: WrapAlignment.spaceAround,
+                        spacing: Dimens.spacing16,
+                        runSpacing: Dimens.spacing16,
+                        children: [
+                          for (final nutrient in highlighted)
+                            MealDetailMacroNutrients(
+                              typeString: NutrientTrendCard.labelOf(
+                                S.of(context),
+                                nutrient,
+                              ),
+                              // Null, shown as missing, when the food lacks it.
+                              value: switch (nutrient.per100(meal.nutriments)) {
+                                final per100? =>
+                                  double.parse(totalQuantity) * per100 / 100,
+                                null => null,
+                              },
+                              unit: nutrient.unit,
+                              color: Theme.of(context).colorScheme.primary,
+                            ),
+                        ],
+                      ),
+                    ),
+                  ],
                   const SizedBox(height: Dimens.spacing24),
                   Divider(color: palette.border, height: Dimens.hairline),
                   const SizedBox(height: Dimens.spacing24),

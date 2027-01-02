@@ -47,7 +47,8 @@ class RecipeNutritionSummary extends StatelessWidget {
     final isDark = theme.brightness == Brightness.dark;
     final palette = isDark ? AppPalette.dark : AppPalette.light;
     final accent = theme.colorScheme.primary;
-    final showEnergyAndMacros = showsEnergyAndMacros(context);
+    final shown = shownNutrients(context);
+    if (!shown.energy && !shown.showsAnyMacro) return const SizedBox.shrink();
     // #177: energy values are stored as kcal; only the rendering layer
     // converts them to the unit the user has selected.
     final energyUnit = context.watch<EnergyUnitProvider>().energyUnit;
@@ -79,7 +80,7 @@ class RecipeNutritionSummary extends StatelessWidget {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              if (showEnergyAndMacros) ...[
+              if (shown.energy)
                 Expanded(
                   child: _NutrientCell(
                     value: energyText(energyTotalDisplay.toStringAsFixed(0)),
@@ -88,6 +89,7 @@ class RecipeNutritionSummary extends StatelessWidget {
                     palette: palette,
                   ),
                 ),
+              if (shown.carbs)
                 Expanded(
                   child: _NutrientCell(
                     value: carbsText(_total(carbs).toStringAsFixed(0)),
@@ -96,6 +98,7 @@ class RecipeNutritionSummary extends StatelessWidget {
                     palette: palette,
                   ),
                 ),
+              if (shown.fat)
                 Expanded(
                   child: _NutrientCell(
                     value: fatText(_total(fat).toStringAsFixed(0)),
@@ -104,15 +107,15 @@ class RecipeNutritionSummary extends StatelessWidget {
                     palette: palette,
                   ),
                 ),
-              ],
-              Expanded(
-                child: _NutrientCell(
-                  value: proteinText(_total(protein).toStringAsFixed(0)),
-                  label: '${s.proteinLabel} g',
-                  color: palette.protein,
-                  palette: palette,
+              if (shown.protein)
+                Expanded(
+                  child: _NutrientCell(
+                    value: proteinText(_total(protein).toStringAsFixed(0)),
+                    label: '${s.proteinLabel} g',
+                    color: palette.protein,
+                    palette: palette,
+                  ),
                 ),
-              ),
             ],
           ),
           if (!weightUnknown) ...[
@@ -120,12 +123,14 @@ class RecipeNutritionSummary extends StatelessWidget {
           Text(
             [
               s.recipeNutritionPer100Label,
-              if (showEnergyAndMacros) ...[
+              if (shown.energy)
                 energyText('${energyPer100Display.toStringAsFixed(0)} $energyLabel'),
+              if (shown.carbs)
                 '${s.carbsLabelShort.toUpperCase()} ${carbsText('${(carbs ?? 0).toStringAsFixed(1)}g')}',
+              if (shown.fat)
                 '${s.fatLabelShort.toUpperCase()} ${fatText('${(fat ?? 0).toStringAsFixed(1)}g')}',
-              ],
-              '${s.proteinLabelShort.toUpperCase()} ${proteinText('${(protein ?? 0).toStringAsFixed(1)}g')}',
+              if (shown.protein)
+                '${s.proteinLabelShort.toUpperCase()} ${proteinText('${(protein ?? 0).toStringAsFixed(1)}g')}',
             ].join(' · '),
             style: theme.textTheme.bodySmall?.copyWith(color: palette.textMuted),
           ),

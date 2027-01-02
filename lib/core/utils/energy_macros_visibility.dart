@@ -1,35 +1,49 @@
 import 'package:flutter/widgets.dart';
+import 'package:opennutritracker/core/domain/entity/shown_nutrients.dart';
 import 'package:provider/provider.dart';
 
-/// Whether calories, carbs and fat are shown (#1312).
+/// Which nutrients are shown (#1312).
 ///
 /// Display only: nothing stored, calculated or exported depends on it. Seeded
 /// from the saved config at app start and updated from Settings, like
 /// `EnergyUnitProvider`, so every widget that reads it rebuilds at once.
 class EnergyMacrosVisibilityProvider extends ChangeNotifier {
-  bool _shown;
+  ShownNutrients _nutrients;
 
-  EnergyMacrosVisibilityProvider({required bool shown}) : _shown = shown;
+  EnergyMacrosVisibilityProvider.of(this._nutrients);
 
-  bool get shown => _shown;
+  /// Everything as usual, or calories, carbs and fat hidden.
+  EnergyMacrosVisibilityProvider({required bool shown})
+    : this.of(ShownNutrients.ofSwitch(shown));
 
-  void update(bool shown) {
-    if (_shown == shown) return;
-    _shown = shown;
+  ShownNutrients get nutrients => _nutrients;
+
+  void update(ShownNutrients nutrients) {
+    if (_nutrients == nutrients) return;
+    _nutrients = nutrients;
     notifyListeners();
   }
 }
 
-/// The one rule every screen asks before it shows a figure for energy, carbs
-/// or fat, or anything that gives one away: a colour, an order, a streak.
-/// Protein, fibre, water and the other nutrients do not depend on it.
+/// The one rule every screen asks before it shows a figure for energy, carbs,
+/// fat or protein, or anything that gives one away: a colour, an order, a
+/// streak. Fibre, water and the other nutrients keep their usual places
+/// whatever is chosen; [ShownNutrients.highlights] only adds some of them on
+/// Home, on the Diary's day and at the top of a food's details.
 ///
 /// Call it from a build method. A new place that shows such a figure has to
 /// ask it too. Not asked by the forms the user fills in or by the goal
 /// settings, which would be unusable without the figures; the description of
 /// the setting says so.
 ///
-/// Shown without a provider, which only happens in tests that pump a widget
-/// on its own: `main.dart` always supplies one, and has to be told the value.
+/// The defaults without a provider, which only happens in tests that pump a
+/// widget on its own: `main.dart` always supplies one, and has to be told the
+/// value.
+ShownNutrients shownNutrients(BuildContext context) =>
+    context.watch<EnergyMacrosVisibilityProvider?>()?.nutrients ??
+    const ShownNutrients();
+
+/// For something that cannot be split into single nutrients: shown only while
+/// energy, carbs and fat all are. Ask [shownNutrients] where it can be.
 bool showsEnergyAndMacros(BuildContext context) =>
-    context.watch<EnergyMacrosVisibilityProvider?>()?.shown ?? true;
+    shownNutrients(context).showsEnergyAndMacros;

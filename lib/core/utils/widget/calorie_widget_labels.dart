@@ -3,6 +3,7 @@ import 'dart:ui' show Locale;
 
 import 'package:flutter/widgets.dart' show basicLocaleListResolution;
 import 'package:intl/intl.dart' show NumberFormat;
+import 'package:opennutritracker/core/domain/entity/shown_nutrients.dart';
 import 'package:opennutritracker/core/l10n/app_locales.dart';
 import 'package:opennutritracker/core/utils/app_locale.dart';
 import 'package:opennutritracker/core/utils/widget/calorie_widget_nutrients.dart';
@@ -53,10 +54,10 @@ class CalorieWidgetLabels {
   final String fat;
   final String gram;
 
-  /// True while the user hides calories, carbs and fat (#1312). Stored with
-  /// the language labels, which a wipe of the figures leaves in place, so a
-  /// later language change still knows it.
-  final bool figuresHidden;
+  /// The widget ids of the calories and macros the user hides (#1312).
+  /// Stored with the language labels, which a wipe of the figures leaves in
+  /// place, so a later language change still knows them ([shownFromJson]).
+  final List<String> hidden;
 
   /// What a screen reader says for the buttons of the Android widget (#832),
   /// by their key in `QuickAction.kt`.
@@ -124,7 +125,7 @@ class CalorieWidgetLabels {
     this.carbs = '',
     this.fat = '',
     this.gram = '',
-    this.figuresHidden = false,
+    this.hidden = const [],
     this.actions = const {},
     this.water = '',
     this.milliliter = '',
@@ -152,7 +153,7 @@ class CalorieWidgetLabels {
         s,
         consumedKcal: snapshot.consumedKcal,
         goalKcal: snapshot.goalKcal,
-        figuresHidden: snapshot.figuresHidden,
+        shown: snapshot.shown,
         macros: snapshot.macros,
         water: snapshot.water,
         nutrients: snapshot.nutrients,
@@ -164,7 +165,7 @@ class CalorieWidgetLabels {
     S s, {
     required int consumedKcal,
     required int goalKcal,
-    bool figuresHidden = false,
+    ShownNutrients shown = const ShownNutrients(),
     CalorieWidgetMacros? macros,
     CalorieWidgetWater? water,
     List<CalorieWidgetNutrient> nutrients = const [],
@@ -184,8 +185,16 @@ class CalorieWidgetLabels {
     final nutrientFigures = _nutrientFigures(s, macros, nutrients);
     final macrosAccessibility = macros == null
         ? ''
-        : macros.proteinOnly
-        ? nutrientFigures[CalorieWidgetNutrientIds.protein]!['accessibility']!
+        : !macros.showsAll
+        // One sentence for each, since the joint one names all three.
+        ? _joined([
+            for (final id in const [
+              CalorieWidgetNutrientIds.protein,
+              CalorieWidgetNutrientIds.fat,
+              CalorieWidgetNutrientIds.carbs,
+            ])
+              nutrientFigures[id]?['accessibility'] ?? '',
+          ])
         : _withOver(
             s,
             s.macrosSmallWidgetAccessibilityLabel(
@@ -208,26 +217,31 @@ class CalorieWidgetLabels {
             ),
             [if (waterOver) s.trendsWaterLabel],
           );
+    final accessibility = _withOver(
+      s,
+      s.calorieWidgetAccessibilityLabel(consumed, goal),
+      [if (caloriesOver) s.trendsCaloriesLabel],
+    );
+    final macrosHidden = !(shown.carbs && shown.fat && shown.protein);
     return CalorieWidgetLabels(
       // The placeholder's heading: not "Calories" while those are hidden.
-      title: figuresHidden ? s.appTitle : s.trendsCaloriesLabel,
+      title: shown.energy ? s.trendsCaloriesLabel : s.appTitle,
       unit: s.kcalLabel,
       goal: s.calorieWidgetGoalLabel(goal),
-      accessibility: _withOver(
-        s,
-        s.calorieWidgetAccessibilityLabel(consumed, goal),
-        [if (caloriesOver) s.trendsCaloriesLabel],
-      ),
-      openApp: figuresHidden
-          ? s.calorieWidgetHiddenHint
-          : s.calorieWidgetOpenAppHint,
+      accessibility: accessibility,
+      openApp: shown.energy
+          ? s.calorieWidgetOpenAppHint
+          : s.calorieWidgetHiddenHint,
       openAppHint: s.calorieWidgetOpenAppHint,
       description: s.calorieWidgetDescription,
       protein: s.proteinLabel,
       carbs: s.carbsLabel,
       fat: s.fatLabel,
       gram: s.gramUnit,
-      figuresHidden: figuresHidden,
+      hidden: [
+        for (final MapEntry(:key, :value) in _idsByKey.entries)
+          if (!shown.shows(key)) value,
+      ],
       actions: {
         'actionScan': s.noResultsScanBarcode,
         'actionFood': s.calorieWidgetAddFoodLabel,
@@ -240,6 +254,8 @@ class CalorieWidgetLabels {
       rowDescription: s.nutritionRowWidgetDescription,
       rowAccessibility: goalKcal <= 0
           ? _joined([macrosAccessibility, waterAccessibility])
+          : macrosHidden && water != null
+          ? _joined([accessibility, macrosAccessibility, waterAccessibility])
           : macros == null || water == null
           ? ''
           : _withOver(
@@ -393,15 +409,16 @@ class CalorieWidgetLabels {
     return {
       for (final nutrient in nutrients) nutrient.id: figure(nutrient),
       if (macros != null) ...{
-        CalorieWidgetNutrientIds.protein: figure(
-          gram(
-            CalorieWidgetNutrientIds.protein,
-            macros.proteinIntakeG,
-            macros.proteinGoalG,
+        if (macros.showsProtein)
+          CalorieWidgetNutrientIds.protein: figure(
+            gram(
+              CalorieWidgetNutrientIds.protein,
+              macros.proteinIntakeG,
+              macros.proteinGoalG,
+            ),
+            writesValue: false,
           ),
-          writesValue: false,
-        ),
-        if (!macros.proteinOnly) ...{
+        if (macros.showsCarbs)
           CalorieWidgetNutrientIds.carbs: figure(
             gram(
               CalorieWidgetNutrientIds.carbs,
@@ -410,6 +427,7 @@ class CalorieWidgetLabels {
             ),
             writesValue: false,
           ),
+        if (macros.showsFat)
           CalorieWidgetNutrientIds.fat: figure(
             gram(
               CalorieWidgetNutrientIds.fat,
@@ -418,7 +436,6 @@ class CalorieWidgetLabels {
             ),
             writesValue: false,
           ),
-        },
       },
     };
   }
@@ -450,6 +467,29 @@ class CalorieWidgetLabels {
     return lookupS(locale);
   }
 
+  /// The widget's id for each of [ShownNutrients.macroKeys].
+  static const _idsByKey = {
+    ShownNutrients.energyKey: CalorieWidgetNutrientIds.calories,
+    ShownNutrients.carbsKey: CalorieWidgetNutrientIds.carbs,
+    ShownNutrients.fatKey: CalorieWidgetNutrientIds.fat,
+    ShownNutrients.proteinKey: CalorieWidgetNutrientIds.protein,
+  };
+
+  /// What was hidden when [languageJson] was written. An app from before
+  /// there was a choice per nutrient wrote one flag, `figuresHidden`.
+  static ShownNutrients shownFromJson(Map<String, Object?>? language) {
+    final hidden = language?['hidden'];
+    if (hidden is! List) {
+      return ShownNutrients.ofSwitch(language?['figuresHidden'] != true);
+    }
+    return ShownNutrients(
+      energy: !hidden.contains(CalorieWidgetNutrientIds.calories),
+      carbs: !hidden.contains(CalorieWidgetNutrientIds.carbs),
+      fat: !hidden.contains(CalorieWidgetNutrientIds.fat),
+      protein: !hidden.contains(CalorieWidgetNutrientIds.protein),
+    );
+  }
+
   Map<String, Object> languageJson() => {
     'title': title,
     'unit': unit,
@@ -463,7 +503,7 @@ class CalorieWidgetLabels {
     'carbs': carbs,
     'fat': fat,
     'gram': gram,
-    if (figuresHidden) 'figuresHidden': true,
+    if (hidden.isNotEmpty) 'hidden': hidden,
     ...actions,
     'water': water,
     'milliliter': milliliter,

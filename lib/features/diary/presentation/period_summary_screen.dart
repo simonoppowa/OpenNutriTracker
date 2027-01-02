@@ -211,7 +211,8 @@ TextStyle? _mutedStyle(BuildContext context) {
   ).textTheme.bodyMedium?.copyWith(color: palette.textMuted);
 }
 
-String _macrosText(
+/// Null when none of the three is shown.
+String? _macrosText(
   BuildContext context, {
   required int carbs,
   required int fat,
@@ -219,16 +220,16 @@ String _macrosText(
 }) {
   final l10n = S.of(context);
   final unit = l10n.gramUnit;
+  final shown = shownNutrients(context);
+  if (!shown.showsAnyMacro) return null;
   return [
-    if (showsEnergyAndMacros(context)) ...[
-      '$carbs $unit ${l10n.carbsLabel}',
-      '$fat $unit ${l10n.fatLabel}',
-    ],
-    '$protein $unit ${l10n.proteinLabel}',
+    if (shown.carbs) '$carbs $unit ${l10n.carbsLabel}',
+    if (shown.fat) '$fat $unit ${l10n.fatLabel}',
+    if (shown.protein) '$protein $unit ${l10n.proteinLabel}',
   ].join(' · ');
 }
 
-String _figuresMacrosText(BuildContext context, PeriodFiguresEntity figures) =>
+String? _figuresMacrosText(BuildContext context, PeriodFiguresEntity figures) =>
     _macrosText(
       context,
       carbs: figures.carbs.round(),
@@ -468,7 +469,7 @@ class _Figures extends StatelessWidget {
                       S.of(context).periodSummaryNotLoggedLabel,
                       style: _mutedStyle(context),
                     )
-                  : showsEnergyAndMacros(context)
+                  : shownNutrients(context).energy
                   ? Text(energy!, style: titleStyle)
                   : const SizedBox.shrink(),
             ],

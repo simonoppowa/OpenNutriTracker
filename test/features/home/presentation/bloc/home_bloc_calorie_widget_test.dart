@@ -8,6 +8,7 @@ import 'package:opennutritracker/core/data/dbo/config_dbo.dart';
 import 'package:opennutritracker/core/data/repository/config_repository.dart';
 import 'package:opennutritracker/core/domain/entity/intake_entity.dart';
 import 'package:opennutritracker/core/domain/entity/intake_type_entity.dart';
+import 'package:opennutritracker/core/domain/entity/shown_nutrients.dart';
 import 'package:opennutritracker/core/domain/entity/tracked_day_entity.dart';
 import 'package:opennutritracker/core/domain/entity/user_activity_entity.dart';
 import 'package:opennutritracker/core/domain/entity/user_entity.dart';
@@ -286,7 +287,7 @@ void main() {
   Future<HomeBloc> home(
     CalorieWidgetStore store, {
     void Function()? duringLoad,
-    bool showEnergyAndMacros = true,
+    ShownNutrients? shown,
     GetTrackedDayUsecase? trackedDays,
     List<int> waterMl = const [],
     _KcalGoal? kcalGoal,
@@ -308,7 +309,7 @@ void main() {
     configs = ConfigDataSource(db);
     await configs.initializeConfig();
     await configs.setConfigDayStartOffsetHours(4);
-    if (!showEnergyAndMacros) await configs.setConfigShowEnergyAndMacros(false);
+    if (shown != null) await configs.setConfigShownNutrients(shown);
     if (waterGoalMl != null) {
       await configs.setConfigDailyWaterGoalMl(waterGoalMl);
     }
@@ -753,7 +754,7 @@ void main() {
     await load(
       await home(
         hidden,
-        showEnergyAndMacros: false,
+        shown: const ShownNutrients.ofSwitch(false),
         macroGoals: _MacroGoal(carbs: 300, fats: 67, proteins: 75),
         waterMl: [250],
         breakfast: [_fibreRichIntake()],
@@ -769,7 +770,7 @@ void main() {
     expect(hidden.streaks.single.hidden, isTrue);
     expect(hidden.streaks.single.days, isEmpty);
     final snapshot = hidden.written.single;
-    expect(snapshot.figuresHidden, isTrue);
+    expect(snapshot.shown.energy, isFalse);
     expect(snapshot.hasData, isFalse);
     expect(snapshot.goalKcal, 0);
     // As on Home: the protein, the water and the nutrients stay.
@@ -781,6 +782,76 @@ void main() {
     expect(snapshot.nutrients.map((n) => n.id), NutrientPanelKeys.all);
     expect(snapshot.nutrients.first.consumed, 10);
   });
+
+  test('the widget gets what is shown and nothing that is hidden (#1312)', () async {
+    final store = _RecordingStore();
+    await load(
+      await home(
+        store,
+        shown: const ShownNutrients(carbs: false, fat: false),
+        macroGoals: _MacroGoal(carbs: 300, fats: 67, proteins: 75),
+        trackedDays: _TrackedDays([]),
+      ),
+    );
+
+    expect(store.streaks.single.hidden, isFalse);
+    final json = store.written.single.toJson();
+    expect(json['goal'], 2000);
+    expect(json['macros'], {
+      'protein': {'g': 0, 'goalG': 75},
+    });
+  });
+
+  group('nutrients at a glance (#1312)', () {
+    Future<HomeLoadedState> loaded({
+      ShownNutrients? shown,
+      Map<String, bool>? nutrientVisibility,
+      GetTrackedDayUsecase? trackedDays,
+    }) async {
+      final bloc = await home(
+        _RecordingStore(),
+        shown: shown,
+        nutrientVisibility: nutrientVisibility,
+        trackedDays: trackedDays,
+        breakfast: [_fibreRichIntake()],
+      );
+      await load(bloc);
+      return bloc.state as HomeLoadedState;
+    }
+
+    test('are none unless chosen', () async {
+      expect((await loaded()).highlights, isEmpty);
+      expect(
+        (await loaded(shown: const ShownNutrients(fat: false))).highlights,
+        isEmpty,
+      );
+    });
+
+    test('carry the day total, also when hidden on the Diary panel', () async {
+      final state = await loaded(
+        shown: const ShownNutrients(highlights: {'sodium', 'fiber'}),
+        nutrientVisibility: {'fiber': false},
+      );
+
+      expect(state.highlights.map((n) => n.id), ['fiber', 'sodium']);
+      expect(state.highlights.map((n) => n.consumed), [10, 800]);
+    });
+
+    test('still load when the day goals cannot be read', () async {
+      final state = await loaded(
+        shown: const ShownNutrients(highlights: {'fiber'}),
+        trackedDays: _BrokenTrackedDays(),
+      );
+
+      expect(state.highlights.single.goal, isNotNull);
+    });
+  });
+}
+
+class _BrokenTrackedDays extends Fake implements GetTrackedDayUsecase {
+  @override
+  Future<TrackedDayEntity?> getTrackedDay(DateTime day) async =>
+      throw StateError('unreadable');
 }
 
 class _UnusedDeleteIntakeUsecase extends Fake implements DeleteIntakeUsecase {}

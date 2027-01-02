@@ -116,7 +116,7 @@ class SharedMealPreviewDialog extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final available = items.where((item) => item.meal != null).toList();
-    final showEnergy = showsEnergyAndMacros(context);
+    final showEnergy = shownNutrients(context).energy;
     // Summed as the rows show them, so the total adds up on screen (#1469).
     final kcals = available.map((item) => item.energyKcal ?? 0.0);
     // A skipped row (failed lookup) is missing from the sum too, so it makes

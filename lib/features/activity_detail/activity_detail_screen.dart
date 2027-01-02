@@ -141,7 +141,7 @@ class _ActivityDetailScreenState extends State<ActivityDetailScreen> {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final palette = isDark ? AppPalette.dark : AppPalette.light;
     final accent = Theme.of(context).colorScheme.primary;
-    final showEnergy = showsEnergyAndMacros(context);
+    final showEnergy = shownNutrients(context).energy;
     final text = Theme.of(context).textTheme;
     return CustomScrollView(
       controller: _scrollController,

@@ -19,8 +19,8 @@ import 'package:provider/provider.dart';
 /// for one serving and says so.
 ///
 /// A value the food does not carry is left out rather than shown as 0, and
-/// the line is left out entirely when the food carries none of them. With
-/// calories and macros hidden (#1312) only the protein is left.
+/// the line is left out entirely when the food carries none of them. Values
+/// the user hides (#1312) are left out the same way.
 class MealMacrosLine extends StatelessWidget {
   final MealEntity meal;
 
@@ -29,11 +29,11 @@ class MealMacrosLine extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final n = meal.nutriments;
-    final showEnergyAndMacros = showsEnergyAndMacros(context);
-    final kcal = showEnergyAndMacros ? _finite(n.energyKcal100) : null;
-    final protein = _finite(n.proteins100);
-    final carbs = showEnergyAndMacros ? _finite(n.carbohydrates100) : null;
-    final fat = showEnergyAndMacros ? _finite(n.fat100) : null;
+    final nutrients = shownNutrients(context);
+    final kcal = nutrients.energy ? _finite(n.energyKcal100) : null;
+    final protein = nutrients.protein ? _finite(n.proteins100) : null;
+    final carbs = nutrients.carbs ? _finite(n.carbohydrates100) : null;
+    final fat = nutrients.fat ? _finite(n.fat100) : null;
     if (kcal == null && protein == null && carbs == null && fat == null) {
       return const SizedBox.shrink();
     }

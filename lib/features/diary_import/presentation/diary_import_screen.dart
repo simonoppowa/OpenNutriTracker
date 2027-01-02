@@ -222,7 +222,7 @@ class _PreviewView extends StatelessWidget {
                   ),
                 ),
                 // The kilojoule warning below asks to check this figure.
-                if (showsEnergyAndMacros(context) ||
+                if (shownNutrients(context).energy ||
                     preview.file.looksLikeKilojoules)
                   Text(
                     s.diaryImportAverageLabel(

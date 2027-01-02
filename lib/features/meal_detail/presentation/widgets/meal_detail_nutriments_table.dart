@@ -59,7 +59,7 @@ class MealDetailNutrimentsTable extends StatelessWidget {
 
     final n = product.nutriments;
     final hasMicroData = n.hasMicronutrientData;
-    final showEnergyAndMacros = showsEnergyAndMacros(context);
+    final shown = shownNutrients(context);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -82,7 +82,7 @@ class MealDetailNutrimentsTable extends StatelessWidget {
             ),
             children: <TableRow>[
             _getNutrimentsTableRow("", headerText, textStyleBold),
-            if (showEnergyAndMacros) ...[
+            if (shown.energy)
               _getNutrimentsTableRow(
                 S.of(context).energyLabel,
                 n.energyKcal100 == null
@@ -91,26 +91,26 @@ class MealDetailNutrimentsTable extends StatelessWidget {
                         _scaleFromPer100(n.energyKcal100!.toDouble())),
                 textStyleNormal,
               ),
+            if (shown.fat)
               _getNutrimentsTableRow(
                 S.of(context).fatLabel,
                 _formatValue(n.fat100, 'g'),
                 textStyleNormal,
               ),
-            ],
             _getNutrimentsTableRow(
               // Indented under a parent row, which is not there when hidden.
-              '${showEnergyAndMacros ? '   ' : ''}${S.of(context).saturatedFatLabel}',
+              '${shown.fat ? '   ' : ''}${S.of(context).saturatedFatLabel}',
               _formatValue(n.saturatedFat100, 'g'),
               textStyleNormal,
             ),
-            if (showEnergyAndMacros)
+            if (shown.carbs)
               _getNutrimentsTableRow(
                 S.of(context).carbohydrateLabel,
                 _formatValue(n.carbohydrates100, 'g'),
                 textStyleNormal,
               ),
             _getNutrimentsTableRow(
-              '${showEnergyAndMacros ? '    ' : ''}${S.of(context).sugarLabel}',
+              '${shown.carbs ? '    ' : ''}${S.of(context).sugarLabel}',
               _formatValue(n.sugars100, 'g'),
               textStyleNormal,
             ),
@@ -119,11 +119,12 @@ class MealDetailNutrimentsTable extends StatelessWidget {
               _formatValue(n.fiber100, 'g'),
               textStyleNormal,
             ),
-            _getNutrimentsTableRow(
-              S.of(context).proteinLabel,
-              _formatValue(n.proteins100, 'g'),
-              textStyleNormal,
-            ),
+            if (shown.protein)
+              _getNutrimentsTableRow(
+                S.of(context).proteinLabel,
+                _formatValue(n.proteins100, 'g'),
+                textStyleNormal,
+              ),
             ],
           ),
         ),

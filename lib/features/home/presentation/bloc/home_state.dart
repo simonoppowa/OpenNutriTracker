@@ -35,6 +35,8 @@ class HomeLoadedState extends HomeState {
   final double totalCarbsGoal;
   final double totalFatsGoal;
   final double totalProteinsGoal;
+  // #1312: today's totals of the nutrients the user put at a glance.
+  final List<CalorieWidgetNutrient> highlights;
   final List<UserActivityEntity> userActivityList;
   final List<IntakeEntity> breakfastIntakeList;
   final List<IntakeEntity> lunchIntakeList;
@@ -110,6 +112,7 @@ class HomeLoadedState extends HomeState {
     this.showActivityTracking = true,
     this.showMealMacros = true,
     this.extraMeals = const [],
+    this.highlights = const [],
   });
 
   @override
@@ -123,6 +126,7 @@ class HomeLoadedState extends HomeState {
     bodyWeightUnit,
     userWeightKg,
     totalKcalDaily,
+    highlights,
     kcalTargetWeekday,
     waterMlToday,
     waterGoalMl,

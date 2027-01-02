@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:opennutritracker/core/domain/entity/shown_nutrients.dart';
 import 'package:opennutritracker/features/add_meal/presentation/log_time.dart';
 import 'package:opennutritracker/features/add_meal/presentation/voice/voice_input_button.dart';
 import 'dart:async';
@@ -601,13 +602,16 @@ Widget _app({
   bool realSettings = false,
   bool kilojoules = false,
   bool showEnergyAndMacros = true,
+  ShownNutrients? nutrients,
 }) => MultiProvider(
   providers: [
     ChangeNotifierProvider<EnergyUnitProvider>(
       create: (_) => EnergyUnitProvider(usesKilojoules: kilojoules),
     ),
     ChangeNotifierProvider<EnergyMacrosVisibilityProvider>(
-      create: (_) => EnergyMacrosVisibilityProvider(shown: showEnergyAndMacros),
+      create: (_) => EnergyMacrosVisibilityProvider.of(
+        nutrients ?? ShownNutrients.ofSwitch(showEnergyAndMacros),
+      ),
     ),
   ],
   child: MaterialApp(
@@ -734,6 +738,32 @@ void main() {
       }
     });
   }
+
+  testWidgets('a review row without its protein still says the rest (#1312)', (
+    tester,
+  ) async {
+    await _register({
+      'toast': [_meal('Toast', servingQuantity: 30)],
+    });
+    await tester.pumpWidget(_app());
+    await _parse(tester, '100g toast');
+    final protein = find.textContaining(
+      RegExp('\\b${l10nEn.proteinLabelShort.toUpperCase()} \\d'),
+    );
+    final carbs = find.textContaining(
+      RegExp('\\b${l10nEn.carbsLabelShort.toUpperCase()} \\d'),
+    );
+    expect(protein, findsWidgets);
+    expect(carbs, findsWidgets);
+
+    await tester.pumpWidget(const SizedBox());
+    await tester.pumpWidget(
+      _app(nutrients: const ShownNutrients(protein: false)),
+    );
+    await _parse(tester, '100g toast');
+    expect(protein, findsNothing);
+    expect(carbs, findsWidgets);
+  });
 
   testWidgets('a rejected key is stated, and fits a phone in German', (
     tester,

@@ -153,7 +153,7 @@ class HomeWidgetCalorieStore implements CalorieWidgetStore {
       s,
       consumedKcal: (stored?['consumed'] as int?) ?? 0,
       goalKcal: (stored?['goal'] as int?) ?? 0,
-      figuresHidden: language?['figuresHidden'] == true,
+      shown: CalorieWidgetLabels.shownFromJson(language),
       macros: CalorieWidgetMacros.fromJson(stored?['macros']),
       water: CalorieWidgetWater.fromJson(stored?['water']),
       nutrients: CalorieWidgetNutrient.listFromJson(stored?['nutrients']),
