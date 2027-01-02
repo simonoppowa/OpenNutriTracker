@@ -56,9 +56,11 @@ class _WeekdayKcalTargetsScreenState extends State<WeekdayKcalTargetsScreen> {
   /// Those of removed dates. Their fields still use them until the next frame.
   final _removedControllers = <TextEditingController>[];
 
-  /// Dates before today, which the screen does not list. They are kept, as
-  /// the days they were set for still are.
-  Map<String, int?> _pastDates = {};
+  /// The single dates as stored. Those before [_today] are not listed, and
+  /// are saved as they are here, as the days they were set for are kept too.
+  Map<String, int?> _storedDates = {};
+
+  /// Can change while the screen is open, see [_refreshToday].
   late DateTime _today;
 
   /// What the untouched fields stand for. Their text can be a rounded kJ
@@ -105,16 +107,9 @@ class _WeekdayKcalTargetsScreenState extends State<WeekdayKcalTargetsScreen> {
         caloriesProfile: user.caloriesProfile,
       );
       _paused = stored.paused;
-      final firstListed = _today.toParsedDay();
-      _pastDates = {
-        for (final MapEntry(key: date, value: kcal)
-            in stored.dateTargets.entries)
-          if (date.compareTo(firstListed) < 0) date: kcal,
-      };
-      for (final date in stored.dateTargets.keys) {
-        if (!_pastDates.containsKey(date)) {
-          _controllers[date] = TextEditingController();
-        }
+      _storedDates = stored.dateTargets;
+      for (final date in _storedDates.keys) {
+        if (!_isPast(date)) _controllers[date] = TextEditingController();
       }
       // The figures in effect: a stored target can lie below the minimum
       // after a profile change or a restore.
@@ -143,7 +138,24 @@ class _WeekdayKcalTargetsScreenState extends State<WeekdayKcalTargetsScreen> {
   List<String> get _dates =>
       _controllers.keys.whereType<String>().toList()..sort();
 
+  bool _isPast(String date) => date.compareTo(_today.toParsedDay()) < 0;
+
+  /// Reads the logical day again, as a new one can have started since, and
+  /// takes the dates that have passed off the list, with what was entered for
+  /// them. Never goes back to an earlier day, whose dates are not listed.
+  Future<void> _refreshToday() async {
+    final now = await widget.settingsBloc.getCurrentLogicalDay();
+    final today = DateTime(now.year, now.month, now.day);
+    if (!mounted || !today.isAfter(_today)) return;
+    setState(() {
+      _today = today;
+      _dates.where(_isPast).forEach(_dropDate);
+    });
+  }
+
   Future<void> _addDate() async {
+    await _refreshToday();
+    if (!mounted) return;
     // Read once: the picker still asks about the picked date while it closes,
     // when that date is on the list already.
     final taken = _dates.toSet();
@@ -160,10 +172,12 @@ class _WeekdayKcalTargetsScreenState extends State<WeekdayKcalTargetsScreen> {
       lastDate: DateTime(initial.year + 2, 12, 31),
       selectableDayPredicate: isFree,
     );
-    if (picked == null || !mounted) return;
-    setState(
-      () => _controllers[picked.toParsedDay()] = TextEditingController(),
-    );
+    if (picked == null) return;
+    // The day can have ended while the picker was open.
+    await _refreshToday();
+    final date = picked.toParsedDay();
+    if (!mounted || _isPast(date)) return;
+    setState(() => _controllers[date] = TextEditingController());
   }
 
   /// Called inside [setState].
@@ -178,7 +192,7 @@ class _WeekdayKcalTargetsScreenState extends State<WeekdayKcalTargetsScreen> {
   void _clearAll() {
     setState(() {
       _dates.forEach(_dropDate);
-      _pastDates = {};
+      _storedDates = {};
       for (final controller in _controllers.values) {
         controller.clear();
       }
@@ -229,7 +243,8 @@ class _WeekdayKcalTargetsScreenState extends State<WeekdayKcalTargetsScreen> {
     return KcalScheduleEntity(
       weekdayTargets: {for (final day in _weekdays) day: ?targets[day]},
       dateTargets: {
-        ..._pastDates,
+        for (final MapEntry(key: date, value: kcal) in _storedDates.entries)
+          if (_isPast(date)) date: kcal,
         for (final date in _dates) date: targets[date],
       },
       paused: _paused,
@@ -237,10 +252,15 @@ class _WeekdayKcalTargetsScreenState extends State<WeekdayKcalTargetsScreen> {
   }
 
   Future<void> _save() async {
-    final schedule = _readSchedule();
-    if (schedule == null) return;
     setState(() => _saving = true);
     try {
+      await _refreshToday();
+      if (!mounted) return;
+      final schedule = _readSchedule();
+      if (schedule == null) {
+        setState(() => _saving = false);
+        return;
+      }
       await widget.settingsBloc.setKcalSchedule(schedule);
       widget.homeBloc.add(const LoadItemsEvent());
       reloadDiaryAndTrends();
