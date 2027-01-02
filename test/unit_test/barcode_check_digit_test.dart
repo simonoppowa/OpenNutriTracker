@@ -25,6 +25,18 @@ void main() {
       expect(isValidBarcodeCheckDigit('5000159584695'), isFalse);
     });
 
+    test('rejects a UPC-A with an incorrect check digit', () {
+      expect(isValidBarcodeCheckDigit('049000028912'), isFalse);
+    });
+
+    test('rejects an EAN-8 with an incorrect check digit', () {
+      expect(isValidBarcodeCheckDigit('96385075'), isFalse);
+    });
+
+    test('rejects a GTIN-14 with an incorrect check digit', () {
+      expect(isValidBarcodeCheckDigit('05000159484696'), isFalse);
+    });
+
     test('rejects an 11-digit input (not a supported length)', () {
       expect(isValidBarcodeCheckDigit('12345678901'), isFalse);
     });
