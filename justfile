@@ -183,6 +183,7 @@ test_dst:
     test/unit_test/demo_seeder_weight_log_test.dart \
     test/features/trends/trends_page_calendar_days_test.dart \
     test/features/trends/trends_streak_count_test.dart \
+    test/features/trends/trends_matches_diary_test.dart \
     test/features/diary/presentation/widgets/daily_nutrient_panel_week_days_test.dart \
     test/unit_test/day_boundary_calc_test.dart \
     test/unit_test/move_entry_to_another_day_test.dart
