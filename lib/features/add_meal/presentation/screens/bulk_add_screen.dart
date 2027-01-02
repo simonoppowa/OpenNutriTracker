@@ -3,6 +3,7 @@ import 'dart:math' as math;
 
 import 'package:auto_size_text/auto_size_text.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:logging/logging.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -703,6 +704,8 @@ class _BulkAddScreenState extends State<BulkAddScreen> {
           BulkAddPhotoError.transient => S.of(context).bulkAddPhotoFailedLabel,
           BulkAddPhotoError.camera =>
             S.of(context).bulkAddPhotoCameraFailedLabel,
+          BulkAddPhotoError.gallery =>
+            S.of(context).bulkAddPhotoGalleryFailedLabel,
           BulkAddPhotoError.unreadable =>
             S.of(context).bulkAddPhotoUnreadableLabel,
           BulkAddPhotoError.forbidden =>
@@ -720,16 +723,16 @@ class _BulkAddScreenState extends State<BulkAddScreen> {
         // left the user to find it, which is the hunt #852 already fixed once,
         // in the same dialog, for the same failures.
         //
-        // Exhaustive, and deliberately not a `_ => null` default: an eleventh
+        // Exhaustive, and deliberately not a `_ => null` default: a new
         // photo failure has to say here whether Settings answers it, rather than
         // inheriting silence from a case nobody weighed it against.
         //
-        // The four that get nothing point somewhere else, and a Settings button
+        // The five that get nothing point somewhere else, and a Settings button
         // under them would send the user to fix the one thing that is not
-        // broken: the camera case is a permission the OS holds, the unreadable
-        // case wants a different photograph, the transient case wants the
-        // connection or another attempt, and the billing case is settled on the
-        // provider's own site — its sentence says so.
+        // broken: the camera and gallery cases are permissions the OS holds,
+        // the unreadable case wants a different photograph, the transient case
+        // wants the connection or another attempt, and the billing case is
+        // settled on the provider's own site — its sentence says so.
         action: switch (state.error) {
           BulkAddPhotoError.unavailable ||
           BulkAddPhotoError.auth ||
@@ -741,6 +744,7 @@ class _BulkAddScreenState extends State<BulkAddScreen> {
           ),
           BulkAddPhotoError.transient ||
           BulkAddPhotoError.camera ||
+          BulkAddPhotoError.gallery ||
           BulkAddPhotoError.unreadable ||
           BulkAddPhotoError.billing => null,
         },
@@ -1901,11 +1905,14 @@ class _BulkAddScreenState extends State<BulkAddScreen> {
       _log.warning('Opening the meal photo picker failed', e, stackTrace);
       if (!mounted) return;
       _bloc.add(
-        ReadMealPhotoFailedEvent(
-          source == ImageSource.camera
-              ? BulkAddPhotoError.camera
-              : BulkAddPhotoError.transient,
-        ),
+        ReadMealPhotoFailedEvent(switch (e) {
+          _ when source == ImageSource.camera => BulkAddPhotoError.camera,
+          // The gallery opened, but the picked picture could not be read:
+          // the codes image_picker sends on iOS and on Android.
+          PlatformException(code: 'invalid_image' || 'no_valid_image_uri') =>
+            BulkAddPhotoError.unreadable,
+          _ => BulkAddPhotoError.gallery,
+        }),
       );
       return;
     }

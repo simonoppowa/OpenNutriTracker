@@ -1,6 +1,6 @@
-import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -315,8 +315,8 @@ MealInterpreterFailure _throwsFor(MealTextModelFailure kind) => switch (kind) {
 /// where its user should be sent, rather than inheriting an answer from a
 /// default it was never weighed against.
 ///
-/// The four that say `false` are answered somewhere this app does not own —
-/// the camera permission, a different photograph, the connection, and the
+/// The five that say `false` are answered somewhere this app does not own —
+/// the camera or photo permission, a different photograph, the connection, and the
 /// provider's own billing page.
 bool _offersSettings(BulkAddPhotoError error) => switch (error) {
   BulkAddPhotoError.unavailable ||
@@ -327,6 +327,7 @@ bool _offersSettings(BulkAddPhotoError error) => switch (error) {
   BulkAddPhotoError.insecureDestination => true,
   BulkAddPhotoError.transient ||
   BulkAddPhotoError.camera ||
+  BulkAddPhotoError.gallery ||
   BulkAddPhotoError.unreadable ||
   BulkAddPhotoError.billing => false,
 };
@@ -351,6 +352,46 @@ Future<void> _photoFailure(
 
   bloc.add(ReadMealPhotoFailedEvent(error));
   await tester.pumpAndSettle();
+}
+
+/// Opens the photo sheet, taps [source] in it ('camera' or 'gallery') and has
+/// the system picker answer with [answer].
+Future<void> _pickPhoto(
+  WidgetTester tester,
+  String source,
+  String? Function() answer,
+) async {
+  const picker = MethodChannel('plugins.flutter.io/image_picker');
+  final messenger = tester.binding.defaultBinaryMessenger;
+  var asked = 0;
+  messenger.setMockMethodCallHandler(picker, (_) async {
+    asked++;
+    return answer();
+  });
+  addTearDown(() => messenger.setMockMethodCallHandler(picker, null));
+
+  await _register(const {});
+  getIt.unregister<AiCredentialStorage>();
+  getIt.registerLazySingleton<AiCredentialStorage>(
+    () => AiCredentialStorage(
+      _MapStorage({
+        'AiApiKeyTag.openrouter': 'sk-or-test',
+        'AiAssistEnabledTag': 'true',
+        'AiProviderTag': 'openrouter',
+      }),
+    ),
+  );
+  await tester.pumpWidget(_app());
+  await tester.pumpAndSettle();
+  tester.state<NavigatorState>(find.byType(Navigator)).pushNamed('/bulk');
+  await tester.pumpAndSettle();
+  await tester.tap(find.byIcon(Icons.photo_camera_rounded).first);
+  await tester.pumpAndSettle();
+  final option = find.bySemanticsIdentifier('bulk-add-photo-$source');
+  await tester.ensureVisible(option);
+  await tester.tap(option);
+  await tester.pumpAndSettle();
+  expect(asked, 1, reason: 'the picker was never opened');
 }
 
 /// An interpreter held open, so a read can be left in flight for as long as
@@ -973,7 +1014,9 @@ void main() {
     expect(find.text(lookupS(const Locale('en')).servingLabel), findsNothing);
   });
 
-  testWidgets('a serving nobody weighed shows no grams (#1751)', (tester) async {
+  testWidgets('a serving nobody weighed shows no grams (#1751)', (
+    tester,
+  ) async {
     final bread = _meal('Bread', servingQuantity: 38);
     for (final (meal, hint) in [
       (bread, findsOneWidget),
@@ -1510,6 +1553,45 @@ void main() {
       find.textContaining(l10nEn.bulkAddPhotoDisclosureNote),
       findsOneWidget,
     );
+  });
+
+  // The picker's own failures, with the codes image_picker sends. None of them
+  // has to do with the network, so none may ask the user to check it.
+  for (final (source, code, label) in [
+    ('gallery', 'photo_access_denied', l10nEn.bulkAddPhotoGalleryFailedLabel),
+    (
+      'gallery',
+      'photo_access_restricted',
+      l10nEn.bulkAddPhotoGalleryFailedLabel,
+    ),
+    ('gallery', 'no_activity', l10nEn.bulkAddPhotoGalleryFailedLabel),
+    // The gallery opened, but the picked picture could not be read.
+    ('gallery', 'invalid_image', l10nEn.bulkAddPhotoUnreadableLabel),
+    ('gallery', 'no_valid_image_uri', l10nEn.bulkAddPhotoUnreadableLabel),
+    ('camera', 'camera_access_denied', l10nEn.bulkAddPhotoCameraFailedLabel),
+  ]) {
+    testWidgets('a $source that fails with $code says what to do', (
+      tester,
+    ) async {
+      await _pickPhoto(
+        tester,
+        source,
+        () => throw PlatformException(code: code),
+      );
+
+      expect(find.text(label), findsOneWidget);
+      expect(find.text(l10nEn.bulkAddPhotoFailedLabel), findsNothing);
+    });
+  }
+
+  testWidgets('leaving the gallery without a photo says nothing', (
+    tester,
+  ) async {
+    await _pickPhoto(tester, 'gallery', () => null);
+
+    expect(find.text(l10nEn.bulkAddPhotoGalleryFailedLabel), findsNothing);
+    expect(find.text(l10nEn.bulkAddPhotoUnreadableLabel), findsNothing);
+    expect(find.text(l10nEn.bulkAddPhotoFailedLabel), findsNothing);
   });
 
   testWidgets('a photo with no food says so, not "nothing to log yet"', (

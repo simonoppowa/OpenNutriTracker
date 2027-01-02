@@ -2642,6 +2642,7 @@
   "bulkAddPhotoUnavailableLabel": "Turn on AI meal assistance in Settings to read photos",
   "bulkAddPhotoKeyRejectedLabel": "Your API key was rejected. Check it in Settings.",
   "bulkAddPhotoCameraFailedLabel": "Couldn't open the camera. Check camera permission and try again.",
+  "bulkAddPhotoGalleryFailedLabel": "Couldn't open your photos. Check photo access and try again.",
   "bulkAddPhotoFailedLabel": "Couldn't read the photo. Check your connection and try again.",
   "bulkAddPhotoUnreadableLabel": "Couldn't use that image. Try another photo.",
   "bulkAddPhotoForbiddenLabel": "Your provider refused this request. That can depend on your region, your account or your API key. Choose a different model or your own server in Settings, or type the items instead.",

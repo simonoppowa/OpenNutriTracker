@@ -668,8 +668,11 @@ void main() {
   );
 
   test('a restored fixed goal is the daily goal', () async {
+    // Without the weekday targets: today may be a day that has one.
     writeZip({
-      ExportImportBloc.goalSettingsJsonFileName: jsonEncode(_goalsJson()),
+      ExportImportBloc.goalSettingsJsonFileName: jsonEncode(
+        _goalsJson()..remove('weekdayKcalTargets'),
+      ),
     });
 
     expect(await importJson(), isTrue);
