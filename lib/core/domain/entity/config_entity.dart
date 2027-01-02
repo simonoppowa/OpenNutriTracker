@@ -176,12 +176,16 @@ class ConfigEntity extends Equatable {
     ...legacyHealthDeletedExternalIds,
   };
 
-  /// Whether logged meals and water are mirrored into Health Connect / Apple
-  /// Health, when the last run finished, and per diary day the fingerprint
+  /// Whether logged meals, water and weights are mirrored into Health Connect /
+  /// Apple Health, when the last run finished, and per diary day the fingerprint
   /// of what was last written (see `ExportDiaryToHealthUsecase`).
   final bool healthExportEnabled;
   final DateTime? healthLastExportAt;
   final Map<String, String> healthExportedDays;
+
+  /// The weights the export includes: those saved while it was on, by the day
+  /// the weight log files them under, with the time each is written with.
+  final Map<String, DateTime> healthWeightTimes;
 
   /// The earliest instant any future import could ask the platform about, and
   /// therefore the point before which a tombstone is dead weight rather than
@@ -346,6 +350,7 @@ class ConfigEntity extends Equatable {
     this.healthExportEnabled = false,
     this.healthLastExportAt,
     this.healthExportedDays = const <String, String>{},
+    this.healthWeightTimes = const <String, DateTime>{},
     this.policyNoticeRevisionSeen = 0,
     this.defaultToRawFoodUnits = false,
     this.extraMeals = const <String>[],
@@ -503,6 +508,9 @@ class ConfigEntity extends Equatable {
     healthExportedDays: dbo.healthExportedDays != null
         ? Map<String, String>.from(dbo.healthExportedDays!)
         : const <String, String>{},
+    healthWeightTimes: dbo.healthWeightTimes != null
+        ? Map<String, DateTime>.from(dbo.healthWeightTimes!)
+        : const <String, DateTime>{},
     defaultToRawFoodUnits: dbo.defaultToRawFoodUnits ?? false,
     extraMeals: ExtraMealName.cleanAll(dbo.extraMeals ?? const []),
     shareRecentFoods: dbo.shareRecentFoods ?? false,
@@ -651,6 +659,7 @@ class ConfigEntity extends Equatable {
     healthExportEnabled,
     healthLastExportAt,
     healthExportedDays,
+    healthWeightTimes,
     policyNoticeRevisionSeen,
     defaultToRawFoodUnits,
     extraMeals,

@@ -13,8 +13,8 @@
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/>
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
     <!-- Health Connect: the reads are requested once workout import is
-         enabled in Settings → Health sync, the writes once nutrition export
-         is. Each is off by default.
+         enabled in Settings → Health sync, the writes once the export of
+         meals, water and weight is. Each is off by default.
 
          These three reads, and no more. Play's Health Connect permissions policy
          rejected READ_BODY_FAT, READ_DISTANCE and READ_STEPS as excessive for
@@ -43,6 +43,7 @@
     <uses-permission android:name="android.permission.health.READ_ACTIVE_CALORIES_BURNED"/>
     <uses-permission android:name="android.permission.health.WRITE_NUTRITION"/>
     <uses-permission android:name="android.permission.health.WRITE_HYDRATION"/>
+    <uses-permission android:name="android.permission.health.WRITE_WEIGHT"/>
 
     <!-- Provide required visibility configuration for API level 30 and above -->
     <queries>

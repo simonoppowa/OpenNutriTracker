@@ -1657,6 +1657,10 @@ void main() {
       time: DateTime(2026, 5, 23, 9),
       millilitres: 250,
     );
+    final weight = ExportedWeight(
+      time: DateTime(2026, 5, 23, 7, 15),
+      kilograms: 80.4,
+    );
 
     HealthPackageService serviceOn(HealthTargetPlatform platform) =>
         HealthPackageService(
@@ -1685,6 +1689,7 @@ void main() {
           HealthDataType.DIETARY_ENERGY_CONSUMED,
           HealthDataType.DIETARY_SODIUM,
           HealthDataType.WATER,
+          HealthDataType.WEIGHT,
         ]),
       );
       expect(health.recheckedTypes, health.requestedTypes);
@@ -1699,11 +1704,12 @@ void main() {
       expect(health.requestedTypes, [
         HealthDataType.NUTRITION,
         HealthDataType.WATER,
+        HealthDataType.WEIGHT,
       ]);
       expect(health.recheckedTypes, isNull);
     });
 
-    test('on Android a grant missing nutrition or hydration is a refusal, '
+    test('on Android a grant missing one of the three is a refusal, '
         'checked without the plugin', () async {
       final reader = _FakeWorkoutReader()..exportWritesHeld = false;
       final service = HealthPackageService(
@@ -1711,7 +1717,7 @@ void main() {
         workoutReader: reader,
         platform: HealthTargetPlatform.android,
       );
-      // Health Connect answers "was anything granted", so one of the two
+      // Health Connect answers "was anything granted", so one of the three
       // ticked still reads as granted here.
       expect(await service.requestExportPermissions(), isFalse);
       expect(reader.exportChecks, 1);
@@ -1764,6 +1770,7 @@ void main() {
           expect(deletedTypes(), [
             HealthDataType.NUTRITION,
             HealthDataType.WATER,
+            HealthDataType.WEIGHT,
           ]);
         });
       }
@@ -1806,6 +1813,7 @@ void main() {
             to: to,
             meals: [meal],
             water: [water],
+            weights: [weight],
           ),
         ]) {
           health.invocations.clear();
@@ -1843,7 +1851,7 @@ void main() {
         await serviceOn(
           HealthTargetPlatform.android,
         ).clearExported(from: from, to: to);
-        expect(callsTo(#delete), hasLength(2));
+        expect(callsTo(#delete), hasLength(3));
       });
 
       test('says whether it was asked to write', () async {
@@ -1858,6 +1866,7 @@ void main() {
               to: to,
               meals: [meal],
               water: [water],
+              weights: [weight],
             ),
             throwsA(
               isA<HealthStoreSilentException>().having(
@@ -1894,7 +1903,13 @@ void main() {
     test('on iOS a day is cleared per sample type, then rewritten', () async {
       await serviceOn(
         HealthTargetPlatform.ios,
-      ).replaceExportedDay(from: from, to: to, meals: [meal], water: [water]);
+      ).replaceExportedDay(
+        from: from,
+        to: to,
+        meals: [meal],
+        water: [water],
+        weights: [],
+      );
 
       final deletes = callsTo(#delete);
       expect(
@@ -1936,12 +1951,24 @@ void main() {
       );
       await serviceOn(
         HealthTargetPlatform.ios,
-      ).replaceExportedDay(from: from, to: to, meals: [unknown], water: []);
+      ).replaceExportedDay(
+        from: from,
+        to: to,
+        meals: [unknown],
+        water: [],
+        weights: [],
+      );
       expect(callsTo(#writeMeal), isEmpty);
 
       await serviceOn(
         HealthTargetPlatform.android,
-      ).replaceExportedDay(from: from, to: to, meals: [unknown], water: []);
+      ).replaceExportedDay(
+        from: from,
+        to: to,
+        meals: [unknown],
+        water: [],
+        weights: [],
+      );
       expect(callsTo(#writeMeal).single[#caloriesConsumed], isNull);
     });
 
@@ -1949,7 +1976,13 @@ void main() {
       // Health Connect refuses an interval that ends when it starts.
       await serviceOn(
         HealthTargetPlatform.android,
-      ).replaceExportedDay(from: from, to: to, meals: [meal], water: [water]);
+      ).replaceExportedDay(
+        from: from,
+        to: to,
+        meals: [meal],
+        water: [water],
+        weights: [],
+      );
 
       for (final call in [
         ...callsTo(#writeMeal),
@@ -1962,18 +1995,65 @@ void main() {
       }
     });
 
-    test('on Android only the two record types are cleared', () async {
+    test('on Android only the three record types are cleared', () async {
       await serviceOn(HealthTargetPlatform.android).replaceExportedDay(
         from: from,
         to: to,
         meals: const [],
         water: const [],
+        weights: const [],
       );
 
       expect(callsTo(#delete).map((call) => call[#type]), [
         HealthDataType.NUTRITION,
         HealthDataType.WATER,
+        HealthDataType.WEIGHT,
       ]);
+    });
+
+    for (final platform in [
+      HealthTargetPlatform.ios,
+      HealthTargetPlatform.android,
+    ]) {
+      test('a weight is written in kilograms at its own time on '
+          '${platform.name}, after the day was cleared', () async {
+        await serviceOn(platform).replaceExportedDay(
+          from: from,
+          to: to,
+          meals: const [],
+          water: const [],
+          weights: [weight],
+        );
+
+        expect(
+          callsTo(#delete).map((call) => call[#type]),
+          contains(HealthDataType.WEIGHT),
+        );
+        final written = callsTo(#writeHealthData).single;
+        expect(written[#type], HealthDataType.WEIGHT);
+        expect(written[#unit], HealthDataUnit.KILOGRAM);
+        expect(written[#value], 80.4);
+        expect(written[#startTime], weight.time);
+        // A moment, not an interval.
+        expect(written[#endTime], isNull);
+        expect(written[#recordingMethod], RecordingMethod.manual);
+        expect(health.invocations.last.memberName, #writeHealthData);
+      });
+    }
+
+    test('a refused weight surfaces as an error', () async {
+      health.writes = false;
+
+      await expectLater(
+        serviceOn(HealthTargetPlatform.android).replaceExportedDay(
+          from: from,
+          to: to,
+          meals: const [],
+          water: const [],
+          weights: [weight],
+        ),
+        throwsStateError,
+      );
     });
 
     test('a refused write surfaces as an error', () async {
@@ -1985,6 +2065,7 @@ void main() {
           to: to,
           meals: [meal],
           water: const [],
+          weights: const [],
         ),
         throwsStateError,
       );

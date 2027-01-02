@@ -41,6 +41,7 @@ class NoopHealthService implements HealthService {
     required DateTime to,
     required List<ExportedMeal> meals,
     required List<ExportedWater> water,
+    required List<ExportedWeight> weights,
   }) async => throw StateError('No health store on this platform');
 
   @override

@@ -67,3 +67,12 @@ class ExportedWater {
 
   List<Object?> get fields => [time.toIso8601String(), millilitres];
 }
+
+class ExportedWeight {
+  final DateTime time;
+  final double kilograms;
+
+  const ExportedWeight({required this.time, required this.kilograms});
+
+  List<Object?> get fields => ['weight', time.toIso8601String(), kilograms];
+}

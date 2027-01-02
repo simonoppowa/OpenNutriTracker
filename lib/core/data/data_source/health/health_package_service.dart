@@ -192,6 +192,7 @@ class HealthPackageService implements HealthService {
     else
       HealthDataType.NUTRITION,
     HealthDataType.WATER,
+    HealthDataType.WEIGHT,
   ];
 
   /// What an export may have left in the store.
@@ -678,9 +679,8 @@ class HealthPackageService implements HealthService {
       permissions: _exportWrites,
     );
     if (!granted) return false;
-    // Health Connect answers "was anything granted", so nutrition alone or
-    // hydration alone reads as success, and every day would then fail on the
-    // type left out.
+    // Health Connect answers "was anything granted", so one type alone reads
+    // as success, and every day would then fail on the types left out.
     return await hasExportPermissions();
   }
 
@@ -705,6 +705,7 @@ class HealthPackageService implements HealthService {
     required DateTime to,
     required List<ExportedMeal> meals,
     required List<ExportedWater> water,
+    required List<ExportedWeight> weights,
   }) async {
     for (final type in _exportedTypes) {
       _check(
@@ -759,6 +760,21 @@ class HealthPackageService implements HealthService {
           writes: true,
         ),
         'write water',
+      );
+    }
+    for (final entry in weights) {
+      _check(
+        await _answer(
+          _health.writeHealthData(
+            value: entry.kilograms,
+            unit: HealthDataUnit.KILOGRAM,
+            type: HealthDataType.WEIGHT,
+            startTime: entry.time,
+            recordingMethod: RecordingMethod.manual,
+          ),
+          writes: true,
+        ),
+        'write a weight',
       );
     }
   }

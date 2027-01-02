@@ -174,6 +174,10 @@ void main() {
     await config.setConfigHealthExportedDay('2026-05-23', 'a/hash@1-2');
     await config.setConfigHealthExportedDays({'2026-05-22': 'a/hash@0-1'});
     await config.setConfigHealthLastExportAt(DateTime(2026, 5, 23));
+    await config.setConfigHealthWeightTime(
+      '2026-05-23',
+      DateTime(2026, 5, 23, 7),
+    );
     await pumpEventQueue();
 
     expect(h.service.settings.pending, isFalse);

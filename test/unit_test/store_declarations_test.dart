@@ -276,7 +276,7 @@ void main() {
     });
   });
 
-  group('the nutrition export', () {
+  group('the health export', () {
     // Once written, the entries are the health store's: it may sync them, and
     // other apps may read them. So no text may say that they stay put (#103).
     for (final (store, text) in [
@@ -292,7 +292,10 @@ void main() {
             .split(RegExp(r'(?<=[.])\s+'))
             .where((sentence) => sentence.contains(RegExp('Health')))
             .join(' ');
-        expect(text, contains(RegExp('meals and water (exported )?to it')));
+        expect(
+          text,
+          contains(RegExp('meals, water and weight (exported )?to it')),
+        );
         expect(text, contains('Both are off by default'));
         expect(sentences, isNot(contains('everything stays')));
       });

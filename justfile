@@ -171,6 +171,7 @@ test_dst:
     test/unit_test/time_zone_travel_day_keys_test.dart \
     test/unit_test/json_import_day_test.dart \
     test/unit_test/time_zone_travel_water_weight_test.dart \
+    test/unit_test/export_weights_to_health_test.dart \
     test/unit_test/custom_tracker_repository_test.dart \
     test/unit_test/custom_tracker_backup_test.dart \
     test/features/trends/trends_nutrient_card_test.dart \

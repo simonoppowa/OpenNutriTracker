@@ -334,6 +334,10 @@ class ConfigRepository {
     await _configDataSource.setConfigHealthExportedDays(fingerprints);
   }
 
+  Future<void> setConfigHealthWeightTime(String day, DateTime? time) async {
+    await _configDataSource.setConfigHealthWeightTime(day, time);
+  }
+
   Future<void> addConfigHealthDeletedWorkout(
     String externalId,
     DateTime startedAt,

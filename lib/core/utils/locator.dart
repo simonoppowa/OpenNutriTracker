@@ -750,6 +750,7 @@ Future<void> initLocator({
       locator(),
       locator(),
       locator(),
+      locator(),
     ),
   );
   locator.registerLazySingleton<DeleteUserActivityUsecase>(
@@ -781,10 +782,10 @@ Future<void> initLocator({
     () => GetWeightLogUsecase(locator()),
   );
   locator.registerLazySingleton<AddWeightLogUsecase>(
-    () => AddWeightLogUsecase(locator(), locator()),
+    () => AddWeightLogUsecase(locator(), locator(), healthExport: locator()),
   );
   locator.registerLazySingleton<DeleteWeightLogUsecase>(
-    () => DeleteWeightLogUsecase(locator(), locator()),
+    () => DeleteWeightLogUsecase(locator(), locator(), healthExport: locator()),
   );
   locator.registerLazySingleton<GetWaistLogUsecase>(
     () => GetWaistLogUsecase(locator()),

@@ -20,11 +20,13 @@ class HealthExportRepository {
     required DateTime to,
     required List<ExportedMeal> meals,
     required List<ExportedWater> water,
+    required List<ExportedWeight> weights,
   }) => _healthService.replaceExportedDay(
     from: from,
     to: to,
     meals: meals,
     water: water,
+    weights: weights,
   );
 
   Future<void> clear({required DateTime from, required DateTime to}) =>

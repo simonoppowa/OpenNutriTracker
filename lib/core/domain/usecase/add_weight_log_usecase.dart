@@ -2,7 +2,9 @@ import 'package:logging/logging.dart';
 import 'package:opennutritracker/core/data/repository/user_repository.dart';
 import 'package:opennutritracker/core/data/repository/weight_log_repository.dart';
 import 'package:opennutritracker/core/domain/entity/weight_log_entity.dart';
+import 'package:opennutritracker/core/domain/usecase/export_diary_to_health_usecase.dart';
 import 'package:opennutritracker/core/utils/extensions.dart';
+import 'package:opennutritracker/core/utils/tracked_day_lock.dart';
 
 /// Records a weight reading for a particular day in the historical log.
 ///
@@ -16,8 +18,14 @@ class AddWeightLogUsecase {
 
   final WeightLogRepository _weightLogRepository;
   final UserRepository _userRepository;
+  final ExportDiaryToHealthUsecase? _healthExport;
 
-  AddWeightLogUsecase(this._weightLogRepository, this._userRepository);
+  /// [healthExport] is null only in tests that are not about it.
+  AddWeightLogUsecase(
+    this._weightLogRepository,
+    this._userRepository, {
+    ExportDiaryToHealthUsecase? healthExport,
+  }) : _healthExport = healthExport;
 
   /// Changes only the weight of [day]: a note its entry has stays. For the
   /// places that ask for a weight and don't show the note. [addEntry] replaces
@@ -30,7 +38,9 @@ class AddWeightLogUsecase {
   }
 
   Future<void> addEntry(WeightLogEntity entry) async {
+    final startedOn = ProfileStamp.now();
     await _weightLogRepository.addEntry(entry);
+    await _healthExport?.weightSaved(entry.date, startedOn: startedOn);
 
     final today = DateTime.now().toParsedDay();
     if (entry.date.toParsedDay() == today) {
@@ -50,7 +60,12 @@ class AddWeightLogUsecase {
     DateTime day,
     Future<void> Function() save,
   ) async {
+    final startedOn = ProfileStamp.now();
     final before = await _weightLogRepository.getEntry(day);
+    final putExportBack = await _healthExport?.rememberWeight(
+      day,
+      startedOn: startedOn,
+    );
     try {
       await save();
     } catch (_) {
@@ -68,6 +83,9 @@ class AddWeightLogUsecase {
             ),
           );
         }
+        // A change that failed neither adds a weight to the health export nor
+        // takes one out of it.
+        await putExportBack?.call();
       } catch (error, stackTrace) {
         _log.severe('Putting the weight entry back failed', error, stackTrace);
       }

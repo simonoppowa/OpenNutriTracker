@@ -10,13 +10,16 @@ import 'package:opennutritracker/core/data/data_source/health/health_export_reco
 import 'package:opennutritracker/core/data/data_source/health/health_service.dart';
 import 'package:opennutritracker/core/data/data_source/intake_data_source.dart';
 import 'package:opennutritracker/core/data/data_source/water_intake_data_source.dart';
+import 'package:opennutritracker/core/data/data_source/weight_log_data_source.dart';
 import 'package:opennutritracker/core/data/dbo/config_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/intake_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/water_intake_dbo.dart';
+import 'package:opennutritracker/core/data/dbo/weight_log_dbo.dart';
 import 'package:opennutritracker/core/data/repository/config_repository.dart';
 import 'package:opennutritracker/core/data/repository/health_export_repository.dart';
 import 'package:opennutritracker/core/data/repository/intake_repository.dart';
 import 'package:opennutritracker/core/data/repository/water_intake_repository.dart';
+import 'package:opennutritracker/core/data/repository/weight_log_repository.dart';
 import 'package:opennutritracker/core/domain/entity/intake_entity.dart';
 import 'package:opennutritracker/core/domain/entity/intake_type_entity.dart';
 import 'package:opennutritracker/core/domain/entity/water_intake_entity.dart';
@@ -89,6 +92,7 @@ class _FakeHealthService extends Fake implements HealthService {
     required DateTime to,
     required List<ExportedMeal> meals,
     required List<ExportedWater> water,
+    required List<ExportedWeight> weights,
   }) async {
     if (silentUntil case final answered?) {
       throw HealthStoreSilentException(
@@ -142,7 +146,13 @@ class _FakeHealthService extends Fake implements HealthService {
 
   @override
   Future<void> clearExported({required DateTime from, required DateTime to}) =>
-      replaceExportedDay(from: from, to: to, meals: const [], water: const []);
+      replaceExportedDay(
+        from: from,
+        to: to,
+        meals: const [],
+        water: const [],
+        weights: const [],
+      );
 
   List<DateTime> get heldTimes => [for (final meal in held) meal.time]..sort();
 }
@@ -215,6 +225,7 @@ void main() {
   late Box<ConfigDBO> configBox;
   late Box<IntakeDBO> intakeBox;
   late Box<WaterIntakeDBO> waterBox;
+  late Box<WeightLogDBO> weightBox;
   late ConfigDataSource configDataSource;
   late IntakeRepository intakeRepository;
   late WaterIntakeRepository waterRepository;
@@ -243,6 +254,10 @@ void main() {
       'health_export_water_test',
       bytes: Uint8List(0),
     );
+    weightBox = await Hive.openBox<WeightLogDBO>(
+      'health_export_weight_test',
+      bytes: Uint8List(0),
+    );
     await configBox.clear();
     await intakeBox.clear();
     await waterBox.clear();
@@ -251,6 +266,7 @@ void main() {
       configBox: configBox,
       intakeBox: intakeBox,
       waterIntakeBox: waterBox,
+      weightLogBox: weightBox,
     );
     configDataSource = ConfigDataSource(provider);
     await configDataSource.initializeConfig();
@@ -262,6 +278,7 @@ void main() {
       ConfigRepository(configDataSource),
       intakeRepository,
       waterRepository,
+      WeightLogRepository(WeightLogDataSource(provider)),
       provider,
     );
 
@@ -1347,6 +1364,7 @@ void main() {
           ConfigRepository(configDataSource),
           intakeRepository,
           waterRepository,
+          WeightLogRepository(WeightLogDataSource(provider)),
           provider,
         ).exportNow();
         expect(healthService.heldTimes, [now]);

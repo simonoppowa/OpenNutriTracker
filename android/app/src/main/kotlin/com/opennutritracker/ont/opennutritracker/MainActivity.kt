@@ -168,7 +168,7 @@ class MainActivity : FlutterFragmentActivity() {
                             applicationContext,
                         )
                     }
-                    // Both nutrition-export write grants, for the same reason.
+                    // Every write grant of the export, for the same reason.
                     "hasExportWritePermissions" -> answerFromHealthConnect(result) {
                         HealthConnectWorkoutReader.hasExportWritePermissions(
                             applicationContext,
