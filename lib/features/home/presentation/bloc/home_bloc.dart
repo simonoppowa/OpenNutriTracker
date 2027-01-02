@@ -332,6 +332,7 @@ class HomeBloc extends Bloc<HomeEvent, HomeState> {
       await _publishStreakWidget(
         logicalDay: loadDay,
         offsetMinutes: configData.dayStartOffsetTotalMinutes,
+        restDays: configData.streakRestDays,
         generation: widgetGeneration,
         hidden: !configData.showEnergyAndMacros,
       );
@@ -402,6 +403,7 @@ class HomeBloc extends Bloc<HomeEvent, HomeState> {
   Future<void> _publishStreakWidget({
     required DateTime logicalDay,
     required int offsetMinutes,
+    required bool restDays,
     required int generation,
     required bool hidden,
   }) async {
@@ -414,9 +416,13 @@ class HomeBloc extends Bloc<HomeEvent, HomeState> {
         );
         return;
       }
+      final end = StreakWidgetSnapshot.lastDayNeeded(
+        logicalDay,
+        restDays: restDays,
+      );
       final trackedDays = await _getTrackedDayUsecase?.getTrackedDaysByRange(
         DateTime(2000),
-        DateTime(logicalDay.year, logicalDay.month, logicalDay.day, 23, 59, 59),
+        DateTime(end.year, end.month, end.day, 23, 59, 59),
       );
       if (trackedDays == null) return;
       await _calorieWidgetStore.writeStreak(
@@ -424,6 +430,7 @@ class HomeBloc extends Bloc<HomeEvent, HomeState> {
           trackedDays,
           logicalDay: logicalDay,
           offsetMinutes: offsetMinutes,
+          restDays: restDays,
         ),
         CalorieWidgetLabels.appStrings(),
         generation: generation,

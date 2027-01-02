@@ -165,6 +165,16 @@ class TrackedDayEntity extends Equatable {
   bool get isWithinKcalLimits =>
       _hasExceededMaxKcalDifferenceGoal(calorieGoal, caloriesTracked);
 
+  /// [hasConsumed] without what deleting a day's last entry leaves behind.
+  /// A day without food can be a rest day of the streak (#533). It goes by
+  /// the totals, so a day with nothing but water or black coffee has none.
+  bool get hasLoggedFood => [
+    caloriesTracked,
+    carbsTracked ?? 0,
+    fatTracked ?? 0,
+    proteinTracked ?? 0,
+  ].any((amount) => amount.abs() > _maxKcalResidue);
+
   // Deleting a day's last entry can leave its total just off zero.
   static const _maxKcalResidue = 1e-6;
 

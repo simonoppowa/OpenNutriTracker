@@ -41,6 +41,7 @@ import 'package:opennutritracker/features/home/presentation/bloc/home_bloc.dart'
 import 'package:opennutritracker/features/profile/presentation/bloc/profile_bloc.dart';
 import 'package:opennutritracker/features/settings/presentation/bloc/settings_bloc.dart';
 import 'package:opennutritracker/features/trends/presentation/bloc/trends_bloc.dart';
+import 'package:opennutritracker/features/trends/presentation/trends_calc.dart';
 import 'package:opennutritracker/features/settings/domain/auto_export_service.dart';
 import 'package:opennutritracker/features/settings/presentation/widgets/auto_export_screen.dart';
 import 'package:opennutritracker/features/settings/domain/daily_totals_service.dart';
@@ -609,6 +610,29 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     title: S.of(context).settingsTrendsChartOrderLabel,
                     subtitle: S.of(context).settingsTrendsChartOrderSubtitle,
                     onTap: () => _openTrendsChartOrderScreen(context),
+                  ),
+                  // #533: the streak on Trends and in the Android widget. Off
+                  // again, both count as they did before.
+                  _SettingsSwitchTile(
+                    identifier: 'settings-streak-rest-days',
+                    palette: palette,
+                    icon: Icons.local_fire_department_rounded,
+                    title: S.of(context).settingsStreakRestDaysLabel,
+                    subtitle: S
+                        .of(context)
+                        .settingsStreakRestDaysSubtitle(
+                          streakDaysPerRestDay,
+                          maxSavedRestDays,
+                        ),
+                    value: state.streakRestDays,
+                    onChanged: (bool value) async {
+                      // Stored first: every reload below reads it back.
+                      await _settingsBloc.setStreakRestDays(value);
+                      _settingsBloc.add(LoadSettingsEvent());
+                      // Home writes the widget.
+                      _homeBloc.add(LoadItemsEvent());
+                      _trendsBloc.add(const RefreshTrendsEvent());
+                    },
                   ),
                 ],
               ),

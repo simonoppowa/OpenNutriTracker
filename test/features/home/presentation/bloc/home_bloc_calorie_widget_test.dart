@@ -298,6 +298,7 @@ void main() {
     List<IntakeEntity> lunch = const [],
     List<IntakeEntity> extraMeals = const [],
     Map<String, bool>? nutrientVisibility,
+    bool streakRestDays = false,
   }) async {
     final db = FakeHiveDBProvider(
       configBox: await Hive.openBox<ConfigDBO>(
@@ -317,6 +318,7 @@ void main() {
     if (nutrientVisibility != null) {
       await configs.setConfigNutrientPanelVisibility(nutrientVisibility);
     }
+    if (streakRestDays) await configs.setConfigStreakRestDays(true);
     final configRepository = ConfigRepository(configs);
 
     final bloc = HomeBloc(
@@ -716,6 +718,54 @@ void main() {
       expect(streak.offsetMinutes, 4 * 60);
       expect(streak.days.first, (streak: 2, counted: true));
       expect(trackedDays.end, DateTime(2026, 10, 4, 23, 59, 59));
+    });
+
+    test('uses rest days as the profile has them set, from the next load '
+        'on', () async {
+      // The 11th under a 04:00 boundary, with the 10th missed.
+      DayBoundaryCalc.clock = () => DateTime(2026, 10, 12, 3, 59);
+      final store = _RecordingStore();
+      final trackedDays = _TrackedDays([
+        for (final day in [3, 4, 5, 6, 7, 8, 9, 11])
+          TrackedDayEntity(
+            day: DateTime(2026, 10, day),
+            calorieGoal: 2000,
+            caloriesTracked: 2000,
+          ),
+      ]);
+      final bloc = await home(
+        store,
+        streakRestDays: true,
+        trackedDays: trackedDays,
+      );
+      await load(bloc);
+      // Food logged ahead decides whether its day uses one.
+      expect(trackedDays.end, DateTime(2026, 10, 25, 23, 59, 59));
+      expect(store.streaks.last.days.first, (streak: 8, counted: true));
+
+      await configs.setConfigStreakRestDays(false);
+      await load(bloc);
+      expect(store.streaks.last.days.first, (streak: 1, counted: true));
+    });
+
+    test('stays hidden with rest days on while calories are hidden', () async {
+      final store = _RecordingStore();
+      await load(
+        await home(
+          store,
+          showEnergyAndMacros: false,
+          streakRestDays: true,
+          trackedDays: _TrackedDays([
+            TrackedDayEntity(
+              day: DateTime(2026, 10, 11),
+              calorieGoal: 2000,
+              caloriesTracked: 2000,
+            ),
+          ]),
+        ),
+      );
+      expect(store.streaks.single.hidden, isTrue);
+      expect(store.streaks.single.days, isEmpty);
     });
 
     test('is not written for a profile that is no longer active', () async {

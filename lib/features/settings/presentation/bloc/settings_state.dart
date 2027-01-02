@@ -64,6 +64,9 @@ class SettingsLoadedState extends SettingsState {
   /// #1304: whether the active profile's custom trackers are shown.
   final bool customTrackersEnabled;
 
+  /// #533: whether the active profile's streak uses rest days.
+  final bool streakRestDays;
+
   /// #1311: the equation the calorie goal is calculated with.
   final EnergyEquationEntity energyEquation;
 
@@ -98,6 +101,7 @@ class SettingsLoadedState extends SettingsState {
     this.healthWorkoutKcalMultiplier,
     this.defaultToRawFoodUnits = false,
     this.customTrackersEnabled = false,
+    this.streakRestDays = false,
     this.energyEquation = EnergyEquationEntity.defaultEquation,
   });
 
@@ -133,6 +137,7 @@ class SettingsLoadedState extends SettingsState {
         healthWorkoutKcalMultiplier,
         defaultToRawFoodUnits,
         customTrackersEnabled,
+        streakRestDays,
         energyEquation,
       ];
 }

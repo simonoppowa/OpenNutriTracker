@@ -24,6 +24,7 @@ class TrendsLoaded extends TrendsState {
   // Every tracked day before the window, for the streak card only: a streak
   // does not end where the picked range starts.
   final List<TrackedDayEntity> daysBeforeWindow;
+  final bool streakRestDays; // #533: the profile's setting
   // #1287: the full history; empty hides the card.
   final List<BodyFatLogEntity> bodyFat;
   final BodyWeightUnit bodyWeightUnit;
@@ -51,6 +52,7 @@ class TrendsLoaded extends TrendsState {
     required this.priorWeek,
     required this.weight,
     this.daysBeforeWindow = const [],
+    this.streakRestDays = false,
     this.bodyFat = const [],
     required this.bodyWeightUnit,
     required this.targetWeightKg,
@@ -88,6 +90,7 @@ class TrendsLoaded extends TrendsState {
         priorWeek,
         weight,
         daysBeforeWindow,
+        streakRestDays,
         bodyFat,
         bodyWeightUnit,
         targetWeightKg,

@@ -26,6 +26,9 @@ class DayRatingInfoButton extends StatelessWidget {
   /// Adds where to look up other days. For places that show no single day.
   final bool pointsToDiary;
 
+  /// How rest days work, for the streak of a profile that uses them (#533).
+  final String? restDaysNote;
+
   const DayRatingInfoButton({
     super.key,
     required this.identifier,
@@ -34,6 +37,7 @@ class DayRatingInfoButton extends StatelessWidget {
     required this.date,
     required this.today,
     this.pointsToDiary = false,
+    this.restDaysNote,
   });
 
   @override
@@ -99,6 +103,7 @@ class _DayRatingInfoDialog extends StatelessWidget {
               ),
             ),
             gap,
+            if (info.restDaysNote case final note?) ...[Text(note), gap],
             // The calendar's own dot colours: the first one follows the
             // accent the user picked, so naming a colour could be wrong.
             _legend(scheme.primary, s.dayRatingDotCounts),

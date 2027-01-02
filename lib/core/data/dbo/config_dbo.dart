@@ -374,6 +374,13 @@ class ConfigDBO extends HiveObject {
   @HiveField(79)
   int? energyUnitIndex;
 
+  // #533: whether the streak uses rest days. Per profile
+  // (`ConfigDataSource._readMerged`), as the days it is counted from are.
+  // Null means off. Nothing else about rest days is stored: they follow from
+  // the tracked days. Field 88 because open changes claim the ones up to it.
+  @HiveField(88)
+  bool? streakRestDays;
+
   ConfigDBO(
     this.hasAcceptedDisclaimer,
     this.hasAcceptedPolicy,
@@ -440,6 +447,7 @@ class ConfigDBO extends HiveObject {
     this.healthLastExportAt,
     this.healthExportedDays,
     this.energyUnitIndex,
+    this.streakRestDays,
   });
 
   factory ConfigDBO.empty() =>

@@ -190,6 +190,10 @@ class AddConfigUsecase {
     await _configRepository.setIsDemoData(isDemoData);
   }
 
+  Future<void> setConfigStreakRestDays(bool enabled) async {
+    await _configRepository.setConfigStreakRestDays(enabled);
+  }
+
   Future<void> setConfigCustomTrackersEnabled(bool enabled) async {
     await _configRepository.setConfigCustomTrackersEnabled(enabled);
   }
