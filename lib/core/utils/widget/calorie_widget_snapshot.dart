@@ -212,6 +212,10 @@ class CalorieWidgetSnapshot {
   /// widget. Does not depend on [hasData].
   final List<CalorieWidgetNutrient> nutrients;
 
+  /// False while activity tracking is off in Settings, which takes the
+  /// activity button off the Android widget (#832).
+  final bool showsActivityTracking;
+
   const CalorieWidgetSnapshot({
     required this.hasData,
     required this.dayId,
@@ -222,6 +226,7 @@ class CalorieWidgetSnapshot {
     this.figuresHidden = false,
     this.water,
     this.nutrients = const [],
+    this.showsActivityTracking = true,
   });
 
   /// Builds the snapshot Home should publish.
@@ -242,6 +247,7 @@ class CalorieWidgetSnapshot {
     bool figuresHidden = false,
     CalorieWidgetWater? water,
     List<CalorieWidgetNutrient> nutrients = const [],
+    bool showsActivityTracking = true,
     DateTime? logicalDay,
     DateTime? now,
   }) {
@@ -265,6 +271,7 @@ class CalorieWidgetSnapshot {
       figuresHidden: figuresHidden,
       water: water != null && water.goalMl > 0 ? water : null,
       nutrients: nutrients,
+      showsActivityTracking: showsActivityTracking,
     );
   }
 
@@ -302,6 +309,8 @@ class CalorieWidgetSnapshot {
     if (water != null) 'water': water!.toJson(),
     if (nutrients.isNotEmpty)
       'nutrients': [for (final nutrient in nutrients) nutrient.toJson()],
+    // Only when off: a snapshot of an older version has no such key.
+    if (!showsActivityTracking) 'activityTracking': false,
   };
 
   /// The value stored under [storageKey]: this snapshot with the figure

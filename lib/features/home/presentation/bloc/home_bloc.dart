@@ -356,13 +356,15 @@ class HomeBloc extends Bloc<HomeEvent, HomeState> {
         logicalDay: loadDay,
         generation: widgetGeneration,
         figuresHidden: !configData.showEnergyAndMacros,
+        // Cut, not rounded, like the dashboard's figures, so that the two
+        // never show a different gram.
         macros: CalorieWidgetMacros(
-          proteinIntakeG: totalProteinsIntake.round(),
-          proteinGoalG: totalProteinsGoal.round(),
-          carbsIntakeG: totalCarbsIntake.round(),
-          carbsGoalG: totalCarbsGoal.round(),
-          fatsIntakeG: totalFatsIntake.round(),
-          fatsGoalG: totalFatsGoal.round(),
+          proteinIntakeG: totalProteinsIntake.toInt(),
+          proteinGoalG: totalProteinsGoal.toInt(),
+          carbsIntakeG: totalCarbsIntake.toInt(),
+          carbsGoalG: totalCarbsGoal.toInt(),
+          fatsIntakeG: totalFatsIntake.toInt(),
+          fatsGoalG: totalFatsGoal.toInt(),
         ),
         water: CalorieWidgetWater(intakeMl: totalWaterMl, goalMl: waterGoalMl),
         nutrients: await _widgetNutrients(
@@ -377,6 +379,7 @@ class HomeBloc extends Bloc<HomeEvent, HomeState> {
           user: user,
           day: loadDay,
         ),
+        showsActivityTracking: showActivityTracking,
       );
     }
 
@@ -510,6 +513,7 @@ class HomeBloc extends Bloc<HomeEvent, HomeState> {
     required DateTime logicalDay,
     required int generation,
     required bool figuresHidden,
+    required bool showsActivityTracking,
     CalorieWidgetMacros? macros,
     CalorieWidgetWater? water,
     List<CalorieWidgetNutrient> nutrients = const [],
@@ -523,6 +527,7 @@ class HomeBloc extends Bloc<HomeEvent, HomeState> {
       figuresHidden: figuresHidden,
       water: water,
       nutrients: nutrients,
+      showsActivityTracking: showsActivityTracking,
     );
     try {
       await _calorieWidgetStore.write(

@@ -2,6 +2,7 @@
 <!-- The macro rows beside the wide body's ring, shared by calorie_widget
      and calorie_widget_compact. -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/calorie_widget_macros_wide"
     android:layout_width="0dp"
     android:layout_height="wrap_content"
     android:layout_marginStart="8dp"
@@ -9,7 +10,6 @@
     android:orientation="vertical">
 
     <LinearLayout
-        android:id="@+id/calorie_widget_row_protein"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:gravity="end"
@@ -24,6 +24,7 @@
             android:layout_weight="1"
             android:maxLines="1"
             android:ellipsize="end"
+            android:textAlignment="viewStart"
             android:textColor="@color/calorie_widget_protein"
             android:textSize="13sp"
             android:textStyle="bold" />
@@ -32,6 +33,7 @@
             android:id="@+id/calorie_widget_protein_value"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
+            android:layout_marginStart="4dp"
             android:layout_marginEnd="6dp"
             android:textColor="@color/calorie_widget_text"
             android:textSize="13sp" />
@@ -47,7 +49,6 @@
     </LinearLayout>
 
     <LinearLayout
-        android:id="@+id/calorie_widget_row_carbs"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_marginTop="8dp"
@@ -63,6 +64,7 @@
             android:layout_weight="1"
             android:maxLines="1"
             android:ellipsize="end"
+            android:textAlignment="viewStart"
             android:textColor="@color/calorie_widget_carbs"
             android:textSize="13sp"
             android:textStyle="bold" />
@@ -71,6 +73,7 @@
             android:id="@+id/calorie_widget_carbs_value"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
+            android:layout_marginStart="4dp"
             android:layout_marginEnd="6dp"
             android:textColor="@color/calorie_widget_text"
             android:textSize="13sp" />
@@ -86,7 +89,6 @@
     </LinearLayout>
 
     <LinearLayout
-        android:id="@+id/calorie_widget_row_fat"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_marginTop="8dp"
@@ -102,6 +104,7 @@
             android:layout_weight="1"
             android:maxLines="1"
             android:ellipsize="end"
+            android:textAlignment="viewStart"
             android:textColor="@color/calorie_widget_fat"
             android:textSize="13sp"
             android:textStyle="bold" />
@@ -110,6 +113,7 @@
             android:id="@+id/calorie_widget_fat_value"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
+            android:layout_marginStart="4dp"
             android:layout_marginEnd="6dp"
             android:textColor="@color/calorie_widget_text"
             android:textSize="13sp" />

@@ -1,10 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- The calorie widget. The provider shows exactly one body for the
      width it is given: the wide body (ring beside the macro rows) or the
-     narrow one (ring alone); everything starts wide so the launcher
-     preview shows the full widget. Below the height this layout needs,
-     the provider uses calorie_widget_compact instead, which has the same
-     views. -->
+     narrow one (ring above the macro rows); everything starts wide so the
+     launcher preview shows the full widget. Below the height this layout
+     needs, the provider uses calorie_widget_compact instead, which has the
+     same views except for the buttons and what the narrow body only shows
+     when it is higher: the macro rows and the goal inside the ring. -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/calorie_widget_root"
     android:layout_width="match_parent"
@@ -28,7 +29,7 @@
         android:layout_width="match_parent"
         android:layout_height="0dp"
         android:layout_weight="1"
-        android:gravity="center_vertical"
+        android:gravity="center"
         android:orientation="horizontal">
 
         <FrameLayout
@@ -84,7 +85,8 @@
         <include layout="@layout/calorie_widget_macros" />
     </LinearLayout>
 
-    <!-- Narrow body: the ring alone. -->
+    <!-- Narrow body: the ring, and the macro rows under it where the
+         widget is high enough. -->
     <LinearLayout
         android:id="@+id/calorie_widget_body_narrow"
         android:layout_width="match_parent"
@@ -129,6 +131,17 @@
                     android:gravity="center"
                     android:textColor="@color/calorie_widget_text_secondary"
                     android:textSize="10sp" />
+
+                <!-- The goal caption below, while the macros need its line. -->
+                <TextView
+                    android:id="@+id/calorie_widget_goal_narrow"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:gravity="center"
+                    android:maxLines="1"
+                    android:textColor="@color/calorie_widget_text_secondary"
+                    android:textSize="10sp"
+                    android:visibility="gone" />
             </LinearLayout>
         </FrameLayout>
 
@@ -140,6 +153,8 @@
             android:gravity="center"
             android:textColor="@color/calorie_widget_text_secondary"
             android:textSize="12sp" />
+
+        <include layout="@layout/calorie_widget_macros_narrow" />
     </LinearLayout>
 
     <include layout="@layout/calorie_widget_placeholder" />

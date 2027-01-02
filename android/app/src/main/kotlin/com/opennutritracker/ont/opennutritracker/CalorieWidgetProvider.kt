@@ -53,6 +53,7 @@ class CalorieWidgetProvider : AppWidgetProvider() {
 private class WidgetView private constructor(
     private val snapshot: JSONObject?,
     private val labels: JSONObject,
+    private val macros: WidgetMacros?,
 ) {
     private val consumedKcal: Int = snapshot?.optInt("consumed", 0) ?: 0
     private val goalKcal: Int = snapshot?.optInt("goal", 0) ?: 0
@@ -86,13 +87,11 @@ private class WidgetView private constructor(
         return if (value.isEmpty()) fallback else value
     }
 
-    /** API 31+ hands the launcher one layout per size class and lets it
-     * pick for each size it shows the widget at, portrait and landscape.
-     * Before that, one layout per orientation: a portrait widget has the
-     * minimum width and the maximum height, a landscape one the maximum
-     * width and the minimum height, 109dp for two rows on the Pixel
-     * launcher. An option a launcher leaves out reads as 0, which the
-     * compact narrow layout covers. */
+    /** API 31+ hands the launcher one layout for each size it says it shows
+     * the widget at. A launcher that does not say gets one per size class
+     * and picks. Before API 31, one layout per orientation; an option a
+     * launcher leaves out reads as 0, which the compact narrow layout
+     * covers. */
     fun render(
         context: Context,
         manager: AppWidgetManager,
@@ -101,45 +100,73 @@ private class WidgetView private constructor(
     ) {
         val fontScale = context.resources.configuration.fontScale
         val views = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            val steps = reportedSizes(options).ifEmpty {
+                sizeSteps(fontScale).map { (widthDp, heightDp) ->
+                    SizeF(widthDp.toFloat(), heightDp)
+                }
+            }
             RemoteViews(
-                sizeSteps(fontScale).associate { (widthDp, heightDp) ->
-                    SizeF(widthDp.toFloat(), heightDp) to
-                        build(context, widthDp, heightDp, fontScale)
-                },
+                steps.associateWith { build(context, it.width.toInt(), it.height, fontScale) },
             )
         } else {
-            fun viewsFor(width: String, height: String) = build(
-                context,
-                options.getInt(width, 0),
-                options.getInt(height, 0).toFloat(),
-                fontScale,
-            )
-            val landscape = viewsFor(
-                AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH,
-                AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT,
-            )
-            val portrait = viewsFor(
-                AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH,
-                AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT,
-            )
+            val (landscape, portrait) = orientationSizes(options).map {
+                build(context, it.width.toInt(), it.height, fontScale)
+            }
             RemoteViews(landscape, portrait)
         }
         manager.updateAppWidget(appWidgetId, views)
     }
 
-    /** The width and height in dp from which on the widget looks different:
-     * another layout, or one more button (#832). A launcher takes the closest
-     * one that fits, so the wide layout also needs a step at the height where
-     * the narrow one gets its buttons. Without it, a widget a little too low
-     * for the wide layout's buttons would lose its macro rows to the narrow
-     * layout with buttons. RemoteViews takes 16 sizes at most. */
+    /** The sizes in dp the launcher shows the widget at: portrait and
+     * landscape, and those of the other screen of a foldable. One made
+     * before API 31 only has the options those are read from. Empty when it
+     * passes neither. RemoteViews takes 16 sizes at most. */
+    @Suppress("DEPRECATION")
+    private fun reportedSizes(options: Bundle): List<SizeF> =
+        options.getParcelableArrayList<SizeF>(AppWidgetManager.OPTION_APPWIDGET_SIZES)
+            .orEmpty()
+            .ifEmpty { orientationSizes(options) }
+            .filter { it.width > 0 && it.height > 0 }
+            .distinct()
+            .take(16)
+
+    /** The landscape and the portrait size: a portrait widget has the
+     * minimum width and the maximum height, a landscape one the maximum
+     * width and the minimum height, 109dp for two rows on the Pixel
+     * launcher. */
+    private fun orientationSizes(options: Bundle): List<SizeF> {
+        fun size(width: String, height: String) =
+            SizeF(options.getInt(width, 0).toFloat(), options.getInt(height, 0).toFloat())
+        return listOf(
+            size(
+                AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH,
+                AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT,
+            ),
+            size(
+                AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH,
+                AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT,
+            ),
+        )
+    }
+
+    /** The width and height in dp from which on the widget gets another
+     * layout or one more button (#832), for a launcher that passes no size.
+     * There are none for the macros under the narrow body's ring, which such
+     * a launcher does not show. It takes the closest one that fits, so the
+     * wide layout also needs a step at the height where the narrow one gets
+     * its buttons. Without it, a widget a little too low for the wide
+     * layout's buttons would lose its macro rows to the narrow layout with
+     * buttons. RemoteViews takes 16 sizes at most. */
     private fun sizeSteps(fontScale: Float): List<Pair<Int, Float>> {
         val layouts = WidgetSize.entries.map { it.minWidthDp to it.minHeightDp(fontScale) }
         if (snapshot == null) return layouts
         val narrowRowDp = WidgetSize.NARROW.minHeightDp(fontScale) + QuickAction.ROW_DP
         val wideRowDp = WidgetSize.WIDE.minHeightDp(fontScale) + QuickAction.ROW_DP
         return layouts +
-            QuickAction.entries.map { it.minWidthDp to narrowRowDp } +
+            QuickAction.entries.map {
+                // A button that needs the wide layout's width needs its height.
+                it.minWidthDp to if (it.minWidthDp < WIDE_MIN_DP) narrowRowDp else wideRowDp
+            } +
             listOf(WIDE_MIN_DP to narrowRowDp, WIDE_MIN_DP to wideRowDp)
     }
 
@@ -163,7 +190,7 @@ private class WidgetView private constructor(
         )
 
         if (isCurrent) {
-            showContent(views, size)
+            showContent(context, views, size, widthDp, heightDp, fontScale)
         } else {
             showPlaceholder(views)
         }
@@ -180,6 +207,8 @@ private class WidgetView private constructor(
                 // The placeholder is lower than either body.
                 contentDp = (if (isCurrent) size else WidgetSize.NARROW)
                     .minHeightDp(fontScale),
+                // Only stored while it is off.
+                activityTracking = snapshot?.optBoolean("activityTracking", true) ?: true,
             )
         }
         return views
@@ -254,8 +283,12 @@ private class WidgetView private constructor(
     }
 
     private fun showContent(
+        context: Context,
         views: RemoteViews,
         size: WidgetSize,
+        widthDp: Int,
+        heightDp: Float,
+        fontScale: Float,
     ) {
         val wide = size.wide
         val title = label("title", FALLBACK_TITLE)
@@ -283,78 +316,92 @@ private class WidgetView private constructor(
 
         // "of 2000" travels beside the figures, so it always describes
         // what is on screen, in the app's language.
+        val goal = figureLabel("goal", "/ $goalKcal").orEmpty()
         val goalId = if (wide) R.id.calorie_widget_goal_wide else R.id.calorie_widget_goal_caption
-        views.setTextViewText(goalId, figureLabel("goal", "/ $goalKcal"))
+        views.setTextViewText(goalId, goal)
+
+        val shownMacros = if (wide) {
+            showMacrosBesideRing(views, size, widthDp, heightDp, fontScale)
+        } else {
+            showMacrosUnderRing(context, views, size, goal, widthDp, heightDp, fontScale)
+        }
 
         // Replaces the placeholder's "Open the app": a launcher may reapply
         // these views to the hierarchy that showed the placeholder.
+        val calories = figureLabel("accessibility", "$consumedKcal / $goalKcal $unit").orEmpty()
         views.setContentDescription(
             R.id.calorie_widget_root,
-            figureLabel("accessibility", "$consumedKcal / $goalKcal $unit"),
-        )
-
-        val macros = snapshot?.optJSONObject("macros")
-        val gram = label("gram", FALLBACK_GRAM)
-        showMacroRow(
-            views,
-            rowId = R.id.calorie_widget_row_protein,
-            nameId = R.id.calorie_widget_protein_name,
-            valueId = R.id.calorie_widget_protein_value,
-            percentId = R.id.calorie_widget_protein_pct,
-            name = label("protein", FALLBACK_PROTEIN),
-            intakeG = macros?.optJSONObject("protein")?.optInt("g", 0) ?: 0,
-            goalG = macros?.optJSONObject("protein")?.optInt("goalG", 0) ?: 0,
-            gram = gram,
-        )
-        showMacroRow(
-            views,
-            rowId = R.id.calorie_widget_row_carbs,
-            nameId = R.id.calorie_widget_carbs_name,
-            valueId = R.id.calorie_widget_carbs_value,
-            percentId = R.id.calorie_widget_carbs_pct,
-            name = label("carbs", FALLBACK_CARBS),
-            intakeG = macros?.optJSONObject("carbs")?.optInt("g", 0) ?: 0,
-            goalG = macros?.optJSONObject("carbs")?.optInt("goalG", 0) ?: 0,
-            gram = gram,
-        )
-        showMacroRow(
-            views,
-            rowId = R.id.calorie_widget_row_fat,
-            nameId = R.id.calorie_widget_fat_name,
-            valueId = R.id.calorie_widget_fat_value,
-            percentId = R.id.calorie_widget_fat_pct,
-            name = label("fat", FALLBACK_FAT),
-            intakeG = macros?.optJSONObject("fat")?.optInt("g", 0) ?: 0,
-            goalG = macros?.optJSONObject("fat")?.optInt("goalG", 0) ?: 0,
-            gram = gram,
+            shownMacros?.spokenAfter(calories) ?: calories,
         )
     }
 
-    private fun showMacroRow(
+    /** Returns the macros if they fit beside the ring, and hides the rows
+     * otherwise. */
+    private fun showMacrosBesideRing(
         views: RemoteViews,
-        rowId: Int,
-        nameId: Int,
-        valueId: Int,
-        percentId: Int,
-        name: String,
-        intakeG: Int,
-        goalG: Int,
-        gram: String,
-    ) {
-        views.setViewVisibility(rowId, View.VISIBLE)
-        // The name's color stays the layout's, which the launcher reads again
-        // when dark mode changes; one set here would keep the old mode's.
-        views.setTextViewText(nameId, name)
-        // A macro goal of zero means the figure is not known yet, and
-        // nothing about it is shown rather than an unreachable split.
-        if (goalG > 0) {
-            val percent = (intakeG.toDouble() / goalG * 100).toInt()
-            views.setTextViewText(valueId, "$intakeG $gram")
-            views.setTextViewText(percentId, "$percent%")
-        } else {
-            views.setTextViewText(valueId, "")
-            views.setTextViewText(percentId, "")
+        size: WidgetSize,
+        widthDp: Int,
+        heightDp: Float,
+        fontScale: Float,
+    ): WidgetMacros? {
+        if (macros == null) {
+            WidgetMacros.hideWide(views)
+            return null
         }
+        val ring = if (size.compact) COMPACT_RING_DP else RING_DP
+        val body = when {
+            size.compact -> heightDp
+            QuickAction.fitsHeight(heightDp, size.minHeightDp(fontScale)) ->
+                heightDp - TITLE_DP * fontScale - TITLE_BOTTOM_DP - QuickAction.ROW_DP
+            else -> heightDp - TITLE_DP * fontScale - TITLE_BOTTOM_DP
+        }
+        val shows = macros.showWide(
+            views,
+            widthDp = (widthDp - WidgetMacros.WIDGET_PADDING_DP - ring - RING_END_DP).toFloat(),
+            heightDp = body - WidgetMacros.WIDGET_PADDING_DP,
+            fontScale = fontScale,
+        )
+        return macros.takeIf { shows }
+    }
+
+    /** Shows the macros under the narrow body's ring if the widget is high
+     * enough for them and the buttons, which it had first. The goal caption
+     * moves into the ring, as in the wide body, when its line is what is
+     * missing: a widget of two rows is 209dp high on the Pixel launcher. */
+    private fun showMacrosUnderRing(
+        context: Context,
+        views: RemoteViews,
+        size: WidgetSize,
+        goal: String,
+        widthDp: Int,
+        heightDp: Float,
+        fontScale: Float,
+    ): WidgetMacros? {
+        val fitting = macros?.takeIf { !size.compact && it.fitNarrow(widthDp, fontScale) }
+        val withoutCaptionDp = WidgetMacros.WIDGET_PADDING_DP + NARROW_RING_DP +
+            QuickAction.ROW_DP + (fitting?.narrowHeightDp ?: 0f)
+        val withCaptionDp = withoutCaptionDp + CAPTION_TOP_DP +
+            WidgetMacros.textHeightDp(context, goal, CAPTION_SP)
+        fun fitsInRing(text: String) =
+            WidgetMacros.textWidthDp(context, text, GOAL_IN_RING_SP) <= GOAL_IN_RING_DP
+        val goalInRing = listOf(goal, "/ $goalKcal").firstOrNull(::fitsInRing)
+
+        val showsCaption = heightDp >= withCaptionDp
+        val shown = fitting?.takeIf {
+            showsCaption || heightDp >= withoutCaptionDp && goalInRing != null
+        }
+        val showsGoalInRing = shown != null && !showsCaption
+        views.setViewVisibility(
+            R.id.calorie_widget_goal_caption,
+            if (showsGoalInRing) View.GONE else View.VISIBLE,
+        )
+        views.setViewVisibility(
+            R.id.calorie_widget_goal_narrow,
+            if (showsGoalInRing) View.VISIBLE else View.GONE,
+        )
+        views.setTextViewText(R.id.calorie_widget_goal_narrow, goalInRing.orEmpty())
+        if (shown != null) shown.showNarrow(views) else WidgetMacros.hideNarrow(views)
+        return shown
     }
 
     companion object {
@@ -362,12 +409,28 @@ private class WidgetView private constructor(
         private const val DAY_END_REQUEST = 1
         private const val DAY_END_WINDOW_MS = 60_000L
 
+        /** Sizes in calorie_widget and calorie_widget_compact: the wide
+         * body's ring and the margin after it, and the title's line with
+         * its margin. */
+        private const val RING_DP = 104
+        private const val COMPACT_RING_DP = 82
+        private const val RING_END_DP = 8
+        private const val TITLE_DP = 21.5f
+        private const val TITLE_BOTTOM_DP = 4
+
+        /** The narrow body in calorie_widget: its ring, and the goal caption
+         * with its margin. */
+        private const val NARROW_RING_DP = 88
+        private const val CAPTION_TOP_DP = 4
+        private const val CAPTION_SP = 12f
+
+        /** The goal inside the narrow body's ring: its text size, and the
+         * width the hole has at that line. */
+        private const val GOAL_IN_RING_SP = 10f
+        private const val GOAL_IN_RING_DP = 40f
+
         private const val FALLBACK_TITLE = "Calories"
         private const val FALLBACK_UNIT = "kcal"
-        private const val FALLBACK_GRAM = "g"
-        private const val FALLBACK_PROTEIN = "protein"
-        private const val FALLBACK_CARBS = "carbs"
-        private const val FALLBACK_FAT = "fat"
         private const val FALLBACK_HINT = "Open the app"
 
         /** The plugin's shared-preferences file is shared by both keys;
@@ -382,7 +445,7 @@ private class WidgetView private constructor(
         private fun read(context: Context): WidgetView {
             val labels = readJson(context, LABELS_KEY) ?: JSONObject()
             val snapshot = readJson(context, SNAPSHOT_KEY)
-            return WidgetView(snapshot, labels)
+            return WidgetView(snapshot, labels, WidgetMacros.of(context, snapshot, labels))
         }
 
         fun refreshAll(
@@ -459,6 +522,6 @@ private enum class WidgetSize(
 /** Below this width in dp, the granted cell span only fits the
  * ring; above it, the macro rows sit beside it. The 24dp padding,
  * the 104dp ring and its 8dp margin leave the rows 124dp here:
- * enough for a name, "123 g" and the 44dp percentage, where 168
- * left them 32dp. */
+ * enough for a name and "50/125 g", where 168 left them 32dp. The
+ * percentage needs more. */
 private const val WIDE_MIN_DP = 260

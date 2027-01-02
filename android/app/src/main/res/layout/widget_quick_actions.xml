@@ -29,4 +29,9 @@
         android:id="@+id/widget_quick_action_weight"
         style="@style/WidgetQuickAction"
         android:src="@drawable/widget_action_weight" />
+
+    <ImageButton
+        android:id="@+id/widget_quick_action_activity"
+        style="@style/WidgetQuickAction"
+        android:src="@drawable/widget_action_activity" />
 </LinearLayout>

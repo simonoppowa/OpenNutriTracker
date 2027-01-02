@@ -43,6 +43,7 @@ void main() {
       'actionFood': 'Add food',
       'actionWater': 'Log water intake',
       'actionWeight': 'Weight',
+      'actionActivity': 'Activity',
       // The one-row widget: water name, its unit, and the gallery text.
       'water': 'Water',
       'milliliter': 'ml',

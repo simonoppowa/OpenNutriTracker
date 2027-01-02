@@ -7,6 +7,7 @@ import 'package:opennutritracker/core/utils/meal_type_suggester.dart';
 import 'package:opennutritracker/core/utils/navigation_options.dart';
 import 'package:opennutritracker/core/utils/quick_action/quick_action.dart';
 import 'package:opennutritracker/core/utils/quick_action/quick_action_base_route.dart';
+import 'package:opennutritracker/features/add_activity/presentation/add_activity_screen.dart';
 import 'package:opennutritracker/features/add_meal/presentation/add_meal_screen.dart';
 import 'package:opennutritracker/features/add_meal/presentation/add_meal_type.dart';
 import 'package:opennutritracker/features/home/presentation/widgets/log_water_dialog.dart';
@@ -36,6 +37,8 @@ class QuickActionOpener {
           await _openWater(context);
         case QuickAction.weight:
           await _openWeight(context);
+        case QuickAction.activity:
+          await _openActivity(context);
       }
     } finally {
       _opening = false;
@@ -72,25 +75,50 @@ class QuickActionOpener {
       _ => false,
     };
 
-    if (isForNow(_topRoute(navigator)) || !_leaveScanner(navigator)) return;
+    _pushUnlessShown(
+      navigator,
+      scan ? NavigationOptions.scannerRoute : NavigationOptions.addMealRoute,
+      scan
+          ? ScannerScreenArguments(now, meal)
+          : AddMealScreenArguments(
+              AddMealExtension.fromIntakeTypeEntity(meal),
+              now,
+            ),
+      isShown: isForNow,
+    );
+  }
+
+  Future<void> _openActivity(BuildContext context) async {
+    final config = await locator<GetConfigUsecase>().getConfig();
+    // Switched off in Settings since the widget was drawn: what is logged
+    // now would show up nowhere.
+    if (!context.mounted || !config.showActivityTracking) return;
+    final now = DateTime.now();
+    _pushUnlessShown(
+      Navigator.of(context),
+      NavigationOptions.addActivityRoute,
+      AddActivityScreenArguments(day: now),
+      isShown: (route) => switch (route.settings.arguments) {
+        AddActivityScreenArguments(:final day) => DateUtils.isSameDay(day, now),
+        _ => false,
+      },
+    );
+  }
+
+  /// Opens [routeName] on top, unless the uppermost screen [isShown] already
+  /// or a scanner there has to stay.
+  static void _pushUnlessShown(
+    NavigatorState navigator,
+    String routeName,
+    Object arguments, {
+    required RoutePredicate isShown,
+  }) {
+    if (isShown(_topRoute(navigator)) || !_leaveScanner(navigator)) return;
     final top = _topRoute(navigator);
-    if (isForNow(top)) return;
+    if (isShown(top)) return;
 
     if (!top.isFirst) navigator.push(QuickActionBaseRoute());
-    if (scan) {
-      navigator.pushNamed(
-        NavigationOptions.scannerRoute,
-        arguments: ScannerScreenArguments(now, meal),
-      );
-    } else {
-      navigator.pushNamed(
-        NavigationOptions.addMealRoute,
-        arguments: AddMealScreenArguments(
-          AddMealExtension.fromIntakeTypeEntity(meal),
-          now,
-        ),
-      );
-    }
+    navigator.pushNamed(routeName, arguments: arguments);
   }
 
   Future<void> _openWater(BuildContext context) async {

@@ -478,7 +478,7 @@ void main() {
           carbsIntakeG: 0,
           carbsGoalG: 300,
           fatsIntakeG: 0,
-          fatsGoalG: 67,
+          fatsGoalG: 66,
         ),
       );
       // 750 ml drunk; the goal is the fixture user's own water goal.
@@ -633,6 +633,37 @@ void main() {
       expect(store.written, isEmpty);
     });
   });
+
+  test('the calorie widget gets the macro goals the dashboard shows, which '
+      'cuts the decimals off (#832)', () async {
+    final store = _RecordingStore();
+
+    await load(
+      await home(
+        store,
+        macroGoals: _MacroGoal(carbs: 91.7, fats: 66.6, proteins: 75.5),
+      ),
+    );
+
+    final macros = store.written.single.macros!;
+    expect(
+      [macros.carbsGoalG, macros.fatsGoalG, macros.proteinGoalG],
+      [91, 66, 75],
+    );
+  });
+
+  for (final tracking in [true, false]) {
+    test('the calorie widget learns that activity tracking is '
+        '${tracking ? 'on' : 'off'} (#832)', () async {
+      final store = _RecordingStore();
+      final bloc = await home(store);
+      await configs.setConfigShowActivityTracking(tracking);
+
+      await load(bloc);
+
+      expect(store.written.single.showsActivityTracking, tracking);
+    });
+  }
 
   test('a load that read its figures before the widget was cleared does '
       'not write them back', () async {

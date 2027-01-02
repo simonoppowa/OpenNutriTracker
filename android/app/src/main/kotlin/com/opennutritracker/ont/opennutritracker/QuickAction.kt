@@ -24,7 +24,8 @@ enum class QuickAction(
     SCAN("scan", R.id.widget_quick_action_scan, "actionScan", "Scan barcode"),
     FOOD("food", R.id.widget_quick_action_food, "actionFood", "Add food"),
     WATER("water", R.id.widget_quick_action_water, "actionWater", "Log water intake"),
-    WEIGHT("weight", R.id.widget_quick_action_weight, "actionWeight", "Weight");
+    WEIGHT("weight", R.id.widget_quick_action_weight, "actionWeight", "Weight"),
+    ACTIVITY("activity", R.id.widget_quick_action_activity, "actionActivity", "Activity");
 
     /** The id is the intent's action, which is also what tells the pending
      * intents of two buttons apart; extras would not. */
@@ -50,11 +51,17 @@ enum class QuickAction(
         /** Null for anything that is not an action, damaged or missing. */
         fun of(id: String?): QuickAction? = entries.firstOrNull { it.id == id }
 
+        /** Whether the row fits into [heightDp] under content of [contentDp]. */
+        fun fitsHeight(heightDp: Float, contentDp: Float): Boolean =
+            heightDp >= contentDp + ROW_DP
+
         /**
          * Shows as many buttons as fit into [widthDp], or none when the row
          * does not fit into [heightDp] under content of [contentDp], so that
          * the buttons never take room from the figures. An unknown size is
-         * passed as 0 and shows none.
+         * passed as 0 and shows none. [ACTIVITY] is only offered while
+         * [activityTracking] is on in Settings; as the last button, it
+         * leaves no gap.
          */
         fun showRow(
             context: Context,
@@ -63,10 +70,12 @@ enum class QuickAction(
             widthDp: Int,
             heightDp: Float,
             contentDp: Float,
+            activityTracking: Boolean,
         ) {
+            val offered = if (activityTracking) entries.size else ACTIVITY.ordinal
             val fitting = when {
-                heightDp < contentDp + ROW_DP -> 0
-                else -> ((widthDp - PADDING_DP) / BUTTON_DP).coerceIn(0, entries.size)
+                !fitsHeight(heightDp, contentDp) -> 0
+                else -> ((widthDp - PADDING_DP) / BUTTON_DP).coerceIn(0, offered)
             }
             views.setViewVisibility(
                 R.id.widget_quick_actions,

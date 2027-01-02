@@ -327,6 +327,46 @@ void main() {
     );
   });
 
+  for (final hidden in [false, true]) {
+    test('activity tracking being off travels beside the macros and water, '
+        'and a relabel keeps it${hidden ? ', while figures are hidden' : ''} '
+        '(#832)', () async {
+      final store = HomeWidgetCalorieStore();
+      final snapshot = CalorieWidgetSnapshot.fromHome(
+        consumedKcal: 180,
+        goalKcal: 2000,
+        offsetMinutes: 0,
+        now: DateTime(2026, 9, 23, 13, 0),
+        figuresHidden: hidden,
+        macros: const CalorieWidgetMacros(
+          proteinIntakeG: 9,
+          proteinGoalG: 75,
+          carbsIntakeG: 20,
+          carbsGoalG: 300,
+          fatsIntakeG: 4,
+          fatsGoalG: 67,
+        ),
+        water: const CalorieWidgetWater(intakeMl: 750, goalMl: 1900),
+        showsActivityTracking: false,
+      );
+
+      await store.write(
+        snapshot,
+        CalorieWidgetLabels.of(lookupS(const Locale('en')), snapshot),
+      );
+      await store.relabel(lookupS(const Locale('de')));
+
+      final decoded = jsonDecode(stored[snapshotKey]! as String) as Map;
+      expect(decoded['activityTracking'], isFalse);
+      expect(decoded['hasData'], !hidden);
+      expect(decoded['water'], {'ml': 750, 'goalMl': 1900});
+      expect((decoded['macros'] as Map).keys, [
+        'protein',
+        if (!hidden) ...['carbs', 'fat'],
+      ]);
+    });
+  }
+
   test('nutrients are kept by a relabel, and their sentences are '
       'rewritten in the new language', () async {
     final store = HomeWidgetCalorieStore();
