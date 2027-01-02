@@ -42,6 +42,7 @@ import 'package:opennutritracker/core/utils/calc/calorie_goal_calc.dart';
 import 'package:opennutritracker/core/utils/calc/day_boundary_calc.dart';
 import 'package:opennutritracker/core/utils/extensions.dart';
 import 'package:opennutritracker/core/utils/locator.dart';
+import 'package:opennutritracker/core/utils/tracked_day_reconciler.dart';
 import 'package:opennutritracker/features/add_meal/data/repository/products_repository.dart';
 import 'package:opennutritracker/features/add_meal/domain/entity/meal_entity.dart';
 import 'package:opennutritracker/features/add_meal/domain/entity/meal_nutriments_entity.dart';
@@ -139,6 +140,7 @@ void main() {
   late Box<IntakeDBO> intakeBox;
   late Box<TrackedDayDBO> trackedDayBox;
   late Box<UserActivityDBO> activityBox;
+  late FakeHiveDBProvider db;
   late ConfigDataSource config;
   late GetKcalGoalUsecase kcalGoal;
   late GetMacroGoalUsecase macroGoal;
@@ -168,7 +170,7 @@ void main() {
     intakeBox = await open<IntakeDBO>('intake');
     trackedDayBox = await open<TrackedDayDBO>('day');
     activityBox = await open<UserActivityDBO>('activity');
-    final db = FakeHiveDBProvider(
+    db = FakeHiveDBProvider(
       appConfigBox: appConfigBox,
       configBox: configBox,
       userBox: userBox,
@@ -805,6 +807,143 @@ void main() {
       final normal = await breakdown.getBreakdown();
       expect(normal.scheduledKcalTarget, isNull);
       expect(normal.totalKcalGoal, await normalGoal());
+    });
+  });
+
+  group('a day that lists entries but has no row', () {
+    final today = DateTime.utc(2026, 10, 7);
+    final sunday = dayAfterMonday(6);
+    final nextMonday = dayAfterMonday(7);
+
+    /// Logs on [day], which has no row after that, as a boundary move can
+    /// leave it.
+    Future<void> logWithoutRow(DateTime day) async {
+      await logToast(day);
+      await trackedDayBox.delete(day.toParsedDay());
+    }
+
+    Future<void> rebuild() => ensureTrackedDaysMatchEntries(db, config);
+
+    test('ahead of time gets the normal goal during a pause, not the target '
+        'of an earlier day', () async {
+      final normal = await normalGoal();
+      await config.setConfigWeekdayKcalTargets({1: 2600}, paused: true);
+      await putRow(monday, 2600);
+      await putRow(sunday, normal);
+      await logWithoutRow(nextMonday);
+
+      await rebuild();
+
+      expect(row(nextMonday)!.calorieGoal, normal);
+      expect(row(nextMonday)!.caloriesTracked, 200);
+      expect(
+        row(nextMonday)!.carbsGoal,
+        closeTo(await macroGoal.getCarbsGoal(normal), 1e-6),
+      );
+      expect(row(nextMonday)!.weightGoal, UserWeightGoalDBO.loseWeight);
+      expect(row(monday)!.calorieGoal, 2600, reason: 'a past day');
+    });
+
+    test('ahead of time gets its own target while it is in effect, plus its '
+        'activities', () async {
+      await config.setConfigWeekdayKcalTargets(
+        {1: 2600},
+        dateTargets: {'2026-10-12': 3000, '2026-10-19': 600},
+      );
+      // From before the target was raised to 2600.
+      await putRow(monday, 2400);
+      await putRow(sunday, 2000);
+      await logWalk(nextMonday);
+      await trackedDayBox.delete(nextMonday.toParsedDay());
+      await logWithoutRow(dayAfterMonday(14));
+      await logWithoutRow(dayAfterMonday(21));
+
+      await rebuild();
+
+      expect(row(nextMonday)!.calorieGoal, 3150);
+      expect(row(dayAfterMonday(14))!.calorieGoal, 1200, reason: 'the minimum');
+      expect(row(dayAfterMonday(21))!.calorieGoal, 2600);
+    });
+
+    test('keeps gram macro goals as set', () async {
+      await config.setConfigMacroGoalGrams(210, 130, 70);
+      await config.setConfigWeekdayKcalTargets({1: 2600}, paused: true);
+      await putRow(monday, 2600);
+      await logWalk(nextMonday);
+      await trackedDayBox.delete(nextMonday.toParsedDay());
+
+      await rebuild();
+
+      final rebuilt = row(nextMonday)!;
+      expect(rebuilt.calorieGoal, await normalGoal() + 150);
+      expect(rebuilt.macroGoalsInGrams, isTrue);
+      expect(
+        [rebuilt.carbsGoal, rebuilt.proteinGoal, rebuilt.fatGoal],
+        [210, 130, 70],
+      );
+    });
+
+    test('gets a goal beside a day without one', () async {
+      await config.setConfigWeekdayKcalTargets({1: 2600}, paused: true);
+      await putRow(sunday, 0);
+      await logWithoutRow(nextMonday);
+
+      await rebuild();
+
+      expect(row(nextMonday)!.calorieGoal, await normalGoal());
+    });
+
+    for (final paused in [true, false]) {
+      test('in the past starts from a day with the same target, '
+          '${paused ? 'paused' : 'in effect'}', () async {
+        await config.setConfigWeekdayKcalTargets({1: 2800}, paused: paused);
+        await putRow(dayAfterMonday(-7), 2600);
+        await putRow(dayAfterMonday(-1), 1900);
+        await logWithoutRow(monday);
+
+        await rebuild();
+
+        expect(row(monday)!.calorieGoal, 2600);
+        expect(row(dayAfterMonday(-7))!.calorieGoal, 2600);
+        expect(row(dayAfterMonday(-1))!.calorieGoal, 1900);
+      });
+    }
+
+    test('is today by the boundary that is set, also after a move', () async {
+      DayBoundaryCalc.clock = () => DateTime(2026, 10, 7, 2);
+      final normal = await normalGoal();
+      // Tuesday and Monday, the days a move to 04:00 reaches.
+      await config.setConfigWeekdayKcalTargets({
+        1: 2600,
+        2: 2700,
+      }, paused: true);
+      await putRow(dayAfterMonday(-7), 2600);
+      await putRow(dayAfterMonday(-6), 2700);
+      await logToast(DateTime(2026, 10, 6, 2));
+      await logToast(DateTime(2026, 10, 7, 2));
+      await logToast(DateTime(2026, 10, 13, 2));
+      // Only the days after the entries have rows: the 6th goes, to be made.
+      await trackedDayBox.delete('2026-10-06');
+
+      await moveDayBoundary(db, config, 4, 0);
+
+      expect(row(nextMonday)!.calorieGoal, normal, reason: 'ahead');
+      expect(row(dayAfterMonday(1))!.calorieGoal, normal, reason: 'today');
+      expect(row(monday)!.calorieGoal, 2600, reason: 'yesterday');
+    });
+
+    test('follows the nearest day without a schedule, or a user to work out '
+        'the goal for', () async {
+      await putRow(today, 1950);
+      await logWithoutRow(nextMonday);
+      await rebuild();
+      expect(row(nextMonday)!.calorieGoal, 1950);
+
+      await config.setConfigWeekdayKcalTargets({1: 2600}, paused: true);
+      await trackedDayBox.delete(nextMonday.toParsedDay());
+      await userBox.clear();
+      await rebuild();
+      expect(row(nextMonday)!.calorieGoal, 1950);
     });
   });
 

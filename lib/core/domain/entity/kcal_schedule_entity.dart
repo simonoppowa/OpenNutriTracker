@@ -27,9 +27,11 @@ class KcalScheduleEntity extends Equatable {
   /// No day has a target.
   static const none = KcalScheduleEntity();
 
+  /// Whether any target is set, also while the schedule is paused.
+  bool get hasTargets => weekdayTargets.isNotEmpty || dateTargets.isNotEmpty;
+
   /// Whether any day can have a target in effect.
-  bool get isActive =>
-      !paused && (weekdayTargets.isNotEmpty || dateTargets.isNotEmpty);
+  bool get isActive => !paused && hasTargets;
 
   /// The target in effect on [day], a day label, or null for the normal
   /// goal.

@@ -2,14 +2,20 @@ import 'package:logging/logging.dart';
 import 'package:opennutritracker/core/data/data_source/box_upsert.dart';
 import 'package:opennutritracker/core/data/data_source/config_data_source.dart';
 import 'package:opennutritracker/core/data/data_source/user_activity_dbo.dart';
+import 'package:opennutritracker/core/data/data_source/user_data_source.dart';
 import 'package:opennutritracker/core/data/dbo/intake_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/tracked_day_dbo.dart';
+import 'package:opennutritracker/core/data/dbo/user_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/user_weight_goal_dbo.dart';
 import 'package:opennutritracker/core/domain/entity/config_entity.dart';
 import 'package:opennutritracker/core/domain/entity/intake_entity.dart';
 import 'package:opennutritracker/core/domain/entity/kcal_schedule_entity.dart';
+import 'package:opennutritracker/core/domain/entity/user_entity.dart';
 import 'package:opennutritracker/core/utils/calc/activity_macro_calc.dart';
+import 'package:opennutritracker/core/utils/calc/calorie_goal_calc.dart';
 import 'package:opennutritracker/core/utils/calc/day_boundary_calc.dart';
+import 'package:opennutritracker/core/utils/calc/macro_calc.dart';
+import 'package:opennutritracker/core/utils/extensions.dart';
 import 'package:opennutritracker/core/utils/hive_db_provider.dart';
 import 'package:opennutritracker/core/utils/tracked_day_lock.dart';
 import 'package:opennutritracker/core/utils/tracked_day_total_repair.dart';
@@ -187,21 +193,26 @@ bool _differs(double? stored, double value) =>
 ///
 /// A new row takes the base goals of the nearest row by date — the goal
 /// of that period, where the current goal reflects today's weight and
-/// settings — plus its own activities, and its per-nutrient goals. With a
-/// [kcalSchedule], the nearest row whose day has the same target, or like it
-/// none, goes first (#749). That also holds while the schedule is paused: a
-/// row does not say if it was, and may be from before. The target itself is
-/// not applied, so a day whose target no row shares, as that of a single
-/// date, gets the goal of the nearest row. Only with no row at all does it
-/// fall back to [currentGoals], and without those it is not created.
+/// settings — plus its own activities, and its per-nutrient goals. Only with
+/// no row at all does it fall back to [currentGoals], and without those it is
+/// not created.
+///
+/// When the calorie schedule of [config] has targets (#749), the day decides.
+/// Today and later days take the goal now in effect on them, with their own
+/// target or, during a pause, the normal goal: no other row shows which
+/// applies. A past day still goes by the rows, first the nearest whose day
+/// has the same target, or like it none. That also holds while the schedule
+/// is paused: a row does not say if it was, and may be from before.
 ///
 /// A row without a goal (`TrackedDayDBO.hasNoGoal`, #1641) keeps none:
-/// burned energy is not added to it, and a new row beside it gets none.
+/// burned energy is not added to it, and a new row that starts from it gets
+/// none.
 ///
 /// Whether activity energy moves a row's macro goals goes by the mode the
 /// row records (#642), so it does not matter what the setting is now. A new
 /// row takes that of the row its goals come from, or
-/// [currentMacroGoalsInGrams] with [currentGoals].
+/// [currentMacroGoalsInGrams] with [currentGoals], or that of [config] with
+/// the goal now in effect.
 ///
 /// Everything from the first read to the last write runs in one
 /// synchronous step; the returned future only waits for the disk. Dart
@@ -224,7 +235,7 @@ Future<int> reconcileTrackedDays(
   Map<String, double>? creditedBurned,
   TrackedDayGoals? currentGoals,
   bool currentMacroGoalsInGrams = false,
-  KcalScheduleEntity kcalSchedule = KcalScheduleEntity.none,
+  ConfigEntity? config,
 }) {
   final rows = db.trackedDayBox;
   final listed = _listedDays(db, offsetMinutes);
@@ -249,20 +260,32 @@ Future<int> reconcileTrackedDays(
       : (before(key) ?? listed)[key]?.burned ?? 0;
   final movesCredit = listedBefore != null || creditedBurned != null;
 
+  final kcalSchedule = config?.kcalSchedule ?? KcalScheduleEntity.none;
+  final user = kcalSchedule.hasTargets
+      ? UserDataSource(db).userDataOrNull
+      : null;
+  final today = DayBoundaryCalc.currentLogicalDayMinutes(
+    offsetMinutes,
+  ).toParsedDay();
+
   final written = <dynamic, TrackedDayDBO>{};
   final existing = rows.toMap();
   // New rows first: they read the goals of the existing rows, which the
   // loop below changes in place.
   for (final MapEntry(:key, value: day) in listed.entries) {
     if (existing.containsKey(key)) continue;
+    final date = DateTime.parse(key);
     final row = _newRow(
-      DateTime.parse(key),
+      date,
       day,
       existing,
       burnedOn,
       currentGoals,
       currentMacroGoalsInGrams,
       kcalSchedule,
+      config != null && user != null && key.compareTo(today) >= 0
+          ? _goalsInEffectOn(date, config, user)
+          : null,
     );
     if (row == null) {
       _log.warning('No goal to create the tracked day of $key from');
@@ -314,6 +337,7 @@ Future<int> reconcileTrackedDays(
 /// nearest row (or [currentGoals] when there is none), raised by its own
 /// activities, and totals summed from its intakes. A row of a day with
 /// another target in [kcalSchedule] is only used when no other is left.
+/// [goalsInEffect], when given, go before those of any row.
 TrackedDayDBO? _newRow(
   DateTime date,
   _ListedDay day,
@@ -322,6 +346,7 @@ TrackedDayDBO? _newRow(
   TrackedDayGoals? currentGoals,
   bool currentMacroGoalsInGrams,
   KcalScheduleEntity kcalSchedule,
+  ({TrackedDayGoals goals, bool inGrams})? goalsInEffect,
 ) {
   // Counted in calendar days, not hours: the keys parse to local
   // midnights, and across a daylight-saving change two of those are 23 or
@@ -355,7 +380,7 @@ TrackedDayDBO? _newRow(
   final nearest = nearestKey == null ? null : rows[nearestKey];
   // Beside a day without a goal (#1641) the goal of that period is not
   // known either, so the new row gets none.
-  if (nearest != null && nearest.hasNoGoal) {
+  if (goalsInEffect == null && nearest != null && nearest.hasNoGoal) {
     return TrackedDayDBO(
       day: date,
       calorieGoal: 0,
@@ -365,11 +390,13 @@ TrackedDayDBO? _newRow(
       proteinTracked: day.protein,
     );
   }
-  final inGrams = nearest == null
-      ? currentMacroGoalsInGrams
-      : nearest.macroGoalsInGrams ?? false;
-  TrackedDayGoals? base = currentGoals;
-  if (nearest != null) {
+  final inGrams =
+      goalsInEffect?.inGrams ??
+      (nearest == null
+          ? currentMacroGoalsInGrams
+          : nearest.macroGoalsInGrams ?? false);
+  TrackedDayGoals? base = goalsInEffect?.goals ?? currentGoals;
+  if (goalsInEffect == null && nearest != null) {
     final burned = burnedOn(nearestKey!);
     final kcal = nearest.calorieGoal - burned;
     final macros = _moveMacros(
@@ -424,8 +451,51 @@ TrackedDayDBO? _newRow(
   );
 }
 
-KcalScheduleEntity _kcalScheduleNow(ConfigDataSource configDataSource) =>
-    ConfigEntity.fromConfigDBO(configDataSource.getConfigNow()).kcalSchedule;
+/// The goals of [day], a day label, before activities, as `GetKcalGoalUsecase`
+/// and `GetMacroGoalUsecase` work them out. Those read in several steps, and
+/// [reconcileTrackedDays] must not wait between reading and writing.
+({TrackedDayGoals goals, bool inGrams}) _goalsInEffectOn(
+  DateTime day,
+  ConfigEntity config,
+  UserDBO userDBO,
+) {
+  final user = UserEntity.fromUserDBO(userDBO);
+  final kcal = CalorieGoalCalc.getTotalKcalGoal(
+    user,
+    0,
+    kcalUserAdjustment: config.userKcalAdjustment,
+    caloriesTaperEnabled: user.caloriesTaperEnabled,
+    fixedKcalGoal: config.userFixedKcalGoal,
+    energyEquation: config.energyEquation,
+    scheduledKcalTarget: config.kcalSchedule.targetOn(day),
+  );
+  final grams = config.macroGramGoals;
+  return (
+    goals: (
+      kcal: kcal,
+      carbs:
+          grams?.carbs ??
+          MacroCalc.getTotalCarbsGoal(
+            kcal,
+            userCarbsGoal: config.userCarbGoalPct,
+          ),
+      fat:
+          grams?.fat ??
+          MacroCalc.getTotalFatsGoal(kcal, userFatsGoal: config.userFatGoalPct),
+      protein:
+          grams?.protein ??
+          MacroCalc.getTotalProteinsGoal(
+            kcal,
+            userProteinsGoal: config.userProteinGoalPct,
+          ),
+      weightGoal: userDBO.effectiveGoal,
+    ),
+    inGrams: grams != null,
+  );
+}
+
+ConfigEntity _configNow(ConfigDataSource configDataSource) =>
+    ConfigEntity.fromConfigDBO(configDataSource.getConfigNow());
 
 int _offsetMinutesNow(ConfigDataSource configDataSource) {
   final config = ConfigEntity.fromConfigDBO(configDataSource.getConfigNow());
@@ -496,7 +566,7 @@ Future<int> ensureTrackedDaysMatchEntries(
             configDataSource.getConfigNow(),
           ).macroGramGoals !=
           null,
-      kcalSchedule: _kcalScheduleNow(configDataSource),
+      config: _configNow(configDataSource),
     );
     final recorded = recordedBy == offset
         ? null
@@ -621,7 +691,7 @@ Future<int> restoreTrackedDays(
         if (!importedDayKeys.contains(key)) key: value,
       for (final key in importedDayKeys) key: archiveCredit[key] ?? 0,
     },
-    kcalSchedule: _kcalScheduleNow(configDataSource),
+    config: _configNow(configDataSource),
   );
   final recorded = configDataSource.setConfigTrackedDaysOffsetMinutes(offset);
   final changed = await rowsWritten;
@@ -656,7 +726,7 @@ Future<void> moveDayBoundary(
     db,
     offsetMinutes: after,
     previousOffsetMinutes: before,
-    kcalSchedule: _kcalScheduleNow(configDataSource),
+    config: _configNow(configDataSource),
   );
   final recorded = configDataSource.setConfigTrackedDaysOffsetMinutes(after);
   return Future.wait([configWritten, rowsWritten, recorded]);
