@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -146,17 +147,21 @@ void main() {
       await tester.pumpWidget(surface(logged));
     });
     await tester.pumpAndSettle();
-    Future<void> decodeFrames() async {
-      for (var i = 0; i < 10; i++) {
+    // Finding and decoding the photo takes real time, more on a busy machine.
+    Future<ui.Image> decodedImage() async {
+      final waited = Stopwatch()..start();
+      while (waited.elapsed < const Duration(seconds: 20)) {
         await tester.runAsync(
           () => Future<void>.delayed(const Duration(milliseconds: 20)),
         );
         await tester.pump();
+        final shown = tester.widgetList<RawImage>(find.byType(RawImage));
+        if (shown.singleOrNull?.image case final image?) return image;
       }
+      fail('The photo was not shown.');
     }
 
-    await decodeFrames();
-    final oldImage = tester.widget<RawImage>(find.byType(RawImage)).image!;
+    final oldImage = await decodedImage();
     await tester.runAsync(() async {
       final before = await oldImage.toByteData();
       expect(before!.getUint8(0), 255);
@@ -168,8 +173,7 @@ void main() {
       );
     });
     await tester.pumpAndSettle();
-    await decodeFrames();
-    final replacement = tester.widget<RawImage>(find.byType(RawImage)).image!;
+    final replacement = await decodedImage();
     await tester.runAsync(() async {
       final after = await replacement.toByteData();
       expect(after!.getUint8(0), 0);

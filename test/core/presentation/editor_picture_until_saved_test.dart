@@ -120,6 +120,17 @@ void main() {
         expect(pictures(), expected);
       }
 
+      /// Waits for the editor to close, which a save does only after its work
+      /// on the files.
+      Future<void> expectClosed(WidgetTester tester) async {
+        final waited = Stopwatch()..start();
+        while (find.byType(editor.type).evaluate().isNotEmpty &&
+            waited.elapsed < const Duration(seconds: 20)) {
+          await settle(tester);
+        }
+        expect(find.byType(editor.type), findsNothing);
+      }
+
       UserImagePickerTile tile(WidgetTester tester) =>
           tester.widget(find.byType(UserImagePickerTile));
 
@@ -225,7 +236,7 @@ void main() {
 
         expect(store.saved, [null]);
         await expectPictures(tester, {});
-        expect(find.byType(editor.type), findsNothing);
+        await expectClosed(tester);
       });
 
       testEditor('replacing the picture, then Back, keeps the old one only', (
@@ -276,7 +287,7 @@ void main() {
 
         await expectPictures(tester, {slug: 'new'});
         expect(store.saved, [slug]);
-        expect(find.byType(editor.type), findsNothing);
+        await expectClosed(tester);
       }, hasPicture: false);
 
       testEditor('picking twice, then Save, keeps the second one only', (

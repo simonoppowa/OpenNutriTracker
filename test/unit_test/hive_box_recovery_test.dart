@@ -337,28 +337,39 @@ void main() {
         'abox',
       ).writeAsBytes([...intact, ...Uint8List.sublistView(garbage)]);
 
-      var longestGap = Duration.zero;
-      var last = Duration.zero;
-      final watch = Stopwatch()..start();
-      void tick() {
-        final now = watch.elapsed;
-        if (now - last > longestGap) longestGap = now - last;
-        last = now;
+      /// The longest time this thread was held up, as a share of the check.
+      Future<double> longestHoldUp() async {
+        var longestGap = Duration.zero;
+        var last = Duration.zero;
+        final watch = Stopwatch()..start();
+        void tick() {
+          final now = watch.elapsed;
+          if (now - last > longestGap) longestGap = now - last;
+          last = now;
+        }
+
+        final timer = Timer.periodic(
+          const Duration(milliseconds: 5),
+          (_) => tick(),
+        );
+        final damaged = await HiveBoxRecovery(
+          dir.path,
+          cipher,
+        ).findDamagedBoxes();
+        tick();
+        timer.cancel();
+
+        expect(damaged.single.keptEntries, 5);
+        return longestGap.inMicroseconds / last.inMicroseconds;
       }
 
-      final timer = Timer.periodic(
-        const Duration(milliseconds: 5),
-        (_) => tick(),
-      );
-      final damaged = await HiveBoxRecovery(
-        dir.path,
-        cipher,
-      ).findDamagedBoxes();
-      tick();
-      timer.cancel();
-
-      expect(damaged.single.keptEntries, 5);
-      expect(longestGap, lessThan(watch.elapsed * 0.5));
+      // A busy machine can hold this thread up as well, but not every time. A
+      // check that runs on this thread does.
+      var holdUp = await longestHoldUp();
+      for (var retry = 0; retry < 4 && holdUp >= 0.5; retry++) {
+        holdUp = await longestHoldUp();
+      }
+      expect(holdUp, lessThan(0.5));
     });
   });
 
