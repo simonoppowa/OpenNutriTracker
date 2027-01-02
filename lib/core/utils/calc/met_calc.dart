@@ -7,11 +7,15 @@ class METCalc {
   /// https://pubmed.ncbi.nlm.nih.gov/38242596/
   /// by Herrmann et al.
   /// kcal = MET x weight in kg x duration in hours
-  static double getTotalBurnedKcal(
+  ///
+  /// Null when the user hasn't entered a weight (#1754)
+  static double? getTotalBurnedKcal(
     UserEntity userEntity,
     PhysicalActivityEntity physicalActivityEntity,
     double durationMin,
   ) {
-    return physicalActivityEntity.mets * userEntity.weightKG * durationMin / 60;
+    final weightKG = userEntity.weightKG;
+    if (weightKG == null) return null;
+    return physicalActivityEntity.mets * weightKG * durationMin / 60;
   }
 }

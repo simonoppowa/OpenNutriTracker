@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:opennutritracker/core/utils/calc/macro_calc.dart';
 import 'package:opennutritracker/core/utils/energy_unit.dart';
 import 'package:opennutritracker/core/utils/energy_unit_provider.dart';
+import 'package:opennutritracker/core/utils/goal_input_parser.dart';
 import 'package:opennutritracker/core/utils/number_with_unit_formatter.dart';
 import 'package:opennutritracker/core/utils/reload_diary_and_trends.dart';
 import 'package:opennutritracker/features/home/presentation/bloc/home_bloc.dart';
@@ -229,26 +230,10 @@ class _MacroSplitDialogState extends State<MacroSplitDialog> {
     }
   }
 
-  static final _decimal = RegExp(r'^\d*[.,]?\d*$');
-
-  /// 1,000 or 1.000. Three decimals of a gram are no goal, so the separator
-  /// groups thousands.
-  static final _groupedThousands = RegExp(r'^[1-9][.,]\d{3}$');
-
-  /// [text] in whole grams, which is what gram goals are kept in, or null
-  /// when it is not clearly one number.
-  static double? _parseGrams(String text) {
-    if (_groupedThousands.hasMatch(text)) {
-      return double.parse(text.replaceAll(RegExp('[.,]'), ''));
-    }
-    if (!_decimal.hasMatch(text)) return null;
-    return double.tryParse(text.replaceAll(',', '.'))?.roundToDouble();
-  }
-
   /// What the text in [field] stands for: the last committed goal when it is
   /// empty or no number, and the maximum when it is above that.
   double _typedGrams(_MacroField field) =>
-      (_parseGrams(_gramControllers[field]!.text) ??
+      (parseGramGoalInput(_gramControllers[field]!.text) ??
               _gramsOf(_committedGrams!, field))
           .clamp(MacroGramGoals.minGrams, MacroGramGoals.maxGrams);
 
@@ -538,7 +523,7 @@ class _MacroSplitDialogState extends State<MacroSplitDialog> {
                     focusNode: _gramFocusNodes[field],
                     keyboardType: TextInputType.number,
                     // Keeps a typed separator, since dropping it turned
-                    // 12.5 g into 125 g; [_parseGrams] decides what it means.
+                    // 12.5 g into 125 g; [parseGramGoalInput] decides what it means.
                     inputFormatters: [
                       NumberWithUnitFormatter([s.gramUnit, 'g']),
                     ],

@@ -13,6 +13,7 @@ import 'package:opennutritracker/features/add_activity/presentation/bloc/describ
 import 'package:opennutritracker/features/add_activity/presentation/widgets/activity_picker_sheet.dart';
 import 'package:opennutritracker/features/add_activity/presentation/widgets/described_activity_card.dart';
 import 'package:opennutritracker/features/home/presentation/bloc/home_bloc.dart';
+import 'package:opennutritracker/features/profile/presentation/widgets/add_weight_prompt.dart';
 import 'package:opennutritracker/generated/l10n.dart';
 
 class DescribeActivityScreenArguments {
@@ -91,6 +92,12 @@ class _DescribeActivityScreenState extends State<DescribeActivityScreen> {
     );
     if (chosen == null || !mounted) return;
     _bloc.add(ChooseRowActivityEvent(row.id, chosen));
+  }
+
+  Future<void> _addWeight() async {
+    if (await addMissingWeight(context) && mounted) {
+      _bloc.add(const ReloadUserEvent());
+    }
   }
 
   void _onSaveFinished(DescribeActivityReviewState state) {
@@ -210,6 +217,11 @@ class _DescribeActivityScreenState extends State<DescribeActivityScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
+              if (state.needsWeight)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: Dimens.spacing8),
+                  child: AddWeightPrompt(onPressed: _addWeight),
+                ),
               if (unsaved.any((r) => r.outcome == ActivityLogOutcome.failed))
                 Padding(
                   padding: const EdgeInsets.only(bottom: Dimens.spacing8),

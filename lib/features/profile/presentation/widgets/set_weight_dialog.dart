@@ -9,7 +9,11 @@ import 'package:opennutritracker/generated/l10n.dart';
 class SetWeightDialog extends StatefulWidget {
   /// The user's current weight in kilograms. All display and input are handled
   /// internally per [unit]; callers always work in kg.
-  final double initialKg;
+  ///
+  /// Null when there is none yet (#1754). The weight is then typed into an
+  /// empty field: a ruler always stands on some value, and OK would store it
+  /// as if the user had entered it.
+  final double? initialKg;
   final BodyWeightUnit unit;
 
   /// When true, the dialog shows a date selector so a reading can be logged
@@ -36,12 +40,19 @@ class _SetWeightDialogState extends State<SetWeightDialog> {
   late double _pickerDisplayWeight;
 
   // Typed path: kg reported by BodyWeightInput, null if invalid/empty. Always
-  // used for stones; for kg / lb only when [_typedLast] is set.
-  double? _stKg;
+  // used when [_isTyped]; beside a ruler only when [_typedLast] is set.
+  double? _typedKg;
 
   // For kg / lb a typed field sits under the ruler. It follows the ruler;
   // whichever was moved last is the value saved.
   bool _typedLast = false;
+
+  // An empty field that was never typed into is no error.
+  bool _hasTyped = false;
+
+  /// Stones have no ruler, and neither has a first weight.
+  bool get _isTyped =>
+      widget.unit == BodyWeightUnit.st || widget.initialKg == null;
 
   // Date-only (midnight) so it never sits after the date-only lastDate bound.
   late DateTime _selectedDate;
@@ -49,8 +60,9 @@ class _SetWeightDialogState extends State<SetWeightDialog> {
   @override
   void initState() {
     super.initState();
-    _pickerDisplayWeight = _toDisplay(widget.initialKg);
-    _stKg = widget.initialKg;
+    // Not used without an initial weight.
+    _pickerDisplayWeight = _toDisplay(widget.initialKg ?? 0);
+    _typedKg = widget.initialKg;
     final now = DateTime.now();
     _selectedDate = DateTime(now.year, now.month, now.day);
   }
@@ -93,8 +105,8 @@ class _SetWeightDialogState extends State<SetWeightDialog> {
 
   void _submit() {
     final double kg;
-    if (widget.unit == BodyWeightUnit.st || _typedLast) {
-      final valid = _stKg;
+    if (_isTyped || _typedLast) {
+      final valid = _typedKg;
       if (valid == null) {
         Navigator.of(context).pop();
         return;
@@ -124,9 +136,10 @@ class _SetWeightDialogState extends State<SetWeightDialog> {
     final minWeight = minSelectableWeight(_pickerDisplayWeight, isImperial);
     final maxWeight = maxSelectableWeight(_pickerDisplayWeight, isImperial);
 
-    final invalid =
-        (widget.unit == BodyWeightUnit.st || _typedLast) && _stKg == null;
-    final error = invalid ? S.of(context).onboardingWrongWeightLabel : null;
+    final invalid = (_isTyped || _typedLast) && _typedKg == null;
+    final error = invalid && (widget.initialKg != null || _hasTyped)
+        ? S.of(context).onboardingWrongWeightLabel
+        : null;
 
     return AlertDialog(
       title: Text(S.of(context).selectWeightDialogLabel),
@@ -134,14 +147,15 @@ class _SetWeightDialogState extends State<SetWeightDialog> {
         children: [
           Column(
             children: [
-              if (widget.unit == BodyWeightUnit.st)
+              if (_isTyped)
                 BodyWeightInput(
                   initialKg: widget.initialKg,
-                  unit: BodyWeightUnit.st,
+                  unit: widget.unit,
                   identifierPrefix: 'set-weight-dialog',
                   autofocus: true,
                   errorText: error,
-                  onChangedKg: (kg) => setState(() => _stKg = kg),
+                  onInputPresenceChanged: (hasText) => _hasTyped = hasText,
+                  onChangedKg: (kg) => setState(() => _typedKg = kg),
                 )
               else
                 // Dimmed while the typed weight below is the one saved.
@@ -172,7 +186,7 @@ class _SetWeightDialogState extends State<SetWeightDialog> {
                     ),
                   ),
                 ),
-              if (widget.unit != BodyWeightUnit.st)
+              if (!_isTyped)
                 BodyWeightInput(
                   // Reseeded each time the ruler moves.
                   key: ValueKey(_pickerDisplayWeight.toStringAsFixed(1)),
@@ -183,7 +197,7 @@ class _SetWeightDialogState extends State<SetWeightDialog> {
                   identifierPrefix: 'set-weight-dialog',
                   errorText: error,
                   onChangedKg: (kg) => setState(() {
-                    _stKg = kg;
+                    _typedKg = kg;
                     _typedLast = true;
                   }),
                 ),

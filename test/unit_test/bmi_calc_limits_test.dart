@@ -17,7 +17,7 @@ UserNutritionalStatus _statusOf(int heightCM, double weightKG) {
         goal: base.goal,
         pal: base.pal,
       ),
-    ),
+    )!,
   );
 }
 

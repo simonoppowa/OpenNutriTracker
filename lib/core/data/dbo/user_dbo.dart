@@ -9,18 +9,22 @@ part 'user_dbo.g.dart';
 
 @HiveType(typeId: 5)
 class UserDBO extends HiveObject {
+  // 0 to 5 are null until the user has entered them: someone who gave only
+  // their own targets in onboarding has no body data (#1754). Leave them null
+  // rather than storing a stand-in, which BMI, calorie credits and the
+  // calculated goal would use as if the user had entered it.
   @HiveField(0)
-  DateTime birthday;
+  DateTime? birthday;
   @HiveField(1)
-  double heightCM;
+  double? heightCM;
   @HiveField(2)
-  double weightKG;
+  double? weightKG;
   @HiveField(3)
-  UserGenderDBO gender;
+  UserGenderDBO? gender;
   @HiveField(4)
-  UserWeightGoalDBO goal;
+  UserWeightGoalDBO? goal;
   @HiveField(5)
-  UserPALDBO pal;
+  UserPALDBO? pal;
   @HiveField(6)
   double? weeklyWeightGoalKg;
   @HiveField(7)
@@ -51,8 +55,8 @@ class UserDBO extends HiveObject {
   /// The direction the calorie goal really has. A weekly rate replaces
   /// [goal] in `CalorieGoalCalc.getKcalGoalAdjustment`, and the two can
   /// disagree when the rate was set last: "Maintain Weight" with +0.5 kg a
-  /// week is a surplus.
-  UserWeightGoalDBO get effectiveGoal => switch (weeklyWeightGoalKg) {
+  /// week is a surplus. Null when the user has set neither.
+  UserWeightGoalDBO? get effectiveGoal => switch (weeklyWeightGoalKg) {
     null => goal,
     > 0 => UserWeightGoalDBO.gainWeight,
     < 0 => UserWeightGoalDBO.loseWeight,
@@ -64,9 +68,18 @@ class UserDBO extends HiveObject {
       birthday: entity.birthday,
       heightCM: entity.heightCM,
       weightKG: entity.weightKG,
-      gender: UserGenderDBO.fromUserGenderEntity(entity.gender),
-      goal: UserWeightGoalDBO.fromUserWeightGoalEntity(entity.goal),
-      pal: UserPALDBO.fromUserPALEntity(entity.pal),
+      gender: switch (entity.gender) {
+        null => null,
+        final gender => UserGenderDBO.fromUserGenderEntity(gender),
+      },
+      goal: switch (entity.goal) {
+        null => null,
+        final goal => UserWeightGoalDBO.fromUserWeightGoalEntity(goal),
+      },
+      pal: switch (entity.pal) {
+        null => null,
+        final pal => UserPALDBO.fromUserPALEntity(pal),
+      },
       weeklyWeightGoalKg: entity.weeklyWeightGoalKg,
       caloriesProfile: entity.caloriesProfile == null
           ? null

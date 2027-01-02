@@ -58,7 +58,7 @@ class _AddTrackedDay extends Fake implements AddTrackedDayUsecase {}
 class _KcalGoal extends Fake implements GetKcalGoalUsecase {}
 
 double _bmiOf(UserEntity user) =>
-    user.weightKG / (user.heightCM * user.heightCM / 10000);
+    user.weightKG! / (user.heightCM! * user.heightCM! / 10000);
 
 void main() {
   const retry = 'profile-retry';

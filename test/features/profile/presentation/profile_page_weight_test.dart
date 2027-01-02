@@ -14,6 +14,7 @@ import 'package:opennutritracker/core/domain/usecase/get_user_usecase.dart';
 import 'package:opennutritracker/core/utils/locator.dart';
 import 'package:opennutritracker/features/profile/presentation/bloc/profile_bloc.dart';
 import 'package:opennutritracker/features/profile/profile_page.dart';
+import 'package:opennutritracker/features/profile/presentation/widgets/bmi_overview.dart';
 import 'package:opennutritracker/generated/l10n.dart';
 
 import '../../../fixture/user_entity_fixtures.dart';
@@ -160,7 +161,7 @@ void main() {
 
     expect(fakeAddWeightLogUsecase.entries, hasLength(1));
     final logged = fakeAddWeightLogUsecase.entries.single;
-    expect(logged.weightKg, closeTo(user.weightKG, 0.5));
+    expect(logged.weightKg, closeTo(user.weightKG!, 0.5));
     // Use a two-day window to avoid a flaky failure when the test runs right
     // across a midnight boundary (the production code calls DateTime.now()
     // before we capture it here).
@@ -171,5 +172,75 @@ void main() {
 
     // Profile/home/diary refresh still happens via ProfileBloc.updateUser.
     expect(fakeProfileBloc.updateUserCalls, hasLength(1));
+  });
+
+  group('without body data (#1754)', () {
+    setUp(() async {
+      locator.unregister<ProfileBloc>();
+      locator.unregister<GetUserUsecase>();
+      await fakeProfileBloc.close();
+      final user = UserEntity.withoutBodyData();
+      fakeProfileBloc = _FakeProfileBloc(
+        ProfileLoadedState(
+          userBMI: null,
+          userEntity: user,
+          bodyWeightUnit: BodyWeightUnit.kg,
+          usesImperialHeightUnits: false,
+          effectiveWaterGoalMl: 2000,
+        ),
+      );
+      locator.registerSingleton<ProfileBloc>(fakeProfileBloc);
+      locator.registerSingleton<GetUserUsecase>(_FakeGetUserUsecase(user));
+    });
+
+    Future<void> pumpPage(WidgetTester tester) async {
+      await tester.binding.setSurfaceSize(const Size(400, 2000));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      await tester.pumpWidget(_wrap(const ProfilePage()));
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('OK in the year of birth dialog stores no year that nobody '
+        'chose', (tester) async {
+      await pumpPage(tester);
+      await tester.tap(find.text(l10nEn.ageLabel));
+      await tester.pumpAndSettle();
+
+      final ok = find.widgetWithText(TextButton, l10nEn.dialogOKLabel);
+      expect(tester.widget<TextButton>(ok).onPressed, isNull);
+    });
+
+    testWidgets('each value reads "Not set" and there is no BMI', (
+      tester,
+    ) async {
+      await pumpPage(tester);
+
+      expect(tester.takeException(), isNull);
+      expect(find.byType(BMIOverview), findsNothing);
+      // Activity, goal, weekly pace, weight, target weight, height, age and
+      // gender.
+      expect(
+        find.text(l10nEn.profileTargetWeightNotSetLabel),
+        findsNWidgets(8),
+      );
+    });
+
+    testWidgets('the weight tile asks for one and logs what is typed', (
+      tester,
+    ) async {
+      await pumpPage(tester);
+      await tester.tap(find.bySemanticsIdentifier('profile-weight'));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text(l10nEn.dialogOKLabel));
+      await tester.pumpAndSettle();
+      expect(fakeAddWeightLogUsecase.entries, isEmpty);
+
+      await tester.enterText(find.byType(TextField), '72.5');
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(l10nEn.dialogOKLabel));
+      await tester.pumpAndSettle();
+      expect(fakeAddWeightLogUsecase.entries.single.weightKg, 72.5);
+    });
   });
 }

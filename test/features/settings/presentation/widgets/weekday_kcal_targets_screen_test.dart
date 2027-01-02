@@ -39,11 +39,15 @@ class _FakeSettingsBloc extends Fake implements SettingsBloc {
   }
 }
 
-/// A male profile, so the recommended minimum is 1500 kcal.
 class _FakeProfileBloc extends Fake implements ProfileBloc {
+  final UserEntity? user;
+
+  _FakeProfileBloc(this.user);
+
+  /// By default a male profile, so the recommended minimum is 1500 kcal.
   @override
   Future<UserEntity> getUser() async =>
-      UserEntityFixtures.youngSedentaryMaleWantingToMaintainWeight;
+      user ?? UserEntityFixtures.youngSedentaryMaleWantingToMaintainWeight;
 }
 
 class _FakeHomeBloc extends Fake implements HomeBloc {
@@ -68,6 +72,7 @@ void main() {
     Map<int, int> stored = const {},
     EnergyUnit energyUnit = EnergyUnit.kcal,
     double textScale = 1,
+    UserEntity? user,
     Locale locale = const Locale('en'),
   }) async {
     tester.view.physicalSize = const Size(400, 1800);
@@ -98,7 +103,7 @@ void main() {
                 MaterialPageRoute<void>(
                   builder: (_) => WeekdayKcalTargetsScreen(
                     settingsBloc: settingsBloc,
-                    profileBloc: _FakeProfileBloc(),
+                    profileBloc: _FakeProfileBloc(user),
                     homeBloc: homeBloc,
                   ),
                 ),
@@ -209,6 +214,29 @@ void main() {
     await save(tester);
     expect(bloc.saved, [
       {2: 1500},
+    ]);
+  });
+
+  testWidgets('without body data (#1754) targets work, from the lower '
+      'minimum on', (tester) async {
+    final bloc = await open(
+      tester,
+      stored: {1: 1300},
+      user: UserEntity.withoutBodyData(),
+    );
+    expect(textOf(tester, 'Monday'), '1300');
+    await tester.enterText(field('Tuesday'), '1199');
+    await save(tester);
+    expect(bloc.saved, isEmpty);
+    expect(
+      find.text('Enter 1200 to 10000 kcal, or leave it empty'),
+      findsOneWidget,
+    );
+
+    await tester.enterText(field('Tuesday'), '1200');
+    await save(tester);
+    expect(bloc.saved, [
+      {1: 1300, 2: 1200},
     ]);
   });
 

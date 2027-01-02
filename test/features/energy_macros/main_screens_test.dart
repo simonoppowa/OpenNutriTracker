@@ -226,7 +226,6 @@ class _ImportWorkouts extends Fake implements ImportWorkoutsUsecase {
 class _ActivityDetailBloc extends Fake implements ActivityDetailBloc {
   @override
   ActivityDetailState get state => ActivityDetailLoadedState(
-    321,
     UserEntityFixtures.youngSedentaryMaleWantingToMaintainWeight,
     60,
   );

@@ -57,6 +57,7 @@ void main() {
     testWidgets('reflects initialGender on the correct ChoiceChip',
         (tester) async {
       await tester.pumpWidget(wrap(OnboardingAboutYouPageBody(
+        onKnowTargets: () {},
         setPageContent: (_, _, _, _) {},
         initialGender: UserGenderSelectionEntity.genderFemale,
       )));
@@ -71,6 +72,7 @@ void main() {
         (tester) async {
       final birthday = DateTime(1990, 6, 15);
       await tester.pumpWidget(wrap(OnboardingAboutYouPageBody(
+        onKnowTargets: () {},
         setPageContent: (_, _, _, _) {},
         initialBirthday: birthday,
       )));
@@ -181,6 +183,7 @@ void main() {
     testWidgets('about-you page: no chip selected, date field empty',
         (tester) async {
       await tester.pumpWidget(wrap(OnboardingAboutYouPageBody(
+        onKnowTargets: () {},
         setPageContent: (_, _, _, _) {},
       )));
       await tester.pumpAndSettle();

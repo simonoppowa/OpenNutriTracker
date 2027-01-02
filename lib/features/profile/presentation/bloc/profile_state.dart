@@ -21,7 +21,8 @@ class ProfileFailedState extends ProfileState {
 }
 
 class ProfileLoadedState extends ProfileState {
-  final UserBMIEntity userBMI;
+  // #1754: null without a height or a weight, which hides the BMI.
+  final UserBMIEntity? userBMI;
   final UserEntity userEntity;
 
   // Granular unit preferences. Height (cm/ft) and body weight (kg/lb/st) are

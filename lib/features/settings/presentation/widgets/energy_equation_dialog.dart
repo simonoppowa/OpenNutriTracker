@@ -3,6 +3,7 @@ import 'package:logging/logging.dart';
 import 'package:opennutritracker/core/domain/entity/energy_equation_entity.dart';
 import 'package:opennutritracker/core/presentation/sources_screen.dart';
 import 'package:opennutritracker/core/utils/bounds/validator.dart';
+import 'package:opennutritracker/core/utils/calc/calorie_goal_calc.dart';
 import 'package:opennutritracker/core/utils/reload_diary_and_trends.dart';
 import 'package:opennutritracker/features/home/presentation/bloc/home_bloc.dart';
 import 'package:opennutritracker/features/profile/presentation/bloc/profile_bloc.dart';
@@ -52,6 +53,10 @@ class _EnergyEquationDialogState extends State<EnergyEquationDialog> {
   /// holds whichever is picked.
   bool _showAdultNotice = false;
 
+  /// Whether the profile lacks the body data that both equations need
+  /// (#1754). The choice is stored all the same, for when it is there.
+  bool _missesBodyData = false;
+
   @override
   void initState() {
     super.initState();
@@ -62,9 +67,12 @@ class _EnergyEquationDialogState extends State<EnergyEquationDialog> {
     try {
       final user = await widget.profileBloc.getUser();
       if (!mounted) return;
-      setState(
-        () => _showAdultNotice = ValueValidator.isUnderAdultAge(user.birthday),
-      );
+      final birthday = user.birthday;
+      setState(() {
+        _showAdultNotice =
+            birthday != null && ValueValidator.isUnderAdultAge(birthday);
+        _missesBodyData = !CalorieGoalCalc.canCalculateGoal(user);
+      });
     } catch (error, stackTrace) {
       // Only the notice depends on the profile; the choice works without it.
       _log.warning('Could not read the profile', error, stackTrace);
@@ -120,7 +128,16 @@ class _EnergyEquationDialogState extends State<EnergyEquationDialog> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(s.energyEquationDialogIntro, style: textTheme.bodyMedium),
+            if (_missesBodyData)
+              Semantics(
+                identifier: 'energy-equation-needs-body-data',
+                child: Text(
+                  s.kcalGoalNeedsBodyDataLabel(s.youLabel),
+                  style: textTheme.bodyMedium,
+                ),
+              )
+            else
+              Text(s.energyEquationDialogIntro, style: textTheme.bodyMedium),
             const SizedBox(height: 8),
             for (final equation in EnergyEquationEntity.values)
               Semantics(

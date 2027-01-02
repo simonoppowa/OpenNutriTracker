@@ -102,26 +102,31 @@ class WorkoutCompensationCalc {
   }
 
   /// Where [bodyFatPercent] sits in the adult distribution for this user's
-  /// reference body chemistry, or null when there is no usable reading. A
-  /// value outside 0..100 exclusive is a broken record, not a lean athlete.
+  /// reference body chemistry, or null when there is no usable reading, or no
+  /// gender to pick the distribution by (#1754). A value outside 0..100
+  /// exclusive is a broken record, not a lean athlete.
   static double? _percentileFromBodyFat(
     double? bodyFatPercent,
     UserEntity user,
   ) {
     if (bodyFatPercent == null) return null;
     if (bodyFatPercent <= 0 || bodyFatPercent >= 100) return null;
+    final gender = user.gender;
+    if (gender == null) return null;
     return _interpolatePercentile(
       bodyFatPercent,
-      _bodyFatP10For(user),
-      _bodyFatP90For(user),
+      _bodyFatP10For(gender, user),
+      _bodyFatP90For(gender, user),
     );
   }
 
   static double? _percentileFromBmi(UserEntity user) {
-    if (user.heightCM <= 0 || user.weightKG <= 0) return null;
-    final heightM = user.heightCM / 100;
+    final UserEntity(:heightCM, :weightKG) = user;
+    if (heightCM == null || weightKG == null) return null;
+    if (heightCM <= 0 || weightKG <= 0) return null;
+    final heightM = heightCM / 100;
     return _interpolatePercentile(
-      user.weightKG / (heightM * heightM),
+      weightKG / (heightM * heightM),
       bmiP10,
       bmiP90,
     );
@@ -130,27 +135,31 @@ class WorkoutCompensationCalc {
   /// Non-binary users fall back to the same `CaloriesProfileEntity` they pick
   /// for TDEE, so a user only states their reference body chemistry once —
   /// mirrors `ConfigEntity.seedWaterGoalForGender`.
-  static double _bodyFatP10For(UserEntity user) => switch (user.gender) {
-    UserGenderEntity.male => maleBodyFatP10,
-    UserGenderEntity.female => femaleBodyFatP10,
-    UserGenderEntity.nonBinary => switch (user.caloriesProfile ??
-        CaloriesProfileEntity.averaged) {
-      CaloriesProfileEntity.testosteroneTypical => maleBodyFatP10,
-      CaloriesProfileEntity.estrogenTypical => femaleBodyFatP10,
-      CaloriesProfileEntity.averaged => (maleBodyFatP10 + femaleBodyFatP10) / 2,
-    },
-  };
+  static double _bodyFatP10For(UserGenderEntity gender, UserEntity user) =>
+      switch (gender) {
+        UserGenderEntity.male => maleBodyFatP10,
+        UserGenderEntity.female => femaleBodyFatP10,
+        UserGenderEntity.nonBinary => switch (user.caloriesProfile ??
+            CaloriesProfileEntity.averaged) {
+          CaloriesProfileEntity.testosteroneTypical => maleBodyFatP10,
+          CaloriesProfileEntity.estrogenTypical => femaleBodyFatP10,
+          CaloriesProfileEntity.averaged =>
+            (maleBodyFatP10 + femaleBodyFatP10) / 2,
+        },
+      };
 
-  static double _bodyFatP90For(UserEntity user) => switch (user.gender) {
-    UserGenderEntity.male => maleBodyFatP90,
-    UserGenderEntity.female => femaleBodyFatP90,
-    UserGenderEntity.nonBinary => switch (user.caloriesProfile ??
-        CaloriesProfileEntity.averaged) {
-      CaloriesProfileEntity.testosteroneTypical => maleBodyFatP90,
-      CaloriesProfileEntity.estrogenTypical => femaleBodyFatP90,
-      CaloriesProfileEntity.averaged => (maleBodyFatP90 + femaleBodyFatP90) / 2,
-    },
-  };
+  static double _bodyFatP90For(UserGenderEntity gender, UserEntity user) =>
+      switch (gender) {
+        UserGenderEntity.male => maleBodyFatP90,
+        UserGenderEntity.female => femaleBodyFatP90,
+        UserGenderEntity.nonBinary => switch (user.caloriesProfile ??
+            CaloriesProfileEntity.averaged) {
+          CaloriesProfileEntity.testosteroneTypical => maleBodyFatP90,
+          CaloriesProfileEntity.estrogenTypical => femaleBodyFatP90,
+          CaloriesProfileEntity.averaged =>
+            (maleBodyFatP90 + femaleBodyFatP90) / 2,
+        },
+      };
 
   /// Linear read-off between the 10th and 90th percentile anchors. The result
   /// is deliberately left unclamped at the ends — [suggestedMultiplier]

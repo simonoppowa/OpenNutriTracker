@@ -21,9 +21,13 @@ import 'package:opennutritracker/core/data/repository/tracked_day_repository.dar
 import 'package:opennutritracker/core/data/repository/user_activity_repository.dart';
 import 'package:opennutritracker/core/data/repository/user_repository.dart';
 import 'package:opennutritracker/core/domain/entity/calories_profile_entity.dart';
+import 'package:opennutritracker/core/domain/entity/energy_equation_entity.dart';
 import 'package:opennutritracker/core/domain/entity/intake_type_entity.dart';
 import 'package:opennutritracker/core/domain/entity/user_activity_entity.dart';
+import 'package:opennutritracker/core/domain/entity/user_entity.dart';
 import 'package:opennutritracker/core/domain/entity/user_gender_entity.dart';
+import 'package:opennutritracker/core/domain/entity/user_pal_entity.dart';
+import 'package:opennutritracker/core/domain/entity/user_weight_goal_entity.dart';
 import 'package:opennutritracker/core/domain/usecase/add_config_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/add_intake_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/add_tracked_day_usecase.dart';
@@ -39,6 +43,7 @@ import 'package:opennutritracker/core/domain/usecase/log_user_activity_usecase.d
 import 'package:opennutritracker/core/domain/usecase/set_day_boundary_usecase.dart';
 import 'package:opennutritracker/core/utils/calc/calorie_goal_calc.dart';
 import 'package:opennutritracker/core/utils/calc/day_boundary_calc.dart';
+import 'package:opennutritracker/core/utils/calc/tdee_calc.dart';
 import 'package:opennutritracker/core/utils/extensions.dart';
 import 'package:opennutritracker/core/utils/locator.dart';
 import 'package:opennutritracker/features/add_meal/data/repository/products_repository.dart';
@@ -531,6 +536,94 @@ void main() {
 
     expect(row(DateTime.utc(2026, 10, 2))!.calorieGoal, 1200);
     expect(row(DateTime.utc(2026, 10, 9))!.calorieGoal, 1500);
+  });
+
+  // Today is Wednesday, 2026-10-07.
+  group('without body data (#1754)', () {
+    final wednesday = DateTime.utc(2026, 10, 7);
+    final thursday = DateTime.utc(2026, 10, 8);
+
+    setUp(() async {
+      await UserDataSource(
+        FakeHiveDBProvider(userBox: userBox),
+      ).saveUserData(UserDBO.fromUserEntity(UserEntity.withoutBodyData()));
+      await config.setConfigFixedKcalGoal(1900);
+    });
+
+    Future<void> addBodyData() async {
+      final user = await profileBloc.getUser();
+      user
+        ..birthday = DateTime(1990, 6, 15)
+        ..heightCM = 180
+        ..weightKG = 80
+        ..gender = UserGenderEntity.male
+        ..goal = UserWeightGoalEntity.maintainWeight
+        ..pal = UserPALEntity.active;
+      await profileBloc.updateUser(user);
+    }
+
+    for (final equation in EnergyEquationEntity.values) {
+      test('a weekday target stands in for the fixed goal on its day, with '
+          '${equation.name} chosen', () async {
+        await putRow(wednesday, 1900);
+        await putRow(thursday, 1900);
+        await settingsBloc.setEnergyEquation(equation);
+        await settingsBloc.setWeekdayKcalTargets({3: 2400});
+        await logWalk(wednesday);
+
+        expect(await kcalGoal.getKcalGoal(day: wednesday), 2550);
+        expect(await kcalGoal.getKcalGoal(day: thursday), 1900);
+        expect(row(wednesday)!.calorieGoal, 2550);
+        expect(row(thursday)!.calorieGoal, 1900);
+
+        final result = await breakdown.getBreakdown();
+        expect(result.totalKcalGoal, 2550);
+        expect(result.isCalculable, isFalse);
+        expect(result.usesFixedGoal, isFalse);
+        expect(result.tdeeKcal, isNull);
+        expect(result.palValue, isNull);
+
+        await settingsBloc.setWeekdayKcalTargets({});
+        expect(row(wednesday)!.calorieGoal, 2050);
+      });
+
+      test('body data added later moves neither goal, and the calculated one '
+          'then uses ${equation.name}', () async {
+        await settingsBloc.setEnergyEquation(equation);
+        await settingsBloc.setWeekdayKcalTargets({3: 2400, 5: 1300});
+        await putRow(DateTime.utc(2026, 10, 9), 1300);
+        expect(
+          await kcalGoal.getKcalGoal(day: DateTime.utc(2026, 10, 9)),
+          1300,
+        );
+
+        await addBodyData();
+
+        expect(await kcalGoal.getKcalGoal(day: wednesday), 2400);
+        expect(await kcalGoal.getKcalGoal(day: thursday), 1900);
+        // The minimum is that of the gender once it is known.
+        expect(row(DateTime.utc(2026, 10, 9))!.calorieGoal, 1500);
+
+        await settingsBloc.setFixedKcalGoal(null);
+        final user = await profileBloc.getUser();
+        expect(
+          await kcalGoal.getKcalGoal(day: thursday),
+          TDEECalc.getTDEEKcal(user, equation: equation),
+        );
+        expect(await kcalGoal.getKcalGoal(day: wednesday), 2400);
+      });
+    }
+
+    test('the two equations then give different goals', () async {
+      await addBodyData();
+      await settingsBloc.setFixedKcalGoal(null);
+      final iom = await normalGoal();
+      await settingsBloc.setEnergyEquation(EnergyEquationEntity.mifflinStJeor);
+      // The 1.8 of Active times 10×80 + 6.25×180 − 5×36 + 5.
+      final user = await profileBloc.getUser();
+      expect(await normalGoal(), closeTo((1930 - 5 * user.age!) * 1.8, 0.001));
+      expect(await normalGoal(), isNot(closeTo(iom, 1)));
+    });
   });
 
   group('storage', () {

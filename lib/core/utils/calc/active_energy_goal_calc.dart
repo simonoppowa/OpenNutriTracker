@@ -80,7 +80,14 @@ class ActiveEnergyGoalCalc {
     }
 
     final resting = getRestingKcal(user);
-    final adjustments = activityLevelGoal - CalorieGoalCalc.getTdee(user);
+    final tdee = CalorieGoalCalc.getTdee(user);
+    if (resting == null || tdee == null) {
+      return ActiveEnergyGoal(
+        totalKcal: activityLevelGoal + loggedActivitiesKcal,
+        fallback: ActiveEnergyFallback.noBodyData,
+      );
+    }
+    final adjustments = activityLevelGoal - tdee;
     final measuredGoal = resting + active + adjustments;
     final minimum = math.min(
       activityLevelGoal,
@@ -111,11 +118,15 @@ class ActiveEnergyGoalCalc {
   /// https://doi.org/10.1093/ajcn/51.2.241
   ///
   /// Gender and calorie profile pick the constant, or the mean of both, as
-  /// in `TDEECalc.getTDEEKcalIOM2005`.
-  static double getRestingKcal(UserEntity user) {
+  /// in `TDEECalc.getTDEEKcalIOM2005`. Null when one of the values is missing.
+  static double? getRestingKcal(UserEntity user) {
+    final UserEntity(:age, :gender, :heightCM, :weightKG) = user;
+    if (age == null || gender == null || heightCM == null || weightKG == null) {
+      return null;
+    }
     const male = 5.0;
     const female = -161.0;
-    final constant = switch (user.gender) {
+    final constant = switch (gender) {
       UserGenderEntity.male => male,
       UserGenderEntity.female => female,
       UserGenderEntity.nonBinary => switch (user.caloriesProfile ??
@@ -125,6 +136,6 @@ class ActiveEnergyGoalCalc {
         CaloriesProfileEntity.averaged => (male + female) / 2,
       },
     };
-    return 10 * user.weightKG + 6.25 * user.heightCM - 5 * user.age + constant;
+    return 10 * weightKG + 6.25 * heightCM - 5 * age + constant;
   }
 }

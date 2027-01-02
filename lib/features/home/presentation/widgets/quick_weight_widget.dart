@@ -17,7 +17,8 @@ import 'package:opennutritracker/generated/l10n.dart';
 /// of doing its own DB read; that read used to race with onboarding's user
 /// write and silently displayed the dummy 80 kg fallback.
 class QuickWeightWidget extends StatelessWidget {
-  final double weightKg;
+  /// Null when there is no weight yet; the chip then offers to add one.
+  final double? weightKg;
   final BodyWeightUnit bodyWeightUnit;
 
   const QuickWeightWidget({
@@ -29,14 +30,21 @@ class QuickWeightWidget extends StatelessWidget {
   /// The chip, and the space it needs once the weight has a decimal, so that
   /// the water button beside it stays in its place from one weight to the next.
   @override
-  Widget build(BuildContext context) => IndexedStack(
-    alignment: AlignmentDirectional.centerStart,
-    children: [_chip(context, weightKg), _chip(context, _longestWeightKg)],
-  );
+  Widget build(BuildContext context) {
+    final weightKg = this.weightKg;
+    if (weightKg == null) return _chip(context, null);
+    return IndexedStack(
+      alignment: AlignmentDirectional.centerStart,
+      children: [
+        _chip(context, weightKg),
+        _chip(context, _longestWeightKg(weightKg)),
+      ],
+    );
+  }
 
   /// A weight with as many digits as [weightKg] and a decimal. In stones the
   /// pounds have two digits as well.
-  double get _longestWeightKg => switch (bodyWeightUnit) {
+  double _longestWeightKg(double weightKg) => switch (bodyWeightUnit) {
     BodyWeightUnit.kg => weightKg.floor() + 0.8,
     BodyWeightUnit.lb => UnitCalc.lbsToKg(
       UnitCalc.kgToLbs(weightKg).floor() + 0.8,
@@ -47,14 +55,16 @@ class QuickWeightWidget extends StatelessWidget {
     ),
   };
 
-  Widget _chip(BuildContext context, double weightKg) {
-    final displayStr = formatBodyWeight(
-      weightKg,
-      bodyWeightUnit,
-      kgLabel: S.of(context).kgLabel,
-      lbLabel: S.of(context).lbsLabel,
-      stLabel: S.of(context).stLabel,
-    );
+  Widget _chip(BuildContext context, double? weightKg) {
+    final displayStr = weightKg == null
+        ? S.of(context).addWeightLabel
+        : formatBodyWeight(
+            weightKg,
+            bodyWeightUnit,
+            kgLabel: S.of(context).kgLabel,
+            lbLabel: S.of(context).lbsLabel,
+            stLabel: S.of(context).stLabel,
+          );
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final palette = isDark ? AppPalette.dark : AppPalette.light;
     final textTheme = Theme.of(context).textTheme;
@@ -108,10 +118,11 @@ class QuickWeightWidget extends StatelessWidget {
   }
 
   /// Asks for today's weight and logs it. Also behind the weight button of
-  /// the Android widget (#832).
+  /// the Android widget (#832). [weightKg] is the current one, null when there
+  /// is none.
   static Future<void> logWeight(
     BuildContext context, {
-    required double weightKg,
+    required double? weightKg,
     required BodyWeightUnit bodyWeightUnit,
   }) async {
     final newKg = await showDialog<double>(

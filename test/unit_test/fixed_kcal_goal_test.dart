@@ -66,7 +66,7 @@ void main() {
           kcalUserAdjustment: -200,
           fixedKcalGoal: null,
         ),
-        CalorieGoalCalc.getTdee(user) - 500 - 200 + 120,
+        CalorieGoalCalc.getTdee(user)! - 500 - 200 + 120,
       );
     });
 

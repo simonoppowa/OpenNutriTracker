@@ -17,12 +17,12 @@ class UserDBOAdapter extends TypeAdapter<UserDBO> {
       for (int i = 0; i < numOfFields; i++) reader.readByte(): reader.read(),
     };
     return UserDBO(
-      birthday: fields[0] as DateTime,
-      heightCM: (fields[1] as num).toDouble(),
-      weightKG: (fields[2] as num).toDouble(),
-      gender: fields[3] as UserGenderDBO,
-      goal: fields[4] as UserWeightGoalDBO,
-      pal: fields[5] as UserPALDBO,
+      birthday: fields[0] as DateTime?,
+      heightCM: (fields[1] as num?)?.toDouble(),
+      weightKG: (fields[2] as num?)?.toDouble(),
+      gender: fields[3] as UserGenderDBO?,
+      goal: fields[4] as UserWeightGoalDBO?,
+      pal: fields[5] as UserPALDBO?,
       weeklyWeightGoalKg: (fields[6] as num?)?.toDouble(),
       caloriesProfile: fields[7] as CaloriesProfileDBO?,
       targetWeightKg: (fields[8] as num?)?.toDouble(),

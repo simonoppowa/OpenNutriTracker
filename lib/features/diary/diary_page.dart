@@ -649,11 +649,14 @@ class _DiaryPageState extends State<DiaryPage> with WidgetsBindingObserver {
         ], DateTime.now());
       } else {
         final user = await locator<GetUserUsecase>().getUserData();
-        final burnedKcal = METCalc.getTotalBurnedKcal(
-          user,
-          activity,
-          userActivityEntity.duration,
-        );
+        // Without a weight (#1754) the copy keeps the calories on file.
+        final burnedKcal =
+            METCalc.getTotalBurnedKcal(
+              user,
+              activity,
+              userActivityEntity.duration,
+            ) ??
+            userActivityEntity.effectiveBurnedKcal;
         written =
             startedOn.isCurrent &&
             _calendarDayBloc.showsActiveProfile &&

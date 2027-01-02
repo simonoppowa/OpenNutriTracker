@@ -94,9 +94,10 @@ class DailyNutrientPanel extends StatefulWidget {
       trackedDay?.fibreGoal ?? defaultFibreRefG;
 
   /// The reference used when the user has set no goal of their own: the
-  /// IOM row for [user]'s age and gender (#245) when the table has one,
-  /// else [fallback]. The panel and Settings -> Nutrient goals both read
-  /// their defaults through here, so the two cannot disagree (#1365).
+  /// IOM row for [user]'s age and gender (#245) when both are known and the
+  /// table has one, else [fallback]. The panel and Settings -> Nutrient goals
+  /// both read their defaults through here, so the two cannot disagree
+  /// (#1365).
   static double defaultReferenceFor(
     String nutrientKey,
     UserEntity? user,
@@ -789,6 +790,8 @@ class _DailyNutrientPanelState extends State<DailyNutrientPanel> {
   }) {
     if (user == null) return averaged;
     switch (user.gender) {
+      case null:
+        return averaged;
       case UserGenderEntity.female:
         return female;
       case UserGenderEntity.male:

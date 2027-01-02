@@ -12,15 +12,18 @@ import 'package:opennutritracker/core/data/data_source/remote_search_cache_data_
 import 'package:opennutritracker/core/data/data_source/tracked_day_data_source.dart';
 import 'package:opennutritracker/core/data/data_source/user_activity_data_source.dart';
 import 'package:opennutritracker/core/data/data_source/user_activity_dbo.dart';
+import 'package:opennutritracker/core/data/data_source/user_data_source.dart';
 import 'package:opennutritracker/core/data/dbo/config_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/intake_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/tracked_day_dbo.dart';
+import 'package:opennutritracker/core/data/dbo/user_dbo.dart';
 import 'package:opennutritracker/core/data/repository/config_repository.dart';
 import 'package:opennutritracker/core/data/repository/intake_repository.dart';
 import 'package:opennutritracker/core/data/repository/kept_barcode_repository.dart';
 import 'package:opennutritracker/core/data/repository/recipe_repository.dart';
 import 'package:opennutritracker/core/data/repository/tracked_day_repository.dart';
 import 'package:opennutritracker/core/data/repository/user_activity_repository.dart';
+import 'package:opennutritracker/core/data/repository/user_repository.dart';
 import 'package:opennutritracker/core/domain/entity/intake_entity.dart';
 import 'package:opennutritracker/core/domain/entity/intake_type_entity.dart';
 import 'package:opennutritracker/core/domain/entity/profile_entity.dart';
@@ -76,12 +79,17 @@ import '../../helpers/no_health_export.dart';
 import '../../helpers/test_l10n.dart';
 
 class _User extends Fake implements GetUserUsecase {
-  @override
-  Future<UserEntity> getUserData() async =>
+  UserEntity user =
       UserEntityFixtures.youngSedentaryMaleWantingToMaintainWeight;
+
+  @override
+  Future<UserEntity> getUserData() async => user;
 }
 
 class _KcalGoal extends Fake implements GetKcalGoalUsecase {
+  /// Asked instead of answering 2000, if set.
+  GetKcalGoalUsecase? real;
+
   @override
   Future<double> getKcalGoal({
     UserEntity? userEntity,
@@ -89,7 +97,15 @@ class _KcalGoal extends Fake implements GetKcalGoalUsecase {
     double? kcalUserAdjustment,
     DateTime? day,
     bool applySchedule = true,
-  }) async => 2000;
+  }) async =>
+      await real?.getKcalGoal(
+        userEntity: userEntity,
+        totalKcalActivitiesParam: totalKcalActivitiesParam,
+        kcalUserAdjustment: kcalUserAdjustment,
+        day: day,
+        applySchedule: applySchedule,
+      ) ??
+      2000;
 }
 
 class _MacroGoal extends Fake implements GetMacroGoalUsecase {
@@ -222,12 +238,16 @@ MealEntity _food(String name) => MealEntity(
 /// real blocs and the real storage underneath.
 void main() {
   var boxTag = 0;
+  late FakeHiveDBProvider db;
   late ConfigDataSource config;
   late IntakeRepository intakes;
   late Box<TrackedDayDBO> trackedDays;
   late MealDetailBloc mealDetail;
   late HomeBloc home;
   late CalendarDayBloc diary;
+  late _User user;
+  late _KcalGoal kcalGoal;
+  late GetKcalGoalUsecase realKcalGoal;
 
   setUpAll(registerHiveAdaptersOnce);
 
@@ -236,12 +256,15 @@ void main() {
     Future<Box<T>> open<T>(String name) =>
         Hive.openBox<T>('extra_flow_${name}_$tag', bytes: Uint8List(0));
     trackedDays = await open<TrackedDayDBO>('days');
-    final db = FakeHiveDBProvider(
+    db = FakeHiveDBProvider(
       configBox: await open<ConfigDBO>('config'),
       intakeBox: await open<IntakeDBO>('intakes'),
       trackedDayBox: trackedDays,
       userActivityBox: await open<UserActivityDBO>('activities'),
+      userBox: await open<UserDBO>('user'),
     );
+    user = _User();
+    kcalGoal = _KcalGoal();
     config = ConfigDataSource(db);
     await config.initializeConfig();
     await config.setConfigDisclaimer(true);
@@ -250,6 +273,11 @@ void main() {
     intakes = IntakeRepository(IntakeDataSource(db));
     final dayRepository = TrackedDayRepository(TrackedDayDataSource(db));
     final activities = UserActivityRepository(UserActivityDataSource(db));
+    realKcalGoal = GetKcalGoalUsecase(
+      UserRepository(UserDataSource(db)),
+      configRepository,
+      activities,
+    );
     final getConfig = GetConfigUsecase(configRepository);
     final addConfig = AddConfigUsecase(configRepository);
     final getIntake = GetIntakeUsecase(
@@ -263,7 +291,7 @@ void main() {
     mealDetail = MealDetailBloc(
       AddIntakeUsecase(intakes),
       addDay,
-      _KcalGoal(),
+      kcalGoal,
       _MacroGoal(),
       getDay,
       _NoProducts(),
@@ -278,10 +306,10 @@ void main() {
       GetUserActivityUsecase(activities),
       DeleteUserActivityUsecase(activities, configRepository),
       addDay,
-      _KcalGoal(),
+      kcalGoal,
       _MacroGoal(),
       _UnusedUpdateActivity(),
-      _User(),
+      user,
       _NoWater(),
       _UnusedAddWater(),
       _UnusedDeleteWater(),
@@ -382,6 +410,27 @@ void main() {
 
     final day = await loadDiary();
     expect(day.extraMeals, state.extraMeals);
+  });
+
+  test('without body data, the entered goal is what an extra meal counts '
+      'toward (#1754)', () async {
+    user.user = UserEntity.withoutBodyData();
+    kcalGoal.real = realKcalGoal;
+    await UserDataSource(
+      db,
+    ).saveUserData(UserDBO.fromUserEntity(UserEntity.withoutBodyData()));
+    await config.setConfigFixedKcalGoal(1900);
+    await config.setConfigExtraMeals(['Supper']);
+    await log('Toast', IntakeTypeEntity.extra('Supper'));
+
+    final state = await loadHome();
+    expect(state.totalKcalDaily, 1900);
+    expect(state.totalKcalSupplied, 200);
+    expect(state.totalKcalLeft, 1700);
+    expect(state.extraMeals.single.intakes.single.meal.name, 'Toast');
+    expect(today().calorieGoal, 1900);
+    expect(today().caloriesTracked, 200);
+    expect((await loadDiary()).extraMeals, state.extraMeals);
   });
 
   test('taking a meal off the list keeps the day that has entries in it, '

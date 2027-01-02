@@ -86,7 +86,7 @@ class _RecordingProfileBloc extends Fake implements ProfileBloc {
 
   @override
   Future<void> updateUser(UserEntity userEntity) async =>
-      weights.add(userEntity.weightKG);
+      weights.add(userEntity.weightKG!);
 }
 
 List<WeightLogEntity> _readings() {

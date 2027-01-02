@@ -32,7 +32,7 @@ class _FakeProfileBloc extends Bloc<ProfileEvent, ProfileState>
 
   @override
   Future<void> updateUser(UserEntity userEntity) async =>
-      savedBirthdays.add(userEntity.birthday);
+      savedBirthdays.add(userEntity.birthday!);
 }
 
 class _FakeGetProfilesUsecase implements GetProfilesUsecase {

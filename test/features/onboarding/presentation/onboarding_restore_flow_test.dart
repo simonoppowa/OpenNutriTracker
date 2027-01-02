@@ -23,6 +23,7 @@ import 'package:opennutritracker/features/add_meal/domain/usecase/run_ai_endpoin
 import 'package:opennutritracker/features/diary/presentation/bloc/calendar_day_bloc.dart';
 import 'package:opennutritracker/features/diary/presentation/bloc/diary_bloc.dart';
 import 'package:opennutritracker/features/home/presentation/bloc/home_bloc.dart';
+import 'package:opennutritracker/features/onboarding/domain/entity/onboarding_targets_entity.dart';
 import 'package:opennutritracker/features/onboarding/domain/usecase/restore_backup_usecase.dart';
 import 'package:opennutritracker/features/onboarding/onboarding_screen.dart';
 import 'package:opennutritracker/features/onboarding/presentation/bloc/onboarding_bloc.dart';
@@ -95,6 +96,7 @@ class _RecordingOnboardingBloc extends OnboardingBloc {
     required Locale reminderLocale,
     required bool useMaterialYou,
     required int? accentColor,
+    OnboardingTargetsEntity? targets,
   }) async {
     savedUser = userEntity;
     log.add('save');

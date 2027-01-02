@@ -103,7 +103,7 @@ void main() {
     test('outside those ages the same line continues, with no jump', () {
       double at(int age) => TDEECalc.getTDEEKcalMifflinStJeor(
         _user(age: age, heightCM: 175, weightKG: 70),
-      );
+      )!;
       // 5 kcal a year at rest, × 1.4.
       expect(at(13) - at(19), closeTo(42, 0.001));
       expect(at(78) - at(95), closeTo(119, 0.001));
@@ -112,7 +112,7 @@ void main() {
     test('there is no BMI branch: BMI 17 and 45 use the same line', () {
       double at(double kg) => TDEECalc.getTDEEKcalMifflinStJeor(
         _user(age: 40, heightCM: 170, weightKG: kg),
-      );
+      )!;
       // 10 kcal a kg at rest, × 1.4, over 80 kg.
       expect(at(130) - at(50), closeTo(1120, 0.001));
     });
@@ -122,7 +122,7 @@ void main() {
     // The IOM PA for a sedentary user is 1.0, which would return the resting
     // energy alone.
     final user = man(UserPALEntity.sedentary);
-    expect(PalCalc.getRestingEnergyMultiplier(user.pal), 1.4);
+    expect(PalCalc.getRestingEnergyMultiplier(user.pal!), 1.4);
     expect(
       PalCalc.getPAValueForFormula(palValue: 1.25, isMaleFormula: true),
       1,
@@ -252,7 +252,7 @@ void main() {
           ].nonNulls;
           expect(
             sides.reduce((a, b) => a + b) / sides.length,
-            closeTo(breakdown.tdeeKcal, 0.001),
+            closeTo(breakdown.tdeeKcal!, 0.001),
           );
         });
       }

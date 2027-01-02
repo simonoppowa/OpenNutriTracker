@@ -79,7 +79,10 @@ class _KcalGoalInfoScreenState extends State<KcalGoalInfoScreen> {
             ),
             children: [
               Text(
-                l10n.kcalGoalInfoIntro,
+                breakdown.isCalculable
+                    ? l10n.kcalGoalInfoIntro
+                    : '${l10n.kcalGoalInfoOwnGoalIntro} '
+                          '${l10n.kcalGoalNeedsBodyDataLabel(l10n.youLabel)}',
                 style: Theme.of(context).textTheme.bodyMedium,
               ),
               const SizedBox(height: Dimens.spacing16),
@@ -87,24 +90,27 @@ class _KcalGoalInfoScreenState extends State<KcalGoalInfoScreen> {
               // each row.
               _SummaryCard(breakdown: breakdown),
               const SizedBox(height: Dimens.spacing12),
-              if (breakdown.scheduledKcalTarget != null) ...[
-                _WeekdayTargetCard(breakdown: breakdown),
+              // Without body data there are no steps to explain (#1754).
+              if (breakdown.isCalculable) ...[
+                if (breakdown.scheduledKcalTarget != null) ...[
+                  _WeekdayTargetCard(breakdown: breakdown),
+                  const SizedBox(height: Dimens.spacing12),
+                ],
+                _InputsCard(breakdown: breakdown),
+                const SizedBox(height: Dimens.spacing12),
+                if (breakdown.usesFixedGoal) ...[
+                  _FixedGoalCard(breakdown: breakdown),
+                  const SizedBox(height: Dimens.spacing12),
+                ],
+                _TdeeCard(breakdown: breakdown),
+                const SizedBox(height: Dimens.spacing12),
+                _AdjustmentCard(breakdown: breakdown),
+                const SizedBox(height: Dimens.spacing12),
+                _ManualAdjustmentCard(breakdown: breakdown),
+                const SizedBox(height: Dimens.spacing12),
+                _ActivityCard(breakdown: breakdown),
                 const SizedBox(height: Dimens.spacing12),
               ],
-              _InputsCard(breakdown: breakdown),
-              const SizedBox(height: Dimens.spacing12),
-              if (breakdown.usesFixedGoal) ...[
-                _FixedGoalCard(breakdown: breakdown),
-                const SizedBox(height: Dimens.spacing12),
-              ],
-              _TdeeCard(breakdown: breakdown),
-              const SizedBox(height: Dimens.spacing12),
-              _AdjustmentCard(breakdown: breakdown),
-              const SizedBox(height: Dimens.spacing12),
-              _ManualAdjustmentCard(breakdown: breakdown),
-              const SizedBox(height: Dimens.spacing12),
-              _ActivityCard(breakdown: breakdown),
-              const SizedBox(height: Dimens.spacing12),
               _MacroCard(breakdown: breakdown),
               const SizedBox(height: Dimens.spacing16),
               Text(
@@ -149,7 +155,9 @@ class _KcalGoalInfoScreenState extends State<KcalGoalInfoScreen> {
   }
 }
 
-/// The target set for today's weekday (#749), which replaces steps 1 to 3.
+/// The target set for today's weekday (#749), which replaces steps 1 to 3. Only
+/// built when [KcalGoalBreakdownEntity.isCalculable]: without body data there
+/// are no steps to refer to, and the summary names the target.
 class _WeekdayTargetCard extends StatelessWidget {
   final KcalGoalBreakdownEntity breakdown;
 
@@ -193,7 +201,8 @@ class _WeekdayTargetRow extends StatelessWidget {
   );
 }
 
-/// "Your inputs" — the profile values every later step reads from.
+/// "Your inputs" — the profile values every later step reads from. This card
+/// and the steps are only built when [KcalGoalBreakdownEntity.isCalculable].
 class _InputsCard extends StatelessWidget {
   final KcalGoalBreakdownEntity breakdown;
 
@@ -207,23 +216,23 @@ class _InputsCard extends StatelessWidget {
       children: [
         _ValueRow(
           label: l10n.ageLabel,
-          value: l10n.yearsLabel(breakdown.age),
+          value: l10n.yearsLabel(breakdown.age!),
         ),
         _ValueRow(
           label: l10n.heightLabel,
-          value: '${breakdown.heightCM.toStringAsFixed(0)} ${l10n.cmLabel}',
+          value: '${breakdown.heightCM!.toStringAsFixed(0)} ${l10n.cmLabel}',
         ),
         _ValueRow(
           label: l10n.weightLabel,
-          value: '${breakdown.weightKG.toStringAsFixed(1)} ${l10n.kgLabel}',
+          value: '${breakdown.weightKG!.toStringAsFixed(1)} ${l10n.kgLabel}',
         ),
         _ValueRow(
           label: l10n.activityLabel,
-          value: breakdown.palCategory.getName(context),
+          value: breakdown.palCategory!.getName(context),
         ),
         _ValueRow(
           label: l10n.goalLabel,
-          value: breakdown.goal.getName(context),
+          value: breakdown.goal!.getName(context),
         ),
         if (breakdown.gender == UserGenderEntity.nonBinary)
           _ValueRow(
@@ -286,7 +295,7 @@ class _TdeeCard extends StatelessWidget {
         const SizedBox(height: Dimens.spacing12),
         _ValueRow(
           label: l10n.kcalGoalInfoPalRowLabel,
-          value: breakdown.palValue.toStringAsFixed(2),
+          value: breakdown.palValue!.toStringAsFixed(2),
         ),
         if (breakdown.paMaleFormula != null)
           _ValueRow(
@@ -330,7 +339,7 @@ class _TdeeCard extends StatelessWidget {
         const Divider(height: Dimens.spacing20),
         _ValueRow(
           label: l10n.kcalGoalInfoTdeeResultLabel,
-          value: EnergyDisplay.formatWithUnit(context, breakdown.tdeeKcal),
+          value: EnergyDisplay.formatWithUnit(context, breakdown.tdeeKcal!),
           emphasized: true,
         ),
       ],
@@ -343,22 +352,22 @@ class _TdeeCard extends StatelessWidget {
   String _maleFormulaText(KcalGoalBreakdownEntity b) =>
       '864 − 9.72 × ${b.age} '
       '+ ${b.paMaleFormula!.toStringAsFixed(2)} × '
-      '(14.2 × ${b.weightKG.toStringAsFixed(1)} '
-      '+ 503 × ${(b.heightCM / 100).toStringAsFixed(2)})';
+      '(14.2 × ${b.weightKG!.toStringAsFixed(1)} '
+      '+ 503 × ${(b.heightCM! / 100).toStringAsFixed(2)})';
 
   String _femaleFormulaText(KcalGoalBreakdownEntity b) =>
       '387 − 7.31 × ${b.age} '
       '+ ${b.paFemaleFormula!.toStringAsFixed(2)} × '
-      '(10.9 × ${b.weightKG.toStringAsFixed(1)} '
-      '+ 660.7 × ${(b.heightCM / 100).toStringAsFixed(2)})';
+      '(10.9 × ${b.weightKG!.toStringAsFixed(1)} '
+      '+ 660.7 × ${(b.heightCM! / 100).toStringAsFixed(2)})';
 
   // Resting energy in the brackets, then the activity level.
   String _mifflinText(KcalGoalBreakdownEntity b, int constant) =>
-      '(10 × ${b.weightKG.toStringAsFixed(1)} '
-      '+ 6.25 × ${b.heightCM.toStringAsFixed(1)} '
+      '(10 × ${b.weightKG!.toStringAsFixed(1)} '
+      '+ 6.25 × ${b.heightCM!.toStringAsFixed(1)} '
       '− 5 × ${b.age} '
       '${constant < 0 ? '−' : '+'} ${constant.abs()}) '
-      '× ${b.palValue.toStringAsFixed(2)}';
+      '× ${b.palValue!.toStringAsFixed(2)}';
 }
 
 /// Step 2 — deficit / surplus for the weight goal, including the taper.
@@ -383,7 +392,7 @@ class _AdjustmentCard extends StatelessWidget {
         const SizedBox(height: Dimens.spacing12),
         _ValueRow(
           label: l10n.kcalGoalInfoBaseAdjustmentLabel,
-          value: _signedEnergy(context, breakdown.baseAdjustmentKcal),
+          value: _signedEnergy(context, breakdown.baseAdjustmentKcal!),
         ),
         if (breakdown.taperChangedAdjustment) ...[
           const SizedBox(height: Dimens.spacing8),
@@ -395,7 +404,7 @@ class _AdjustmentCard extends StatelessWidget {
         const Divider(height: Dimens.spacing20),
         _ValueRow(
           label: l10n.kcalGoalInfoAppliedAdjustmentLabel,
-          value: _signedEnergy(context, breakdown.effectiveAdjustmentKcal),
+          value: _signedEnergy(context, breakdown.effectiveAdjustmentKcal!),
           emphasized: true,
         ),
       ],
@@ -567,24 +576,26 @@ class _SummaryCard extends StatelessWidget {
             l10n.kcalGoalInfoActivityExplanation,
             style: theme.textTheme.bodySmall,
           ),
-          const SizedBox(height: Dimens.spacing4),
-          Semantics(
-            identifier: 'kcal-goal-summary-equation',
-            child: TextButton.icon(
-              style: TextButton.styleFrom(
-                padding: EdgeInsets.zero,
-                alignment: AlignmentDirectional.centerStart,
+          if (breakdown.isCalculable) ...[
+            const SizedBox(height: Dimens.spacing4),
+            Semantics(
+              identifier: 'kcal-goal-summary-equation',
+              child: TextButton.icon(
+                style: TextButton.styleFrom(
+                  padding: EdgeInsets.zero,
+                  alignment: AlignmentDirectional.centerStart,
+                ),
+                onPressed: () => _launchEquationSource(context),
+                icon: const Icon(Icons.open_in_new_rounded, size: 18),
+                label: Text(switch (breakdown.energyEquation) {
+                  EnergyEquationEntity.iom2005 =>
+                    l10n.kcalGoalInfoSummaryEquationLink,
+                  EnergyEquationEntity.mifflinStJeor =>
+                    l10n.calculationsTDEEMifflinLabel,
+                }),
               ),
-              onPressed: () => _launchEquationSource(context),
-              icon: const Icon(Icons.open_in_new_rounded, size: 18),
-              label: Text(switch (breakdown.energyEquation) {
-                EnergyEquationEntity.iom2005 =>
-                  l10n.kcalGoalInfoSummaryEquationLink,
-                EnergyEquationEntity.mifflinStJeor =>
-                  l10n.calculationsTDEEMifflinLabel,
-              }),
             ),
-          ),
+          ],
         ],
       ),
     );
@@ -604,7 +615,7 @@ class _SummaryCard extends StatelessWidget {
         // disagree: "Maintain Weight" beside −550 kcal.
         return breakdown.weeklyWeightGoalKg != null
             ? l10n.weeklyWeightGoalLabel
-            : l10n.kcalGoalInfoSummaryGoalRow(breakdown.goal.getName(context));
+            : l10n.kcalGoalInfoSummaryGoalRow(breakdown.goal!.getName(context));
       case KcalGoalSummaryTerm.manualAdjustment:
         return l10n.settingsKcalAdjustmentLabel;
       case KcalGoalSummaryTerm.fixedGoal:

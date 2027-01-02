@@ -60,7 +60,7 @@ Finder _spoken(String text) =>
 Future<void> _pump(WidgetTester tester, UserEntity user) async {
   await locator.reset();
   locator.registerSingleton<GetUserUsecase>(_FakeGetUserUsecase(user));
-  final bmi = BMICalc.getBMI(user);
+  final bmi = BMICalc.getBMI(user)!;
   await tester.pumpWidget(
     MaterialApp(
       key: UniqueKey(),
@@ -86,11 +86,11 @@ void main() {
       tester,
     ) async {
       final user = _user(weight);
-      expect(BMICalc.getNutritionalStatus(BMICalc.getBMI(user)), status);
+      expect(BMICalc.getNutritionalStatus(BMICalc.getBMI(user)!), status);
       await _pump(tester, user);
 
       expect(
-        find.text(BMICalc.getBMI(user).toStringAsFixed(1)),
+        find.text(BMICalc.getBMI(user)!.toStringAsFixed(1)),
         findsOneWidget,
       );
       for (final label in _labels) {

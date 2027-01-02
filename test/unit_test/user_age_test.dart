@@ -79,7 +79,7 @@ void main() {
     });
 
     test('calorie goal explanation', () {
-      int age(int inDays) => KcalGoalBreakdownEntity.compute(
+      int? age(int inDays) => KcalGoalBreakdownEntity.compute(
         user: user(turning(40, inDays: inDays)),
         totalKcalActivities: 0,
       ).age;

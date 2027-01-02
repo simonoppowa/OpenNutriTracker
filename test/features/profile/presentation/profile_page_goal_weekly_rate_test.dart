@@ -245,7 +245,7 @@ void main() {
     final user = await userRepo.getUserData();
     final goal = await homeGoal.getKcalGoal();
     expect(
-      goal - CalorieGoalCalc.getTdee(user),
+      goal - CalorieGoalCalc.getTdee(user)!,
       closeTo(adjustment, 1e-6),
       reason: reason,
     );

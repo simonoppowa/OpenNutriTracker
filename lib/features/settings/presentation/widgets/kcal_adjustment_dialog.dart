@@ -9,6 +9,7 @@ import 'package:opennutritracker/core/utils/bounds/ranges_const.dart';
 import 'package:opennutritracker/core/utils/calc/calorie_goal_calc.dart';
 import 'package:opennutritracker/core/utils/energy_unit.dart';
 import 'package:opennutritracker/core/utils/energy_unit_provider.dart';
+import 'package:opennutritracker/core/utils/goal_input_parser.dart';
 import 'package:opennutritracker/core/utils/number_with_unit_formatter.dart';
 import 'package:opennutritracker/core/utils/reload_diary_and_trends.dart';
 import 'package:opennutritracker/features/home/presentation/bloc/home_bloc.dart';
@@ -56,24 +57,20 @@ class _KcalAdjustmentDialogState extends State<KcalAdjustmentDialog> {
 
   static const double _fallbackFixedKcalGoal = 2000;
 
-  static final _decimal = RegExp(r'^\d*[.,]?\d*$');
-
-  /// 1,660 or 1.660. As a decimal that is far below the smallest goal, so
-  /// the separator can only be grouping thousands.
-  static final _groupedThousands = RegExp(r'^\d{1,2}[.,]\d{3}$');
-
-  /// [text] as a whole number, or null when it is not clearly one number.
-  static double? _parseFixedGoal(String text) {
-    if (_groupedThousands.hasMatch(text)) {
-      return double.parse(text.replaceAll(RegExp('[.,]'), ''));
-    }
-    if (!_decimal.hasMatch(text)) return null;
-    return double.tryParse(text.replaceAll(',', '.'))?.roundToDouble();
-  }
-
   double _kcalAdjustment = 0;
   UserEntity? _user;
   bool _loaded = false;
+
+  /// Whether Calculated is chosen without the body data it needs (#1754).
+  /// It can't be saved then: that would remove the fixed goal and leave none.
+  bool get _missesBodyData {
+    final user = _user;
+    return !_fixedMode &&
+        user != null &&
+        !CalorieGoalCalc.canCalculateGoal(user);
+  }
+
+  bool get _showsCalculation => !_fixedMode && !_missesBodyData;
 
   /// Whether the fixed goal is chosen (#671). Saved as a null fixed goal
   /// when false.
@@ -155,13 +152,16 @@ class _KcalAdjustmentDialogState extends State<KcalAdjustmentDialog> {
   }
 
   /// The calculated goal without today's activities, as the starting point
-  /// for a fixed goal: the user edits the number they already know.
+  /// for a fixed goal: the user edits the number they already know. Without
+  /// the body data for one it is a round number to edit.
   ///
   /// Not rounded to whole kcal, which shows as another number in kJ than on
   /// Home. The offset is rounded, as [_save] stores it.
   double _calculatedKcalGoal() {
     final user = _user;
-    if (user == null) return _fallbackFixedKcalGoal;
+    if (user == null || !CalorieGoalCalc.canCalculateGoal(user)) {
+      return _fallbackFixedKcalGoal;
+    }
     final kcal = CalorieGoalCalc.getTotalKcalGoal(
       user,
       0,
@@ -204,7 +204,7 @@ class _KcalAdjustmentDialogState extends State<KcalAdjustmentDialog> {
     _fixedTextEdited = false;
     final last = _fixedKcalGoal ?? _calculatedKcalGoal();
     final shown = _toDisplay(last).round();
-    final parsed = _parseFixedGoal(_fixedController.text);
+    final parsed = parseEnergyGoalInput(_fixedController.text);
     if (parsed == null || parsed == shown) {
       _fixedController.text = shown.toString();
       return;
@@ -320,7 +320,7 @@ class _KcalAdjustmentDialogState extends State<KcalAdjustmentDialog> {
             ),
           ),
           // Reset clears the adjustment, which a fixed goal does not use.
-          if (!_fixedMode) ...[
+          if (_showsCalculation) ...[
             const SizedBox(width: 8),
             TextButton(
               onPressed: _loaded
@@ -348,10 +348,15 @@ class _KcalAdjustmentDialogState extends State<KcalAdjustmentDialog> {
                   _buildModeSwitch(context),
                   const SizedBox(height: 16),
                   if (_fixedMode) _buildFixedGoal(context),
+                  if (_missesBodyData)
+                    Semantics(
+                      identifier: 'kcal-goal-needs-body-data',
+                      child: Text(s.kcalGoalNeedsBodyDataLabel(s.youLabel)),
+                    ),
                   // The TDEE equation has its own Settings entry (#1311)
                   // but is kept visible here as a read-only reference so
                   // the source of the kcal target doesn't feel hidden.
-                  if (!_fixedMode)
+                  if (_showsCalculation)
                   DropdownButtonFormField(
                     isExpanded: true,
                     itemHeight: null,
@@ -373,7 +378,7 @@ class _KcalAdjustmentDialogState extends State<KcalAdjustmentDialog> {
                   // The calorie reference picker only shows for non-binary
                   // users since the male/female equations are unambiguous
                   // for binary ones — the picker has nothing to offer them.
-                  if (!_fixedMode &&
+                  if (_showsCalculation &&
                       _user?.gender == UserGenderEntity.nonBinary) ...[
                     const SizedBox(height: 16),
                     ListTile(
@@ -389,8 +394,9 @@ class _KcalAdjustmentDialogState extends State<KcalAdjustmentDialog> {
                       onTap: _openCaloriesProfileDialog,
                     ),
                   ],
-                  if (!_fixedMode) const SizedBox(height: 24),
-                  if (!_fixedMode)
+                  if (_showsCalculation)
+                    const SizedBox(height: 24),
+                  if (_showsCalculation)
                   Builder(builder: (context) {
                     final energyUnit =
                         context.watch<EnergyUnitProvider>().energyUnit;
@@ -481,7 +487,7 @@ class _KcalAdjustmentDialogState extends State<KcalAdjustmentDialog> {
         Semantics(
           identifier: 'kcal-adjustment-save',
           child: TextButton(
-            onPressed: _loaded ? _save : null,
+            onPressed: _loaded && !_missesBodyData ? _save : null,
             child: Text(s.dialogOKLabel),
           ),
         ),
@@ -530,7 +536,7 @@ class _KcalAdjustmentDialogState extends State<KcalAdjustmentDialog> {
             focusNode: _fixedFocusNode,
             keyboardType: TextInputType.number,
             // Keeps a typed separator, since dropping it turned 1660.5 into
-            // 16605; [_parseFixedGoal] decides what it means.
+            // 16605; [parseEnergyGoalInput] decides what it means.
             inputFormatters: [
               NumberWithUnitFormatter(
                 [energyUnit.label(s), energyUnit.name],

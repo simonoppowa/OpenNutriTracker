@@ -8,9 +8,11 @@ import 'package:opennutritracker/core/data/repository/config_repository.dart';
 import 'package:opennutritracker/core/domain/entity/app_theme_entity.dart';
 import 'package:opennutritracker/core/domain/entity/body_weight_unit_entity.dart';
 import 'package:opennutritracker/core/domain/entity/config_entity.dart';
+import 'package:opennutritracker/core/domain/entity/user_entity.dart';
 import 'package:opennutritracker/core/domain/entity/weight_log_entity.dart';
 import 'package:opennutritracker/core/domain/usecase/add_weight_log_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/delete_weight_log_usecase.dart';
+import 'package:opennutritracker/core/domain/usecase/get_user_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_weight_log_usecase.dart';
 import 'package:opennutritracker/core/utils/locator.dart';
 import 'package:opennutritracker/features/profile/presentation/weight_history_screen.dart';
@@ -38,6 +40,16 @@ class _FakeLog extends Fake
     entries.add(entry);
     if (failAfterStoring) throw Exception('profile not written');
   }
+}
+
+class _FakeGetUser extends Fake implements GetUserUsecase {
+  _FakeGetUser(this.weightKG);
+
+  final double? weightKG;
+
+  @override
+  Future<UserEntity> getUserData() async =>
+      UserEntity.withoutBodyData()..weightKG = weightKG;
 }
 
 class _FakeDelete extends Fake implements DeleteWeightLogUsecase {}
@@ -69,10 +81,11 @@ Finder _field(String name) => find.descendant(
   matching: find.byType(TextField),
 );
 
-/// Opens Add entry on a log without readings, so it starts from 70 kg.
+/// Opens Add entry on a log without readings, so it starts from [profileKg].
 Future<_FakeLog> _open(
   WidgetTester tester, {
   BodyWeightUnit unit = BodyWeightUnit.kg,
+  double? profileKg = 70,
 }) async {
   final log = _FakeLog();
   await tester.pumpWidget(
@@ -88,6 +101,7 @@ Future<_FakeLog> _open(
         getUsecase: log,
         addUsecase: log,
         deleteUsecase: _FakeDelete(),
+        getUserUsecase: _FakeGetUser(profileKg),
         configRepository: _FakeConfigRepository(unit),
       ),
     ),
@@ -202,6 +216,25 @@ void main() {
       expect(log.entries.single.note, isNull);
     });
   }
+
+  testWidgets('without a weight anywhere (#1754) none is suggested', (
+    tester,
+  ) async {
+    final log = await _open(tester, profileKg: null);
+
+    expect(
+      tester.widget<TextField>(_field('weight')).controller!.text,
+      isEmpty,
+    );
+    expect(_weightError, findsNothing);
+    expect(tester.widget<TextButton>(_ok).onPressed, isNull);
+
+    await tester.enterText(_field('weight'), '72.5');
+    await tester.pumpAndSettle();
+    await _tap(tester, _ok);
+
+    expect(log.entries.single.weightKg, 72.5);
+  });
 
   testWidgets('an invalid weight can be cancelled', (tester) async {
     final log = await _open(tester);

@@ -18,6 +18,7 @@ import 'package:opennutritracker/features/diary/presentation/bloc/calendar_day_b
 import 'package:opennutritracker/features/diary/presentation/bloc/diary_bloc.dart';
 import 'package:opennutritracker/features/home/domain/entity/shared_activity_payload.dart';
 import 'package:opennutritracker/features/home/presentation/bloc/home_bloc.dart';
+import 'package:opennutritracker/features/profile/presentation/widgets/add_weight_prompt.dart';
 import 'package:opennutritracker/generated/l10n.dart';
 import 'package:sentry_flutter/sentry_flutter.dart';
 
@@ -190,6 +191,7 @@ class _ImportActivityScannerScreenState
     try {
       var payload = SharedActivityPayload.fromJsonString(raw);
       String? notice;
+      if (!await _hasWeightFor(payload) || !mounted) return;
       // Again after a failure, with only the activities that were not
       // stored, so trying again cannot log the others twice.
       while (mounted) {
@@ -265,6 +267,43 @@ class _ImportActivityScannerScreenState
         setState(() => _isProcessing = false);
       }
     }
+  }
+
+  /// Asks for the weight that the calories of [payload] take, if it holds an
+  /// activity that needs one and there is none yet (#1754). Without it those
+  /// activities would be left out. Returns whether the import can go on.
+  Future<bool> _hasWeightFor(SharedActivityPayload payload) async {
+    if (payload.items.every((item) => item.isCustom)) return true;
+    try {
+      if ((await _getUserUsecase.getUserData()).weightKG != null) return true;
+    } catch (error, stackTrace) {
+      // The import reads the profile again and says so if that fails too.
+      _log.warning('Reading the weight failed', error, stackTrace);
+      return true;
+    }
+    if (!mounted) return false;
+    final wantsToAdd = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        shape: Dimens.shapeL,
+        content: Text(S.of(ctx).activityNeedsWeightLabel),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: Text(S.of(ctx).dialogCancelLabel),
+          ),
+          Semantics(
+            identifier: 'import-activity-add-weight',
+            child: TextButton(
+              onPressed: () => Navigator.of(ctx).pop(true),
+              child: Text(S.of(ctx).addWeightLabel),
+            ),
+          ),
+        ],
+      ),
+    );
+    if (wantsToAdd != true || !mounted) return false;
+    return addMissingWeight(context);
   }
 
   /// [notice] says why [payload] is offered again: the last try did not

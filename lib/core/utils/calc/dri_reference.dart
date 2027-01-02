@@ -72,8 +72,9 @@ enum _LifeStage {
 /// midpoint, which is how non-binary users with the default profile land.
 enum _DriRoute { female, male, averaged }
 
-_DriRoute _routeFor(UserEntity user) {
+_DriRoute? _routeFor(UserEntity user) {
   return switch (user.gender) {
+    null => null,
     UserGenderEntity.female => _DriRoute.female,
     UserGenderEntity.male => _DriRoute.male,
     UserGenderEntity.nonBinary => switch (user.caloriesProfile) {
@@ -287,21 +288,25 @@ const Map<String, Map<_LifeStage, DriReference>> _driTable = {
 /// and added sugar are the obvious ones, since the IOM publishes neither
 /// as an RDA. Callers should treat a null as "no reference to display"
 /// and render the row without a DRI bar rather than substituting a guess.
+/// Null as well when the user hasn't given an age or a gender (#1754), as
+/// every row belongs to one age band of one gender.
 DriReference? getReferenceFor({
   required String nutrient,
   required UserEntity user,
 }) {
   final rows = _driTable[nutrient];
   if (rows == null) return null;
+  final age = user.age;
   final route = _routeFor(user);
+  if (age == null || route == null) return null;
   switch (route) {
     case _DriRoute.female:
-      return rows[_femaleStage(user.age)];
+      return rows[_femaleStage(age)];
     case _DriRoute.male:
-      return rows[_maleStage(user.age)];
+      return rows[_maleStage(age)];
     case _DriRoute.averaged:
-      final f = rows[_femaleStage(user.age)];
-      final m = rows[_maleStage(user.age)];
+      final f = rows[_femaleStage(age)];
+      final m = rows[_maleStage(age)];
       if (f == null || m == null) return f ?? m;
       // Same unit on both rows by construction; the IOM doesn't change
       // units within a single nutrient. Basis follows the female row's

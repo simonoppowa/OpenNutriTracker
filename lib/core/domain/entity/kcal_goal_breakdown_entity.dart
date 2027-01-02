@@ -20,14 +20,15 @@ import 'package:opennutritracker/core/utils/energy_unit.dart';
 /// always identical to the goal the rest of the app shows — the breakdown
 /// can't drift from the real calculation.
 class KcalGoalBreakdownEntity extends Equatable {
-  // Inputs, copied so the breakdown is a stable snapshot.
-  final int age;
-  final double heightCM;
-  final double weightKG;
-  final UserGenderEntity gender;
+  // Inputs, copied so the breakdown is a stable snapshot. The user hasn't
+  // entered the ones that are null (#1754); see [isCalculable].
+  final int? age;
+  final double? heightCM;
+  final double? weightKG;
+  final UserGenderEntity? gender;
   final CaloriesProfileEntity? caloriesProfile;
-  final UserPALEntity palCategory;
-  final UserWeightGoalEntity goal;
+  final UserPALEntity? palCategory;
+  final UserWeightGoalEntity? goal;
   final double? weeklyWeightGoalKg;
   final double? targetWeightKg;
   final bool taperEnabled;
@@ -40,19 +41,19 @@ class KcalGoalBreakdownEntity extends Equatable {
   // [palValue] is the one [energyEquation] uses. The PA coefficients belong
   // to the IOM equation, so both are null with Mifflin-St Jeor.
   final EnergyEquationEntity energyEquation;
-  final double palValue;
+  final double? palValue;
   final double? paMaleFormula;
   final double? paFemaleFormula;
   final double? tdeeMaleReferenceKcal;
   final double? tdeeFemaleReferenceKcal;
-  final double tdeeKcal;
+  final double? tdeeKcal;
 
   // Step 2 — weight-goal adjustment. [baseAdjustmentKcal] is the raw
   // deficit / surplus (flat ±500 or weekly rate × 1100);
   // [effectiveAdjustmentKcal] is what actually enters the goal after the
   // optional target-weight taper.
-  final double baseAdjustmentKcal;
-  final double effectiveAdjustmentKcal;
+  final double? baseAdjustmentKcal;
+  final double? effectiveAdjustmentKcal;
 
   // Step 3 — manual offset from Settings (0 when unset).
   final double manualKcalAdjustment;
@@ -137,6 +138,12 @@ class KcalGoalBreakdownEntity extends Equatable {
   bool get usesFixedGoal =>
       fixedKcalGoal != null && scheduledKcalTarget == null;
 
+  /// Whether steps 1 and 2 above have every input they need. When they don't,
+  /// the goal is a fixed one or a weekday target, and there is no calculation
+  /// to show beside it.
+  bool get isCalculable =>
+      tdeeKcal != null && effectiveAdjustmentKcal != null;
+
   /// Whether the averaged non-binary midpoint is in effect.
   bool get usesAveragedReference =>
       tdeeMaleReferenceKcal != null && tdeeFemaleReferenceKcal != null;
@@ -164,14 +171,16 @@ class KcalGoalBreakdownEntity extends Equatable {
 
     final scheduled = scheduledKcalTarget;
     final fixed = fixedKcalGoal;
+    final tdee = tdeeKcal;
+    final adjustment = effectiveAdjustmentKcal;
     final terms = <(KcalGoalSummaryTerm, double)>[
       if (scheduled != null)
         (KcalGoalSummaryTerm.weekdayTarget, scheduled)
       else if (fixed != null)
         (KcalGoalSummaryTerm.fixedGoal, fixed)
-      else ...[
-        (KcalGoalSummaryTerm.maintenance, tdeeKcal),
-        (KcalGoalSummaryTerm.weightGoal, effectiveAdjustmentKcal),
+      else if (tdee != null && adjustment != null) ...[
+        (KcalGoalSummaryTerm.maintenance, tdee),
+        (KcalGoalSummaryTerm.weightGoal, adjustment),
         (KcalGoalSummaryTerm.manualAdjustment, manualKcalAdjustment),
       ],
       (KcalGoalSummaryTerm.activities, activityKcal),
@@ -213,6 +222,10 @@ class KcalGoalBreakdownEntity extends Equatable {
     bool usesMaleSide;
     bool usesFemaleSide;
     switch (user.gender) {
+      case null:
+        usesMaleSide = false;
+        usesFemaleSide = false;
+        break;
       case UserGenderEntity.male:
         usesMaleSide = true;
         usesFemaleSide = false;
@@ -238,7 +251,7 @@ class KcalGoalBreakdownEntity extends Equatable {
         }
     }
 
-    final double palValue;
+    final double? palValue;
     double? paMale;
     double? paFemale;
     double? tdeeMale;
@@ -246,14 +259,14 @@ class KcalGoalBreakdownEntity extends Equatable {
     switch (energyEquation) {
       case EnergyEquationEntity.iom2005:
         palValue = PalCalc.getPALValueFromActivityCategory(user);
-        if (usesMaleSide) {
+        if (usesMaleSide && palValue != null) {
           paMale = PalCalc.getPAValueForFormula(
             palValue: palValue,
             isMaleFormula: true,
           );
           tdeeMale = TDEECalc.iom2005MaleReferenceKcal(user, palValue);
         }
-        if (usesFemaleSide) {
+        if (usesFemaleSide && palValue != null) {
           paFemale = PalCalc.getPAValueForFormula(
             palValue: palValue,
             isMaleFormula: false,
@@ -261,7 +274,8 @@ class KcalGoalBreakdownEntity extends Equatable {
           tdeeFemale = TDEECalc.iom2005FemaleReferenceKcal(user, palValue);
         }
       case EnergyEquationEntity.mifflinStJeor:
-        palValue = PalCalc.getRestingEnergyMultiplier(user.pal);
+        final pal = user.pal;
+        palValue = pal == null ? null : PalCalc.getRestingEnergyMultiplier(pal);
         if (usesMaleSide) tdeeMale = TDEECalc.mifflinMaleReferenceKcal(user);
         if (usesFemaleSide) {
           tdeeFemale = TDEECalc.mifflinFemaleReferenceKcal(user);
@@ -269,16 +283,22 @@ class KcalGoalBreakdownEntity extends Equatable {
     }
     final tdee = TDEECalc.getTDEEKcal(user, equation: energyEquation);
 
-    final baseAdjustment = CalorieGoalCalc.getKcalGoalAdjustment(
-      user.goal,
-      weeklyWeightGoalKg: user.weeklyWeightGoalKg,
-    );
-    final effectiveAdjustment = CalorieGoalCalc.applyTargetWeightTaper(
-      baseAdjustment: baseAdjustment,
-      currentWeightKg: user.weightKG,
-      targetWeightKg: user.targetWeightKg,
-      taperEnabled: user.caloriesTaperEnabled,
-    );
+    final goal = user.goal;
+    final baseAdjustment = goal == null
+        ? null
+        : CalorieGoalCalc.getKcalGoalAdjustment(
+            goal,
+            weeklyWeightGoalKg: user.weeklyWeightGoalKg,
+          );
+    final weightKG = user.weightKG;
+    final effectiveAdjustment = baseAdjustment == null || weightKG == null
+        ? null
+        : CalorieGoalCalc.applyTargetWeightTaper(
+            baseAdjustment: baseAdjustment,
+            currentWeightKg: weightKG,
+            targetWeightKg: user.targetWeightKg,
+            taperEnabled: user.caloriesTaperEnabled,
+          );
 
     final totalGoal = CalorieGoalCalc.getTotalKcalGoal(
       user,

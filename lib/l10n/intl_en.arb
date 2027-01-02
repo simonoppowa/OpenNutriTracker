@@ -3382,6 +3382,51 @@
     }
   },
   "macroGoalGramsAllZero": "Set at least one macro above 0 g.",
+  "onboardingKnowTargetsLabel": "I know my targets",
+  "@onboardingKnowTargetsLabel": {
+    "description": "Button in onboarding for people who want to type their daily calories and macros themselves instead of entering body data."
+  },
+  "onboardingKnowTargetsSubtitle": "Skip the questions about your body and enter your own daily goals.",
+  "onboardingTargetsTitle": "Your daily targets",
+  "onboardingTargetsSubtitle": "They stay until you change them. You can add body data later under {you}.",
+  "@onboardingTargetsSubtitle": {
+    "description": "{you} is the name of the app's profile tab, the same text as 'youLabel'.",
+    "placeholders": {
+      "you": {"type": "String"}
+    }
+  },
+  "onboardingTargetsMacrosHint": "Optional, in grams. Fill in all three, or leave them empty to split your calories by percentage.",
+  "onboardingTargetsKcalError": "Enter a goal between {min} and {max} {unit}.",
+  "@onboardingTargetsKcalError": {
+    "placeholders": {
+      "min": {"type": "String"},
+      "max": {"type": "String"},
+      "unit": {"type": "String"}
+    }
+  },
+  "onboardingTargetsMacrosError": "Enter 0 to {max} g for each of the three macros, or leave all three empty.",
+  "@onboardingTargetsMacrosError": {
+    "placeholders": {
+      "max": {"type": "int"}
+    }
+  },
+  "onboardingBlockedTargetsSnack": "Enter your daily targets to continue",
+  "addWeightLabel": "Add weight",
+  "@addWeightLabel": {
+    "description": "Button and Home chip shown while the user has not entered a body weight."
+  },
+  "activityNeedsWeightLabel": "Calories burned are worked out from your weight, which you haven't entered yet.",
+  "@activityNeedsWeightLabel": {
+    "description": "Shown in place of an activity's calories, above the 'Add weight' button."
+  },
+  "kcalGoalNeedsBodyDataLabel": "To have a goal calculated, enter your year of birth, gender, height, weight, activity and weight goal under {you}.",
+  "@kcalGoalNeedsBodyDataLabel": {
+    "description": "{you} is the name of the app's profile tab, the same text as 'youLabel'.",
+    "placeholders": {
+      "you": {"type": "String"}
+    }
+  },
+  "kcalGoalInfoOwnGoalIntro": "You set this daily goal yourself. It isn't calculated from body data.",
   "intakeDateTodayLabel": "Today",
   "@intakeDateTodayLabel": {
     "description": "Label of the date chip on a food entry when the entry is logged to today."

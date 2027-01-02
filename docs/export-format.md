@@ -429,7 +429,8 @@ a missing key, as in older exports, means the percentage split.
 `maintainWeight` or `gainWeight`. It decides how far over or under the calorie
 goal the day may end, so a restored past day keeps its rating; today's row
 takes the goal of the profile it is imported into. It is `null` or missing on
-days from builds that did not store it, and an unknown value reads as `null`.
+days from builds that did not store it, and `null` while the user has not
+entered a weight goal. An unknown value reads as `null` too.
 Such a row keeps the weight goal already stored for its day on the device, or
 else uses the limits of the other two goals. Importing never changes the goal
 in the profile.
@@ -528,6 +529,11 @@ ignores the key and restores the calculated goal with `kcalAdjustment`, and a
 file from such a build has no key, so importing it switches a fixed goal back
 to the calculated one. While a fixed goal is set, `kcalAdjustment` is kept but
 not applied, so switching back in Settings restores it.
+A profile without body data ([#1754](https://github.com/simonoppowa/OpenNutriTracker/issues/1754))
+has nothing to calculate a goal from, so it keeps its fixed goal when the file
+has none. Weekday targets and the equation are restored there too; the equation
+has no effect until the body data is complete. Body data is not part of the
+file, and importing one never adds or removes any.
 
 `energyEquation` came after version 1 without a bump: a build that predates it
 ignores the key and calculates with IOM 2005, the only equation it has. A file

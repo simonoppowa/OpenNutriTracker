@@ -80,7 +80,8 @@ class UpdateUserActivityUsecase {
     return _userActivityRepository.updateUserActivity(
       activity.id,
       newValue,
-      newBurnedKcal,
+      // Without a weight (#1754) there is nothing to work them out from.
+      newBurnedKcal ?? activity.burnedKcal,
     );
   }
 }

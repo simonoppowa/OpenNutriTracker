@@ -49,7 +49,8 @@ class HomeLoadedState extends HomeState {
   final BodyWeightUnit bodyWeightUnit;
   final bool showActivityTracking; // #277
   final bool showMealMacros;
-  final double userWeightKg;
+  // #1754: null until the user has entered one.
+  final double? userWeightKg;
   // #150: recommended kcal target for each meal section, derived from the
   // daily goal and the share configured under Settings → Calculations.
   final double breakfastKcalTarget;
@@ -64,7 +65,7 @@ class HomeLoadedState extends HomeState {
   final int lunchSharePct;
   final int dinnerSharePct;
   final int snackSharePct;
-  final UserGenderEntity userGender;
+  final UserGenderEntity? userGender;
   final CaloriesProfileEntity? userCaloriesProfile;
   // #32: hydration totals for the home chip. waterMlToday is summed across
   // every entry that falls within the configured logical day; waterGoalMl

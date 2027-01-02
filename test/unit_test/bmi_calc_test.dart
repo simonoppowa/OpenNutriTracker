@@ -117,7 +117,7 @@ void main() {
         BMICalc.getNutritionalStatus(
           BMICalc.getBMI(
             UserEntityFixtures.youngSedentaryMaleWantingToMaintainWeight,
-          ),
+          )!,
         ),
         UserNutritionalStatus.normalWeight,
       );
@@ -125,7 +125,7 @@ void main() {
         BMICalc.getNutritionalStatus(
           BMICalc.getBMI(
             UserEntityFixtures.middleAgedActiveFemaleWantingToLoseWeight,
-          ),
+          )!,
         ),
         UserNutritionalStatus.preObesity,
       );

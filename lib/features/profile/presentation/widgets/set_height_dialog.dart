@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:opennutritracker/core/utils/bounds/validator.dart';
+import 'package:opennutritracker/core/utils/custom_text_input_formatter.dart';
 import 'package:opennutritracker/features/profile/presentation/utils/profile_picker_bounds.dart';
 import 'package:opennutritracker/features/profile/presentation/widgets/feet_inches_input.dart';
 import 'package:opennutritracker/features/profile/presentation/widgets/horizontal_picker.dart';
@@ -7,7 +9,10 @@ import 'package:opennutritracker/generated/l10n.dart';
 class SetHeightDialog extends StatefulWidget {
   /// The user's current height in centimetres. All display and input are
   /// handled internally; callers always work in cm.
-  final double userHeightCm;
+  ///
+  /// Null when there is none yet (#1754): the height is then typed into an
+  /// empty field, see `SetWeightDialog.initialKg`.
+  final double? userHeightCm;
   final bool usesImperialUnits;
 
   const SetHeightDialog({
@@ -23,23 +28,33 @@ class SetHeightDialog extends StatefulWidget {
 class _SetHeightDialogState extends State<SetHeightDialog> {
   // Centimetre picker selection (metric path).
   late double _pickerCm;
-  // Feet + inches path reports cm directly; null when invalid/empty.
-  double? _imperialCm;
+  // Typed cm, from feet + inches or a first height; null when invalid/empty.
+  double? _typedCm;
+  bool _hasTyped = false;
+
+  bool get _isTyped => widget.usesImperialUnits || widget.userHeightCm == null;
+
+  void _onTyped(double? cm) => setState(() {
+    _typedCm = cm;
+    _hasTyped = true;
+  });
 
   @override
   void initState() {
     super.initState();
-    _pickerCm = widget.userHeightCm;
-    _imperialCm = widget.userHeightCm;
+    // Not used without a height.
+    _pickerCm = widget.userHeightCm ?? 0;
+    _typedCm = widget.userHeightCm;
   }
 
   void _submit() {
-    if (widget.usesImperialUnits) {
-      final cm = _imperialCm;
+    final height = widget.userHeightCm;
+    if (_isTyped || height == null) {
+      final cm = _typedCm;
       if (cm == null) return;
       Navigator.pop(context, cm);
     } else {
-      final minHeight = minSelectableHeight(widget.userHeightCm, false);
+      final minHeight = minSelectableHeight(height, false);
       final hardMax = absoluteMaxHeight(false);
       Navigator.pop(context, _pickerCm.clamp(minHeight, hardMax));
     }
@@ -47,9 +62,12 @@ class _SetHeightDialogState extends State<SetHeightDialog> {
 
   @override
   Widget build(BuildContext context) {
-    final minHeight = minSelectableHeight(widget.userHeightCm, false);
-    final maxHeight = maxSelectableHeight(widget.userHeightCm, false);
-    final invalid = widget.usesImperialUnits && _imperialCm == null;
+    final height = widget.userHeightCm;
+    final invalid = _isTyped && _typedCm == null;
+    // An empty field is no mistake before anything was typed into it.
+    final errorText = invalid && (height != null || _hasTyped)
+        ? S.of(context).onboardingWrongHeightLabel
+        : null;
 
     return AlertDialog(
       title: Text(S.of(context).selectHeightDialogLabel),
@@ -62,10 +80,30 @@ class _SetHeightDialogState extends State<SetHeightDialog> {
                 initialCm: widget.userHeightCm,
                 identifierPrefix: 'set-height-dialog',
                 autofocus: true,
-                errorText: invalid
-                    ? S.of(context).onboardingWrongHeightLabel
-                    : null,
-                onChangedCm: (cm) => setState(() => _imperialCm = cm),
+                errorText: errorText,
+                onChangedCm: _onTyped,
+              )
+            else if (height == null)
+              Semantics(
+                identifier: 'set-height-dialog-input',
+                child: TextField(
+                  autofocus: true,
+                  keyboardType: const TextInputType.numberWithOptions(
+                    decimal: true,
+                  ),
+                  inputFormatters: CustomTextInputFormatter.doubleAsTyped(
+                    maxDecimals: 1,
+                  ),
+                  decoration: InputDecoration(
+                    labelText: S.of(context).cmLabel,
+                    errorText: errorText,
+                  ),
+                  onChanged: (text) => _onTyped(
+                    ValueValidator.parseHeightInCm(
+                      double.tryParse(text.replaceAll(',', '.')),
+                    ),
+                  ),
+                ),
               )
             else
               Semantics(
@@ -74,9 +112,9 @@ class _SetHeightDialogState extends State<SetHeightDialog> {
                   label: S.of(context).heightLabel,
                   value: _pickerCm,
                   height: 100,
-                  minValue: minHeight,
-                  maxValue: maxHeight,
-                  divisions: heightDivisions(widget.userHeightCm, false),
+                  minValue: minSelectableHeight(height, false),
+                  maxValue: maxSelectableHeight(height, false),
+                  divisions: heightDivisions(height, false),
                   suffix: S.of(context).cmLabel,
                   onChanged: (value) {
                     setState(() {

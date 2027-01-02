@@ -10,7 +10,16 @@ class YearOfBirthDialog extends StatefulWidget {
   /// What is stored now, or null when nothing was entered yet.
   final DateTime? birthday;
 
-  const YearOfBirthDialog({super.key, this.birthday});
+  /// Whether a year is selected when nothing was entered yet. Without one, OK
+  /// waits until the user has picked a year, so that a tap on it can't store
+  /// a year of birth nobody chose (#1754).
+  final bool suggestsYear;
+
+  const YearOfBirthDialog({
+    super.key,
+    this.birthday,
+    this.suggestsYear = true,
+  });
 
   /// Returns the birthday to store, or null when there is nothing to change:
   /// after Cancel, and after OK with the year of [birthday]. That may be a
@@ -19,10 +28,12 @@ class YearOfBirthDialog extends StatefulWidget {
   static Future<DateTime?> show(
     BuildContext context, {
     DateTime? birthday,
+    bool suggestsYear = true,
   }) async {
     final year = await showDialog<int>(
       context: context,
-      builder: (_) => YearOfBirthDialog(birthday: birthday),
+      builder: (_) =>
+          YearOfBirthDialog(birthday: birthday, suggestsYear: suggestsYear),
     );
     if (year == null || year == birthday?.year) return null;
     return ValueValidator.birthdayFromYear(year);
@@ -39,7 +50,10 @@ class _YearOfBirthDialogState extends State<YearOfBirthDialog> {
   /// Whether the list ends where it does for a new profile, so that the
   /// reason for it holds.
   late final bool _endsAtMinimumAge;
-  late int _year;
+
+  /// The year the list opens at.
+  late final int _initialYear;
+  int? _year;
 
   @override
   void initState() {
@@ -56,14 +70,14 @@ class _YearOfBirthDialogState extends State<YearOfBirthDialog> {
     _endsAtMinimumAge = _lastYear == lastYear;
     // Clamped, because older builds also stored impossible dates: in the
     // future, or more than a lifetime ago.
-    _year = (birthday?.year ?? ValueValidator.getInitialBirthYear()).clamp(
-      _firstYear,
-      _lastYear,
-    );
+    _initialYear = (birthday?.year ?? ValueValidator.getInitialBirthYear())
+        .clamp(_firstYear, _lastYear);
+    if (birthday != null || widget.suggestsYear) _year = _initialYear;
   }
 
   @override
   Widget build(BuildContext context) {
+    final year = _year;
     return AlertDialog(
       // Large text can outgrow a small screen. The buttons stay in view.
       scrollable: true,
@@ -79,7 +93,8 @@ class _YearOfBirthDialogState extends State<YearOfBirthDialog> {
               key: ValueKey(MediaQuery.sizeOf(context)),
               firstYear: _firstYear,
               lastYear: _lastYear,
-              selectedYear: _year,
+              initialYear: year ?? _initialYear,
+              selectedYear: year,
               // A short screen still shows the selected year between the
               // title and the buttons.
               height: (MediaQuery.sizeOf(context).height * 0.4).clamp(
@@ -114,7 +129,9 @@ class _YearOfBirthDialogState extends State<YearOfBirthDialog> {
           child: Text(S.of(context).dialogCancelLabel),
         ),
         TextButton(
-          onPressed: () => Navigator.of(context).pop(_year),
+          onPressed: year == null
+              ? null
+              : () => Navigator.of(context).pop(_year),
           child: Text(S.of(context).dialogOKLabel),
         ),
       ],
@@ -122,7 +139,7 @@ class _YearOfBirthDialogState extends State<YearOfBirthDialog> {
   }
 }
 
-/// The years as a grid that opens with [selectedYear] in the middle.
+/// The years as a grid that opens with [initialYear] in the middle.
 ///
 /// Not Flutter's [YearPicker]: with text any larger than default its rows
 /// grow but its scroll offset does not, so it opens, and jumps after every
@@ -130,7 +147,8 @@ class _YearOfBirthDialogState extends State<YearOfBirthDialog> {
 class _YearGrid extends StatefulWidget {
   final int firstYear;
   final int lastYear;
-  final int selectedYear;
+  final int initialYear;
+  final int? selectedYear;
   final double height;
   final ValueChanged<int> onSelected;
 
@@ -138,6 +156,7 @@ class _YearGrid extends StatefulWidget {
     super.key,
     required this.firstYear,
     required this.lastYear,
+    required this.initialYear,
     required this.selectedYear,
     required this.height,
     required this.onSelected,
@@ -161,7 +180,7 @@ class _YearGridState extends State<_YearGrid> {
     _columns = textScaler.scale(1) > 1.6 ? 2 : 3;
     _rowHeight = math.max(48, textScaler.scale(20) + 20);
     if (_controller != null) return;
-    final row = (widget.selectedYear - widget.firstYear) ~/ _columns;
+    final row = (widget.initialYear - widget.firstYear) ~/ _columns;
     final contentHeight = (_count / _columns).ceil() * _rowHeight;
     _controller = ScrollController(
       initialScrollOffset: (row * _rowHeight - (widget.height - _rowHeight) / 2)

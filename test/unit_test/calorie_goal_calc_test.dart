@@ -95,7 +95,7 @@ void main() {
       );
 
       final adjustment = CalorieGoalCalc.getKcalGoalAdjustment(
-        user.goal,
+        user.goal!,
         weeklyWeightGoalKg: user.weeklyWeightGoalKg,
       );
       expect(adjustment, equals(-550));

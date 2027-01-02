@@ -6,7 +6,8 @@ import 'package:opennutritracker/core/utils/calc/pal_calc.dart';
 
 class TDEECalc {
   /// The TDEE of [userEntity] by the equation chosen in Settings (#1311).
-  static double getTDEEKcal(
+  /// Null as long as body data is missing (#1754).
+  static double? getTDEEKcal(
     UserEntity userEntity, {
     EnergyEquationEntity equation = EnergyEquationEntity.defaultEquation,
   }) {
@@ -42,8 +43,12 @@ class TDEECalc {
   /// choice routes through the existing male / female formula. The kcal offset
   /// slider in Settings is available for further fine-tuning regardless of
   /// which profile is selected.
-  static double getTDEEKcalIOM2005(UserEntity userEntity) {
+  ///
+  /// Null as long as the user hasn't entered every value the equation takes
+  /// (#1754).
+  static double? getTDEEKcalIOM2005(UserEntity userEntity) {
     final palValue = PalCalc.getPALValueFromActivityCategory(userEntity);
+    if (palValue == null) return null;
     return _forReference(
       userEntity,
       male: () => iom2005MaleReferenceKcal(userEntity, palValue),
@@ -66,7 +71,9 @@ class TDEECalc {
   /// so it has no BMI branch; outside those ages it is extrapolated, as the
   /// IOM equation is below 19. See
   /// `docs/tdee-mifflin-st-jeor-verification.md`.
-  static double getTDEEKcalMifflinStJeor(UserEntity userEntity) =>
+  ///
+  /// Null under the same condition as [getTDEEKcalIOM2005].
+  static double? getTDEEKcalMifflinStJeor(UserEntity userEntity) =>
       _forReference(
         userEntity,
         male: () => mifflinMaleReferenceKcal(userEntity),
@@ -75,13 +82,16 @@ class TDEECalc {
 
   /// Picks the reference formula [userEntity]'s gender and calorie profile
   /// call for, or the mean of both. Shared by the equations so they cannot
-  /// treat a user differently.
-  static double _forReference(
+  /// treat a user differently. Null without a gender, or when a formula
+  /// misses a value.
+  static double? _forReference(
     UserEntity userEntity, {
-    required double Function() male,
-    required double Function() female,
+    required double? Function() male,
+    required double? Function() female,
   }) {
     switch (userEntity.gender) {
+      case null:
+        return null;
       case UserGenderEntity.male:
         return male();
       case UserGenderEntity.female:
@@ -89,7 +99,10 @@ class TDEECalc {
       case UserGenderEntity.nonBinary:
         switch (userEntity.caloriesProfile ?? CaloriesProfileEntity.averaged) {
           case CaloriesProfileEntity.averaged:
-            return (male() + female()) / 2;
+            final maleKcal = male();
+            final femaleKcal = female();
+            if (maleKcal == null || femaleKcal == null) return null;
+            return (maleKcal + femaleKcal) / 2;
           case CaloriesProfileEntity.estrogenTypical:
             return female();
           case CaloriesProfileEntity.testosteroneTypical:
@@ -102,24 +115,28 @@ class TDEECalc {
   /// same reason as [iom2005MaleReferenceKcal].
   ///
   /// REE = 10 x weight [kg] + 6.25 x height [cm] - 5 x age [y] + 5
-  static double mifflinMaleReferenceKcal(UserEntity userEntity) =>
+  ///
+  /// Null without an age, a height, a weight or an activity level.
+  static double? mifflinMaleReferenceKcal(UserEntity userEntity) =>
       _mifflinKcal(userEntity, mifflinMaleConstant);
 
   /// Daily energy from the female Mifflin-St Jeor equation.
   ///
   /// REE = 10 x weight [kg] + 6.25 x height [cm] - 5 x age [y] - 161
-  static double mifflinFemaleReferenceKcal(UserEntity userEntity) =>
+  static double? mifflinFemaleReferenceKcal(UserEntity userEntity) =>
       _mifflinKcal(userEntity, mifflinFemaleConstant);
 
   static const mifflinMaleConstant = 5;
   static const mifflinFemaleConstant = -161;
 
-  static double _mifflinKcal(UserEntity userEntity, int constant) =>
-      (10 * userEntity.weightKG +
-          6.25 * userEntity.heightCM -
-          5 * userEntity.age +
-          constant) *
-      PalCalc.getRestingEnergyMultiplier(userEntity.pal);
+  static double? _mifflinKcal(UserEntity userEntity, int constant) {
+    final UserEntity(:age, :heightCM, :weightKG, :pal) = userEntity;
+    if (age == null || heightCM == null || weightKG == null || pal == null) {
+      return null;
+    }
+    return (10 * weightKG + 6.25 * heightCM - 5 * age + constant) *
+        PalCalc.getRestingEnergyMultiplier(pal);
+  }
 
   /// Single-side male reference result for a given PAL value. Public so the
   /// calorie-goal transparency breakdown can show each reference side of an
@@ -133,16 +150,19 @@ class TDEECalc {
   /// costs a non-sedentary user 109-489 kcal/day (#987); the brackets are the
   /// whole content of this expression, so keep them. See
   /// `docs/tdee-iom-2005-verification.md`.
-  static double iom2005MaleReferenceKcal(
+  ///
+  /// Null without an age, a height or a weight.
+  static double? iom2005MaleReferenceKcal(
       UserEntity userEntity, double palValue) {
+    final UserEntity(:age, :heightCM, :weightKG) = userEntity;
+    if (age == null || heightCM == null || weightKG == null) return null;
     final paValue = PalCalc.getPAValueForFormula(
       palValue: palValue,
       isMaleFormula: true,
     );
     return 864 -
-        9.72 * userEntity.age +
-        paValue *
-            (14.2 * userEntity.weightKG + 503 * (userEntity.heightCM / 100));
+        9.72 * age +
+        paValue * (14.2 * weightKG + 503 * (heightCM / 100));
   }
 
   /// Single-side female reference result for a given PAL value. See
@@ -152,15 +172,16 @@ class TDEECalc {
   /// p. 204, verbatim:
   ///   TEE = 387 - (7.31 x age [y]) + PA x (10.9 x weight [kg]
   ///         + 660.7 x height [m])
-  static double iom2005FemaleReferenceKcal(
+  static double? iom2005FemaleReferenceKcal(
       UserEntity userEntity, double palValue) {
+    final UserEntity(:age, :heightCM, :weightKG) = userEntity;
+    if (age == null || heightCM == null || weightKG == null) return null;
     final paValue = PalCalc.getPAValueForFormula(
       palValue: palValue,
       isMaleFormula: false,
     );
     return 387 -
-        7.31 * userEntity.age +
-        paValue *
-            (10.9 * userEntity.weightKG + 660.7 * (userEntity.heightCM / 100));
+        7.31 * age +
+        paValue * (10.9 * weightKG + 660.7 * (heightCM / 100));
   }
 }

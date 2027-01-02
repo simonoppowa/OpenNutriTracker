@@ -63,9 +63,12 @@ class _FakeGetConfigUsecase extends Fake implements GetConfigUsecase {
 }
 
 class _FakeGetUserUsecase extends Fake implements GetUserUsecase {
+  final UserEntity user;
+
+  _FakeGetUserUsecase(this.user);
+
   @override
-  Future<UserEntity> getUserData() async =>
-      UserEntityFixtures.youngSedentaryMaleWantingToMaintainWeight;
+  Future<UserEntity> getUserData() async => user;
 }
 
 class _FakeAddUserUsecase extends Fake implements AddUserUsecase {}
@@ -134,14 +137,20 @@ class _FakeGetProfilesUsecase implements GetProfilesUsecase {
 
 /// The real You tab, its real bloc and the real inline Settings, with only
 /// what is below them faked.
-Future<void> _pump(WidgetTester tester, _Config config) async {
+Future<void> _pump(
+  WidgetTester tester,
+  _Config config, {
+  UserEntity? user,
+}) async {
   tester.view.physicalSize = const Size(1080, 2400);
   tester.view.devicePixelRatio = 2.625;
   addTearDown(tester.view.reset);
 
   locator.registerSingleton<ProfileBloc>(
     ProfileBloc(
-      _FakeGetUserUsecase(),
+      _FakeGetUserUsecase(
+        user ?? UserEntityFixtures.youngSedentaryMaleWantingToMaintainWeight,
+      ),
       _FakeAddUserUsecase(),
       _FakeAddTrackedDayUsecase(),
       _FakeGetConfigUsecase(config),
@@ -227,6 +236,18 @@ void main() {
     expect(find.byType(BMIOverview), findsNothing);
     expect(find.text(l10nEn.bmiLabel), findsNothing);
     expect(tester.getRect(header).top, closeTo(card.top, 8));
+    final hiddenTop = tester.getRect(header).top;
+
+    // The same without the body data for a BMI, though the card is on (#1754).
+    await locator.reset();
+    await tester.pumpWidget(const SizedBox());
+    await _pump(
+      tester,
+      _Config(showBmiCard: true),
+      user: UserEntity.withoutBodyData(),
+    );
+    expect(find.byType(BMIOverview), findsNothing);
+    expect(tester.getRect(header).top, hiddenTop);
   });
 
   testWidgets('the switch hides the card, and Settings stays open and in '

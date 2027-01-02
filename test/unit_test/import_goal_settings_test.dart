@@ -1304,7 +1304,7 @@ void main() {
       final user = await UserRepository(UserDataSource(provider)).getUserData();
       final iom = TDEECalc.getTDEEKcalIOM2005(user);
       // 10×62 + 6.25×175 − 5×age + 5, × 1.8 for Active.
-      final mifflin = (1718.75 - 5 * user.age) * 1.8;
+      final mifflin = (1718.75 - 5 * user.age!) * 1.8;
 
       expect(await todayAfter(EnergyEquationEntity.iom2005), iom);
       final before = trackedDayBox.get(today.toParsedDay())!.toJson();

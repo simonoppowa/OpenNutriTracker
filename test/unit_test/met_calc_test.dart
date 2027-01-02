@@ -18,7 +18,7 @@ void main() {
         user,
         activity,
         duration,
-      );
+      )!;
 
       // 8 * 80 * (60 / 60)
       int expectedKcalBurned = 640;
@@ -40,7 +40,7 @@ void main() {
         user,
         activity,
         duration,
-      );
+      )!;
 
       // 4 * 75 * (30 / 60)
       int expectedKcalBurned = 150;

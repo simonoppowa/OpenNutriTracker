@@ -80,21 +80,12 @@ class ActivityDetailBloc
       final isCustom = event.physicalActivity.isCustom;
       final quantityDefault = isCustom ? 0.0 : 60.0;
       final user = await _getUserUsecase.getUserData();
-      final totalBurnedKcal = isCustom
-          ? 0.0
-          : getTotalKcalBurned(user, event.physicalActivity, quantityDefault);
-
-      emit(
-        ActivityDetailLoadedState(
-          totalBurnedKcal,
-          user,
-          quantityDefault.toInt(),
-        ),
-      );
+      emit(ActivityDetailLoadedState(user, quantityDefault.toInt()));
     });
   }
 
-  double getTotalKcalBurned(
+  /// Null when it takes the user's weight and there is none yet (#1754).
+  double? getTotalKcalBurned(
     UserEntity user,
     PhysicalActivityEntity physicalActivity,
     double duration,
@@ -172,7 +163,8 @@ class ActivityDetailBloc
   /// credit, or none.
   ///
   /// The calories are worked out anew for the user's weight today; a Custom
-  /// activity keeps the ones typed in, and its minutes. Reading the user is
+  /// activity keeps the ones typed in, and its minutes, and without a weight
+  /// (#1754) every activity keeps the ones on file. Reading the user is
   /// part of the step, so a profile switch cannot land between it and the
   /// write.
   ///
@@ -200,7 +192,7 @@ class ActivityDetailBloc
           _newActivity(
             activity,
             activity.isCustom ? effectiveBurnedKcal : duration,
-            getTotalKcalBurned(user, activity, duration),
+            getTotalKcalBurned(user, activity, duration) ?? effectiveBurnedKcal,
             day,
             customDuration: duration,
             sourceReportedKcal: sourceReportedKcal,

@@ -50,7 +50,13 @@ class _BmiInfoScreenState extends State<BmiInfoScreen> {
           if (user == null) {
             return const Center(child: CircularProgressIndicator());
           }
+          final UserEntity(:heightCM, :weightKG) = user;
           final bmi = BMICalc.getBMI(user);
+          // The way here is the BMI on the You tab, which is not shown
+          // without both (#1754).
+          if (heightCM == null || weightKG == null || bmi == null) {
+            return const SizedBox.shrink();
+          }
           final status = BMICalc.getNutritionalStatus(bmi);
           return ListView(
             padding: const EdgeInsets.symmetric(
@@ -96,12 +102,12 @@ class _BmiInfoScreenState extends State<BmiInfoScreen> {
                   _ValueRow(
                     label: l10n.heightLabel,
                     value:
-                        '${user.heightCM.toStringAsFixed(0)} ${l10n.cmLabel}',
+                        '${heightCM.toStringAsFixed(0)} ${l10n.cmLabel}',
                   ),
                   _ValueRow(
                     label: l10n.weightLabel,
                     value:
-                        '${user.weightKG.toStringAsFixed(1)} ${l10n.kgLabel}',
+                        '${weightKG.toStringAsFixed(1)} ${l10n.kgLabel}',
                   ),
                 ],
               ),
@@ -112,8 +118,8 @@ class _BmiInfoScreenState extends State<BmiInfoScreen> {
                   _FormulaBox(
                     text: 'BMI = ${l10n.weightLabel} (${l10n.kgLabel}) ÷ '
                         '(${l10n.heightLabel} (m))²\n'
-                        '= ${user.weightKG.toStringAsFixed(1)} ÷ '
-                        '${(user.heightCM / 100).toStringAsFixed(2)}²\n'
+                        '= ${weightKG.toStringAsFixed(1)} ÷ '
+                        '${(heightCM / 100).toStringAsFixed(2)}²\n'
                         '= ${bmi.roundToPrecision(1)}',
                   ),
                   const Divider(height: Dimens.spacing20),

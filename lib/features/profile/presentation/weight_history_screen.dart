@@ -306,9 +306,9 @@ class _WeightHistoryScreenState extends State<WeightHistoryScreen> {
     // The profile weight is the current one: a reading for today updates
     // it, and so does editing it on the profile. A fixed 70 kg here
     // contradicted the profile on every log that had no entries (#1367).
+    // Without either the field starts empty (#1754).
     final initialWeightKg =
-        _profileWeightKg ??
-        (_entries.isNotEmpty ? _entries.first.weightKg : 70.0);
+        _profileWeightKg ?? _entries.firstOrNull?.weightKg;
     final result = await showDialog<_NewWeightEntry>(
       context: context,
       builder: (context) => _AddWeightEntryDialog(
@@ -396,7 +396,7 @@ class _NewWeightEntry {
 
 class _AddWeightEntryDialog extends StatefulWidget {
   final DateTime initialDate;
-  final double initialWeightKg;
+  final double? initialWeightKg;
   final BodyWeightUnit bodyWeightUnit;
 
   /// Stores the entry. The dialog closes once this is done, and stays open
@@ -422,6 +422,9 @@ class _AddWeightEntryDialogState extends State<_AddWeightEntryDialog> {
 
   // The kg value from BodyWeightInput; null means invalid / empty.
   double? _weightKg;
+
+  /// An empty field is no mistake before anything was typed into it.
+  late bool _showInvalid = widget.initialWeightKg != null;
 
   bool _saving = false;
   bool _saveFailed = false;
@@ -506,10 +509,13 @@ class _AddWeightEntryDialogState extends State<_AddWeightEntryDialog> {
               unit: widget.bodyWeightUnit,
               identifierPrefix: 'weight-history',
               autofocus: true,
-              errorText: invalid
+              errorText: invalid && _showInvalid
                   ? S.of(context).onboardingWrongWeightLabel
                   : null,
-              onChangedKg: (kg) => setState(() => _weightKg = kg),
+              onChangedKg: (kg) => setState(() {
+                _weightKg = kg;
+                _showInvalid = true;
+              }),
             ),
             const SizedBox(height: 8),
             TextField(

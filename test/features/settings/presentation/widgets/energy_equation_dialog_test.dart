@@ -56,13 +56,15 @@ class _FakeSettingsBloc extends Fake implements SettingsBloc {
 class _FakeProfileBloc extends Fake implements ProfileBloc {
   /// Null for a profile that cannot be read.
   final int? age;
+  final bool hasBodyData;
 
-  _FakeProfileBloc(this.age);
+  _FakeProfileBloc(this.age, {this.hasBodyData = true});
 
   @override
   Future<UserEntity> getUser() async {
     final age = this.age;
     if (age == null) throw StateError('box closed');
+    if (!hasBodyData) return UserEntity.withoutBodyData();
     return UserEntity(
       birthday: DateTime(DateTime.now().year - age),
       heightCM: 170,
@@ -94,6 +96,7 @@ void main() {
     WidgetTester tester, {
     EnergyEquationEntity initial = EnergyEquationEntity.iom2005,
     int? age = 30,
+    bool hasBodyData = true,
     double textScale = 1,
   }) async {
     await tester.pumpWidget(
@@ -119,7 +122,7 @@ void main() {
                 builder: (_) => EnergyEquationDialog(
                   initialEquation: initial,
                   settingsBloc: settingsBloc,
-                  profileBloc: _FakeProfileBloc(age),
+                  profileBloc: _FakeProfileBloc(age, hasBodyData: hasBodyData),
                   homeBloc: _FakeHomeBloc(),
                 ),
               ),
@@ -294,6 +297,24 @@ void main() {
     expect(find.text(l10nEn.onboardingAdultEquationNotice), findsOneWidget);
     await pick(tester, l10nEn.calculationsTDEEMifflinLabel);
     expect(find.text(l10nEn.onboardingAdultEquationNotice), findsOneWidget);
+  });
+
+  testWidgets('without body data (#1754) it says what a calculation needs, '
+      'and the choice is kept for then', (tester) async {
+    final hint = find.text(l10nEn.kcalGoalNeedsBodyDataLabel(l10nEn.youLabel));
+    await open(tester);
+    expect(hint, findsNothing);
+    await tester.tap(find.text(l10nEn.dialogCancelLabel));
+    await tester.pumpAndSettle();
+
+    await open(tester, hasBodyData: false);
+    expect(hint, findsOneWidget);
+    expect(find.text(l10nEn.energyEquationDialogIntro), findsNothing);
+    expect(find.text(l10nEn.onboardingAdultEquationNotice), findsNothing);
+    await pick(tester, l10nEn.calculationsTDEEMifflinLabel);
+    await tester.tap(find.text(l10nEn.dialogOKLabel));
+    await tester.pumpAndSettle();
+    expect(recorder.log.first, 'set mifflinStJeor');
   });
 
   testWidgets('the sources button opens the linked references', (tester) async {

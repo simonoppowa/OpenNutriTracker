@@ -24,6 +24,7 @@ void main() {
         supportedLocales: S.supportedLocales,
         home: Scaffold(
           body: OnboardingAboutYouPageBody(
+            onKnowTargets: () {},
             setPageContent: (active, _, _, birthday) =>
                 onChanged?.call(active, birthday),
             initialGender: gender,

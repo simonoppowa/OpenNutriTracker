@@ -16,6 +16,10 @@ enum ActiveEnergyFallback {
 
   /// A total no person burns in a day, or not a number.
   implausible,
+
+  /// The user hasn't entered what the resting energy is worked out from
+  /// (#1754). Not a reading: the goal calculation finds it.
+  noBodyData,
 }
 
 /// What Apple Health says about the active energy of one day (#1756).

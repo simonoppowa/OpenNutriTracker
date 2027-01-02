@@ -1,9 +1,20 @@
+import 'dart:convert';
+
 import 'package:archive/archive.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hive_ce/hive.dart';
 import 'package:opennutritracker/core/data/data_source/config_data_source.dart';
+import 'package:opennutritracker/core/data/data_source/custom_activity_template_data_source.dart';
+import 'package:opennutritracker/core/data/data_source/custom_meal_data_source.dart';
+import 'package:opennutritracker/core/data/data_source/favourite_meal_data_source.dart';
+import 'package:opennutritracker/core/data/data_source/intake_data_source.dart';
 import 'package:opennutritracker/core/data/data_source/profile_data_source.dart';
+import 'package:opennutritracker/core/data/data_source/recipe_data_source.dart';
+import 'package:opennutritracker/core/data/data_source/tracked_day_data_source.dart';
+import 'package:opennutritracker/core/data/data_source/user_activity_data_source.dart';
+import 'package:opennutritracker/core/data/data_source/user_data_source.dart';
+import 'package:opennutritracker/core/data/data_source/weight_log_data_source.dart';
 import 'package:opennutritracker/core/data/dbo/body_fat_log_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/config_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/custom_tracker_dbo.dart';
@@ -13,7 +24,17 @@ import 'package:opennutritracker/core/data/dbo/user_gender_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/user_pal_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/user_weight_goal_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/waist_log_dbo.dart';
+import 'package:opennutritracker/core/data/repository/config_repository.dart';
+import 'package:opennutritracker/core/data/repository/custom_activity_template_repository.dart';
+import 'package:opennutritracker/core/data/repository/favourite_meal_repository.dart';
+import 'package:opennutritracker/core/data/repository/intake_repository.dart';
 import 'package:opennutritracker/core/data/repository/profile_repository.dart';
+import 'package:opennutritracker/core/data/repository/recipe_repository.dart';
+import 'package:opennutritracker/core/data/repository/tracked_day_repository.dart';
+import 'package:opennutritracker/core/data/repository/user_activity_repository.dart';
+import 'package:opennutritracker/core/data/repository/user_repository.dart';
+import 'package:opennutritracker/core/data/repository/weight_log_repository.dart';
+import 'package:opennutritracker/core/domain/entity/user_entity.dart';
 import 'package:opennutritracker/core/domain/usecase/delete_profile_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/switch_profile_usecase.dart';
 import 'package:opennutritracker/core/utils/secure_app_storage_provider.dart';
@@ -21,6 +42,7 @@ import 'package:opennutritracker/core/utils/tracked_day_lock.dart';
 import 'package:opennutritracker/features/settings/domain/auto_export_service.dart';
 import 'package:opennutritracker/features/settings/domain/entity/auto_export_settings_entity.dart';
 import 'package:opennutritracker/features/settings/domain/goal_settings_backup.dart';
+import 'package:opennutritracker/features/settings/domain/usecase/export_data_usecase.dart';
 
 import '../../../helpers/hive_test_setup.dart';
 import 'auto_export_harness.dart';
@@ -202,6 +224,70 @@ void main() {
     );
     await pumpEventQueue();
     expect(h.service.settings.pending, isTrue);
+  });
+
+  test('a profile without body data is exported with its goals and extra '
+      'meals (#1754)', () async {
+    final config = ConfigRepository(ConfigDataSource(db));
+    final export = ExportDataUsecase(
+      UserActivityRepository(UserActivityDataSource(db)),
+      IntakeRepository(IntakeDataSource(db)),
+      TrackedDayRepository(TrackedDayDataSource(db)),
+      RecipeRepository(RecipeDataSource(db)),
+      CustomMealDataSource(db),
+      WeightLogRepository(WeightLogDataSource(db)),
+      CustomActivityTemplateRepository(CustomActivityTemplateDataSource(db)),
+      config,
+      FavouriteMealRepository(
+        FavouriteMealDataSource(db),
+        CustomMealDataSource(db),
+        RecipeDataSource(db),
+      ),
+      userRepository: UserRepository(UserDataSource(db)),
+    );
+    final service = AutoExportService(
+      db,
+      ConfigDataSource(db),
+      ProfileRepository(ProfileDataSource(db)),
+      folder,
+      () => export.assembleArchive(
+        format: ExportFormat.json,
+        userActivityJsonFileName: 'activity.json',
+        userIntakeJsonFileName: 'intake.json',
+        trackedDayJsonFileName: 'day.json',
+        recipeJsonFileName: 'recipe.json',
+        weightLogJsonFileName: 'weight.json',
+        customActivityTemplateJsonFileName: 'template.json',
+      ),
+      quietPeriod: const Duration(hours: 1),
+    );
+    addTearDown(service.dispose);
+    service.start();
+    await service.chooseFolder();
+    expect(stored().lastError, isNull);
+    expect(stored().pending, isFalse);
+
+    // What the end of onboarding stores for someone who knows their targets.
+    await config.setConfigFixedKcalGoal(1900);
+    await db.userBox.put(
+      'UserKey',
+      UserDBO.fromUserEntity(UserEntity.withoutBodyData()),
+    );
+    await ConfigDataSource(db).setConfigExtraMeals(['Supper']);
+    await pumpEventQueue();
+    expect(stored().pending, isTrue);
+    await service.exportNow();
+
+    expect(stored().lastError, isNull);
+    final files = ZipDecoder().decodeBytes(
+      folder.folders['sync']!.values.single,
+    );
+    Object? read(String name) =>
+        jsonDecode(utf8.decode(files.findFile(name)!.readBytes()!));
+    final goals = read('goal_settings.json') as Map<String, dynamic>;
+    expect(goals['fixedKcalGoal'], 1900);
+    expect(goals['extraMeals'], ['Supper']);
+    expect(read('weight.json'), isEmpty);
   });
 
   group('a change to what only newer exports carry counts too:', () {

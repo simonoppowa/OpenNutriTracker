@@ -51,7 +51,7 @@ void main() {
       double resting(UserGenderEntity gender, [CaloriesProfileEntity? p]) =>
           ActiveEnergyGoalCalc.getRestingKcal(
             _user(gender: gender, caloriesProfile: p),
-          );
+          )!;
 
       expect(resting(UserGenderEntity.male), 1780);
       expect(resting(UserGenderEntity.female), 1614);

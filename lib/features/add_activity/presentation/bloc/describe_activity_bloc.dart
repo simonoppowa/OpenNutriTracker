@@ -52,6 +52,13 @@ class DescribeActivityBloc
     on<RemoveRowEvent>(
       (event, emit) => _editRow(event.rowId, emit, (_) => null),
     );
+    on<ReloadUserEvent>((event, emit) async {
+      final user = await _getUserUsecase.getUserData();
+      final current = state;
+      if (current is DescribeActivityReviewState && !current.isSaving) {
+        emit(current.copyWith(user: user));
+      }
+    });
     on<SaveRowsEvent>(_onSave);
   }
 

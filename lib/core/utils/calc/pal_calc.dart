@@ -24,9 +24,12 @@ class PalCalc {
   /// the chronicle of how the *60 minutes a day* activity recommendation came
   /// to be; it publishes no category → PAL table, and was the wrong citation.
   ///
-  static double getPALValueFromActivityCategory(UserEntity userEntity) {
+  /// Null when the user hasn't chosen an activity level (#1754).
+  static double? getPALValueFromActivityCategory(UserEntity userEntity) {
     double palValue;
     switch (userEntity.pal) {
+      case null:
+        return null;
       case UserPALEntity.sedentary:
         palValue = 1.25;
         break;

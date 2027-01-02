@@ -26,7 +26,7 @@ void main() {
     );
 
     // Call the TDEE calculation method
-    double userTdee = TDEECalc.getTDEEKcalIOM2005(user);
+    double userTdee = TDEECalc.getTDEEKcalIOM2005(user)!;
 
     // IOM 2005 p. 204:
     //   TEE = 864 – (9.72 × age [y]) + PA × (14.2 × weight [kg]
@@ -49,7 +49,7 @@ void main() {
         UserEntityFixtures.middleAgedActiveFemaleWantingToLoseWeight;
 
     // Call the TDEE calculation method
-    double userTdee = TDEECalc.getTDEEKcalIOM2005(user);
+    double userTdee = TDEECalc.getTDEEKcalIOM2005(user)!;
 
     // IOM 2005 p. 204:
     //   TEE = 387 – (7.31 × age [y]) + PA × (10.9 × weight [kg]
@@ -84,13 +84,13 @@ void main() {
     test('non-binary defaults to the mean of male and female outputs', () {
       final maleTdee = TDEECalc.getTDEEKcalIOM2005(
         baseUser(gender: UserGenderEntity.male),
-      );
+      )!;
       final femaleTdee = TDEECalc.getTDEEKcalIOM2005(
         baseUser(gender: UserGenderEntity.female),
-      );
+      )!;
       final nonBinaryDefault = TDEECalc.getTDEEKcalIOM2005(
         baseUser(gender: UserGenderEntity.nonBinary),
-      );
+      )!;
 
       expect(nonBinaryDefault, closeTo((maleTdee + femaleTdee) / 2, 0.001));
     });
@@ -101,10 +101,10 @@ void main() {
           gender: UserGenderEntity.nonBinary,
           profile: CaloriesProfileEntity.averaged,
         ),
-      );
+      )!;
       final defaulted = TDEECalc.getTDEEKcalIOM2005(
         baseUser(gender: UserGenderEntity.nonBinary),
-      );
+      )!;
       expect(averaged, closeTo(defaulted, 0.001));
     });
 
@@ -114,10 +114,10 @@ void main() {
           gender: UserGenderEntity.nonBinary,
           profile: CaloriesProfileEntity.estrogenTypical,
         ),
-      );
+      )!;
       final female = TDEECalc.getTDEEKcalIOM2005(
         baseUser(gender: UserGenderEntity.female),
-      );
+      )!;
       expect(estrogen, closeTo(female, 0.001));
     });
 
@@ -129,10 +129,10 @@ void main() {
             gender: UserGenderEntity.nonBinary,
             profile: CaloriesProfileEntity.testosteroneTypical,
           ),
-        );
+        )!;
         final male = TDEECalc.getTDEEKcalIOM2005(
           baseUser(gender: UserGenderEntity.male),
-        );
+        )!;
         expect(testosterone, closeTo(male, 0.001));
       },
     );
@@ -164,32 +164,32 @@ void main() {
     test('lowActive averaged equals (binary male + binary female) / 2', () {
       final maleTdee = TDEECalc.getTDEEKcalIOM2005(
         buildUser(UserPALEntity.lowActive, gender: UserGenderEntity.male),
-      );
+      )!;
       final femaleTdee = TDEECalc.getTDEEKcalIOM2005(
         buildUser(UserPALEntity.lowActive, gender: UserGenderEntity.female),
-      );
+      )!;
       final averaged = TDEECalc.getTDEEKcalIOM2005(
         buildUser(
           UserPALEntity.lowActive,
           profile: CaloriesProfileEntity.averaged,
         ),
-      );
+      )!;
       expect(averaged, closeTo((maleTdee + femaleTdee) / 2, 0.001));
     });
 
     test('veryActive averaged equals (binary male + binary female) / 2', () {
       final maleTdee = TDEECalc.getTDEEKcalIOM2005(
         buildUser(UserPALEntity.veryActive, gender: UserGenderEntity.male),
-      );
+      )!;
       final femaleTdee = TDEECalc.getTDEEKcalIOM2005(
         buildUser(UserPALEntity.veryActive, gender: UserGenderEntity.female),
-      );
+      )!;
       final averaged = TDEECalc.getTDEEKcalIOM2005(
         buildUser(
           UserPALEntity.veryActive,
           profile: CaloriesProfileEntity.averaged,
         ),
-      );
+      )!;
       expect(averaged, closeTo((maleTdee + femaleTdee) / 2, 0.001));
     });
 
@@ -213,7 +213,7 @@ void main() {
           UserPALEntity.lowActive,
           profile: CaloriesProfileEntity.averaged,
         ),
-      );
+      )!;
       expect(averaged, closeTo(2730.73, 0.5));
     });
 
@@ -223,7 +223,7 @@ void main() {
           UserPALEntity.lowActive,
           profile: CaloriesProfileEntity.estrogenTypical,
         ),
-      );
+      )!;
       // 387 - 7.31*25 + 1.14*(10.9*80 + 660.7*1.80) ≈ 2554.09
       expect(estrogen, closeTo(2554.09, 0.5));
     });
@@ -234,7 +234,7 @@ void main() {
           UserPALEntity.veryActive,
           profile: CaloriesProfileEntity.testosteroneTypical,
         ),
-      );
+      )!;
       // 864 - 9.72*25 + 1.54*(14.2*80 + 503*1.80)
       //   = 621 + 1.54*2041.4 = 3764.76
       expect(testosterone, closeTo(3764.76, 0.5));
