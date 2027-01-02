@@ -132,6 +132,44 @@ void main() {
       await close(tester);
     });
 
+    testWidgets('a refused camera is not running, and start tries again', (
+      tester,
+    ) async {
+      camera.error = PlatformException(code: 'CameraAccessDenied');
+      await open(tester);
+      // The scan screen offers the other camera only while this is true.
+      expect(controller.value.isRunning, isFalse);
+
+      // The way back from the system settings: start, with no stop before it.
+      camera.error = null;
+      await controller.start();
+      await settle(tester);
+
+      expect(controller.value.error, isNull);
+      expect(controller.value.isRunning, isTrue);
+      expect(camera.opened, ['back']);
+      await close(tester);
+    });
+
+    testWidgets('a front camera that fails gives way to the back one', (
+      tester,
+    ) async {
+      await open(tester);
+      camera.error = PlatformException(code: 'inUse', message: 'Camera in use');
+      await controller.switchCamera();
+      await settle(tester);
+      expect(controller.value.error, isNotNull);
+
+      camera.error = null;
+      await controller.stop();
+      await controller.start();
+      await settle(tester);
+
+      expect(controller.value.error, isNull);
+      expect(camera.opened.last, 'back');
+      await close(tester);
+    });
+
     testWidgets('a busy camera is said, and coming back tries again', (
       tester,
     ) async {
