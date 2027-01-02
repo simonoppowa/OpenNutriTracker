@@ -36,11 +36,15 @@ class NoopHealthService implements HealthService {
   Future<bool> hasExportPermissions() async => false;
 
   @override
+  Future<Set<ExportedNutrient>> writableNutrients() async => const {};
+
+  @override
   Future<void> replaceExportedDay({
     required DateTime from,
     required DateTime to,
     required List<ExportedMeal> meals,
     required List<ExportedWater> water,
+    required List<ExportedWeight> weights,
   }) async => throw StateError('No health store on this platform');
 
   @override

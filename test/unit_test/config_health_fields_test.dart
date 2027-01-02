@@ -98,6 +98,7 @@ void main() {
       expect(config.healthExportEnabled, isFalse);
       expect(config.healthLastExportAt, isNull);
       expect(config.healthExportedDays, isEmpty);
+      expect(config.healthWeightTimes, isEmpty);
     });
   });
 
@@ -150,18 +151,23 @@ void main() {
       expect(config.healthLastImportAt, isNull);
     });
 
-    test('the export opt-in stays with the profile, the written days are '
-        'device-wide', () async {
+    test('the export opt-in and the weights it includes stay with the '
+        'profile, the written days are device-wide', () async {
       final profileA = sourceFor(profileABox);
       await profileA.initializeConfig();
       await profileA.setConfigHealthExportEnabled(true);
       await profileA.setConfigHealthExportedDay('2026-05-23', 'abc');
+      await profileA.setConfigHealthWeightTime(
+        '2026-05-23',
+        DateTime(2026, 5, 23, 7),
+      );
 
       final profileB = sourceFor(profileBBox);
       await profileB.initializeConfig();
       final config = await profileB.getConfig();
 
       expect(config.healthExportEnabled, isNull);
+      expect(config.healthWeightTimes, isNull);
       // The health store is one person's: a day another profile wrote is
       // one this profile has to replace, not one it may ignore.
       expect(config.healthExportedDays, {'2026-05-23': 'abc'});
@@ -174,6 +180,10 @@ void main() {
       await source.setConfigHealthExportEnabled(true);
       await source.setConfigHealthLastExportAt(exportedAt);
       await source.setConfigHealthExportedDay('2026-05-23', 'abc');
+      final weighedAt = DateTime(2026, 5, 23, 7, 15, 1, 250);
+      await source.setConfigHealthWeightTime('2026-05-23', weighedAt);
+      await source.setConfigHealthWeightTime('2026-05-22', weighedAt);
+      await source.setConfigHealthWeightTime('2026-05-22', null);
 
       // Read back from disk, so it is the adapter's field numbers that are
       // exercised and not the instance the box still holds in memory.
@@ -184,6 +194,7 @@ void main() {
       expect(stored.healthExportEnabled, isTrue);
       expect(stored.healthLastExportAt, exportedAt);
       expect(stored.healthExportedDays, {'2026-05-23': 'abc'});
+      expect(stored.healthWeightTimes, {'2026-05-23': weighedAt});
       // The last field before the export's, which must not be displaced.
       expect(stored.hasLeftTip, isNull);
     });
@@ -251,12 +262,17 @@ void main() {
         final profileA = sourceFor(profileABox);
         await profileA.initializeConfig();
         await profileA.setConfigHealthImportEnabled(true);
+        await profileA.setConfigHealthWeightTime(
+          '2026-05-23',
+          DateTime(2026, 5, 23, 7),
+        );
 
         // No initializeConfig: the box is empty, as it is mid-switch or after
         // a profile reset. The app box's copy must not leak in.
         final config = await sourceFor(profileBBox).getConfig();
 
         expect(config.healthImportEnabled, isNull);
+        expect(config.healthWeightTimes, isNull);
       },
     );
 

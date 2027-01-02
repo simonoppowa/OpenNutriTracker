@@ -99,10 +99,17 @@ class _FakeHealthExportRepository extends Fake
     implements HealthExportRepository {
   bool granted = true;
   int requestPermissionsCalls = 0;
+  Object? checkError;
 
   @override
   Future<bool> requestPermissions() async {
     requestPermissionsCalls++;
+    return granted;
+  }
+
+  @override
+  Future<bool> hasPermissions() async {
+    if (checkError case final error?) throw error;
     return granted;
   }
 }
@@ -844,8 +851,52 @@ void main() {
     test('does not promise that what is written stays on this device', () {
       // Apple Health can sync over iCloud, and another app may read it.
       expect('$body $footer', isNot(contains('on this device')));
-      expect(footer, contains('apps you allow to read nutrition there'));
+      expect(
+        footer,
+        contains('apps you allow to read nutrition, water or weight there'),
+      );
       expect(footer, contains('its own backup or sync'));
+    });
+
+    test('names everything that is written, and which weights are', () {
+      expect(body, contains('the meals, water and weight you log'));
+      expect(body, contains('Weights already in your log are not'));
+    });
+
+    test('names every nutrient a meal is written with', () {
+      for (final nutrient in [
+        'energy',
+        'carbohydrates',
+        'protein',
+        'fibre',
+        'sugar',
+        'saturated fat',
+        'sodium',
+        'monounsaturated and polyunsaturated fat',
+        'trans fat',
+        'cholesterol',
+        'potassium',
+        'magnesium',
+        'calcium',
+        'iron',
+        'zinc',
+        'phosphorus',
+        'niacin',
+        'vitamins A, B6, B12, C and D',
+      ]) {
+        expect(body, contains(nutrient));
+      }
+    });
+
+    testWidgets('a store with one permission for all nutrients is not said to '
+        'ask for each', (tester) async {
+      // The host is not iOS, so this is the Android branch.
+      storeConfig(healthImportEnabled: false);
+      await pumpScreen(tester);
+      await tester.tap(_byIdentifier('health-sync-export'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('$body\n\n$footer'), findsOneWidget);
     });
 
     test('says that a second profile replaces the entries of the first', () {
@@ -869,7 +920,7 @@ void main() {
     });
   });
 
-  group('nutrition export', () {
+  group('export', () {
     final exportSwitch = find.descendant(
       of: _byIdentifier('health-sync-export'),
       matching: find.byType(SwitchListTile),
@@ -969,6 +1020,44 @@ void main() {
       final off = tester.widget<SwitchListTile>(exportSwitch);
       expect(off.value, isFalse);
       expect(off.onChanged, isNull);
+    });
+
+    final accessLost = find.text(
+      l10nEn.healthSyncExportAccessLostLabel(healthPlatformName),
+    );
+
+    testWidgets('the switch says so while access is withdrawn, until the user '
+        'comes back from allowing it', (tester) async {
+      storeConfig(healthImportEnabled: false, healthExportEnabled: true);
+      healthExportRepository.granted = false;
+
+      await pumpScreen(tester);
+      expect(accessLost, findsOneWidget);
+      expect(healthExportRepository.requestPermissionsCalls, 0);
+
+      healthExportRepository.granted = true;
+      for (final state in [
+        AppLifecycleState.inactive,
+        AppLifecycleState.resumed,
+      ]) {
+        tester.binding.handleAppLifecycleStateChanged(state);
+      }
+      await tester.pumpAndSettle();
+      expect(accessLost, findsNothing);
+    });
+
+    testWidgets('nothing is said about access while the export is off, or '
+        'when the store does not answer', (tester) async {
+      storeConfig(healthImportEnabled: false);
+      healthExportRepository.granted = false;
+      await pumpScreen(tester);
+      expect(accessLost, findsNothing);
+
+      await tester.pumpWidget(const SizedBox());
+      storeConfig(healthImportEnabled: false, healthExportEnabled: true);
+      healthExportRepository.checkError = StateError('no answer');
+      await pumpScreen(tester);
+      expect(accessLost, findsNothing);
     });
 
     testWidgets('Export now tells a missing grant from any other failure', (

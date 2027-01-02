@@ -330,7 +330,8 @@ class AutoExportService extends ChangeNotifier {
       ..remove('healthLastImportAt')
       ..remove('healthExportEnabled')
       ..remove('healthLastExportAt')
-      ..remove('healthExportedDays'),
+      ..remove('healthExportedDays')
+      ..remove('healthWeightTimes'),
   );
 
   void _onChange() {

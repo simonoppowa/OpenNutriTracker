@@ -1,3 +1,4 @@
+import 'dart:async' show unawaited;
 import 'dart:io' show Platform;
 
 import 'package:auto_size_text/auto_size_text.dart';
@@ -62,6 +63,13 @@ void showHealthEntriesRemain(ScaffoldMessengerState messenger, S s) {
 /// penalises.
 bool get healthStoreReadsBodyFat => Platform.isIOS;
 
+/// Whether the platform health store asks for each nutrient on its own, which
+/// decides whether the export's disclosure says which of them can stay off.
+///
+/// Only HealthKit does: Health Connect has one permission for all of them.
+/// Kept in step with `HealthPackageService.requestExportPermissions`.
+bool get healthStoreAsksPerNutrient => Platform.isIOS;
+
 /// Settings → Health sync: opts into importing finished workouts from Health
 /// Connect / Apple Health, and tunes how much of the energy those workouts
 /// report is credited toward the daily calorie goal.
@@ -78,7 +86,8 @@ class HealthSyncScreen extends StatefulWidget {
   State<HealthSyncScreen> createState() => _HealthSyncScreenState();
 }
 
-class _HealthSyncScreenState extends State<HealthSyncScreen> {
+class _HealthSyncScreenState extends State<HealthSyncScreen>
+    with WidgetsBindingObserver {
   /// Slider granularity, in percentage points.
   static const _multiplierStepPct = 5;
 
@@ -120,10 +129,40 @@ class _HealthSyncScreenState extends State<HealthSyncScreen> {
   bool _exportEnabled = false;
   DateTime? _lastExportAt;
 
+  /// Whether the export is on but may not write, so that it says so rather
+  /// than only logging it in the background.
+  bool _exportAccessLost = false;
+
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _load();
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  /// The user may be back from allowing or withdrawing access.
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) _loadExportAccess();
+  }
+
+  Future<void> _loadExportAccess() async {
+    var lost = false;
+    if (_exportEnabled && _isAvailable) {
+      try {
+        lost = !await locator<HealthExportRepository>().hasPermissions();
+      } catch (error, stackTrace) {
+        // A store that will not answer says nothing about the access.
+        _log.warning('Could not check the export access', error, stackTrace);
+      }
+    }
+    if (mounted) setState(() => _exportAccessLost = lost);
   }
 
   Future<void> _load() async {
@@ -140,6 +179,7 @@ class _HealthSyncScreenState extends State<HealthSyncScreen> {
       _lastExportAt = config.healthLastExportAt;
       _loading = false;
     });
+    unawaited(_loadExportAccess());
     // Only meaningful once the user has opted in: the body fat reading the
     // suggestion prefers is itself behind the permission the switch asks for.
     if (_importEnabled) {
@@ -333,7 +373,10 @@ class _HealthSyncScreenState extends State<HealthSyncScreen> {
 
   Future<void> _onExportChanged(bool enabled) async {
     if (!enabled) {
-      setState(() => _exportEnabled = false);
+      setState(() {
+        _exportEnabled = false;
+        _exportAccessLost = false;
+      });
       await locator<SettingsBloc>().setHealthExportEnabled(false);
       return;
     }
@@ -381,6 +424,7 @@ class _HealthSyncScreenState extends State<HealthSyncScreen> {
       _log.warning('Health export failed', error, stackTrace);
       if (mounted) _showExportFailed();
     }
+    await _loadExportAccess();
   }
 
   Future<void> _onExportNowPressed() async {
@@ -563,6 +607,13 @@ class _HealthSyncScreenState extends State<HealthSyncScreen> {
                   child: SwitchListTile(
                     secondary: const Icon(Icons.upload_rounded),
                     title: Text(s.healthSyncExportLabel(healthPlatformName)),
+                    subtitle: _exportAccessLost
+                        ? Text(
+                            s.healthSyncExportAccessLostLabel(
+                              healthPlatformName,
+                            ),
+                          )
+                        : null,
                     value: _exportEnabled,
                     // Switching off asks nothing of the health store, so it
                     // stays possible when the store is gone.

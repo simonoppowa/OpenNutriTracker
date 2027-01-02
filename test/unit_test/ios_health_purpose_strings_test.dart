@@ -10,8 +10,8 @@ import 'package:flutter_test/flutter_test.dart';
 /// rejects the upload — which is how 2.1.0's first release attempt failed,
 /// after every other job had passed.
 ///
-/// `NSHealthUpdateUsageDescription` covers the opt-in nutrition export. It
-/// was required even before the app wrote anything, because the `health`
+/// `NSHealthUpdateUsageDescription` covers the opt-in export of meals,
+/// water and weight. It was required even before the app wrote anything, because the `health`
 /// plugin links HealthKit's write APIs.
 void main() {
   final infoPlist = File('ios/Runner/Info.plist').readAsStringSync();
@@ -35,7 +35,7 @@ void main() {
         isNotNull,
         reason: 'altool rejects the build with error 90683 without this key',
       );
-      expect(update!.toLowerCase(), contains('meals and water'));
+      expect(update!.toLowerCase(), contains('meals, water and weight'));
     });
 
     // The export is opt-in, and the in-app disclosure says so; neither string

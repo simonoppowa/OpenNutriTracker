@@ -57,7 +57,7 @@ class DeleteProfileUsecase {
   /// switches to another first so its boxes are closed before they are
   /// dropped — Hive cannot delete an open box.
   ///
-  /// Returns false when meals and water it exported may still be in the
+  /// Returns false when meals, water and weight it exported may still be in the
   /// health store, which the user then has to remove there. That never stops
   /// the deletion.
   Future<bool> deleteProfile(ProfileEntity profile) =>

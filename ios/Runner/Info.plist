@@ -77,7 +77,7 @@
 	<key>NSLocalNetworkUsageDescription</key>
 	<string>Local network access is used only when you enter the address of a server you run yourself, for AI meal logging (Ollama, LM Studio, llama.cpp or vLLM) or to send your daily totals to. Nothing is sent unless you enter that address, and the app never discovers or contacts any other device on your network.</string>
 	<key>NSHealthUpdateUsageDescription</key>
-	<string>Write access is used only if you turn on exporting your diary to Health: the meals and water you log are then written as Health entries, and only entries this app wrote are ever changed or removed.</string>
+	<string>Write access is used only if you turn on exporting your diary to Health: the meals, water and weights you log are then written as Health entries, and only entries this app wrote are ever changed or removed.</string>
 	<key>UIApplicationSceneManifest</key>
 	<dict>
 		<key>UIApplicationSupportsMultipleScenes</key>

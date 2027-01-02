@@ -353,8 +353,8 @@ class ConfigDBO extends HiveObject {
   @HiveField(76)
   bool? customTrackersEnabled;
 
-  // Opt-in export of logged meals and water to Health Connect / Apple Health
-  // (#103). Per-profile, like the import: each profile mirrors its own diary.
+  // Opt-in export of logged meals, water and weights to Health Connect / Apple
+  // Health (#103, #1639). Per-profile, like the import: each profile mirrors its own diary.
   @HiveField(52)
   bool? healthExportEnabled;
   @HiveField(53)
@@ -366,11 +366,16 @@ class ConfigDBO extends HiveObject {
   // owns it (its id is part of the fingerprint).
   @HiveField(54)
   Map<String, String>? healthExportedDays;
+  // #1639: the weights that export includes, as the day the weight log files
+  // one under (`yyyy-MM-dd`) → the time it is written with. Only those saved
+  // while the export was on. Per-profile, like the weight log.
+  @HiveField(77)
+  Map<String, DateTime>? healthWeightTimes;
 
   // #1716: the unit energy is shown in, an `EnergyUnit` index. Device-wide,
   // like [usesKilojoules], which is written along with it. Null means it was
   // never chosen since there are three units, so [usesKilojoules] decides.
-  // Field 79 because open changes claim 77 and 78.
+  // Field 79 because open changes claimed 77 and 78.
   @HiveField(79)
   int? energyUnitIndex;
 
@@ -439,6 +444,7 @@ class ConfigDBO extends HiveObject {
     this.healthExportEnabled,
     this.healthLastExportAt,
     this.healthExportedDays,
+    this.healthWeightTimes,
     this.energyUnitIndex,
   });
 

@@ -1,13 +1,14 @@
 import 'package:opennutritracker/core/data/data_source/health/external_workout.dart';
 import 'package:opennutritracker/core/data/data_source/health/health_export_records.dart';
 
-/// The health store no longer lets this app write meals and water. Told apart
-/// from every other failure because the user's lever is a different one.
+/// The health store no longer lets this app write meals, water and weight.
+/// Told apart from every other failure because the user's lever is a different
+/// one.
 class HealthExportPermissionException implements Exception {
   const HealthExportPermissionException();
 
   @override
-  String toString() => 'Write access to meals and water is not granted';
+  String toString() => 'Write access to meals, water and weight is not granted';
 }
 
 /// A write or a delete the health store has left unanswered for so long that
@@ -71,8 +72,8 @@ abstract class HealthService {
   /// suggestion calculator treats that as "fall back to BMI".
   Future<double?> readLatestBodyFatPercent();
 
-  /// Asks the user for write access to meals and water. Returns whether the
-  /// request came back granted.
+  /// Asks the user for write access to meals, water and weight. Returns whether
+  /// all of it is held afterwards, the [writableNutrients] aside.
   Future<bool> requestExportPermissions();
 
   /// Whether every write grant the export needs is held now, without asking
@@ -80,19 +81,26 @@ abstract class HealthService {
   /// not answer.
   Future<bool> hasExportPermissions();
 
-  /// Replaces this app's own meal and water records starting in `[from, to)`
-  /// with [meals] and [water]. Throws if the platform refuses any step, and
-  /// [HealthStoreSilentException], with no further step taken, if one is not
-  /// answered.
+  /// The further nutrients a meal may be written with now, without asking the
+  /// user. HealthKit asks for each on its own and refuses a whole meal over
+  /// one that is not allowed, so the others have to be left out of it. Throws
+  /// as [hasExportPermissions] does.
+  Future<Set<ExportedNutrient>> writableNutrients();
+
+  /// Replaces this app's own meal, water and weight records starting in
+  /// `[from, to)` with [meals], [water] and [weights]. Throws if the platform
+  /// refuses any step, and [HealthStoreSilentException], with no further step
+  /// taken, if one is not answered.
   Future<void> replaceExportedDay({
     required DateTime from,
     required DateTime to,
     required List<ExportedMeal> meals,
     required List<ExportedWater> water,
+    required List<ExportedWeight> weights,
   });
 
-  /// Removes this app's own meal and water records starting in `[from, to)`
-  /// for good. A type the platform refuses does not keep the others from
+  /// Removes this app's own meal, water and weight records starting in
+  /// `[from, to)` for good. A type the platform refuses does not keep the others from
   /// being removed; throws at the end if any was, and as
   /// [replaceExportedDay] does if one is not answered.
   Future<void> clearExported({required DateTime from, required DateTime to});

@@ -80,6 +80,7 @@ class ConfigDataSource {
       merged.healthDeletedWorkouts = profile.healthDeletedWorkouts;
       merged.healthExportEnabled = profile.healthExportEnabled;
       merged.healthLastExportAt = profile.healthLastExportAt;
+      merged.healthWeightTimes = profile.healthWeightTimes;
       merged.trackedDaysOffsetMinutes = profile.trackedDaysOffsetMinutes;
       merged.userMacroGoalsInGrams = profile.userMacroGoalsInGrams;
       merged.userCarbGoalGrams = profile.userCarbGoalGrams;
@@ -115,6 +116,7 @@ class ConfigDataSource {
       merged.healthDeletedWorkouts = null;
       merged.healthExportEnabled = null;
       merged.healthLastExportAt = null;
+      merged.healthWeightTimes = null;
       merged.trackedDaysOffsetMinutes = null;
       merged.userMacroGoalsInGrams = null;
       merged.userCarbGoalGrams = null;
@@ -717,6 +719,20 @@ class ConfigDataSource {
     await _update(
       (c) => c.healthExportedDays = {...?c.healthExportedDays, ...fingerprints},
     );
+  }
+
+  /// Records [time] as when the weight logged for [day] was taken, which also
+  /// marks it for the export; null unmarks it.
+  Future<void> setConfigHealthWeightTime(String day, DateTime? time) async {
+    await _update((c) {
+      final times = {...?c.healthWeightTimes};
+      if (time == null) {
+        times.remove(day);
+      } else {
+        times[day] = time;
+      }
+      c.healthWeightTimes = times;
+    });
   }
 
   /// Records that the imported workout behind [externalId], which started at

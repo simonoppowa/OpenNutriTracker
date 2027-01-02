@@ -169,7 +169,7 @@ void main() {
       );
     });
 
-    test('no health permission is declared beyond those five', () {
+    test('no health permission is declared beyond those six', () {
       // Catches a new read added here without the declaration form being
       // updated to match. A plugin merging one in never reaches this set —
       // that is the separate plugin test below.
@@ -181,6 +181,7 @@ void main() {
           'READ_ACTIVE_CALORIES_BURNED',
           'WRITE_NUTRITION',
           'WRITE_HYDRATION',
+          'WRITE_WEIGHT',
         },
         reason:
             'Every declared Health Connect permission has to be justified by '
@@ -224,10 +225,10 @@ void main() {
       );
     });
 
-    test('only the nutrition export writes', () {
+    test('only the export of meals, water and weight writes', () {
       expect(
         declared.where((permission) => permission.startsWith('WRITE_')),
-        {'WRITE_NUTRITION', 'WRITE_HYDRATION'},
+        {'WRITE_NUTRITION', 'WRITE_HYDRATION', 'WRITE_WEIGHT'},
       );
     });
   });
@@ -252,7 +253,7 @@ void main() {
         .where((file) => file.path.endsWith('AndroidManifest.xml'))
         .toList();
 
-    test('declares those five health permissions and no others', () {
+    test('declares those six health permissions and no others', () {
       // Not a failure: the Android build is not a precondition for the unit
       // suite, and `linux-checks` never runs one. Silence would be, though —
       // a skipped guard that reads as a passing one is the failure mode this
@@ -279,6 +280,7 @@ void main() {
             'READ_ACTIVE_CALORIES_BURNED',
             'WRITE_NUTRITION',
             'WRITE_HYDRATION',
+            'WRITE_WEIGHT',
           },
           reason:
               '${mergedManifest.path} ships a health permission set the '

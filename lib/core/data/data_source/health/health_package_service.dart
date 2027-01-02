@@ -172,9 +172,10 @@ class HealthPackageService implements HealthService {
   /// active energy next to it by this much. See [_isPlausibleActive].
   static const _maxRestingKcalPerMinute = 2;
 
-  /// The nutrients a meal write carries. HealthKit asks the user per type,
-  /// so iOS requests exactly these rather than the plugin's whole nutrition
-  /// umbrella; Health Connect has one nutrition permission.
+  /// The nutrients every meal write may carry. HealthKit asks the user per
+  /// type, so iOS requests exactly these and [_iosNutrientTypes] rather than
+  /// the plugin's whole nutrition umbrella; Health Connect has one nutrition
+  /// permission.
   static const _mealNutrientTypes = [
     HealthDataType.DIETARY_ENERGY_CONSUMED,
     HealthDataType.DIETARY_CARBS_CONSUMED,
@@ -186,13 +187,47 @@ class HealthPackageService implements HealthService {
     HealthDataType.DIETARY_SODIUM,
   ];
 
+  /// The further nutrients, by the type HealthKit asks the user for. It has
+  /// none for trans fat.
+  ///
+  /// Requested but optional, as each has its own switch there: one left off
+  /// only costs its own figure. See [writableNutrients].
+  static const _iosNutrientTypes = {
+    ExportedNutrient.monounsaturatedFat:
+        HealthDataType.DIETARY_FAT_MONOUNSATURATED,
+    ExportedNutrient.polyunsaturatedFat:
+        HealthDataType.DIETARY_FAT_POLYUNSATURATED,
+    ExportedNutrient.cholesterol: HealthDataType.DIETARY_CHOLESTEROL,
+    ExportedNutrient.potassium: HealthDataType.DIETARY_POTASSIUM,
+    ExportedNutrient.magnesium: HealthDataType.DIETARY_MAGNESIUM,
+    ExportedNutrient.calcium: HealthDataType.DIETARY_CALCIUM,
+    ExportedNutrient.iron: HealthDataType.DIETARY_IRON,
+    ExportedNutrient.zinc: HealthDataType.DIETARY_ZINC,
+    ExportedNutrient.phosphorus: HealthDataType.DIETARY_PHOSPHORUS,
+    ExportedNutrient.vitaminA: HealthDataType.DIETARY_VITAMIN_A,
+    ExportedNutrient.vitaminC: HealthDataType.DIETARY_VITAMIN_C,
+    ExportedNutrient.vitaminD: HealthDataType.DIETARY_VITAMIN_D,
+    ExportedNutrient.vitaminB6: HealthDataType.DIETARY_VITAMIN_B6,
+    ExportedNutrient.vitaminB12: HealthDataType.DIETARY_VITAMIN_B12,
+    ExportedNutrient.niacin: HealthDataType.DIETARY_NIACIN,
+  };
+
+  /// What an export cannot do without.
   List<HealthDataType> get _exportTypes => [
     if (_platform == HealthTargetPlatform.ios)
       ..._mealNutrientTypes
     else
       HealthDataType.NUTRITION,
     HealthDataType.WATER,
+    HealthDataType.WEIGHT,
   ];
+
+  /// What an export is asked for but does without. Empty on Android, where
+  /// the one nutrition permission covers every nutrient.
+  Iterable<HealthDataType> get _optionalExportTypes =>
+      _platform == HealthTargetPlatform.ios
+      ? _iosNutrientTypes.values
+      : const [];
 
   /// What an export may have left in the store.
   ///
@@ -201,10 +236,11 @@ class HealthPackageService implements HealthService {
   Set<HealthDataType> get _exportedTypes => {
     HealthDataType.NUTRITION,
     ..._exportTypes,
+    ..._optionalExportTypes,
   };
 
-  List<HealthDataAccess> get _exportWrites =>
-      List.filled(_exportTypes.length, HealthDataAccess.WRITE);
+  static List<HealthDataAccess> _writesTo(List<HealthDataType> types) =>
+      List.filled(types.length, HealthDataAccess.WRITE);
 
   static final _log = Logger('HealthPackageService');
   final Health _health;
@@ -673,14 +709,14 @@ class HealthPackageService implements HealthService {
 
   @override
   Future<bool> requestExportPermissions() async {
+    final types = [..._exportTypes, ..._optionalExportTypes];
     final granted = await _health.requestAuthorization(
-      _exportTypes,
-      permissions: _exportWrites,
+      types,
+      permissions: _writesTo(types),
     );
     if (!granted) return false;
-    // Health Connect answers "was anything granted", so nutrition alone or
-    // hydration alone reads as success, and every day would then fail on the
-    // type left out.
+    // Health Connect answers "was anything granted", so one type alone reads
+    // as success, and every day would then fail on the types left out.
     return await hasExportPermissions();
   }
 
@@ -692,11 +728,31 @@ class HealthPackageService implements HealthService {
     if (_platform == HealthTargetPlatform.android) {
       return await _answer(_workoutReader.hasExportWritePermissions());
     }
-    // iOS reports write grants, unlike read grants.
-    return await _answer(
-          _health.hasPermissions(_exportTypes, permissions: _exportWrites),
-        ) !=
-        false;
+    return await _mayWrite(_exportTypes);
+  }
+
+  /// Whether all of [types] may be written on iOS, which reports write
+  /// grants, unlike read grants.
+  Future<bool> _mayWrite(List<HealthDataType> types) async =>
+      await _answer(
+        _health.hasPermissions(types, permissions: _writesTo(types)),
+      ) !=
+      false;
+
+  @override
+  Future<Set<ExportedNutrient>> writableNutrients() async {
+    if (_platform == HealthTargetPlatform.android) {
+      return ExportedNutrient.values.toSet();
+    }
+    // All of them in one question, which is most often enough.
+    if (await _mayWrite([..._iosNutrientTypes.values])) {
+      return _iosNutrientTypes.keys.toSet();
+    }
+    return {
+      for (final MapEntry(key: nutrient, value: type)
+          in _iosNutrientTypes.entries)
+        if (await _mayWrite([type])) nutrient,
+    };
   }
 
   @override
@@ -705,12 +761,21 @@ class HealthPackageService implements HealthService {
     required DateTime to,
     required List<ExportedMeal> meals,
     required List<ExportedWater> water,
+    required List<ExportedWeight> weights,
   }) async {
     for (final type in _exportedTypes) {
-      _check(
-        await _answer(_health.delete(type: type, startTime: from, endTime: to)),
-        'delete $type',
+      final deleted = await _answer(
+        _health.delete(type: type, startTime: from, endTime: to),
       );
+      // HealthKit does not let go of a nutrient it does not allow. Nothing is
+      // written to it either, so the rest of the day can still go ahead.
+      if (!deleted &&
+          _optionalExportTypes.contains(type) &&
+          !await _mayWrite([type])) {
+        _log.info('Leaving $type as it is: not allowed');
+        continue;
+      }
+      _check(deleted, 'delete $type');
     }
     // Health Connect refuses an interval that ends when it starts; HealthKit
     // takes a point sample as it is.
@@ -736,6 +801,25 @@ class HealthPackageService implements HealthService {
             sugar: meal.sugarGram,
             fatSaturated: meal.saturatedFatGram,
             sodium: meal.sodiumGram,
+            fatMonounsaturated:
+                meal.nutrients[ExportedNutrient.monounsaturatedFat],
+            fatPolyunsaturated:
+                meal.nutrients[ExportedNutrient.polyunsaturatedFat],
+            // Health Connect's one field for trans fat, whatever its name here.
+            fatTransMonoenoic: meal.nutrients[ExportedNutrient.transFat],
+            cholesterol: meal.nutrients[ExportedNutrient.cholesterol],
+            potassium: meal.nutrients[ExportedNutrient.potassium],
+            magnesium: meal.nutrients[ExportedNutrient.magnesium],
+            calcium: meal.nutrients[ExportedNutrient.calcium],
+            iron: meal.nutrients[ExportedNutrient.iron],
+            zinc: meal.nutrients[ExportedNutrient.zinc],
+            phosphorus: meal.nutrients[ExportedNutrient.phosphorus],
+            vitaminA: meal.nutrients[ExportedNutrient.vitaminA],
+            vitaminC: meal.nutrients[ExportedNutrient.vitaminC],
+            vitaminD: meal.nutrients[ExportedNutrient.vitaminD],
+            b6Pyridoxine: meal.nutrients[ExportedNutrient.vitaminB6],
+            b12Cobalamin: meal.nutrients[ExportedNutrient.vitaminB12],
+            b3Niacin: meal.nutrients[ExportedNutrient.niacin],
             recordingMethod: RecordingMethod.manual,
           ),
           writes: true,
@@ -759,6 +843,21 @@ class HealthPackageService implements HealthService {
           writes: true,
         ),
         'write water',
+      );
+    }
+    for (final entry in weights) {
+      _check(
+        await _answer(
+          _health.writeHealthData(
+            value: entry.kilograms,
+            unit: HealthDataUnit.KILOGRAM,
+            type: HealthDataType.WEIGHT,
+            startTime: entry.time,
+            recordingMethod: RecordingMethod.manual,
+          ),
+          writes: true,
+        ),
+        'write a weight',
       );
     }
   }

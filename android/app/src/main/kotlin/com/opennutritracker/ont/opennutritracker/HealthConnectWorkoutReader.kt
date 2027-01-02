@@ -8,6 +8,7 @@ import androidx.health.connect.client.records.HydrationRecord
 import androidx.health.connect.client.records.NutritionRecord
 import androidx.health.connect.client.records.Record
 import androidx.health.connect.client.records.TotalCaloriesBurnedRecord
+import androidx.health.connect.client.records.WeightRecord
 import androidx.health.connect.client.records.metadata.Metadata
 import androidx.health.connect.client.request.ReadRecordsRequest
 import androidx.health.connect.client.time.TimeRangeFilter
@@ -60,10 +61,10 @@ object HealthConnectWorkoutReader {
     }
 
     /**
-     * Whether both grants the nutrition export writes with are held:
-     * `WRITE_NUTRITION` for meals and `WRITE_HYDRATION` for water. The
-     * permission screen lets the user tick one of the two, and the plugin's
-     * request still answers granted. Asked here for the same reason as
+     * Whether every grant the export writes with is held: `WRITE_NUTRITION`
+     * for meals, `WRITE_HYDRATION` for water and `WRITE_WEIGHT` for weights.
+     * The permission screen lets the user tick only some of them, and the
+     * plugin's request still answers granted. Asked here for the same reason as
      * [hasWorkoutReadPermissions].
      */
     suspend fun hasExportWritePermissions(context: Context): Boolean {
@@ -71,6 +72,7 @@ object HealthConnectWorkoutReader {
         val needed = setOf(
             HealthPermission.getWritePermission(NutritionRecord::class),
             HealthPermission.getWritePermission(HydrationRecord::class),
+            HealthPermission.getWritePermission(WeightRecord::class),
         )
         return client.permissionController.getGrantedPermissions().containsAll(needed)
     }

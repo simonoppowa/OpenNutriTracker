@@ -68,9 +68,9 @@ class DeleteAllUserDataUsecase {
        _forgetDailyTotals = forgetDailyTotals,
        _clearHealthExport = clearHealthExport;
 
-  /// Returns false when meals and water this profile exported may still be in
-  /// the health store, which the user then has to remove there. That never
-  /// stops the wipe.
+  /// Returns false when meals, water and weight this profile exported may still
+  /// be in the health store, which the user then has to remove there. That
+  /// never stops the wipe.
   Future<bool> deleteAll() => _wipe(keepShared: false);
 
   /// Clears what belongs to the active profile alone, and leaves the AI

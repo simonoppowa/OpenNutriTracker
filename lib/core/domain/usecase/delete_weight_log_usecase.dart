@@ -1,13 +1,21 @@
 import 'package:opennutritracker/core/data/repository/user_repository.dart';
 import 'package:opennutritracker/core/data/repository/weight_log_repository.dart';
 import 'package:opennutritracker/core/domain/entity/weight_log_entity.dart';
+import 'package:opennutritracker/core/domain/usecase/export_diary_to_health_usecase.dart';
 import 'package:opennutritracker/core/utils/extensions.dart';
+import 'package:opennutritracker/core/utils/tracked_day_lock.dart';
 
 class DeleteWeightLogUsecase {
   final WeightLogRepository _weightLogRepository;
   final UserRepository _userRepository;
+  final ExportDiaryToHealthUsecase? _healthExport;
 
-  DeleteWeightLogUsecase(this._weightLogRepository, this._userRepository);
+  /// [healthExport] is null only in tests that are not about it.
+  DeleteWeightLogUsecase(
+    this._weightLogRepository,
+    this._userRepository, {
+    ExportDiaryToHealthUsecase? healthExport,
+  }) : _healthExport = healthExport;
 
   /// Deletes the stored row [entry] was read from: the one filed under
   /// [WeightLogEntity.filedDay]. Its [WeightLogEntity.date] can show a
@@ -24,6 +32,7 @@ class DeleteWeightLogUsecase {
   /// The weight is saved before the row goes: if that save fails, the row
   /// is still there to delete again.
   Future<void> deleteEntry(WeightLogEntity entry) async {
+    final startedOn = ProfileStamp.now();
     final filed = (entry.filedDay ?? entry.date).toParsedDay();
     final now = DateTime.now();
     final today = now.toParsedDay();
@@ -44,5 +53,9 @@ class DeleteWeightLogUsecase {
     }
 
     await _weightLogRepository.deleteEntry(entry.filedDay ?? entry.date);
+    await _healthExport?.weightRemoved(
+      entry.filedDay ?? entry.date,
+      startedOn: startedOn,
+    );
   }
 }

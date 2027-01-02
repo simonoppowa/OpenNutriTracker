@@ -10,13 +10,16 @@ import 'package:opennutritracker/core/data/data_source/health/health_export_reco
 import 'package:opennutritracker/core/data/data_source/health/health_service.dart';
 import 'package:opennutritracker/core/data/data_source/intake_data_source.dart';
 import 'package:opennutritracker/core/data/data_source/water_intake_data_source.dart';
+import 'package:opennutritracker/core/data/data_source/weight_log_data_source.dart';
 import 'package:opennutritracker/core/data/dbo/config_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/intake_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/water_intake_dbo.dart';
+import 'package:opennutritracker/core/data/dbo/weight_log_dbo.dart';
 import 'package:opennutritracker/core/data/repository/config_repository.dart';
 import 'package:opennutritracker/core/data/repository/health_export_repository.dart';
 import 'package:opennutritracker/core/data/repository/intake_repository.dart';
 import 'package:opennutritracker/core/data/repository/water_intake_repository.dart';
+import 'package:opennutritracker/core/data/repository/weight_log_repository.dart';
 import 'package:opennutritracker/core/domain/entity/intake_entity.dart';
 import 'package:opennutritracker/core/domain/entity/intake_type_entity.dart';
 import 'package:opennutritracker/core/domain/entity/water_intake_entity.dart';
@@ -62,6 +65,12 @@ class _FakeHealthService extends Fake implements HealthService {
   bool permitted = true;
   int permissionChecks = 0;
 
+  /// What HealthKit's own switches leave on.
+  Set<ExportedNutrient> writable = ExportedNutrient.values.toSet();
+
+  @override
+  Future<Set<ExportedNutrient>> writableNutrients() async => writable;
+
   @override
   Future<bool> hasExportPermissions() async {
     permissionChecks++;
@@ -89,6 +98,7 @@ class _FakeHealthService extends Fake implements HealthService {
     required DateTime to,
     required List<ExportedMeal> meals,
     required List<ExportedWater> water,
+    required List<ExportedWeight> weights,
   }) async {
     if (silentUntil case final answered?) {
       throw HealthStoreSilentException(
@@ -123,6 +133,9 @@ class _FakeHealthService extends Fake implements HealthService {
           (meal.sugarGram, 100000),
           (meal.saturatedFatGram, 100000),
           (meal.sodiumGram, 100),
+          for (final MapEntry(key: nutrient, value: grams)
+              in meal.nutrients.entries)
+            (grams, _fats.contains(nutrient) ? 100000 : 100),
         ]) {
           if (value != null && !(value >= 0 && value <= max)) {
             throw StateError('$value is out of range');
@@ -142,10 +155,61 @@ class _FakeHealthService extends Fake implements HealthService {
 
   @override
   Future<void> clearExported({required DateTime from, required DateTime to}) =>
-      replaceExportedDay(from: from, to: to, meals: const [], water: const []);
+      replaceExportedDay(
+        from: from,
+        to: to,
+        meals: const [],
+        water: const [],
+        weights: const [],
+      );
 
   List<DateTime> get heldTimes => [for (final meal in held) meal.time]..sort();
 }
+
+const _fats = {
+  ExportedNutrient.monounsaturatedFat,
+  ExportedNutrient.polyunsaturatedFat,
+  ExportedNutrient.transFat,
+};
+
+/// A food that gives every nutrient, each in the unit the app keeps it in.
+MealEntity _salmon({double? iron = 0.8}) => MealEntity(
+  code: 'salmon',
+  name: 'Salmon',
+  url: null,
+  mealQuantity: null,
+  mealUnit: 'g',
+  servingQuantity: null,
+  servingUnit: 'g',
+  servingSize: null,
+  nutriments: MealNutrimentsEntity(
+    energyKcal100: 200,
+    carbohydrates100: 0,
+    fat100: 13,
+    proteins100: 20,
+    sugars100: 0,
+    saturatedFat100: 3,
+    fiber100: 0,
+    monounsaturatedFat100: 4,
+    polyunsaturatedFat100: 3.5,
+    transFat100: 0.1,
+    cholesterol100: 55,
+    sodium100: 60,
+    potassium100: 360,
+    magnesium100: 27,
+    calcium100: 9,
+    iron100: iron,
+    zinc100: 0.4,
+    phosphorus100: 240,
+    vitaminA100: 58,
+    vitaminC100: 3.9,
+    vitaminD100: 11,
+    vitaminB6100: 0.6,
+    vitaminB12100: 3.2,
+    niacin100: 8.7,
+  ),
+  source: MealSourceEntity.custom,
+);
 
 final _oats = MealEntity(
   code: 'oats',
@@ -215,6 +279,7 @@ void main() {
   late Box<ConfigDBO> configBox;
   late Box<IntakeDBO> intakeBox;
   late Box<WaterIntakeDBO> waterBox;
+  late Box<WeightLogDBO> weightBox;
   late ConfigDataSource configDataSource;
   late IntakeRepository intakeRepository;
   late WaterIntakeRepository waterRepository;
@@ -243,6 +308,10 @@ void main() {
       'health_export_water_test',
       bytes: Uint8List(0),
     );
+    weightBox = await Hive.openBox<WeightLogDBO>(
+      'health_export_weight_test',
+      bytes: Uint8List(0),
+    );
     await configBox.clear();
     await intakeBox.clear();
     await waterBox.clear();
@@ -251,6 +320,7 @@ void main() {
       configBox: configBox,
       intakeBox: intakeBox,
       waterIntakeBox: waterBox,
+      weightLogBox: weightBox,
     );
     configDataSource = ConfigDataSource(provider);
     await configDataSource.initializeConfig();
@@ -262,6 +332,7 @@ void main() {
       ConfigRepository(configDataSource),
       intakeRepository,
       waterRepository,
+      WeightLogRepository(WeightLogDataSource(provider)),
       provider,
     );
 
@@ -355,6 +426,132 @@ void main() {
     nutriments: nutriments,
     source: MealSourceEntity.custom,
   );
+
+  group('the further nutrients', () {
+    test('are written in grams, whatever unit the app keeps them in', () async {
+      await intakeRepository.addIntake(
+        _intake(id: 'a', at: now, amount: 200, meal: _salmon()),
+      );
+      await usecase.exportNow();
+
+      final nutrients = healthService.held.single.nutrients;
+      // 200 g of what the food gives per 100 g.
+      for (final (nutrient, grams) in [
+        (ExportedNutrient.monounsaturatedFat, 8.0),
+        (ExportedNutrient.polyunsaturatedFat, 7.0),
+        (ExportedNutrient.transFat, 0.2),
+        // Kept in milligrams.
+        (ExportedNutrient.cholesterol, 0.110),
+        (ExportedNutrient.potassium, 0.720),
+        (ExportedNutrient.magnesium, 0.054),
+        (ExportedNutrient.calcium, 0.018),
+        (ExportedNutrient.iron, 0.0016),
+        (ExportedNutrient.zinc, 0.0008),
+        (ExportedNutrient.phosphorus, 0.480),
+        (ExportedNutrient.vitaminC, 0.0078),
+        (ExportedNutrient.vitaminB6, 0.0012),
+        (ExportedNutrient.niacin, 0.0174),
+        // Kept in micrograms.
+        (ExportedNutrient.vitaminA, 116e-6),
+        (ExportedNutrient.vitaminD, 22e-6),
+        (ExportedNutrient.vitaminB12, 6.4e-6),
+      ]) {
+        expect(
+          nutrients[nutrient],
+          closeTo(grams, grams * 1e-9),
+          reason: nutrient.name,
+        );
+      }
+      expect(nutrients, hasLength(ExportedNutrient.values.length));
+    });
+
+    test('are left out where the food does not give them, a real 0 is '
+        'not', () async {
+      await intakeRepository.addIntake(
+        _intake(id: 'a', at: now, meal: _salmon(iron: null)),
+      );
+      await intakeRepository.addIntake(
+        _intake(id: 'b', at: yesterdayMorning, meal: _salmon(iron: 0)),
+      );
+      await usecase.exportNow();
+
+      final [today, yesterday] = healthService.replaced;
+      expect(
+        today.meals.single.nutrients,
+        isNot(contains(ExportedNutrient.iron)),
+      );
+      expect(yesterday.meals.single.nutrients[ExportedNutrient.iron], 0);
+    });
+
+    test('are left out when the store cannot hold them, and cost neither the '
+        'meal nor the day', () async {
+      healthService.enforcesLimits = true;
+      await intakeRepository.addIntake(
+        // 101 g of iron.
+        _intake(id: 'a', at: now, amount: 100, meal: _salmon(iron: 101000)),
+      );
+      expect(await usecase.exportNow(), 1);
+
+      final nutrients = healthService.held.single.nutrients;
+      expect(nutrients, isNot(contains(ExportedNutrient.iron)));
+      expect(nutrients, contains(ExportedNutrient.zinc));
+    });
+
+    test('change a day when one of them does', () async {
+      await intakeRepository.addIntake(
+        _intake(id: 'a', at: now, meal: _salmon()),
+      );
+      await usecase.exportNow();
+      expect(await usecase.exportNow(), 0);
+
+      await intakeRepository.deleteIntake(
+        _intake(id: 'a', at: now, meal: _salmon()),
+      );
+      await intakeRepository.addIntake(
+        _intake(id: 'a', at: now, meal: _salmon(iron: 2)),
+      );
+      expect(await usecase.exportNow(), 1);
+    });
+
+    test('that are not allowed are left out, and follow once they are, on the '
+        'days that have them', () async {
+      healthService.writable = {ExportedNutrient.zinc};
+      await intakeRepository.addIntake(
+        _intake(id: 'a', at: now, meal: _salmon()),
+      );
+      await intakeRepository.addIntake(_intake(id: 'b', at: yesterdayMorning));
+      expect(await usecase.exportNow(), 2);
+      expect(healthService.replaced.first.meals.single.nutrients.keys, [
+        ExportedNutrient.zinc,
+      ]);
+      expect(await usecase.exportNow(), 0);
+
+      healthService.writable = {ExportedNutrient.zinc, ExportedNutrient.iron};
+      expect(await usecase.exportNow(), 1);
+      expect(healthService.replaced.last.from, today);
+      expect(
+        healthService.replaced.last.meals.single.nutrients.keys,
+        unorderedEquals([ExportedNutrient.zinc, ExportedNutrient.iron]),
+      );
+    });
+
+    test('leave the fields of a meal without any as they were', () {
+      // Otherwise every day exported before them would be written again.
+      final meal = ExportedMeal(
+        slot: ExportedMealSlot.lunch,
+        time: now,
+        name: 'Oats',
+        sodiumGram: 0.006,
+      );
+      expect(meal.fields, [
+        'lunch',
+        now.toIso8601String(),
+        'Oats',
+        ...List.filled(7, null),
+        0.006,
+      ]);
+    });
+  });
 
   test('a figure the health store cannot hold is left out, and costs neither '
       'its meal nor the rest of the day', () async {
@@ -1347,6 +1544,7 @@ void main() {
           ConfigRepository(configDataSource),
           intakeRepository,
           waterRepository,
+          WeightLogRepository(WeightLogDataSource(provider)),
           provider,
         ).exportNow();
         expect(healthService.heldTimes, [now]);
